@@ -1,0 +1,170 @@
+'use client'
+import { useEffect, useState } from "react"
+import Loading from "@/components/Loading"
+import { orderDummyData } from "@/assets/assets"
+
+export default function StoreOrders() {
+    const [orders, setOrders] = useState([])
+    const [loading, setLoading] = useState(true)
+    const [selectedOrder, setSelectedOrder] = useState(null)
+    const [isModalOpen, setIsModalOpen] = useState(false)
+
+    const fetchOrders = async () => {
+       setOrders(orderDummyData || [])
+       setLoading(false)
+    }
+
+    const updateOrderStatus = async (orderId, status) => {
+        console.log(`Updating order ${orderId} to status: ${status}`)
+    }
+
+    const openModal = (order) => {
+        setSelectedOrder(order)
+        setIsModalOpen(true)
+    }
+
+    const closeModal = () => {
+        setSelectedOrder(null)
+        setIsModalOpen(false)
+    }
+
+    useEffect(() => {
+        fetchOrders()
+    }, [])
+
+    if (loading) return <Loading />
+
+    return (
+        <>
+            <h1 className="text-2xl text-slate-500 mb-5">Studio & Booking <span className="text-slate-800 font-medium">Orders</span></h1>
+            {orders.length === 0 ? (
+                <p>No entertainment bookings found</p>
+            ) : (
+                <div className="overflow-x-auto max-w-4xl rounded-md shadow border border-gray-200">
+                    <table className="w-full text-sm text-left text-gray-600">
+                        <thead className="bg-gray-50 text-gray-700 text-xs uppercase tracking-wider">
+                            <tr>
+                                {["Sr. No.", "Student / Buyer", "Total", "Payment", "Coupon", "Access Status", "Date"].map((heading, i) => (
+                                    <th key={i} className="px-4 py-3">{heading}</th>
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                            {orders.map((order, index) => (
+                                <tr
+                                    key={order?.id || index}
+                                    className="hover:bg-gray-50 transition-colors duration-150 cursor-pointer"
+                                    onClick={() => openModal(order)}
+                                >
+                                    <td className="pl-6 text-purple-600 font-medium">
+                                        {index + 1}
+                                    </td>
+                                    <td className="px-4 py-3">{order?.user?.name || "Unknown Student"}</td>
+                                    <td className="px-4 py-3 font-medium text-slate-800">${order?.total || 0}</td>
+                                    <td className="px-4 py-3">{order?.paymentMethod || "N/A"}</td>
+                                    <td className="px-4 py-3">
+                                        {order?.isCouponUsed ? (
+                                            <span className="bg-green-100 text-green-700 text-xs px-2 py-1 rounded-full">
+                                                {order?.coupon?.code}
+                                            </span>
+                                        ) : (
+                                            "—"
+                                        )}
+                                    </td>
+                                    <td className="px-4 py-3" onClick={(e) => { e.stopPropagation() }}>
+                                        <select
+                                            value={order?.status || "ORDER_PLACED"}
+                                            onChange={e => updateOrderStatus(order?.id, e.target.value)}
+                                            className="border-gray-300 rounded-md text-sm focus:ring focus:ring-purple-200"
+                                        >
+                                            <option value="ORDER_PLACED">ORDER_PLACED</option>
+                                            <option value="CONFIRMED">CONFIRMED</option>
+                                            <option value="COMPLETED">COMPLETED</option>
+                                            <option value="CANCELLED">CANCELLED</option>
+                                        </select>
+                                    </td>
+                                    <td className="px-4 py-3 text-gray-500">
+                                        {order?.createdAt ? new Date(order.createdAt).toLocaleDateString() : "No Date"}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+
+            {/* Modal */}
+            {isModalOpen && selectedOrder && (
+                <div onClick={closeModal} className="fixed inset-0 flex items-center justify-center bg-black/50 text-slate-700 text-sm backdrop-blur-xs z-50" >
+                    <div onClick={e => e.stopPropagation()} className="bg-white rounded-lg shadow-lg max-w-2xl w-full p-6 relative">
+                        <h2 className="text-xl font-semibold text-slate-900 mb-4 text-center">
+                            Booking & Asset Details
+                        </h2>
+
+                        {/* Student Details */}
+                        <div className="mb-4 bg-slate-50 p-3 rounded-lg">
+                            <h3 className="font-semibold mb-2 text-slate-800">Student Details</h3>
+                            <p><span className="text-purple-700 font-medium">Name:</span> {selectedOrder?.user?.name || "N/A"}</p>
+                            <p><span className="text-purple-700 font-medium">Email:</span> {selectedOrder?.user?.email || "N/A"}</p>
+                        </div>
+
+                        {/* Entertainment Items / Classes */}
+                        <div className="mb-4">
+                            <h3 className="font-semibold mb-2 text-slate-800">Purchased Sessions / Assets</h3>
+                            <div className="space-y-2">
+                                {selectedOrder?.orderItems?.map((item, i) => (
+                                    <div key={i} className="flex flex-col gap-2 border border-slate-100 shadow-xs rounded p-3 bg-white">
+                                        <div className="flex items-center gap-4">
+                                            <img
+                                                src={item?.product?.images?.[0]?.src || item?.product?.images?.[0] || "/placeholder-media.png"}
+                                                alt={item?.product?.name || "Asset"}
+                                                className="w-14 h-14 object-cover rounded bg-slate-100"
+                                            />
+                                            <div className="flex-1">
+                                                <p className="text-slate-900 font-medium">{item?.product?.name || "Creative Asset"}</p>
+                                                <div className="flex gap-2 text-xs mt-1">
+                                                    <span className="bg-purple-100 text-purple-800 px-2 py-0.5 rounded capitalize">
+                                                        {item?.product?.category ? item.product.category.replace(/_/g, ' ').toLowerCase() : "General Media"}
+                                                    </span>
+                                                    <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
+                                                        {item?.product?.type || "DIGITAL_DOWNLOAD"}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div className="text-right text-xs">
+                                                <p className="font-medium text-slate-800">${item?.price || 0}</p>
+                                                <p className="text-gray-500">Qty: {item?.quantity || 1}</p>
+                                            </div>
+                                        </div>
+                                        
+                                        {item?.accessKey && (
+                                            <div className="mt-2 bg-purple-50 border border-purple-100 p-2 rounded text-xs">
+                                                <span className="font-semibold text-purple-900">Digital Access/Stream Key: </span>
+                                                <code className="bg-white px-1.5 py-0.5 border rounded text-purple-700">{item.accessKey}</code>
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Checkout Overview */}
+                        <div className="mb-6 grid grid-cols-2 gap-2 text-xs border-t pt-3">
+                            <p><span className="text-gray-500">Payment:</span> {selectedOrder?.paymentMethod || "N/A"}</p>
+                            <p><span className="text-gray-500">Settled:</span> {selectedOrder?.isPaid ? "✅ Completed" : "❌ Pending"}</p>
+                            <p><span className="text-gray-500">Gross Total:</span> <strong className="text-slate-900">${selectedOrder?.total || 0}</strong></p>
+                            <p><span className="text-gray-500">Date Registered:</span> {selectedOrder?.createdAt ? new Date(selectedOrder.createdAt).toLocaleDateString() : "No Date"}</p>
+                        </div>
+
+                        {/* Actions */}
+                        <div className="flex justify-end">
+                            <button onClick={closeModal} className="px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg transition-colors" >
+                                Close Overview
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </>
+    )
+}
