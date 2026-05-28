@@ -18,6 +18,11 @@ const Footer = () => {
                 { text: "Play", path: '/', icon: null },
                 { text: "Choral verse", path: '/', icon: null },
                 { text: "Film", path: '/', icon: null },
+                { text: "Solo verse", path: '/', icon: null },
+                { text: "Narative", path: '/', icon: null },
+                { text: "Mime", path: '/', icon: null },
+                { text: "Cultural creative dance", path: '/', icon: null },
+
             ]
         },
         {

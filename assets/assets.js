@@ -185,7 +185,7 @@ export const productDummyData = [
     },
     {
         id: "prod_7",
-        name: "Traditional-Modern Cross Dance Guide",
+        name: "Cultural creative Cross Dance Guide",
         description: "Specialized cultural movement training logs, style-merging choreography breakdowns, and dynamic live review consultations.",
         mrp: 15000,
         price: 12500,
@@ -193,7 +193,7 @@ export const productDummyData = [
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
-        category: "Modern dance",
+        category: "Cultural creative dance",
         rating: [...dummyRatingsData, ...dummyRatingsData],
         createdAt: 'Sat Jul 24 2025 14:51:25 GMT',
         updatedAt: 'Sat Jul 24 2025 14:51:25 GMT',
@@ -230,7 +230,7 @@ export const productDummyData = [
     },
     {
         id: "prod_10",
-        name: "Musical Comedy Script Treatment",
+        name: " Comedy Script Treatment",
         description: "Engaging script production balancing witty local humor, structured transitions, and customized integration pathways for rhythmic musical interludes.",
         mrp: 20000,
         price: 16000,

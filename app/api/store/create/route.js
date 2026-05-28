@@ -6,27 +6,115 @@ import { NextResponse } from "next/server";
 
 //create the store
 export async function POST(request) {
-    
-    try {
-     const { userId } = getAuth(request);
-     //get the data from the form
+    try{
+        const { userId } = getAuth(request);
+        //Get the data from the form
+        const formData = await request.formData();
+        const name = formData.get("name");
+        const description = formData.get("description");
+        const imageUrl = formData.get("imageUrl");
+        const address = formData.get("address");
+        const contact = formData.get("contact");
+        const username = formData.get("username");
+        const image = formData.get("image");
+        
+        if (!name || !description || !imageUrl || !address || !contact || !username || !image) {
+            return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+        }
 
+        //check if the user has alreadt registered a store
+        const store = await prisma.store.findFirst({
+            where: {userId: userId}
+        })
 
-const formData = await request.formData();
-const name = formData.get("name");
-const username = formData.get("username");
-const description = formData.get("description");
-const email = formData.get("email");
-const contactNumber = formData.get("contactNumber");
-const address = formData.get("address");
-const image = formData.get("image");
-if (!name || !username || !description || !email || !contactNumber || !address || !image) {
-    return NextResponse.json({ error: "missing store information" }, { status: 400 });}
-    // check if the user already has a store
-    const store = await prisma.store.findFirst({
+        //if the user has already registered then send- status of store
+        if (store){
+            return NextResponse.json({status: store.status})
+        }
 
-    where: { userId:userId }
-    });
+        //check if username is already taken
+        const isUsernameTaken = await prisma.store.findFirst({
+            where:{username: username.toLowerCase()}
+        })
 
-    //;
+        if (isUsernameTaken){
+            return NextResponse.json({error: "Username is already taken"},{status : 400})
+        
+        }
+        
+        //image upload to imagekit
+        const buffer = Buffer.from(await image.arrayBuffer());
+        const response = await imagekit.upload({
+            file: buffer,
+            filename: image.name,
+            folder: "logos"
+        })
+
+        const optimisedImage = imagekit.url({
+            path: response.filePath,
+            transformation: [
+                {quality: "auto"},
+                {format: "webp"},
+                {width: "512"},
+
+            ] 
+        })
+
+        const newStore = await prisma.store.create({
+            data: {
+                userId,
+                name,
+                description,
+                username: username.toLowerCase(),
+                email,
+                contact,
+                address,
+                logo: optimisedImage,
+            }
+        })
+
+        //link the store to the user
+        await prisma.user.update({
+            where: {id: userId},
+            data: {storeId: newStore.id}
+        })
+        
+        return NextResponse.json({message: "application submitted successfully, waiting for approval"}, {status: 201})
+
+         } catch (error) {        
+            console.error(error);
+            return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+
     }
+}
+
+//check if the user has already registered a store if so return the status of the store application
+export async function GET(request) {
+    try {
+ const { userId } = getAuth(request)
+
+  
+
+        //check if the user has alreadt registered a store
+        const store = await prisma.store.findFirst({
+            where: {userId: userId}
+        })
+
+        //if the user has already registered then send- status of store
+        if (store){
+            return NextResponse.json({status: store.status})
+        }
+
+          return NextResponse.json({
+            status: "not registered"
+          })
+
+
+
+
+    } catch (error) {
+console.error(error);
+            return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    }
+    
+}
