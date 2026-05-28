@@ -37,8 +37,8 @@ const Footer = () => {
         {
             title: "CONTACT",
             links: [
-                { text: "0719802774/0792180419", path: '/', icon: MailIcon },
-                { text: "0719802774/0792180419", path: '/', icon: PhoneIcon },
+                { text: "0719802774/0792180419", path: "https://wa.me/254719802774", icon: MailIcon },
+                { text: "0719802774/0792180419", path: "https://wa.me/254792180419", icon: PhoneIcon },
                 { text: "Eldoret, Kenya 30100", path: '/', icon: MapPinIcon }
             ]
         }

@@ -10,7 +10,7 @@ import { useDispatch, useSelector } from "react-redux";
 
 export default function Cart() {
 
-    const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || '$';
+    const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'kshs';
     
     const { cartItems } = useSelector(state => state.cart);
     const products = useSelector(state => state.product.list);
@@ -19,6 +19,11 @@ export default function Cart() {
 
     const [cartArray, setCartArray] = useState([]);
     const [totalPrice, setTotalPrice] = useState(0);
+
+    // ➕ New States for M-Pesa Integration
+    const [paymentMethod, setPaymentMethod] = useState("COD"); // default choice
+    const [mpesaPhone, setMpesaPhone] = useState("");
+    const [isProcessing, setIsProcessing] = useState(false);
 
     const createCartArray = () => {
         setTotalPrice(0);
@@ -39,6 +44,35 @@ export default function Cart() {
     const handleDeleteItemFromCart = (productId) => {
         dispatch(deleteItemFromCart({ productId }))
     }
+
+    // ➕ New Function to Trigger M-Pesa STK Push API
+    const handleMpesaCheckout = async () => {
+        if (!mpesaPhone) {
+            alert("Please enter an M-Pesa phone number.");
+            return;
+        }
+
+        setIsProcessing(true);
+        try {
+            const res = await fetch("/api/stkpush", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ phone: mpesaPhone, amount: totalPrice }),
+            });
+
+            const result = await res.json();
+            if (result.success) {
+                alert("Prompt sent! Check your phone to enter your M-Pesa PIN.");
+            } else {
+                alert("STK Push initialization failed. Check your API logs.");
+            }
+        } catch (error) {
+            console.error("M-Pesa error:", error);
+            alert("A server communication error occurred.");
+        } finally {
+            setIsProcessing(false);
+        }
+    };
 
     useEffect(() => {
         if (products.length > 0) {
@@ -92,7 +126,18 @@ export default function Cart() {
                             }
                         </tbody>
                     </table>
-                    <OrderSummary totalPrice={totalPrice} items={cartArray} />
+                    
+                    {/* ➕ Passing M-Pesa state down into your summary layout component */}
+                    <OrderSummary 
+                        totalPrice={totalPrice} 
+                        items={cartArray} 
+                        paymentMethod={paymentMethod}
+                        setPaymentMethod={setPaymentMethod}
+                        mpesaPhone={mpesaPhone}
+                        setMpesaPhone={setMpesaPhone}
+                        isProcessing={isProcessing}
+                        onMpesaPay={handleMpesaCheckout}
+                    />
                 </div>
             </div>
         </div>

@@ -1,47 +1,88 @@
 import { PlusIcon, SquarePenIcon, XIcon } from 'lucide-react';
-import React, { useState } from 'react'
+import React from 'react'
 import AddressModal from './AddressModal';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import { useRouter } from 'next/navigation';
 
-const OrderSummary = ({ totalPrice, items }) => {
+const OrderSummary = ({ 
+    totalPrice, 
+    items,
+    paymentMethod,
+    setPaymentMethod,
+    mpesaPhone,
+    setMpesaPhone,
+    isProcessing,
+    onMpesaPay
+}) => {
 
-    const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || '$';
-
+    const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'kshs';
     const router = useRouter();
-
     const addressList = useSelector(state => state.address.list);
 
-    const [paymentMethod, setPaymentMethod] = useState('COD');
-    const [selectedAddress, setSelectedAddress] = useState(null);
-    const [showAddressModal, setShowAddressModal] = useState(false);
-    const [couponCodeInput, setCouponCodeInput] = useState('');
-    const [coupon, setCoupon] = useState('');
+    const [selectedAddress, setSelectedAddress] = React.useState(null);
+    const [showAddressModal, setShowAddressModal] = React.useState(false);
+    const [couponCodeInput, setCouponCodeInput] = React.useState('');
+    const [coupon, setCoupon] = React.useState('');
 
     const handleCouponCode = async (event) => {
         event.preventDefault();
-        
     }
 
     const handlePlaceOrder = async (e) => {
         e.preventDefault();
 
+        // Check if M-Pesa is selected
+        if (paymentMethod === 'MPESA') {
+            if (!mpesaPhone) {
+                toast.error("Please enter your M-Pesa phone number!");
+                return;
+            }
+            // Trigger the M-Pesa API function passed from Cart
+            await onMpesaPay();
+            return;
+        }
+
+        // Default behavior for other payment methods
         router.push('/orders')
     }
 
     return (
         <div className='w-full max-w-lg lg:max-w-[340px] bg-slate-50/30 border border-slate-200 text-slate-500 text-sm rounded-xl p-7'>
             <h2 className='text-xl font-medium text-slate-600'>Payment Summary</h2>
+            
             <p className='text-slate-400 text-xs my-4'>Payment Method</p>
+            
             <div className='flex gap-2 items-center'>
                 <input type="radio" id="COD" onChange={() => setPaymentMethod('COD')} checked={paymentMethod === 'COD'} className='accent-gray-500' />
                 <label htmlFor="COD" className='cursor-pointer'>COD</label>
             </div>
+            
             <div className='flex gap-2 items-center mt-1'>
                 <input type="radio" id="STRIPE" name='payment' onChange={() => setPaymentMethod('STRIPE')} checked={paymentMethod === 'STRIPE'} className='accent-gray-500' />
                 <label htmlFor="STRIPE" className='cursor-pointer'>Stripe Payment</label>
             </div>
+
+            {/* ➕ Added M-Pesa Radio Button Choice */}
+            <div className='flex gap-2 items-center mt-1'>
+                <input type="radio" id="MPESA" name='payment' onChange={() => setPaymentMethod('MPESA')} checked={paymentMethod === 'MPESA'} className='accent-gray-500' />
+                <label htmlFor="MPESA" className='cursor-pointer font-medium text-green-600'>M-Pesa Payment</label>
+            </div>
+
+            {/* ➕ Conditional M-Pesa Input Field */}
+            {paymentMethod === 'MPESA' && (
+                <div className='mt-2 animate-fadeIn'>
+                    <label className='text-xs text-slate-400 block mb-1'>M-Pesa Phone Number</label>
+                    <input 
+                        type="tel" 
+                        placeholder="e.g. 0712345678" 
+                        value={mpesaPhone}
+                        onChange={(e) => setMpesaPhone(e.target.value)}
+                        className='w-full border border-slate-300 p-2 rounded outline-none focus:border-green-500 text-slate-700 font-mono text-xs'
+                    />
+                </div>
+            )}
+
             <div className='my-4 py-4 border-y border-slate-200 text-slate-400'>
                 <p>Address</p>
                 {
@@ -69,6 +110,7 @@ const OrderSummary = ({ totalPrice, items }) => {
                     )
                 }
             </div>
+            
             <div className='pb-4 border-b border-slate-200'>
                 <div className='flex justify-between'>
                     <div className='flex flex-col gap-1 text-slate-400'>
@@ -97,11 +139,19 @@ const OrderSummary = ({ totalPrice, items }) => {
                     )
                 }
             </div>
+            
             <div className='flex justify-between py-4'>
                 <p>Total:</p>
                 <p className='font-medium text-right'>{currency}{coupon ? (totalPrice - (coupon.discount / 100 * totalPrice)).toFixed(2) : totalPrice.toLocaleString()}</p>
             </div>
-            <button onClick={e => toast.promise(handlePlaceOrder(e), { loading: 'placing Order...' })} className='w-full bg-slate-700 text-white py-2.5 rounded hover:bg-slate-900 active:scale-95 transition-all'>Place Order</button>
+            
+            <button 
+                onClick={handlePlaceOrder} 
+                disabled={isProcessing}
+                className={`w-full text-white py-2.5 rounded active:scale-95 transition-all ${isProcessing ? 'bg-slate-400 cursor-not-allowed' : 'bg-slate-700 hover:bg-slate-900'}`}
+            >
+                {isProcessing ? 'Sending STK Push...' : 'Place Order'}
+            </button>
 
             {showAddressModal && <AddressModal setShowAddressModal={setShowAddressModal} />}
 

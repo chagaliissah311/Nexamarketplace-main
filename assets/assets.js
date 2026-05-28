@@ -98,7 +98,7 @@ export const productDummyData = [
         name: "Full-Crew Modern Dance Choreography",
         description: "Professional high-energy choreography tailored for competitive arts festivals, national celebrations, and group musical stages. This premium package offers up to 10 minutes of fully synchronized routines with complete stage positioning charts, performance notes, and specialized music-track edits.",
         mrp: 20000,
-        price: 30000,
+        price: 3,
         images: [ dance_img1, dance_img2, dance_img3],
         category: "Modern dance",
         storeId: "seller_1",
