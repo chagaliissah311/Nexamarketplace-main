@@ -10,23 +10,43 @@ export default function AdminApprove() {
     const [stores, setStores] = useState([])
     const [loading, setLoading] = useState(true)
 
-
     const fetchStores = async () => {
-        setStores(storesDummyData)
-        setLoading(false)
+        setLoading(true)
+        try {
+            const res = await fetch("/api/admin/stores")
+            const text = await res.text()
+            try {
+                const data = JSON.parse(text)
+                setStores(data.stores || [])
+            } catch {
+                console.error("Invalid JSON response")
+                setStores([])
+            }
+        } catch (error) {
+            console.error("Pending stores fetch error:", error)
+        } finally {
+            setLoading(false)
+        }
     }
 
     const handleApprove = async ({ storeId, status }) => {
-        // Logic to approve a store
-
-
+        const res = await fetch("/api/admin/store", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ storeId, status })
+        })
+        if (res.ok) {
+            setStores(stores.filter(s => s.id !== storeId))
+        }
     }
 
     useEffect(() => {
-            fetchStores()
+        fetchStores()
     }, [])
 
-    return !loading ? (
+    if (loading) return <Loading />
+
+    return (
         <div className="text-slate-500 mb-28">
             <h1 className="text-2xl">Approve <span className="text-slate-800 font-medium">Stores</span></h1>
 
@@ -55,5 +75,5 @@ export default function AdminApprove() {
                 </div>
             )}
         </div>
-    ) : <Loading />
+    )
 }

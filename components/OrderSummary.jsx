@@ -43,7 +43,7 @@ const OrderSummary = ({
             return;
         }
 
-        // Default behavior for other payment methods
+        // For other payment methods, navigate to orders
         router.push('/orders')
     }
 

@@ -8,7 +8,7 @@ import RatingModal from "./RatingModal";
 
 const OrderItem = ({ order }) => {
 
-    const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || '$';
+    const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'kshs';
     const [ratingModal, setRatingModal] = useState(null);
 
     const { ratings } = useSelector(state => state.rating);
@@ -18,30 +18,30 @@ const OrderItem = ({ order }) => {
             <tr className="text-sm">
                 <td className="text-left">
                     <div className="flex flex-col gap-6">
-                        {order.orderItems.map((item, index) => (
+                        {order.orderItems?.map((item, index) => (
                             <div key={index} className="flex items-center gap-4">
                                 <div className="w-20 aspect-square bg-slate-100 flex items-center justify-center rounded-md">
                                     <Image
-    className="h-14 w-auto object-cover rounded"
-    src={
-        item?.product?.images?.[0]?.src || 
-        item?.product?.images?.[0] || 
-        "/placeholder-media.png"
-    }
-    alt={item?.product?.name || "product_img"}
-    width={56}
-    height={56}
-/>
+                    className="h-14 w-auto object-cover rounded"
+                    src={
+                        typeof item?.product?.images?.[0] === 'string' ? item?.product?.images?.[0] :
+                        item?.product?.images?.[0]?.src ||
+                        "/placeholder-media.png"
+                    }
+                    alt={item?.product?.name || "product_img"}
+                    width={56}
+                    height={56}
+                />
                                 </div>
                                 <div className="flex flex-col justify-center text-sm">
-                                    <p className="font-medium text-slate-600 text-base">{item.product.name}</p>
-                                    <p>{currency}{item.price} Qty : {item.quantity} </p>
+                                    <p className="font-medium text-slate-600 text-base">{item.product?.name || "Product"}</p>
+                                    <p>{currency}{item.price || 0} Qty : {item.quantity || 1} </p>
                                     <p className="mb-1">{new Date(order.createdAt).toDateString()}</p>
                                     <div>
-                                        {ratings.find(rating => order.id === rating.orderId && item.product.id === rating.productId)
-                                            ? <Rating value={ratings.find(rating => order.id === rating.orderId && item.product.id === rating.productId).rating} />
-                                            : <button onClick={() => setRatingModal({ orderId: order.id, productId: item.product.id })} className={`text-green-500 hover:bg-green-50 transition ${order.status !== "DELIVERED" && 'hidden'}`}>Rate Product</button>
-                                        }</div>
+                                        {ratings?.find(rating => order.id === rating.orderId && item.product?.id === rating.productId)
+                                            ? <Rating value={ratings.find(rating => order.id === rating.orderId && item.product?.id === rating.productId).rating} />
+                                            : <button onClick={() => setRatingModal({ orderId: order.id, productId: item.product?.id })} className={`text-green-500 hover:bg-green-50 transition ${order.status === "COMPLETED" ? "" : 'hidden'}`}>Rate Product</button>
+                                            }</div>
                                     {ratingModal && <RatingModal ratingModal={ratingModal} setRatingModal={setRatingModal} />}
                                 </div>
                             </div>
@@ -49,54 +49,32 @@ const OrderItem = ({ order }) => {
                     </div>
                 </td>
 
-                <td className="text-center max-md:hidden">{currency}{order.total}</td>
+                <td className="text-center max-md:hidden">{currency}{order.total || 0}</td>
 
           <td className="text-left max-md:hidden px-4 py-3">
-    {order?.address ? (
-        <>
-            <p className="font-medium text-slate-800">{order.address.name}</p>
-            <p className="text-xs text-gray-500">{order.address.city}, {order.address.country}</p>
-            <p className="text-xs text-gray-400">{order.address.phone}</p>
-        </>
-    ) : (
-        <>
-            <p className="font-medium text-purple-700">Digital Access Only</p>
-            <p className="text-xs text-gray-500">Instant Download / Stream Link</p>
-            <p className="text-xs text-gray-400">No Shipping Address Required</p>
-        </>
-    )}
+    <p className="font-medium text-purple-700">Digital Access Only</p>
+    <p className="text-xs text-gray-500">Instant Download / Stream Link</p>
 </td>
 
                 <td className="text-left space-y-2 text-sm max-md:hidden">
                     <div
-                        className={`flex items-center justify-center gap-1 rounded-full p-1 ${order.status === 'confirmed'
+                        className={`flex items-center justify-center gap-1 rounded-full p-1 ${order.status === 'CONFIRMED'
                             ? 'text-yellow-500 bg-yellow-100'
-                            : order.status === 'delivered'
+                            : order.status === 'COMPLETED'
                                 ? 'text-green-500 bg-green-100'
                                 : 'text-slate-500 bg-slate-100'
                             }`}
                     >
                         <DotIcon size={10} className="scale-250" />
-                        {order.status.split('_').join(' ').toLowerCase()}
+                        {(order.status || "").split('_').join(' ').toLowerCase() || "pending"}
                     </div>
                 </td>
             </tr>
             {/* Mobile */}
            <tr className="md:hidden">
     <td colSpan={5} className="p-4 bg-slate-50 rounded-b-lg">
-        {order?.address ? (
-            <>
-                <p className="font-medium text-slate-800">{order.address.name}, {order.address.street}</p>
-                <p className="text-xs text-gray-500">{order.address.city}, {order.address.state}, {order.address.zip}</p>
-                <p className="text-xs text-gray-400">{order.address.phone}</p>
-            </>
-        ) : (
-            <>
-                <p className="font-medium text-purple-700">Digital Access Only</p>
-                <p className="text-xs text-gray-500">Instant Download / Stream Link Available</p>
-            </>
-        )}
-        <br />
+        <p className="font-medium text-purple-700">Digital Access Only</p>
+        <p className="text-xs text-gray-500">Instant Download / Stream Link Available</p>
     </td>
 </tr>
             <tr>

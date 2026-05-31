@@ -5,7 +5,6 @@ import { useEffect, useState } from "react"
 import { MailIcon, MapPinIcon } from "lucide-react"
 import Loading from "@/components/Loading"
 import Image from "next/image"
-import { dummyStoreData, productDummyData } from "@/assets/assets"
 
 export default function StoreShop() {
 
@@ -15,14 +14,31 @@ export default function StoreShop() {
     const [loading, setLoading] = useState(true)
 
     const fetchStoreData = async () => {
-        setStoreInfo(dummyStoreData)
-        setProducts(productDummyData)
-        setLoading(false)
+        setLoading(true)
+        try {
+            const res = await fetch(`/api/products?username=${encodeURIComponent(username)}`)
+            const text = await res.text()
+            try {
+                const data = JSON.parse(text)
+                setProducts(data.products || [])
+                if (data.products?.length > 0) {
+                    const storeData = data.products[0].store
+                    setStoreInfo(storeData)
+                }
+            } catch {
+                console.error("Invalid JSON response")
+                setProducts([])
+            }
+        } catch (error) {
+            console.error("Store fetch error:", error)
+        } finally {
+            setLoading(false)
+        }
     }
 
     useEffect(() => {
         fetchStoreData()
-    }, [])
+    }, [username])
 
     return !loading ? (
         <div className="min-h-[70vh] mx-6">
@@ -42,15 +58,18 @@ export default function StoreShop() {
                         <p className="text-sm text-slate-600 mt-2 max-w-lg">{storeInfo.description}</p>
                         <div className="text-xs text-slate-500 mt-4 space-y-1"></div>
                         <div className="space-y-2 text-sm text-slate-500">
-                            <div className="flex items-center">
-                                <MapPinIcon className="w-4 h-4 text-gray-500 mr-2" />
-                                <span>{storeInfo.address}</span>
-                            </div>
-                            <div className="flex items-center">
-                                <MailIcon className="w-4 h-4 text-gray-500 mr-2" />
-                                <span>{storeInfo.email}</span>
-                            </div>
-                           
+                            {storeInfo.contact && (
+                                <div className="flex items-center">
+                                    <MailIcon className="w-4 h-4 text-gray-500 mr-2" />
+                                    <span>{storeInfo.contact}</span>
+                                </div>
+                            )}
+                            {storeInfo.websiteUrl && (
+                                <div className="flex items-center">
+                                    <MapPinIcon className="w-4 h-4 text-gray-500 mr-2" />
+                                    <span>{storeInfo.websiteUrl}</span>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>

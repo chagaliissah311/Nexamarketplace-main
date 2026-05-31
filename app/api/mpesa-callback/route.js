@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import prisma from "@/lib/prisma";
 
 export async function POST(request) {
   try {
@@ -10,7 +11,7 @@ export async function POST(request) {
       return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });
     }
 
-    const { ResultCode, ResultDesc, MerchantRequestID } = callbackData;
+    const { ResultCode, ResultDesc, MerchantRequestID, CheckoutRequestID } = callbackData;
     console.log(`--- CALLBACK RECEIVED ---`);
     console.log(`MerchantRequestID: ${MerchantRequestID}`);
     console.log(`Result: ${ResultDesc} (Code: ${ResultCode})`);
@@ -23,14 +24,28 @@ export async function POST(request) {
 
       console.log(`💰 Payment Success: KES ${amount}, Receipt: ${receipt}, Phone: ${phone}`);
 
-      // Example DB update (Prisma)
-      // await prisma.order.updateMany({
-      //   where: { mpesaTrackingId: MerchantRequestID },
-      //   data: { status: "PAID", receipt },
-      // });
+      const order = await prisma.order.updateMany({
+        where: { 
+          checkoutRequestId: CheckoutRequestID || MerchantRequestID 
+        },
+        data: { 
+          status: "CONFIRMED", 
+          isPaid: true,
+          paymentMethod: "CREDIT_CARD",
+          mpesaReceipt: receipt,
+          mpesaPhone: phone
+        },
+      });
+
+      console.log(`Order updated: ${order.count} records modified`);
     } else {
       console.warn(`❌ Transaction failed/cancelled: ${ResultDesc}`);
-      // Optionally update DB with failure status
+      await prisma.order.updateMany({
+        where: { 
+          checkoutRequestId: CheckoutRequestID || MerchantRequestID 
+        },
+        data: { status: "CANCELLED" },
+      });
     }
 
     return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });

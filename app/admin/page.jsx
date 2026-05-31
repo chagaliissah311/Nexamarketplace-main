@@ -1,7 +1,7 @@
 'use client'
-import { dummyAdminDashboardData } from "@/assets/assets"
 import Loading from "@/components/Loading"
 import OrdersAreaChart from "@/components/OrdersAreaChart"
+import TicketSalesTracker from "@/components/admin/TicketSalesTracker"
 import { CircleDollarSignIcon, ShoppingBasketIcon, StoreIcon, TagsIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 
@@ -26,37 +26,58 @@ export default function AdminDashboard() {
     ]
 
     const fetchDashboardData = async () => {
-        setDashboardData(dummyAdminDashboardData)
-        setLoading(false)
+        setLoading(true)
+        try {
+            const res = await fetch("/api/admin")
+            const text = await res.text()
+            try {
+                const data = JSON.parse(text)
+                setDashboardData({
+                    products: data.products || 0,
+                    revenue: data.revenue || 0,
+                    orders: data.orders || 0,
+                    stores: data.stores || 0,
+                    allOrders: data.allOrders || []
+                })
+            } catch {
+                console.error("Invalid JSON response")
+            }
+        } catch (error) {
+            console.error("Dashboard fetch error:", error)
+        } finally {
+            setLoading(false)
+        }
     }
 
     useEffect(() => {
         fetchDashboardData()
     }, [])
 
-    if (loading) return <Loading />
+     if (loading) return <Loading />
 
-    return (
-        <div className="text-slate-500">
-            <h1 className="text-2xl">Admin <span className="text-slate-800 font-medium">Dashboard</span></h1>
+     return (
+         <div className="text-slate-500">
+             <h1 className="text-2xl">Admin <span className="text-slate-800 font-medium">Dashboard</span></h1>
 
-            {/* Cards */}
-            <div className="flex flex-wrap gap-5 my-10 mt-4">
-                {
-                    dashboardCardsData.map((card, index) => (
-                        <div key={index} className="flex items-center gap-10 border border-slate-200 p-3 px-6 rounded-lg">
-                            <div className="flex flex-col gap-3 text-xs">
-                                <p>{card.title}</p>
-                                <b className="text-2xl font-medium text-slate-700">{card.value}</b>
-                            </div>
-                            <card.icon size={50} className=" w-11 h-11 p-2.5 text-slate-400 bg-slate-100 rounded-full" />
-                        </div>
-                    ))
-                }
-            </div>
+             <div className="flex flex-wrap gap-5 my-10 mt-4">
+                 {
+                     dashboardCardsData.map((card, index) => (
+                         <div key={index} className="flex items-center gap-10 border border-slate-200 p-3 px-6 rounded-lg">
+                             <div className="flex flex-col gap-3 text-xs">
+                                 <p>{card.title}</p>
+                                 <b className="text-2xl font-medium text-slate-700">{card.value}</b>
+                             </div>
+                             <card.icon size={50} className=" w-11 h-11 p-2.5 text-slate-400 bg-slate-100 rounded-full" />
+                         </div>
+                     ))
+                 }
+             </div>
 
-            {/* Area Chart */}
-            <OrdersAreaChart allOrders={dashboardData.allOrders} />
-        </div>
-    )
+             <OrdersAreaChart allOrders={dashboardData.allOrders} />
+             
+             <div className="mt-10">
+                 <TicketSalesTracker />
+             </div>
+         </div>
+     )
 }

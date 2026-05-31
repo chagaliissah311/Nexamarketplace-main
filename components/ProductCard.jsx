@@ -9,18 +9,18 @@ const ProductCard = ({ product }) => {
     const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'kshs'
 
     // calculate the average rating of the product
-    const rating = Math.round(product.rating.reduce((acc, curr) => acc + curr.rating, 0) / product.rating.length);
+    const rating = product.rating && product.rating.length > 0 
+        ? Math.round(product.rating.reduce((acc, curr) => acc + curr.rating, 0) / product.rating.length)
+        : 0
 
     return (
         <Link href={`/product/${product.id}`} className='group max-xl:mx-auto block w-full sm:w-60'>
-            {/* 1. Updated image wrapper container */}
             <div className='bg-[#F5F5F5] w-full aspect-square sm:h-64 rounded-lg overflow-hidden relative'>
-                {/* 2. Updated Image classes to achieve full cover bleed */}
                 <Image 
                     width={500} 
                     height={500} 
                     className='w-full h-full object-cover object-center group-hover:scale-110 transition duration-300' 
-                    src={product.images[0]} 
+                    src={product.images?.[0] || "/placeholder.png"} 
                     alt={product.name} 
                 />
             </div>

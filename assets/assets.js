@@ -1,5 +1,5 @@
 import gs_logo from "./gs_logo.jpg"
-import happy_store from "./happy_store.webp"
+// happy_store is now in public directory: /happy_store.webp
 import upload_area from "./upload_area.svg"
 import hero_model_img from "./hero_model_img.png"
 import hero_model_img3 from "./hero_model_img3.png"
@@ -24,13 +24,13 @@ import profile_pic3 from "./profile_pic3.jpg"
 import IMG_1065_jpg from "./IMG_1065_JPG.jpeg"
 import IMG_1115_jpg from "./IMG_1115_JPG.jpeg"
 import dance_img1 from "./dance_img1.jpeg"
-import dance_img2 from "./dance_imag2.jpeg"
+import dance_img2 from "./dance_img2.jpeg"
 import dance_img3 from "./dance_img3.jpeg"
 import vocal_img1 from "./vocal_img1.jpeg"
 import vocal_img2 from "./vocal_img2.jpeg"
 import vocal_img3 from "./vocal_img3.jpeg"
 import Document_folder from "./Document_folder.jpg"
-import  theatre_img from  "./theatre_img.jpeg"
+import theatre_img from "./theatre_img.jpeg"
 import service_img1 from "./service_img1.jpeg" 
 import service_img2 from "./service_img2.jpeg"
 import service_img3 from "./service_img3.jpeg"
@@ -73,17 +73,17 @@ export const dummyRatingsData = [
 export const dummyStoreData = {
     id: "store_1",
     userId: "user_1",
-    name: "Nexa Creative Center",
-    description: "Welcome to Nexa Creative Marketplace — your dedicated digital workspace for sourcing exceptional dancers, musicians, scriptwriters, and performing artists for national productions, corporate staging, and festivals.",
-    username: "nexacreatives",
+    name: "Nexa Marketplace Entertainment Services",
+    description: "Welcome to Nexa Marketplace Entertainment Services — your premium digital creative hub for sourcing expert choreographers, vocalists, scriptwriters, directors, and multimedia producers for national festivals, corporate events, and live staging.",
+    username: "nexamarketplace",
     address: "Nexa Hub, 2nd Floor, Creative Arts Block, Eldoret, Kenya",
     status: "approved",
     isActive: true,
-    logo: happy_store,
-    email: "studios@nexa.co.ke",
+    logo: "/happy_store.webp",
+    email: "entertainment@nexa.co.ke",
     contact: "+254 712 345 678",
     createdAt: "2025-09-04T09:04:16.189Z",
-    updatedAt: "2025-09-04T09:04:44.273Z",
+    updatedAt: "2026-05-29T15:00:00.000Z",
     user: {
         id: "user_31dOriXqC4TATvc0brIhlYbwwc5",
         name: "NexaAdmin",
@@ -98,9 +98,10 @@ export const productDummyData = [
         name: "Full-Crew Modern Dance Choreography",
         description: "Professional high-energy choreography tailored for competitive arts festivals, national celebrations, and group musical stages. This premium package offers up to 10 minutes of fully synchronized routines with complete stage positioning charts, performance notes, and specialized music-track edits.",
         mrp: 20000,
-        price: 3,
+        price: 16000,
         images: [ dance_img1, dance_img2, dance_img3],
-        category: "Modern dance",
+        category: "DANCE",
+        genre: "Modern Dance",
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
@@ -118,7 +119,8 @@ export const productDummyData = [
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
-        category: "Singing",
+        category: "MUSIC",
+        genre: "Afro-Pop / Live Vocal",
         rating: dummyRatingsData,
         createdAt: 'Sat Jul 28 2025 14:51:25 GMT',
         updatedAt: 'Sat Jul 28 2025 14:51:25 GMT',
@@ -133,7 +135,8 @@ export const productDummyData = [
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
-        category: "Solo verse",
+        category: "DRAMA_AND_THEATER",
+        genre: "Solo Verse",
         rating: dummyRatingsData,
         createdAt: 'Sat Jul 27 2025 14:51:25 GMT',
         updatedAt: 'Sat Jul 27 2025 14:51:25 GMT',
@@ -148,7 +151,8 @@ export const productDummyData = [
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
-        category: "Theatre play",
+        category: "DRAMA_AND_THEATER",
+        genre: "Theatre Play",
         rating: dummyRatingsData,
         createdAt: 'Sat Jul 26 2025 14:51:25 GMT',
         updatedAt: 'Sat Jul 26 2025 14:51:25 GMT',
@@ -163,14 +167,15 @@ export const productDummyData = [
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
-        category: "Contemporary dance",
+        category: "DANCE",
+        genre: "Contemporary Dance",
         rating: [...dummyRatingsData, ...dummyRatingsData],
         createdAt: 'Sat Jul 25 2025 14:51:25 GMT',
         updatedAt: 'Sat Jul 25 2025 14:51:25 GMT',
     },
     {
         id: "prod_6",
-        name: "Full-Length Stage Play Casting Package",
+        name: "Full-Length Stage Play Casting & Directing Package",
         description: "Complete professional casting alignment, script breakdown direction guidelines, and direct talent onboarding options for massive public exhibitions.",
         mrp: 45000,
         price: 35000,
@@ -178,14 +183,15 @@ export const productDummyData = [
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
-        category: "Stage play",
+        category: "DRAMA_AND_THEATER",
+        genre: "Stage Play",
         rating: [...dummyRatingsData, ...dummyRatingsData],
         createdAt: 'Sat Jul 25 2025 14:51:25 GMT',
         updatedAt: 'Sat Jul 25 2025 14:51:25 GMT',
     },
     {
         id: "prod_7",
-        name: "Cultural creative Cross Dance Guide",
+        name: "Cultural Creative Cross-Dance Guide",
         description: "Specialized cultural movement training logs, style-merging choreography breakdowns, and dynamic live review consultations.",
         mrp: 15000,
         price: 12500,
@@ -193,7 +199,8 @@ export const productDummyData = [
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
-        category: "Cultural creative dance",
+        category: "DANCE",
+        genre: "Cultural Creative Dance",
         rating: [...dummyRatingsData, ...dummyRatingsData],
         createdAt: 'Sat Jul 24 2025 14:51:25 GMT',
         updatedAt: 'Sat Jul 24 2025 14:51:25 GMT',
@@ -208,7 +215,8 @@ export const productDummyData = [
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
-        category: "Singing",
+        category: "MUSIC",
+        genre: "Choral Singing / Ensemble",
         rating: [...dummyRatingsData, ...dummyRatingsData],
         createdAt: 'Sat Jul 23 2025 14:51:25 GMT',
         updatedAt: 'Sat Jul 23 2025 14:51:25 GMT',
@@ -223,14 +231,15 @@ export const productDummyData = [
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
-        category: "Solo verse",
+        category: "DRAMA_AND_THEATER",
+        genre: "Solo Verse / Monologue",
         rating: [...dummyRatingsData, ...dummyRatingsData],
         createdAt: 'Sat Jul 22 2025 14:51:25 GMT',
         updatedAt: 'Sat Jul 22 2025 14:51:25 GMT',
     },
     {
         id: "prod_10",
-        name: " Comedy Script Treatment",
+        name: "Comedy Stage Script Treatment",
         description: "Engaging script production balancing witty local humor, structured transitions, and customized integration pathways for rhythmic musical interludes.",
         mrp: 20000,
         price: 16000,
@@ -238,14 +247,15 @@ export const productDummyData = [
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
-        category: "Theatre play",
+        category: "DRAMA_AND_THEATER",
+        genre: "Theatre Play / Comedy",
         rating: [...dummyRatingsData, ...dummyRatingsData],
         createdAt: 'Sat Jul 21 2025 14:51:25 GMT',
         updatedAt: 'Sat Jul 21 2025 14:51:25 GMT',
     },
     {
         id: "prod_11",
-        name: "Acoustic Stage Set Coordination",
+        name: "Acoustic Stage Set & Instrumental Coordination",
         description: "Clean track arrangements and audio positioning layouts designed specifically for premium small-scale coffeehouse or private gallery exhibitions.",
         mrp: 14000,
         price: 11000,
@@ -253,7 +263,8 @@ export const productDummyData = [
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
-        category: "Singing",
+        category: "MUSIC",
+        genre: "Acoustic Singing / Live Session",
         rating: [...dummyRatingsData, ...dummyRatingsData],
         createdAt: 'Sat Jul 20 2025 14:51:25 GMT',
         updatedAt: 'Sat Jul 20 2025 14:51:25 GMT',
@@ -268,7 +279,8 @@ export const productDummyData = [
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
-        category: "Stage play",
+        category: "FILM_AND_MEDIA",
+        genre: "Sound Scoring / Stage Play Audio",
         rating: [...dummyRatingsData, ...dummyRatingsData],
         createdAt: 'Sat Jul 19 2025 14:51:25 GMT',
         updatedAt: 'Sat Jul 19 2025 14:51:25 GMT',
@@ -283,14 +295,15 @@ export const productDummyData = [
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
-        category: "Modern dance",
+        category: "COACHING_AND_MASTERCLASSES",
+        genre: "Modern Dance Education",
         rating: dummyRatingsData,
         createdAt: 'Sat Jul 18 2025 12:00:00 GMT',
         updatedAt: 'Sat Jul 18 2025 12:00:00 GMT',
     },
     {
         id: "prod_14",
-        name: "Solo Verse Pitch Training Log",
+        name: "Solo Verse Pitch & Diction Training Log",
         description: "Detailed voice analysis workbook covering projection milestones, rhythmic breathing intervals, and premium cadence blueprints.",
         mrp: 5000,
         price: 4000,
@@ -298,14 +311,15 @@ export const productDummyData = [
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
-        category: "Solo verse",
+        category: "COACHING_AND_MASTERCLASSES",
+        genre: "Solo Verse Coaching",
         rating: dummyRatingsData,
         createdAt: 'Sat Jul 17 2025 11:30:00 GMT',
         updatedAt: 'Sat Jul 17 2025 11:30:00 GMT',
     },
     {
         id: "prod_15",
-        name: "Theatrical Production Script Review",
+        name: "Theatrical Production Script Review & Audit",
         description: "Expert editorial analysis of stage scripts, ensuring compliance with festival timeframes, narrative flow metrics, and theme alignment.",
         mrp: 15000,
         price: 11500,
@@ -313,14 +327,15 @@ export const productDummyData = [
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
-        category: "Theatre play",
+        category: "FILM_AND_MEDIA",
+        genre: "Script Editing / Theatre Play",
         rating: dummyRatingsData,
         createdAt: 'Sat Jul 16 2025 10:15:00 GMT',
         updatedAt: 'Sat Jul 16 2025 10:15:00 GMT',
     },
     {
         id: "prod_16",
-        name: "Vocal Ensemble Stage Arrangement Log",
+        name: "Vocal Ensemble Stage Arrangement Logistics",
         description: "Full mapping configurations for mic setups, choral layouts, and echo suppression tactics designed for acoustic festival arenas.",
         mrp: 21000,
         price: 17500,
@@ -328,10 +343,33 @@ export const productDummyData = [
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
-        category: "Singing",
+        category: "LIVE_ENTERTAINMENT",
+        genre: "Live Stage Production Coordination",
         rating: dummyRatingsData,
         createdAt: 'Sat Jul 15 2025 09:00:00 GMT',
         updatedAt: 'Sat Jul 15 2025 09:00:00 GMT',
+    },
+    {
+        id: "prod_17",
+        name: "Hamlet - Opening Night Performance",
+        description: "Experience Shakespeare's timeless tragedy live on stage. This opening night performance features acclaimed actors in the lead roles, with stunning set design and costume work. Perfect for theatre enthusiasts and first-time attendees alike.",
+        mrp: 2500,
+        price: 2000,
+        images: [theatre_img],
+        category: "DRAMA_AND_THEATER",
+        genre: "Theatre Performance",
+        type: "IN_PERSON_SESSION",
+        eventDate: "2026-06-15T19:30:00.000Z",
+        maxCapacity: 150,
+        ticketsSold: 23,
+        downloadUrl: null,
+        isAvailable: true,
+        storeId: "seller_1",
+        inStock: true,
+        store: dummyStoreData,
+        rating: dummyRatingsData,
+        createdAt: 'Sat Jul 14 2025 14:51:25 GMT',
+        updatedAt: 'Sat Jul 14 2025 14:51:25 GMT',
     }
 ];
 
@@ -361,7 +399,6 @@ export const addressDummyData = {
     userId: "user_1",
     name: "Issah Chagali",
     email: "issah@example.com",
-    // Inlined placeholder text to protect layout strings if they still render
     street: "Digital Access Only",
     city: "Eldoret",
     state: "Uasin Gishu",
@@ -417,9 +454,9 @@ export const orderDummyData = [
                 product: {
                     id: "prod_1",
                     name: "Full-Crew Modern Dance Choreography",
-                    category: "Modern dance",
+                    category: "DANCE",
                     type: "LIVE_STREAM_EVENT",
-                    images: [] // Will safely fallback to your placeholder icon in the UI
+                    images: []
                 }
             },
             { 
@@ -431,7 +468,7 @@ export const orderDummyData = [
                 product: {
                     id: "prod_2",
                     name: "Afro-Pop Vocalist Live Performance",
-                    category: "Singing",
+                    category: "MUSIC",
                     type: "DIGITAL_DOWNLOAD",
                     images: []
                 }
@@ -460,17 +497,17 @@ export const storesDummyData = [
     {
         id: "cmemkqnzm000htat8u7n8cpte",
         userId: "user_31dQbH27HVtovbs13X2cmqefddM",
-        name: "Nexa Creative Center",
+        name: "Nexa Marketplace Entertainment Services",
         description: "Your complete workspace source for verified performance talent and structured theatrical arrangements.",
-        username: "nexacreatives",
+        username: "nexamarketplace",
         address: "Creative Arts Block, Eldoret, Kenya",
         status: "approved",
         isActive: true,
-        logo: happy_store,
-        email: "studios@nexa.co.ke",
+        logo: "/happy_store.webp",
+        email: "entertainment@nexa.co.ke",
         contact: "+254 712 345 678",
         createdAt: "2025-08-22T08:34:15.155Z",
-        updatedAt: "2025-08-22T08:34:47.162Z",
+        updatedAt: "2026-05-29T15:00:00.000Z",
         user: dummyUserData,
     }
 ]
@@ -478,7 +515,7 @@ export const storesDummyData = [
 export const dummyAdminDashboardData = {
     "orders": 14,
     "stores": 2,
-    "products": 12,
+    "products": 17,
     "revenue": "246000",
     "allOrders": [
         { "createdAt": "2025-08-20T08:46:58.239Z", "total": 15000 },
@@ -491,5 +528,5 @@ export const dummyStoreDashboardData = {
     "ratings": dummyRatingsData,
     "totalOrders": 1,
     "totalEarnings": 40000,
-    "totalProducts": 12
+    "totalProducts": 16
 };

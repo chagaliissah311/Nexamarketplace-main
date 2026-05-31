@@ -4,170 +4,175 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  
+  url      = env("DATABASE_URL")
 }
-
 
 // Enums for Entertainment & Training Industry Categories
 enum MainCategory {
-    DRAMA_AND_THEATER
-    MUSIC
-    DANCE
-    FILM_AND_MEDIA
-    LIVE_ENTERTAINMENT
-    COACHING_AND_MASTERCLASSES
+  DRAMA_AND_THEATER
+  MUSIC
+  DANCE
+  FILM_AND_MEDIA
+  LIVE_ENTERTAINMENT
+  COACHING_AND_MASTERCLASSES
 }
 
 enum EntertainmentType {
-    DIGITAL_DOWNLOAD   // e.g., Beats, Scripts, Sound Effects, Video tutorials
-    LIVE_STREAM_EVENT  // e.g., Webinars, Virtual Concerts, Live acting classes
-    IN_PERSON_SESSION  // e.g., Studio time, Acting bootcamps, Guitar physical lessons
-    SUBSCRIPTION       // e.g., Monthly access to drama club resources
+  DIGITAL_DOWNLOAD // e.g., Beats, Scripts, Sound Effects, Video tutorials
+  LIVE_STREAM_EVENT // e.g., Webinars, Virtual Concerts, Live acting classes
+  IN_PERSON_SESSION // e.g., Studio time, Acting bootcamps, Guitar physical lessons
+  SUBSCRIPTION // e.g., Monthly access to drama club resources
 }
 
 enum OrderStatus {
-    ORDER_PLACED
-    CONFIRMED
-    COMPLETED
-    CANCELLED
+  ORDER_PLACED
+  CONFIRMED
+  COMPLETED
+  CANCELLED
 }
 
 enum PaymentMethod {
-    STRIPE
-    PAYPAL
-    CREDIT_CARD
+  STRIPE
+  PAYPAL
+  CREDIT_CARD
+  MPESA
 }
 
 // User: Can be a Student, Fan, or Buyer
 model User {
-    id    String @id
-    name  String
-    email String
-    image String
-    cart  Json   @default("{}") // Handles temporary checkout item bundles
+  id    String @id
+  name  String
+  email String
+  image String
+  cart  Json   @default("{}") // Handles temporary checkout item bundles
 
-    // Relations
-    ratings     Rating[]
-    store       Store?      // If they also choose to sell training/services
-    buyerOrders Order[]   @relation("BuyerRelation")
+  // Relations
+  ratings     Rating[]
+  store       Store?   @relation("StoreUser")
+  buyerOrders Order[]  @relation("BuyerRelation")
 }
 
 // Product: Changed to fit Courses, Scripts, Tickets, Instrument Rentals, or Lessons
 // Product: Changed to fit Courses, Scripts, Tickets, Instrument Rentals, or Lessons
 model Product {
-    id              String            @id @default(cuid())
-    name            String            // e.g., "Method Acting 101" or "Cinematic Violin Loop Kit"
-    description     String
-    mrp             Float
-    price           Float
-    images          String[]          // Thumbnails or promo posters
-    
-    // 👇 UPGRADED RICH MEDIA CHANNELS
-    videoPreviewUrl String?           // Keep for backward compatibility or primary video
-    videoPreviews   String[]          @default([]) // Array of video sample paths
-    audioPreviews   String[]          @default([]) // Array of dynamic audio vocal stems/beats
-    pdfPreviews     String[]          @default([]) // Array of sample script PDFs or formation sheets
-    
-    // Categorization
-    category        MainCategory
-    subCategory     String            // e.g., "Screenwriting", "Vocal Coaching", "Jazz Piano"
-    type            EntertainmentType @default(DIGITAL_DOWNLOAD)
-    
-    // Digital/Event properties replacing physical stock variables
-    isAvailable     Boolean           @default(true)
-    eventDate       DateTime?         // Null if it's a downloaded file (e.g., music file/script)
-    maxCapacity     Int?              // Max student limit for workshop seats (null if infinite digital download)
-    downloadUrl     String?           // Secure path to asset (PDF scripts, audio stems, pre-recorded video link)
-    
-    storeId         String            // The Studio/Instructor offering this
-    createdAt       DateTime          @default(now())
-    updatedAt       DateTime          @updatedAt
+  id          String   @id @default(cuid())
+  name        String // e.g., "Method Acting 101" or "Cinematic Violin Loop Kit"
+  description String
+  mrp         Float
+  price       Float
+  images      String[] // Thumbnails or promo posters
 
-    // Relations
-    store      Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
-    orderItems OrderItem[]
-    rating     Rating[]
+  // 👇 UPGRADED RICH MEDIA CHANNELS
+  videoPreviewUrl String? // Keep for backward compatibility or primary video
+  videoPreviews   String[] @default([]) // Array of video sample paths
+  audioPreviews   String[] @default([]) // Array of dynamic audio vocal stems/beats
+  pdfPreviews     String[] @default([]) // Array of sample script PDFs or formation sheets
+
+  // Categorization
+  category    MainCategory
+  subCategory String // e.g., "Screenwriting", "Vocal Coaching", "Jazz Piano"
+  type        EntertainmentType @default(DIGITAL_DOWNLOAD)
+
+  // Digital/Event properties replacing physical stock variables
+  isAvailable Boolean   @default(true)
+  eventDate   DateTime? // Null if it's a downloaded file (e.g., music file/script)
+  maxCapacity Int? // Max student limit for workshop seats (null if infinite digital download)
+  ticketsSold Int       @default(0) // Number of tickets sold for events
+  downloadUrl String? // Secure path to asset (PDF scripts, audio stems, pre-recorded video link)
+
+  storeId   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  store      Store?      @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
+  rating     Rating[]
 }
+
 // Order: Adjusted to support digital receipts/access tokens rather than logistics shipping tracking
 model Order {
-    id            String        @id @default(cuid())
-    total         Float
-    status        OrderStatus   @default(ORDER_PLACED)
-    userId        String
-    storeId       String
-    isPaid        Boolean       @default(false)
-    paymentMethod PaymentMethod
-    createdAt     DateTime      @default(now())
-    updatedAt     DateTime      @updatedAt
-    isCouponUsed  Boolean       @default(false)
-    coupon        Json          @default("{}")
-    orderItems    OrderItem[]
+  id                String        @id @default(cuid())
+  total             Float
+  status            OrderStatus   @default(ORDER_PLACED)
+  userId            String
+  storeId           String
+  isPaid            Boolean       @default(false)
+  paymentMethod     PaymentMethod
+  checkoutRequestId String? // For M-Pesa tracking
+  mpesaReceipt      String? // M-Pesa transaction receipt
+  mpesaPhone        String? // Phone number used for M-Pesa
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  isCouponUsed      Boolean       @default(false)
+  coupon            Json          @default("{}")
+  orderItems        OrderItem[]
 
-    // Relations
-    user    User    @relation("BuyerRelation", fields: [userId], references: [id])
-    store   Store   @relation(fields: [storeId], references: [id])
+  // Relations
+  user  User  @relation("BuyerRelation", fields: [userId], references: [id])
+  store Store @relation(fields: [storeId], references: [id])
 }
 
 // OrderItem: Track item snapshot details at the exact moment of booking/purchase
 model OrderItem {
-    orderId   String
-    productId String
-    quantity  Int       // Number of tickets, or "1" for a masterclass access
-    price     Float
-    accessKey String?   // Auto-generated passcode or digital access token for classes/streams
+  orderId   String
+  productId String
+  quantity  Int // Number of tickets, or "1" for a masterclass access
+  price     Float
+  accessKey String? // Auto-generated passcode or digital access token for classes/streams
 
-    // Relations
-    order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-    product Product @relation(fields: [productId], references: [id])
+  // Relations
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
 
-    @@id([orderId, productId])
+  @@id([orderId, productId])
 }
 
 model Rating {
-    id        String   @id @default(cuid())
-    rating    Int      // 1-5 Stars for the course, audio asset, or trainer
-    review    String
-    userId    String
-    productId String
-    orderId   String
-    createdAt DateTime @default(now())
-    updatedAt DateTime @updatedAt
+  id        String   @id @default(cuid())
+  rating    Int // 1-5 Stars for the course, audio asset, or trainer
+  review    String
+  userId    String
+  productId String
+  orderId   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-    // Relations
-    user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-    product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  // Relations
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
-    @@unique([userId, productId, orderId])
+  @@unique([userId, productId, orderId])
 }
 
 model Coupon {
-    code        String   @id
-    description String
-    discount    Float
-    forNewUser  Boolean
-    forMember   Boolean  @default(false)
-    isPublic    Boolean
-    expiresAt   DateTime
-    createdAt   DateTime @default(now())
+  code        String   @id
+  description String
+  discount    Float
+  forNewUser  Boolean
+  forMember   Boolean  @default(false)
+  isPublic    Boolean
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
 }
 
 // Store: Transformed into an Academy, Record Label, Studio, or Instructor Profile
 model Store {
-    id          String   @id @default(cuid())
-    userId      String   @unique
-    name        String   // e.g., "Broadway Acting Studio" or "Metro Beats Production"
-    username    String   @unique
-    description String   // Studio bio/credentials
-    status      String   @default("pending") // Review process to check talent/instructor authenticity
-    isActive    Boolean  @default(false)
-    logo        String   // Studio profile banner/avatar
-    email       String
-    contact     String
-    websiteUrl  String?  // Optional links to external portfolio/Spotify/IMDb
-    createdAt   DateTime @default(now())
-    updatedAt   DateTime @updatedAt
-
-    Product Product[]
-    Order   Order[]
-    user    User      @relation(fields: [userId], references: [id])
+  id          String    @id @default(cuid())
+  userId      String    @unique
+  name        String // e.g., "Broadway Acting Studio" or "Metro Beats Production"
+  username    String    @unique
+  description String // Studio bio/credentials
+  address     String // Store location address
+  status      String    @default("pending") // Review process to check talent/instructor authenticity
+  isActive    Boolean   @default(false)
+  logo        String // Studio profile banner/avatar
+  email       String
+  contact     String
+  websiteUrl  String? // Optional links to external portfolio/Spotify/IMDb
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  user        User?     @relation("StoreUser", fields: [userId], references: [id])
+  products    Product[]
+  orders      Order[]
 }

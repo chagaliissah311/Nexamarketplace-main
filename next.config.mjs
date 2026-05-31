@@ -2,7 +2,8 @@
 const nextConfig = {
     images:{
         unoptimized: true
-    }
+    },
+    middlewareClientMaxBodySize: '15mb'
 };
 
 export default nextConfig;

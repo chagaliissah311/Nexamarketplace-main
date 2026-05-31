@@ -1,7 +1,6 @@
 'use client'
 import { useEffect, useState } from "react"
 import Loading from "@/components/Loading"
-import { orderDummyData } from "@/assets/assets"
 
 export default function StoreOrders() {
     const [orders, setOrders] = useState([])
@@ -10,12 +9,40 @@ export default function StoreOrders() {
     const [isModalOpen, setIsModalOpen] = useState(false)
 
     const fetchOrders = async () => {
-       setOrders(orderDummyData || [])
-       setLoading(false)
+        setLoading(true)
+        try {
+            const res = await fetch("/api/store/orders")
+            const text = await res.text()
+            try {
+                const data = JSON.parse(text)
+                setOrders(data.orders || [])
+            } catch {
+                console.error("Invalid JSON response")
+                setOrders([])
+            }
+        } catch (error) {
+            console.error("Orders fetch error:", error)
+        } finally {
+            setLoading(false)
+        }
     }
 
     const updateOrderStatus = async (orderId, status) => {
-        console.log(`Updating order ${orderId} to status: ${status}`)
+        try {
+            const res = await fetch("/api/store/orders", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ orderId, status })
+            })
+            if (res.ok) {
+                setOrders(orders.map(o => o.id === orderId ? { ...o, status } : o))
+                if (selectedOrder?.id === orderId) {
+                    setSelectedOrder({ ...selectedOrder, status })
+                }
+            }
+        } catch (error) {
+            console.error("Order update error:", error)
+        }
     }
 
     const openModal = (order) => {
@@ -44,7 +71,7 @@ export default function StoreOrders() {
                     <table className="w-full text-sm text-left text-gray-600">
                         <thead className="bg-gray-50 text-gray-700 text-xs uppercase tracking-wider">
                             <tr>
-                                {["Sr. No.", "Student / Buyer", "Total", "Payment", "Coupon", "Access Status", "Date"].map((heading, i) => (
+                                {["Sr. No.", "Student / Buyer", "Total", "Payment", "Coupon", "Status", "Date"].map((heading, i) => (
                                     <th key={i} className="px-4 py-3">{heading}</th>
                                 ))}
                             </tr>
@@ -60,7 +87,7 @@ export default function StoreOrders() {
                                         {index + 1}
                                     </td>
                                     <td className="px-4 py-3">{order?.user?.name || "Unknown Student"}</td>
-                                    <td className="px-4 py-3 font-medium text-slate-800">${order?.total || 0}</td>
+                                    <td className="px-4 py-3 font-medium text-slate-800">kshs{order?.total || 0}</td>
                                     <td className="px-4 py-3">{order?.paymentMethod || "N/A"}</td>
                                     <td className="px-4 py-3">
                                         {order?.isCouponUsed ? (
@@ -71,17 +98,15 @@ export default function StoreOrders() {
                                             "—"
                                         )}
                                     </td>
-                                    <td className="px-4 py-3" onClick={(e) => { e.stopPropagation() }}>
-                                        <select
-                                            value={order?.status || "ORDER_PLACED"}
-                                            onChange={e => updateOrderStatus(order?.id, e.target.value)}
-                                            className="border-gray-300 rounded-md text-sm focus:ring focus:ring-purple-200"
-                                        >
-                                            <option value="ORDER_PLACED">ORDER_PLACED</option>
-                                            <option value="CONFIRMED">CONFIRMED</option>
-                                            <option value="COMPLETED">COMPLETED</option>
-                                            <option value="CANCELLED">CANCELLED</option>
-                                        </select>
+                                    <td className="px-4 py-3">
+                                        <span className={`px-2 py-1 rounded-full text-xs ${
+                                            order?.status === 'CONFIRMED' ? 'bg-yellow-100 text-yellow-700' :
+                                            order?.status === 'COMPLETED' ? 'bg-green-100 text-green-700' :
+                                            order?.status === 'CANCELLED' ? 'bg-red-100 text-red-700' :
+                                            'bg-slate-100 text-slate-700'
+                                        }`}>
+                                            {order?.status?.split('_').join(' ').toLowerCase() || "pending"}
+                                        </span>
                                     </td>
                                     <td className="px-4 py-3 text-gray-500">
                                         {order?.createdAt ? new Date(order.createdAt).toLocaleDateString() : "No Date"}
@@ -95,20 +120,18 @@ export default function StoreOrders() {
 
             {/* Modal */}
             {isModalOpen && selectedOrder && (
-                <div onClick={closeModal} className="fixed inset-0 flex items-center justify-center bg-black/50 text-slate-700 text-sm backdrop-blur-xs z-50" >
+                <div onClick={closeModal} className="fixed inset-0 flex items-center justify-center bg-black/50 text-slate-700 text-sm backdrop-blur-xs z-50">
                     <div onClick={e => e.stopPropagation()} className="bg-white rounded-lg shadow-lg max-w-2xl w-full p-6 relative">
                         <h2 className="text-xl font-semibold text-slate-900 mb-4 text-center">
                             Booking & Asset Details
                         </h2>
 
-                        {/* Student Details */}
                         <div className="mb-4 bg-slate-50 p-3 rounded-lg">
                             <h3 className="font-semibold mb-2 text-slate-800">Student Details</h3>
                             <p><span className="text-purple-700 font-medium">Name:</span> {selectedOrder?.user?.name || "N/A"}</p>
                             <p><span className="text-purple-700 font-medium">Email:</span> {selectedOrder?.user?.email || "N/A"}</p>
                         </div>
 
-                        {/* Entertainment Items / Classes */}
                         <div className="mb-4">
                             <h3 className="font-semibold mb-2 text-slate-800">Purchased Sessions / Assets</h3>
                             <div className="space-y-2">
@@ -116,7 +139,7 @@ export default function StoreOrders() {
                                     <div key={i} className="flex flex-col gap-2 border border-slate-100 shadow-xs rounded p-3 bg-white">
                                         <div className="flex items-center gap-4">
                                             <img
-                                                src={item?.product?.images?.[0]?.src || item?.product?.images?.[0] || "/placeholder-media.png"}
+                                                src={item?.product?.images?.[0] || "/placeholder-media.png"}
                                                 alt={item?.product?.name || "Asset"}
                                                 className="w-14 h-14 object-cover rounded bg-slate-100"
                                             />
@@ -132,7 +155,7 @@ export default function StoreOrders() {
                                                 </div>
                                             </div>
                                             <div className="text-right text-xs">
-                                                <p className="font-medium text-slate-800">${item?.price || 0}</p>
+                                                 <p className="font-medium text-slate-800">kshs{item?.price || 0}</p>
                                                 <p className="text-gray-500">Qty: {item?.quantity || 1}</p>
                                             </div>
                                         </div>
@@ -148,17 +171,15 @@ export default function StoreOrders() {
                             </div>
                         </div>
 
-                        {/* Checkout Overview */}
                         <div className="mb-6 grid grid-cols-2 gap-2 text-xs border-t pt-3">
                             <p><span className="text-gray-500">Payment:</span> {selectedOrder?.paymentMethod || "N/A"}</p>
                             <p><span className="text-gray-500">Settled:</span> {selectedOrder?.isPaid ? "✅ Completed" : "❌ Pending"}</p>
-                            <p><span className="text-gray-500">Gross Total:</span> <strong className="text-slate-900">${selectedOrder?.total || 0}</strong></p>
+                            <p><span className="text-gray-500">Gross Total:</span> <strong className="text-slate-900">kshs{selectedOrder?.total || 0}</strong></p>
                             <p><span className="text-gray-500">Date Registered:</span> {selectedOrder?.createdAt ? new Date(selectedOrder.createdAt).toLocaleDateString() : "No Date"}</p>
                         </div>
 
-                        {/* Actions */}
                         <div className="flex justify-end">
-                            <button onClick={closeModal} className="px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg transition-colors" >
+                            <button onClick={closeModal} className="px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg transition-colors">
                                 Close Overview
                             </button>
                         </div>

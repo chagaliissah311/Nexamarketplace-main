@@ -1,6 +1,6 @@
 import prisma from "@/lib/prisma";
 import { getAuth } from "@clerk/nextjs/server";
-import next from "next";
+import imagekit from "@/configs/imageKit";
 import { NextResponse } from "next/server";
 
 
@@ -46,7 +46,7 @@ export async function POST(request) {
         const buffer = Buffer.from(await image.arrayBuffer());
         const response = await imagekit.upload({
             file: buffer,
-            filename: image.name,
+            fileName: image.name,
             folder: "logos"
         })
 
@@ -66,9 +66,8 @@ export async function POST(request) {
                 name,
                 description,
                 username: username.toLowerCase(),
-                email,
+                email: imageUrl,
                 contact,
-                address,
                 logo: optimisedImage,
             }
         })
@@ -91,11 +90,13 @@ export async function POST(request) {
 //check if the user has already registered a store if so return the status of the store application
 export async function GET(request) {
     try {
- const { userId } = getAuth(request)
+        const { userId } = getAuth(request)
 
-  
+        if (!userId) {
+            return NextResponse.json({ status: "not registered" }, { status: 200 });
+        }
 
-        //check if the user has alreadt registered a store
+        //check if the user has already registered a store
         const store = await prisma.store.findFirst({
             where: {userId: userId}
         })
@@ -105,16 +106,14 @@ export async function GET(request) {
             return NextResponse.json({status: store.status})
         }
 
-          return NextResponse.json({
+        return NextResponse.json({
             status: "not registered"
-          })
-
-
+        })
 
 
     } catch (error) {
-console.error(error);
-            return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+        console.error(error);
+        return NextResponse.json({ status: "not registered" }, { status: 200 });
     }
     
 }

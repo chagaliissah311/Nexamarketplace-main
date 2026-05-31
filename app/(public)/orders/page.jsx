@@ -2,15 +2,36 @@
 import PageTitle from "@/components/PageTitle"
 import { useEffect, useState } from "react";
 import OrderItem from "@/components/OrderItem";
-import { orderDummyData } from "@/assets/assets";
+import Loading from "@/components/Loading";
 
 export default function Orders() {
 
     const [orders, setOrders] = useState([]);
+    const [loading, setLoading] = useState(true);
+
+    const fetchOrders = async () => {
+        setLoading(true)
+        try {
+            const res = await fetch("/api/user/orders")
+            const text = await res.text()
+            try {
+                const data = JSON.parse(text)
+                setOrders(data.orders || [])
+            } catch {
+                console.error("Invalid JSON response")
+            }
+        } catch (error) {
+            console.error("Orders fetch error:", error)
+        } finally {
+            setLoading(false)
+        }
+    }
 
     useEffect(() => {
-        setOrders(orderDummyData)
+        fetchOrders()
     }, []);
+
+    if (loading) return <Loading />
 
     return (
         <div className="min-h-[70vh] mx-6">
@@ -24,8 +45,8 @@ export default function Orders() {
                                 <tr className="max-sm:text-sm text-slate-600 max-md:hidden">
                                     <th className="text-left">Product</th>
                                     <th className="text-center">Total Price</th>
-                                    <th className="text-left">Address</th>
                                     <th className="text-left">Status</th>
+                                    <th className="text-left">Date</th>
                                 </tr>
                             </thead>
                             <tbody>

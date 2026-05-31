@@ -1,5 +1,4 @@
 'use client'
-import { storesDummyData } from "@/assets/assets"
 import StoreInfo from "@/components/admin/StoreInfo"
 import Loading from "@/components/Loading"
 import { useEffect, useState } from "react"
@@ -11,20 +10,42 @@ export default function AdminStores() {
     const [loading, setLoading] = useState(true)
 
     const fetchStores = async () => {
-        setStores(storesDummyData)
-        setLoading(false)
+        setLoading(true)
+        try {
+            const res = await fetch("/api/admin/stores")
+            const text = await res.text()
+            try {
+                const data = JSON.parse(text)
+                setStores(data.stores || [])
+            } catch {
+                console.error("Invalid JSON response")
+                setStores([])
+            }
+        } catch (error) {
+            console.error("Stores fetch error:", error)
+        } finally {
+            setLoading(false)
+        }
     }
 
     const toggleIsActive = async (storeId) => {
-        // Logic to toggle the status of a store
-
+        const res = await fetch("/api/store", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ storeId, isActive: !stores.find(s => s.id === storeId)?.isActive })
+        })
+        if (res.ok) {
+            setStores(stores.map(s => s.id === storeId ? { ...s, isActive: !s.isActive } : s))
+        }
     }
 
     useEffect(() => {
         fetchStores()
     }, [])
 
-    return !loading ? (
+    if (loading) return <Loading />
+
+    return (
         <div className="text-slate-500 mb-28">
             <h1 className="text-2xl">Live <span className="text-slate-800 font-medium">Stores</span></h1>
 
@@ -39,7 +60,7 @@ export default function AdminStores() {
                             <div className="flex items-center gap-3 pt-2 flex-wrap">
                                 <p>Active</p>
                                 <label className="relative inline-flex items-center cursor-pointer text-gray-900">
-                                    <input type="checkbox" className="sr-only peer" onChange={() => toast.promise(toggleIsActive(store.id), { loading: "Updating data..." })} checked={store.isActive} />
+                                    <input type="checkbox" className="sr-only peer" onChange={() => toast.promise(toggleIsActive(store.id), { loading: "Updating data..." })} checked={store.isActive || false} />
                                     <div className="w-9 h-5 bg-slate-300 rounded-full peer peer-checked:bg-green-600 transition-colors duration-200"></div>
                                     <span className="dot absolute left-1 top-1 w-3 h-3 bg-white rounded-full transition-transform duration-200 ease-in-out peer-checked:translate-x-4"></span>
                                 </label>
@@ -52,8 +73,7 @@ export default function AdminStores() {
                 <div className="flex items-center justify-center h-80">
                     <h1 className="text-3xl text-slate-400 font-medium">No stores Available</h1>
                 </div>
-            )
-            }
+            )}
         </div>
-    ) : <Loading />
+    )
 }

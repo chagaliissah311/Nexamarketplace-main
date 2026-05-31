@@ -5,28 +5,88 @@ import Link from "next/link"
 import { ArrowRightIcon } from "lucide-react"
 import SellerNavbar from "./StoreNavbar"
 import SellerSidebar from "./StoreSidebar"
-import { dummyStoreData } from "@/assets/assets"
+import { useAuth } from "@clerk/nextjs"
 
 const StoreLayout = ({ children }) => {
 
-
+    const { userId, isLoaded } = useAuth()
     const [isSeller, setIsSeller] = useState(false)
     const [loading, setLoading] = useState(true)
     const [storeInfo, setStoreInfo] = useState(null)
+    const [error, setError] = useState(null)
 
     const fetchIsSeller = async () => {
-        setIsSeller(true)
-        setStoreInfo(dummyStoreData)
-        setLoading(false)
+        if (!isLoaded || !userId) {
+            setLoading(false)
+            return
+        }
+
+        try {
+            const res = await fetch("/api/store/create")
+            const text = await res.text()
+            let data = {}
+            try {
+                data = JSON.parse(text)
+            } catch {
+                console.error("Invalid JSON from /api/store/create")
+            }
+            
+            if (data.status === "approved") {
+                const storeRes = await fetch("/api/store")
+                if (storeRes.ok) {
+                    const storeText = await storeRes.text()
+                    let storeData = {}
+                    try {
+                        storeData = JSON.parse(storeText)
+                        setStoreInfo(storeData.store || data)
+                        setIsSeller(true)
+                    } catch {
+                        console.error("Invalid JSON from /api/store")
+                    }
+                }
+            } else if (data.status === "pending") {
+                setError("Your store application is pending approval")
+            } else {
+                setError("You are not authorized to access this page")
+            }
+        } catch (err) {
+            setError("Failed to verify seller status")
+        } finally {
+            setLoading(false)
+        }
     }
 
     useEffect(() => {
         fetchIsSeller()
-    }, [])
+    }, [isLoaded, userId])
 
-    return loading ? (
-        <Loading />
-    ) : isSeller ? (
+    if (!isLoaded || loading) {
+        return <Loading />
+    }
+
+    if (!userId) {
+        return (
+            <div className="min-h-screen flex flex-col items-center justify-center text-center px-6">
+                <h1 className="text-2xl sm:text-4xl font-semibold text-slate-400">Please sign in to access the store</h1>
+                <Link href="/" className="bg-slate-700 text-white flex items-center gap-2 mt-8 p-2 px-6 max-sm:text-sm rounded-full">
+                    Go to home <ArrowRightIcon size={18} />
+                </Link>
+            </div>
+        )
+    }
+
+    if (!isSeller) {
+        return (
+            <div className="min-h-screen flex flex-col items-center justify-center text-center px-6">
+                <h1 className="text-2xl sm:text-4xl font-semibold text-slate-400">{error || "You are not authorized to access this page"}</h1>
+                <Link href="/" className="bg-slate-700 text-white flex items-center gap-2 mt-8 p-2 px-6 max-sm:text-sm rounded-full">
+                    Go to home <ArrowRightIcon size={18} />
+                </Link>
+            </div>
+        )
+    }
+
+    return (
         <div className="flex flex-col h-screen">
             <SellerNavbar />
             <div className="flex flex-1 items-start h-full overflow-y-scroll no-scrollbar">
@@ -35,13 +95,6 @@ const StoreLayout = ({ children }) => {
                     {children}
                 </div>
             </div>
-        </div>
-    ) : (
-        <div className="min-h-screen flex flex-col items-center justify-center text-center px-6">
-            <h1 className="text-2xl sm:text-4xl font-semibold text-slate-400">You are not authorized to access this page</h1>
-            <Link href="/" className="bg-slate-700 text-white flex items-center gap-2 mt-8 p-2 px-6 max-sm:text-sm rounded-full">
-                Go to home <ArrowRightIcon size={18} />
-            </Link>
         </div>
     )
 }

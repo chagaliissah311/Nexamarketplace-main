@@ -1,5 +1,5 @@
 'use client'
-import { Search, ShoppingCart, Package } from "lucide-react"; // Fixed the missing/typoed icon import
+import { Search, ShoppingCart, Package } from "lucide-react"; 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -16,11 +16,10 @@ const Navbar = () => {
 
     const handleSearch = (e) => {
         e.preventDefault();
-        router.push(`/explore?search=${search}`); // Fixed typo: changed /expore to /explore
+        router.push(`/explore?search=${search}`); 
     }
 
     return (
-        
         <nav className="relative bg-white">
             <div className="mx-6">
                 <div className="flex items-center justify-between max-w-7xl mx-auto py-4 transition-all">
@@ -38,10 +37,23 @@ const Navbar = () => {
                         <Link href="/explore">Explore</Link>
                         <Link href="/services">Services</Link>
                         <Link href="/">Contact</Link>
+                        {/* UPDATE: Added anchor tag selector link destination */}
+                        <Link href="#genres-section">Genres</Link>
 
-                        <form onSubmit={handleSearch} className="hidden xl:flex items-center w-xs text-sm gap-2 bg-slate-100 px-4 py-3 rounded-full">
-                            <Search size={18} className="text-slate-600" />
-                            <input className="w-full bg-transparent outline-none placeholder-slate-600" type="text" placeholder="Search products" value={search} onChange={(e) => setSearch(e.target.value)} required />
+                        {/* OPTIMIZED SEARCH CONTAINER */}
+                        <form 
+                            onSubmit={handleSearch} 
+                            className="hidden xl:flex items-center w-full max-w-[200px] text-xs gap-2 bg-slate-100 px-3 py-1.5 rounded-full border border-transparent focus-within:border-slate-300 transition-all"
+                        >
+                            <Search size={14} className="text-slate-400 shrink-0" />
+                            <input 
+                                className="w-full bg-transparent outline-none placeholder-slate-400 py-0.5" 
+                                type="text" 
+                                placeholder="Search products" 
+                                value={search} 
+                                onChange={(e) => setSearch(e.target.value)} 
+                                required 
+                            />
                         </form>
 
                         <Link href="/cart" className="relative flex items-center gap-2 text-slate-600">
@@ -57,7 +69,6 @@ const Navbar = () => {
                         ) : (
                             <UserButton>
                                 <UserButton.MenuItems>
-                                    {/* FIXED: Label and path corrected to "orders" */}
                                     <UserButton.Action labelIcon={<Package size={16}/>} label="My orders" onClick={() => router.push('/orders')}/>
                                 </UserButton.MenuItems>
                             </UserButton>
@@ -67,11 +78,9 @@ const Navbar = () => {
                     {/* Mobile User Button */}
                     <div className="sm:hidden">
                         {user ? (
-                            /* FIXED: Flipped condition logic so the UserButton displays when a user IS logged in */
                             <UserButton>
                                 <UserButton.MenuItems>
                                     <UserButton.Action labelIcon={<ShoppingCart size={16}/>} label="Cart" onClick={() => router.push('/cart')}/>
-                                    {/* FIXED: Corrected path and label target strings */}
                                     <UserButton.Action labelIcon={<Package size={16}/>} label="My orders" onClick={() => router.push('/orders')}/>
                                 </UserButton.MenuItems>
                             </UserButton>

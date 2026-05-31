@@ -1,10 +1,10 @@
-
+import prisma from "@/lib/prisma";
 
 const authSeller = async (userId) =>  {
     try {
 
-        const store = await prisma.store.findUnique({
-            where: {userId: userId},
+        const user = await prisma.user.findUnique({
+            where: {id: userId},
             include: {store: true},
         })
         if(user.store){
