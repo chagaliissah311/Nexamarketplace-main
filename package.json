@@ -12,13 +12,16 @@
   "dependencies": {
     "@clerk/nextjs": "^7.3.5",
     "@imagekit/nodejs": "^7.6.2",
-    "@prisma/client": "^6.6.0",
+    "@prisma/adapter-pg": "^7.8.0",
+    "@prisma/client": "^7.8.0",
     "@reduxjs/toolkit": "^2.8.2",
     "date-fns": "^4.1.0",
+    "dotenv": "^17.4.2",
     "imagekit": "^6.0.0",
     "inngest": "^4.4.0",
     "lucide-react": "^0.525.0",
     "next": "^16.2.6",
+    "pg": "^8.21.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-hot-toast": "^2.5.2",
@@ -31,7 +34,7 @@
     "@tailwindcss/postcss": "^4",
     "@types/react": "19.2.15",
     "@types/ws": "^8.18.1",
-    "prisma": "^6.6.0",
+    "prisma": "^7.8.0",
     "tailwindcss": "^4"
   }
 }

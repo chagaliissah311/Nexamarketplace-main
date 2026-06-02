@@ -215,7 +215,8 @@ export const productDummyData = [
         eventDate: null,
         maxCapacity: null,
         downloadUrl: null,
-        storeId: "seller_1",
+        // storeId: "seller_1", // Will be set in seed.js to match actual store IDs
+        // Note: store and rating relations would need to be handled separately
     },
     {
         id: "prod_4",
@@ -231,7 +232,8 @@ export const productDummyData = [
         eventDate: null,
         maxCapacity: null,
         downloadUrl: null,
-        storeId: "seller_1",
+        // storeId: "seller_1", // Will be set in seed.js to match actual store IDs
+        // Note: store and rating relations would need to be handled separately
     },
     {
         id: "prod_5",
@@ -247,7 +249,8 @@ export const productDummyData = [
         eventDate: null,
         maxCapacity: null,
         downloadUrl: null,
-        storeId: "seller_1",
+        // storeId: "seller_1", // Will be set in seed.js to match actual store IDs
+        // Note: store and rating relations would need to be handled separately
     }
 ];
 

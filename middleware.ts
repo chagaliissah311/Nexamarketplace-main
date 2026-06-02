@@ -1,7 +1,5 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 
-export default clerkMiddleware();
-
 export const config = {
   matcher: [
     "/api/:path*",
@@ -11,3 +9,7 @@ export const config = {
     "/(api|trpc)(/.*)"
   ],
 };
+
+const handler = clerkMiddleware();
+
+export default handler;
