@@ -28,6 +28,26 @@ export default function AdminStores() {
         }
     }
 
+    const updateStoreStatus = async (storeId, newStatus) => {
+        const res = await fetch("/api/admin/store", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ storeId, status: newStatus })
+        })
+        if (res.ok) {
+            // Update the store in our local state
+            setStores(prevStores => 
+                prevStores.map(store => 
+                    store.id === storeId ? { ...store, status: newStatus } : store
+                )
+            )
+            toast.success(`Store ${newStatus}`)
+        } else {
+            const errorData = await res.json()
+            toast.error(errorData.error || "Failed to update store")
+        }
+    }
+
     const toggleIsActive = async (storeId) => {
         const res = await fetch("/api/store", {
             method: "PATCH",
@@ -58,20 +78,49 @@ export default function AdminStores() {
 
                             {/* Actions */}
                             <div className="flex items-center gap-3 pt-2 flex-wrap">
-                                <p>Active</p>
-                                <label className="relative inline-flex items-center cursor-pointer text-gray-900">
-                                    <input type="checkbox" className="sr-only peer" onChange={() => toast.promise(toggleIsActive(store.id), { loading: "Updating data..." })} checked={store.isActive || false} />
-                                    <div className="w-9 h-5 bg-slate-300 rounded-full peer peer-checked:bg-green-600 transition-colors duration-200"></div>
-                                    <span className="dot absolute left-1 top-1 w-3 h-3 bg-white rounded-full transition-transform duration-200 ease-in-out peer-checked:translate-x-4"></span>
-                                </label>
+                                <div className="flex-1 flex flex-col sm:flex-row gap-3">
+                                    <p>Active</p>
+                                    <label className="relative inline-flex items-center cursor-pointer text-gray-900">
+                                        <input type="checkbox" className="sr-only peer" onChange={() => toast.promise(toggleIsActive(store.id), { loading: "Updating data..." })} checked={store.isActive || false} />
+                                        <div className="w-9 h-5 bg-slate-300 rounded-full peer peer-checked:bg-green-600 transition-colors duration-200"></div>
+                                        <span className="dot absolute left-1 top-1 w-3 h-3 bg-white rounded-full transition-transform duration-200 ease-in-out peer-checked:translate-x-4"></span>
+                                    </label>
+                                </div>
+                                <div className="flex gap-2">
+                                    {!['approved', 'rejected'].includes(store.status) && (
+                                        <button 
+                                            onClick={() => toast.promise(updateStoreStatus(store.id, 'approved'), { loading: "Approving..." })}
+                                            className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors disabled:opacity-50"
+                                            disabled={store.status === 'approved'}
+                                        >
+                                            Approve
+                                        </button>
+                                    )}
+                                    {store.status !== 'rejected' && (
+                                        <button 
+                                            onClick={() => toast.promise(updateStoreStatus(store.id, 'rejected'), { loading: "Rejecting..." })}  
+                                            className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors disabled:opacity-50"
+                                            disabled={store.status === 'rejected'}
+                                        >
+                                            Reject
+                                        </button>
+                                    )}
+                                    {store.status === 'rejected' && (
+                                        <button 
+                                            onClick={() => toast.promise(updateStoreStatus(store.id, 'pending'), { loading: "Resetting..." })}  
+                                            className="px-4 py-2 bg-yellow-600 text-white rounded-md hover:bg-yellow-700 transition-colors"
+                                        >
+                                            Reset to Pending
+                                        </button>
+                                    )}
+                                </div>
                             </div>
                         </div>
                     ))}
-
                 </div>
             ) : (
                 <div className="flex items-center justify-center h-80">
-                    <h1 className="text-3xl text-slate-400 font-medium">No stores Available</h1>
+                    <h1 className="text-3xl text-slate-400 font-medium">No pending stores</h1>
                 </div>
             )}
         </div>

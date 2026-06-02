@@ -8,6 +8,30 @@ import { NextResponse } from "next/server";
 export async function POST(request) {
     try{
         const { userId } = getAuth(request);
+        if (!userId) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+        
+        // Check if user exists in our database, if not create them (similar to webhook)
+        let user = await prisma.user.findUnique({
+            where: { id: userId }
+        });
+        
+        if (!user) {
+            // User doesn't exist in our database, we need to get their info from Clerk
+            // For now, we'll create a basic user record - in a real app, you might want to fetch from Clerk API
+            // or rely on the webhook to have created it already
+             // But to prevent the error, we'll create a minimal user record
+             user = await prisma.user.create({
+                 data: {
+                     id: userId,
+                     email: "", // Will be updated when webhook fires or user updates profile
+                     name: "Clerk User", // Placeholder
+                     image: "" // Empty string instead of null to satisfy NOT NULL constraint
+                 }
+             });
+        }
+        
         //Get the data from the form
         const formData = await request.formData();
         const name = formData.get("name");
@@ -60,17 +84,18 @@ export async function POST(request) {
             ] 
         })
 
-        const newStore = await prisma.store.create({
-            data: {
-                userId,
-                name,
-                description,
-                username: username.toLowerCase(),
-                email: imageUrl,
-                contact,
-                logo: optimisedImage,
-            }
-        })
+         const newStore = await prisma.store.create({
+             data: {
+                 userId,
+                 name,
+                 description,
+                 username: username.toLowerCase(),
+                 email: imageUrl,
+                 contact,
+                 address,
+                 logo: optimisedImage,
+             }
+         })
 
         //link the store to the user
         await prisma.user.update({
@@ -80,11 +105,10 @@ export async function POST(request) {
         
         return NextResponse.json({message: "application submitted successfully, waiting for approval"}, {status: 201})
 
-         } catch (error) {        
-            console.error(error);
-            return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
-
-    }
+         } catch (error) {
+             console.error("Error creating store:", error);
+             return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+         }
 }
 
 //check if the user has already registered a store if so return the status of the store application

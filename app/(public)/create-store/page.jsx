@@ -22,64 +22,67 @@ export default function CreateStore() {
         image: null
     })
 
-    const onChangeHandler = (e) => {
-        setStoreInfo({ ...storeInfo, [e.target.name]: e.target.value })
+     const onChangeHandler = (e) => {
+         setStoreInfo({ ...storeInfo, [e.target.name]: e.target.value })
+     }
+
+ const fetchSellerStatus = async () => {
+     setLoading(true)
+     try {
+         const res = await fetch("/api/store/create")
+         const data = await res.json()
+         if (res.ok && data.status && data.status !== "not registered") {
+             setAlreadySubmitted(true)
+             setStatus(data.status)
+             setMessage(data.status === "approved" 
+                 ? "Your store has been approved! You can now start adding products."
+                 : data.status === "rejected"
+                 ? "Your store application has been rejected. Please review the feedback and resubmit if needed."
+                 : "Your store application is pending approval. We will notify you once it's reviewed."
+             )
+         }
+     } catch (error) {
+         console.error("Status check error:", error)
+     } finally {
+         setLoading(false)
+     }
+ }
+
+ const onSubmitHandler = async (e) => {
+    e.preventDefault()
+    
+    if (!storeInfo.name || !storeInfo.username || !storeInfo.description || !storeInfo.email || !storeInfo.contact || !storeInfo.address || !storeInfo.image) {
+        toast.error("All fields are required")
+        return
     }
 
-    const fetchSellerStatus = async () => {
-        setLoading(true)
-        try {
-            const res = await fetch("/api/store/create")
-            const data = await res.json()
-            if (res.ok && data.status && data.status !== "not registered") {
-                setAlreadySubmitted(true)
-                setStatus(data.status)
-                setMessage(data.status === "approved" 
-                    ? "Your store has been approved! You can now start adding products."
-                    : "Your store application is pending approval. We will notify you once it's reviewed.")
-            }
-        } catch (error) {
-            console.error("Status check error:", error)
-        } finally {
-            setLoading(false)
+    const formData = new FormData()
+    formData.append("name", storeInfo.name)
+    formData.append("username", storeInfo.username)
+    formData.append("description", storeInfo.description)
+    formData.append("imageUrl", storeInfo.email)
+    formData.append("contact", storeInfo.contact)
+    formData.append("address", storeInfo.address)
+    formData.append("image", storeInfo.image)
+
+    try {
+        const res = await fetch("/api/store/create", {
+            method: "POST",
+            body: formData
+        })
+        const data = await res.json()
+        if (res.ok) {
+            toast.success(data.message || "Store application submitted")
+            setAlreadySubmitted(true)
+            setStatus("pending") // Initially set to pending, will be updated by fetchSellerStatus
+            setMessage("Your store application is pending approval. We will notify you once it's reviewed.")
+        } else {
+            toast.error(data.error || "Failed to submit")
         }
+    } catch (error) {
+        toast.error("Something went wrong")
     }
-
-    const onSubmitHandler = async (e) => {
-        e.preventDefault()
-        
-        if (!storeInfo.name || !storeInfo.username || !storeInfo.description || !storeInfo.email || !storeInfo.contact || !storeInfo.address || !storeInfo.image) {
-            toast.error("All fields are required")
-            return
-        }
-
-        const formData = new FormData()
-        formData.append("name", storeInfo.name)
-        formData.append("username", storeInfo.username)
-        formData.append("description", storeInfo.description)
-        formData.append("imageUrl", storeInfo.email)
-        formData.append("contact", storeInfo.contact)
-        formData.append("address", storeInfo.address)
-        formData.append("image", storeInfo.image)
-
-        try {
-            const res = await fetch("/api/store/create", {
-                method: "POST",
-                body: formData
-            })
-            const data = await res.json()
-            if (res.ok) {
-                toast.success(data.message || "Store application submitted")
-                setAlreadySubmitted(true)
-                setStatus("pending")
-                setMessage("Your store application is pending approval. We will notify you once it's reviewed.")
-            } else {
-                toast.error(data.error || "Failed to submit")
-            }
-        } catch (error) {
-            toast.error("Something went wrong")
-        }
-    }
+}
 
     useEffect(() => {
         fetchSellerStatus()

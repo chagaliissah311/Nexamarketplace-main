@@ -1,26 +1,21 @@
 import gs_logo from "./gs_logo.jpg"
 // happy_store is now in public directory: /happy_store.webp
 import upload_area from "./upload_area.svg"
-import hero_model_img from "./hero_model_img.png"
+
 import hero_model_img3 from "./hero_model_img3.png"
-import hero_product_img1 from "./hero_product_img1.png"
-import hero_product_img2 from "./hero_product_img2.png"
-import product_img1 from "./product_img1.png"
-import product_img2 from "./product_img2.png"
-import product_img3 from "./product_img3.png"
-import product_img4 from "./product_img4.png"
-import product_img5 from "./product_img5.png"
-import product_img6 from "./product_img6.png"
-import product_img7 from "./product_img7.png"
-import product_img8 from "./product_img8.png"
-import product_img9 from "./product_img9.png"
-import product_img10 from "./product_img10.png"
-import product_img11 from "./product_img11.png"
-import product_img12 from "./product_img12.png"
+
+
+
+
+
+
+
+
+
 import { ShieldCheckIcon, ZapIcon, HeadphonesIcon } from 'lucide-react';
-import profile_pic1 from "./profile_pic1.jpg"
-import profile_pic2 from "./profile_pic2.jpg"
-import profile_pic3 from "./profile_pic3.jpg"
+
+
+
 import IMG_1065_jpg from "./IMG_1065_JPG.jpeg"
 import IMG_1115_jpg from "./IMG_1115_JPG.jpeg"
 import dance_img1 from "./dance_img1.jpeg"
@@ -46,10 +41,10 @@ import service_img12 from "./service_img12.jpeg"
 
 
 export const assets = {
-    upload_area, hero_model_img, IMG_1065_jpg, IMG_1115_jpg,dance_img1, dance_img2, dance_img3,theatre_img,service_img1, service_img2, service_img3, service_img4, service_img5, service_img6, service_img7, service_img8, service_img9, service_img10, service_img11, service_img12,
-    hero_product_img1, hero_product_img2, gs_logo, hero_model_img3,vocal_img1, vocal_img2, vocal_img3,
-    product_img1, product_img2, product_img3, product_img4, product_img5, product_img6,Document_folder,
-    product_img7, product_img8, product_img9, product_img10, product_img11, product_img12,
+    upload_area,  IMG_1065_jpg, IMG_1115_jpg,dance_img1, dance_img2, dance_img3,theatre_img,service_img1, service_img2, service_img3, service_img4, service_img5, service_img6, service_img7, service_img8, service_img9, service_img10, service_img11, service_img12,
+ gs_logo, hero_model_img3,vocal_img1, vocal_img2, vocal_img3,
+    Document_folder,
+    
 }
 
 export const categories = [
@@ -62,12 +57,12 @@ export const categories = [
 ];
 
 export const dummyRatingsData = [
-    { id: "rat_1", rating: 4.8, review: "The choreography team delivered an exceptional modern dance routine for our national festival project. Very professional and creative handling of staging and expressions.", user: { name: 'Kristin Watson', image: profile_pic1 }, productId: "prod_1", createdAt: 'Sat Jul 19 2025 14:51:25 GMT', updatedAt: 'Sat Jul 19 2025 14:51:25 GMT', product: { name: 'Full-Crew Dance Choreography', category:'Modern dance', id:'prod_1'} },
-    { id: "rat_2", rating: 5.0, review: "Stunning performance execution! The script adaptation for the solo verse was highly engaging and kept the festival crowd locked in.", user: { name: 'Jenny Wilson', image: profile_pic2 }, productId: "prod_2", createdAt: 'Sat Jul 19 2025 14:51:25 GMT', updatedAt: 'Sat Jul 19 2025 14:51:25 GMT', product: { name: 'National Festival Solo Verse Presentation', category:'Solo verse', id:'prod_3'} },
-    { id: "rat_3", rating: 4.5, review: "The scriptwriting for our cultural theater display was sharp, timely, and balanced perfectly within the strict competitive running limits.", user: { name: 'Bessie Cooper', image: profile_pic3 }, productId: "prod_3", createdAt: 'Sat Jul 19 2025 14:51:25 GMT', updatedAt: 'Sat Jul 19 2025 14:51:25 GMT', product: { name: 'Custom Competitive Scriptwriting', category:'Theatre play', id:'prod_1'} },
-    { id: "rat_4", rating: 5.0, review: "Excellent live musical performance tracking! High-quality stage coordination and beautiful arrangements.", user: { name: 'Kristin Watson', image: profile_pic1 }, productId: "prod_4", createdAt: 'Sat Jul 19 2025 14:51:25 GMT', updatedAt: 'Sat Jul 19 2025 14:51:25 GMT', product: { name: 'Live Vocalist & Afro-Pop Performance', category:'Singing', id:'prod_1'} },
-    { id: "rat_5", rating: 4.7, review: "The modern dance arrangement captured our theme perfectly. Delivery of routine scripts and synopses was clear and well paced.", user: { name: 'Jenny Wilson', image: profile_pic2 }, productId: "prod_5", createdAt: 'Sat Jul 19 2025 14:51:25 GMT', updatedAt: 'Sat Jul 19 2025 14:51:25 GMT', product: { name: 'Contemporary Dance Showcase Package', category:'Contemporary dance', id:'prod_1'} },
-    { id: "rat_6", rating: 5.0, review: "Incredible artistic energy. This crew redefined our cultural theater play project. Highly recommended service providers!", user: { name: 'Bessie Cooper', image: profile_pic3 }, productId: "prod_6", createdAt: 'Sat Jul 19 2025 14:51:25 GMT', updatedAt: 'Sat Jul 19 2025 14:51:25 GMT', product: { name: 'Stage Play Cast & Directing Set', category:'Stage play', id:'prod_1'} },
+    { id: "rat_1", rating: 4.8, review: "The choreography team delivered an exceptional modern dance routine for our national festival project. Very professional and creative handling of staging and expressions.", user: { name: 'Kristin Watson', image: service_img1 }, productId: "prod_1", createdAt: 'Sat Jul 19 2025 14:51:25 GMT', updatedAt: 'Sat Jul 19 2025 14:51:25 GMT', product: { name: 'Full-Crew Dance Choreography', category:'Modern dance', id:'prod_1'} },
+    { id: "rat_2", rating: 5.0, review: "Stunning performance execution! The script adaptation for the solo verse was highly engaging and kept the festival crowd locked in.", user: { name: 'Jenny Wilson', image: service_img2 }, productId: "prod_2", createdAt: 'Sat Jul 19 2025 14:51:25 GMT', updatedAt: 'Sat Jul 19 2025 14:51:25 GMT', product: { name: 'National Festival Solo Verse Presentation', category:'Solo verse', id:'prod_3'} },
+    { id: "rat_3", rating: 4.5, review: "The scriptwriting for our cultural theater display was sharp, timely, and balanced perfectly within the strict competitive running limits.", user: { name: 'Bessie Cooper', image: service_img3 }, productId: "prod_3", createdAt: 'Sat Jul 19 2025 14:51:25 GMT', updatedAt: 'Sat Jul 19 2025 14:51:25 GMT', product: { name: 'Custom Competitive Scriptwriting', category:'Theatre play', id:'prod_1'} },
+    { id: "rat_4", rating: 5.0, review: "Excellent live musical performance tracking! High-quality stage coordination and beautiful arrangements.", user: { name: 'Kristin Watson', image: service_img4 }, productId: "prod_4", createdAt: 'Sat Jul 19 2025 14:51:25 GMT', updatedAt: 'Sat Jul 19 2025 14:51:25 GMT', product: { name: 'Live Vocalist & Afro-Pop Performance', category:'Singing', id:'prod_1'} },
+    { id: "rat_5", rating: 4.7, review: "The modern dance arrangement captured our theme perfectly. Delivery of routine scripts and synopses was clear and well paced.", user: { name: 'Jenny Wilson', image: service_img5 }, productId: "prod_5", createdAt: 'Sat Jul 19 2025 14:51:25 GMT', updatedAt: 'Sat Jul 19 2025 14:51:25 GMT', product: { name: 'Contemporary Dance Showcase Package', category:'Contemporary dance', id:'prod_1'} },
+    { id: "rat_6", rating: 5.0, review: "Incredible artistic energy. This crew redefined our cultural theater play project. Highly recommended service providers!", user: { name: 'Bessie Cooper', image: service_img6 }, productId: "prod_6", createdAt: 'Sat Jul 19 2025 14:51:25 GMT', updatedAt: 'Sat Jul 19 2025 14:51:25 GMT', product: { name: 'Stage Play Cast & Directing Set', category:'Stage play', id:'prod_1'} },
 ]
 
 export const dummyStoreData = {

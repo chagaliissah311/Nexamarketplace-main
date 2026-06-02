@@ -43,7 +43,7 @@ model User {
   id    String @id
   name  String
   email String
-  image String
+  image String? // Made nullable to prevent Next.js Image errors with empty strings
   cart  Json   @default("{}") // Handles temporary checkout item bundles
 
   // Relations

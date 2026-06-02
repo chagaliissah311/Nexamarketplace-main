@@ -40,11 +40,11 @@ export async function POST(req: Request) {
     return new Response('Invalid signature', { status: 400 });
   }
 
-  const data = event.data as any;
-  const userId = data?.id;
-  const email = data?.email_addresses?.[0]?.email_address || '';
-  const name = [data?.first_name, data?.last_name].filter(Boolean).join(' ').trim() || 'User';
-  const image = data?.image_url || data?.profile_image_url || '';
+    const data = event.data as any;
+    const userId = data?.id;
+    const email = data?.email_addresses?.[0]?.email_address || '';
+    const name = [data?.first_name, data?.last_name].filter(Boolean).join(' ').trim() || 'User';
+    const image = data?.image_url || data?.profile_image_url || ''; // Empty string instead of null
 
   console.log(`Received webhook event: ${event.type} for user ${userId}`);
 

@@ -96,30 +96,89 @@ export default function AdminAddProduct() {
             
             <p className="mt-7">Product Images</p>
             <div className="flex gap-3 mt-4 flex-wrap">
-{Object.keys(images).map((key) => (
-    <label key={key} htmlFor={`admin_upload_images_${key}`}>
-        {images[key] ? (
-            <Image width={300} height={300} className='border border-slate-200 rounded cursor-pointer object-cover' 
-                src={URL.createObjectURL(images[key])} alt="" />
-        ) : (
-            <img src={assets.upload_area} alt="Upload area" className='h-60 w-auto border border-slate-200 rounded cursor-pointer object-cover' />
-        )}
-        <input type="file" accept='image/*' id={`admin_upload_images_${key}`} 
-            onChange={e => setImages({ ...images, [key]: e.target.files[0] })} hidden />
-    </label>
-))}
+                {Object.keys(images).map((key) => (
+                    <div key={key} className="relative">
+                        <label htmlFor={`admin_upload_images_${key}`}>
+                            {images[key] ? (
+                                <div className="flex items-center justify-center w-60 h-60 border-2 border-dashed border-slate-300 rounded-lg overflow-hidden">
+                                    <Image 
+                                        width={300} 
+                                        height={300} 
+                                        objectFit="cover"
+                                        className="object-center"
+                                        src={URL.createObjectURL(images[key])} 
+                                        alt="" 
+                                    />
+                                </div>
+                            ) : (
+                                <div className="flex items-center justify-center w-60 h-60 border-2 border-dashed border-slate-300 rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer">
+                                    <img 
+                                        src={assets.upload_area} 
+                                        alt="Upload area" 
+                                        className="h-40 w-auto opacity-70"
+                                    />
+                                    <div className="mt-2 text-xs text-slate-500">Click to upload</div>
+                                </div>
+                            )}
+                        </label>
+                        <input 
+                            type="file" 
+                            accept='image/*' 
+                            id={`admin_upload_images_${key}`} 
+                            onChange={e => setImages({ ...images, [key]: e.target.files[0] })} 
+                            className="hidden"
+                        />
+                        {images[key] && (
+                            <button 
+                                type="button"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setImages({ ...images, [key]: null });
+                                }}
+                                className="absolute top-0 right-0 -mt-2 -mr-2 flex h-8 w-8 items-center justify-center bg-red-500 text-white text-xs rounded-full hover:bg-red-600 transition-colors z-10"
+                            >
+                                ×
+                            </button>
+                        )}
+                    </div>
+                ))}
             </div>
 
             <p className="mt-4">Video Previews (Optional)</p>
             <div className="flex gap-3 mt-2 flex-wrap">
                 {Object.keys(videos).map((key) => (
-                    <label key={key} htmlFor={`admin_upload_videos_${key}`}>
-                        <div className="h-15 w-28 border border-slate-200 rounded cursor-pointer flex items-center justify-center bg-slate-50">
-                            {videos[key] ? <span className="text-xs">✓ Added</span> : '+ Add Video'}
-                        </div>
-                        <input type="file" accept='video/*' id={`admin_upload_videos_${key}`} 
-                            onChange={e => setVideos({ ...videos, [key]: e.target.files[0] })} hidden />
-                    </label>
+                    <div key={key} className="relative">
+                        <label htmlFor={`admin_upload_videos_${key}`}>
+                            {videos[key] ? (
+                                <div className="flex items-center justify-center w-28 h-15 border-2 border-dashed border-slate-300 rounded-lg bg-slate-50">
+                                    <span className="text-xs text-slate-600">✓ Video Added</span>
+                                </div>
+                            ) : (
+                                <div className="flex items-center justify-center w-28 h-15 border-2 border-dashed border-slate-300 rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer flex items-center justify-center">
+                                    <span className="text-xs">+ Add Video</span>
+                                </div>
+                            )}
+                        </label>
+                        <input 
+                            type="file" 
+                            accept='video/*' 
+                            id={`admin_upload_videos_${key}`} 
+                            onChange={e => setVideos({ ...videos, [key]: e.target.files[0] })} 
+                            className="hidden"
+                        />
+                        {videos[key] && (
+                            <button 
+                                type="button"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setVideos({ ...videos, [key]: null });
+                                }}
+                                className="absolute top-0 right-0 -mt-1 -mr-1 flex h-6 w-6 items-center justify-center bg-red-500 text-white text-xs rounded-full hover:bg-red-600 transition-colors z-10"
+                            >
+                                ×
+                            </button>
+                        )}
+                    </div>
                 ))}
             </div>
 
