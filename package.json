@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
+    "dev:all": "concurrently \"npm run dev\" \"inngest dev\"",
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "next lint",
@@ -15,6 +16,7 @@
     "@prisma/adapter-pg": "^7.8.0",
     "@prisma/client": "^7.8.0",
     "@reduxjs/toolkit": "^2.8.2",
+    "concurrently": "^10.0.3",
     "date-fns": "^4.1.0",
     "dotenv": "^17.4.2",
     "imagekit": "^6.0.0",
@@ -34,6 +36,7 @@
     "@tailwindcss/postcss": "^4",
     "@types/react": "19.2.15",
     "@types/ws": "^8.18.1",
+    "inngest-cli": "^1.24.0",
     "prisma": "^7.8.0",
     "tailwindcss": "^4"
   }
