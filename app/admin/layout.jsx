@@ -1,5 +1,5 @@
 import AdminLayout from "@/components/admin/AdminLayout";
-import { requireAdmin } from "@/lib/adminAuth";
+import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 
 export const metadata = {
@@ -8,9 +8,18 @@ export const metadata = {
 };
 
 export default async function RootAdminLayout({ children }) {
-    const authResult = await requireAdmin(null);
+    const { userId } = auth();
+    
+    if (!userId) {
+        redirect("/");
+    }
 
-    if (!authResult.authorized) {
+    const user = await currentUser();
+    const adminEmails = ["chagaliissah311@gmail.com"];
+    const normalizedEmail = (user?.emailAddresses?.find(e => e.id === user.primaryEmailAddressId)?.emailAddress || "").toLowerCase();
+    const isSuperAdmin = adminEmails.includes(normalizedEmail);
+
+    if (!isSuperAdmin) {
         redirect("/");
     }
 
