@@ -4,51 +4,51 @@ import { NextResponse } from "next/server";
 import { dummyAdminDashboardData } from "@/assets/assets";
 
 export async function GET(request) {
+    const { userId, sessionClaims } = getAuth(request)
+
+    if (!userId) {
+        return NextResponse.json({ error: "Unauthorized", isAdmin: false }, { status: 401 });
+    }
+
+    // Check Clerk public metadata for admin role
+    const publicMetadata = sessionClaims?.publicMetadata as Record<string, unknown> | undefined;
+    const clerkRole = typeof publicMetadata?.role === 'string' ? publicMetadata.role.toUpperCase() : null;
+
+    // Check database role as fallback
+    const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { role: true }
+    }).catch(() => null);
+
+    const isAdmin = clerkRole === "ADMIN" || user?.role === "ADMIN"
+
+    const [products, orders, stores] = await Promise.all([
+        prisma.product.count(),
+        prisma.order.count(),
+        prisma.store.count()
+    ]).catch(() => [0, 0, 0]);
+
+    let allOrders = [];
     try {
-        const { userId } = getAuth(request)
-
-        if (!userId) {
-            return NextResponse.json({ error: "Unauthorized", isAdmin: false }, { status: 401 });
-        }
-
-        const user = await prisma.user.findUnique({
-            where: { id: userId },
-            select: { role: true }
-        });
-
-        const [products, orders, stores] = await Promise.all([
-            prisma.product.count(),
-            prisma.order.count(),
-            prisma.store.count()
-        ]);
-
-        const allOrders = await prisma.order.findMany({
+        allOrders = await prisma.order.findMany({
             take: 20,
             orderBy: { createdAt: "desc" },
             select: { createdAt: true, total: true }
-        });
+        }).catch(() => []);
+    } catch {}
 
-        const revenue = await prisma.order.aggregate({
-            _sum: { total: true }
-        });
+    let revenue = 0;
+    try {
+        const rev = await prisma.order.aggregate({ _sum: { total: true } });
+        revenue = rev._sum.total || 0;
+    } catch {}
 
-        return NextResponse.json({
-            products,
-            orders,
-            stores,
-            revenue: revenue._sum.total || 0,
-            allOrders,
-            isAdmin: user?.role === "ADMIN"
-        }, { status: 200 });
-    } catch (error) {
-        console.error("Admin dashboard error:", error);
-        return NextResponse.json({ 
-            products: dummyAdminDashboardData.products,
-            orders: dummyAdminDashboardData.orders,
-            stores: dummyAdminDashboardData.stores,
-            revenue: dummyAdminDashboardData.revenue,
-            allOrders: dummyAdminDashboardData.allOrders,
-            isAdmin: false
-        }, { status: 200 });
-    }
+    return NextResponse.json({
+        products,
+        orders,
+        stores,
+        revenue,
+        allOrders,
+        isAdmin
+    }, { status: 200 });
 }

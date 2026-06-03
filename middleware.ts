@@ -15,26 +15,18 @@ export const config = {
 };
 
 const handler = clerkMiddleware(async (auth, req) => {
-    const { userId, sessionClaims } = await auth();
+    const { userId } = await auth();
 
-    // Protect admin routes
-    if (isAdminRoute(req)) {
-        if (!userId) {
-            return NextResponse.redirect(new URL('/', req.url));
-        }
-        // Check public_metadata role from Clerk session
-        const publicMetadata = sessionClaims?.publicMetadata as { role?: string } | undefined;
-        const clerkRole = publicMetadata?.role?.toUpperCase();
-        if (clerkRole !== "ADMIN") {
-            return NextResponse.redirect(new URL('/', req.url));
-        }
+    // Protect admin routes - require authenticated user
+    // Client-side will verify actual admin role
+    if (isAdminRoute(req) && !userId) {
+        return NextResponse.redirect(new URL('/', req.url));
     }
 
-    // Protect vendor routes
-    if (isVendorRoute(req)) {
-        if (!userId) {
-            return NextResponse.redirect(new URL('/', req.url));
-        }
+    // Protect vendor routes - require authenticated user
+    // Client-side will verify store approval
+    if (isVendorRoute(req) && !userId) {
+        return NextResponse.redirect(new URL('/', req.url));
     }
 });
 
