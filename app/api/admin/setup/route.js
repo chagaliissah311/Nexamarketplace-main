@@ -1,36 +1,48 @@
 import prisma from "@/lib/prisma";
-import { getAuth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
 export async function POST(request) {
-    const { userId } = getAuth(request);
-    
-    // Only allow in development or with secret key
-    if (process.env.NODE_ENV === "production") {
-        const authHeader = request.headers.get("authorization");
-        if (authHeader !== `Bearer ${process.env.ADMIN_SETUP_SECRET}`) {
-            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-        }
-    }
-
     try {
-        const { email, targetUserId } = await request.json();
-        
-        let user;
-        if (targetUserId) {
-            user = await prisma.user.findUnique({
-                where: { id: targetUserId }
-            });
-        } else if (email) {
-            user = await prisma.user.findUnique({
-                where: { email }
-            });
-        } else {
+        const body = await request.json().catch(() => ({}));
+        const { email, targetUserId } = body;
+
+        if (!email && !targetUserId) {
             return NextResponse.json({ error: "Email or userId required" }, { status: 400 });
         }
 
+        // Allow in development without auth, or with secret key in production
+        const isProduction = process.env.NODE_ENV === "production";
+        if (isProduction) {
+            const authHeader = request.headers.get("authorization");
+            if (authHeader !== `Bearer ${process.env.ADMIN_SETUP_SECRET}`) {
+                return NextResponse.json({ error: "Unauthorized - add secret header in production" }, { status: 401 });
+            }
+        }
+
+        let user;
+        try {
+            if (targetUserId) {
+                user = await prisma.user.findUnique({
+                    where: { id: targetUserId }
+                });
+            } else if (email) {
+                user = await prisma.user.findUnique({
+                    where: { email }
+                });
+            }
+        } catch (prismaError) {
+            console.error("Prisma query error:", prismaError);
+            return NextResponse.json({
+                error: "Database connection failed",
+                details: prismaError.message
+            }, { status: 500 });
+        }
+
         if (!user) {
-            return NextResponse.json({ error: "User not found" }, { status: 404 });
+            return NextResponse.json({
+                error: "User not found in database. Please sign in first to create your user record via Clerk webhook.",
+                hint: "Sign in at the homepage, then try again."
+            }, { status: 404 });
         }
 
         const updatedUser = await prisma.user.update({
@@ -38,13 +50,13 @@ export async function POST(request) {
             data: { role: "ADMIN" }
         });
 
-        return NextResponse.json({ 
+        return NextResponse.json({
             message: "Admin role assigned successfully",
             userId: updatedUser.id,
             email: updatedUser.email
         }, { status: 200 });
     } catch (error) {
         console.error("Error setting admin role:", error);
-        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+        return NextResponse.json({ error: "Internal Server Error", details: error.message }, { status: 500 });
     }
 }
