@@ -16,7 +16,11 @@ const Navbar = () => {
     const cartCount = useSelector(state => state.cart.total);
 
     const handleDropdown = (name) => {
-        setActiveDropdown(prev => prev === name ? '' : name);
+        setActiveDropdown(name);
+    };
+
+    const handleDropdownLeave = () => {
+        setActiveDropdown('');
     };
 
     const handleSearch = (e) => {
@@ -42,11 +46,12 @@ const Navbar = () => {
                         <Link href="/explore">Explore</Link>
 
                         {/* Services Dropdown */}
-                        <div className="relative">
-                            <button
-                                onClick={() => handleDropdown('services')}
-                                className="flex items-center gap-1 hover:text-slate-800"
-                            >
+                        <div
+                            className="relative"
+                            onMouseEnter={() => handleDropdown('services')}
+                            onMouseLeave={handleDropdownLeave}
+                        >
+                            <button className="flex items-center gap-1 hover:text-slate-800">
                                 Services
                                 <ChevronDown size={16} className={`transition-transform ${activeDropdown === 'services' ? 'rotate-180' : ''}`} />
                             </button>
@@ -64,11 +69,12 @@ const Navbar = () => {
                         </div>
 
                         {/* Contact Dropdown */}
-                        <div className="relative inline-block group">
-                            <button
-                                onClick={() => handleDropdown('contact')}
-                                className="flex items-center gap-1 hover:text-slate-800"
-                            >
+                        <div
+                            className="relative inline-block"
+                            onMouseEnter={() => handleDropdown('contact')}
+                            onMouseLeave={handleDropdownLeave}
+                        >
+                            <button className="flex items-center gap-1 hover:text-slate-800">
                                 Contact
                                 <ChevronDown size={16} className={`transition-transform ${activeDropdown === 'contact' ? 'rotate-180' : ''}`} />
                             </button>
@@ -85,11 +91,12 @@ const Navbar = () => {
                         </div>
 
                         {/* Genres Dropdown */}
-                        <div className="relative">
-                            <button
-                                onClick={() => handleDropdown('genres')}
-                                className="flex items-center gap-1 hover:text-slate-800"
-                            >
+                        <div
+                            className="relative"
+                            onMouseEnter={() => handleDropdown('genres')}
+                            onMouseLeave={handleDropdownLeave}
+                        >
+                            <button className="flex items-center gap-1 hover:text-slate-800">
                                 Genres
                                 <ChevronDown size={16} className={`transition-transform ${activeDropdown === 'genres' ? 'rotate-180' : ''}`} />
                             </button>
@@ -106,18 +113,18 @@ const Navbar = () => {
                         </div>
 
                         {/* OPTIMIZED SEARCH CONTAINER */}
-                        <form 
-                            onSubmit={handleSearch} 
+                        <form
+                            onSubmit={handleSearch}
                             className="hidden xl:flex items-center w-full max-w-[200px] text-xs gap-2 bg-slate-100 px-3 py-1.5 rounded-full border border-transparent focus-within:border-slate-300 transition-all"
                         >
                             <Search size={14} className="text-slate-400 shrink-0" />
-                            <input 
-                                className="w-full bg-transparent outline-none placeholder-slate-400 py-0.5" 
-                                type="text" 
-                                placeholder="Search products" 
-                                value={search} 
-                                onChange={(e) => setSearch(e.target.value)} 
-                                required 
+                            <input
+                                className="w-full bg-transparent outline-none placeholder-slate-400 py-0.5"
+                                type="text"
+                                placeholder="Search products"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                required
                             />
                         </form>
 
@@ -126,7 +133,7 @@ const Navbar = () => {
                             Cart
                             <button className="absolute -top-1 left-3 text-[8px] text-white bg-slate-600 size-3.5 rounded-full">{cartCount}</button>
                         </Link>
-                        
+
                         {!user ? (
                             <button onClick={openSignIn} className="px-8 py-2 bg-indigo-500 hover:bg-indigo-600 transition text-white rounded-full">
                                 Login
@@ -137,22 +144,6 @@ const Navbar = () => {
                                     <UserButton.Action labelIcon={<Package size={16}/>} label="My orders" onClick={() => router.push('/orders')}/>
                                 </UserButton.MenuItems>
                             </UserButton>
-                        )}
-                    </div>
-
-                    {/* Mobile User Button */}
-                    <div className="sm:hidden">
-                        {user ? (
-                            <UserButton>
-                                <UserButton.MenuItems>
-                                    <UserButton.Action labelIcon={<ShoppingCart size={16}/>} label="Cart" onClick={() => router.push('/cart')}/>
-                                    <UserButton.Action labelIcon={<Package size={16}/>} label="My orders" onClick={() => router.push('/orders')}/>
-                                </UserButton.MenuItems>
-                            </UserButton>
-                        ) : (
-                            <button onClick={openSignIn} className="px-7 py-1.5 bg-indigo-500 hover:bg-indigo-600 text-sm transition text-white rounded-full">
-                                Login
-                            </button> 
                         )}
                     </div>
                 </div>
