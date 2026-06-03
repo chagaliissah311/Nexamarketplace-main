@@ -4,7 +4,6 @@ import imagekit from "@/configs/imageKit";
 import { NextResponse } from "next/server";
 
 
-//create the store
 export async function POST(request) {
     try{
         const { userId } = getAuth(request);
@@ -21,15 +20,16 @@ export async function POST(request) {
             // User doesn't exist in our database, we need to get their info from Clerk
             // For now, we'll create a basic user record - in a real app, you might want to fetch from Clerk API
             // or rely on the webhook to have created it already
-             // But to prevent the error, we'll create a minimal user record
-             user = await prisma.user.create({
-                 data: {
-                     id: userId,
-                     email: "", // Will be updated when webhook fires or user updates profile
-                     name: "Clerk User", // Placeholder
-                     image: "" // Empty string instead of null to satisfy NOT NULL constraint
-                 }
-             });
+            // But to prevent the error, we'll create a minimal user record
+            user = await prisma.user.create({
+                data: {
+                    id: userId,
+                    email: "", // Will be updated when webhook fires or user updates profile
+                    name: "Clerk User", // Placeholder
+                    image: "", // Empty string instead of null to satisfy NOT NULL constraint
+                    role: "BUYER"
+                }
+            });
         }
         
         //Get the data from the form
@@ -46,7 +46,7 @@ export async function POST(request) {
             return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
         }
 
-        //check if the user has alreadt registered a store
+        //check if the user has already registered a store
         const store = await prisma.store.findFirst({
             where: {userId: userId}
         })
@@ -96,22 +96,15 @@ export async function POST(request) {
                  logo: optimisedImage,
              }
          })
-
-        //link the store to the user
-        await prisma.user.update({
-            where: {id: userId},
-            data: {storeId: newStore.id}
-        })
         
-        return NextResponse.json({message: "application submitted successfully, waiting for approval"}, {status: 201})
+         return NextResponse.json({message: "application submitted successfully, waiting for approval"}, {status: 201})
 
-         } catch (error) {
-             console.error("Error creating store:", error);
-             return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
-         }
+          } catch (error) {
+              console.error("Error creating store:", error);
+              return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+          }
 }
 
-//check if the user has already registered a store if so return the status of the store application
 export async function GET(request) {
     try {
         const { userId } = getAuth(request)

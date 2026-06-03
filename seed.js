@@ -27,7 +27,6 @@ async function seed() {
     await prisma.store.deleteMany({});
     await prisma.user.deleteMany({});
     await prisma.coupon.deleteMany({});
-    // await prisma.address.deleteMany({}); // Address model doesn't exist
     
     console.log("Cleared existing data");
     
@@ -42,7 +41,8 @@ async function seed() {
         id: "user_31dOriXqC4TATvc0brIhlYbwwc5",
         name: "NexaAdmin",
         email: "admin@nexa.co.ke",
-        image: "" // Empty string to match NOT NULL constraint
+        image: "",
+        role: "ADMIN"
       }
     });
     console.log(`Created admin user: ${adminUser.name}`);
@@ -52,7 +52,7 @@ async function seed() {
         id: "user_dance_syndicate",
         name: "Eldoret Dance Syndicate Owner",
         email: "dance@eldoret.co.ke",
-        image: "" // Empty string to match NOT NULL constraint
+        image: ""
       }
     });
     console.log(`Created user: ${user2.name}`);
@@ -61,7 +61,7 @@ async function seed() {
     const store1 = await prisma.store.create({
       data: {
         ...dummyStoreData,
-        userId: user1.id // Assign to first user (Nexa User)
+        userId: user1.id
       }
     });
     console.log(`Created store: ${store1.name}`);
@@ -69,7 +69,7 @@ async function seed() {
     const store2 = await prisma.store.create({
       data: {
         ...storesDummyData[0],
-        userId: user2.id // Assign to second user (Dance Syndicate Owner)
+        userId: user2.id
       }
     });
     console.log(`Created store: ${store2.name}`);
@@ -77,14 +77,14 @@ async function seed() {
     const store3 = await prisma.store.create({
       data: {
         ...storesDummyData[1],
-        userId: adminUser.id // Assign to admin user (NexaAdmin)
+        userId: adminUser.id,
+        status: "approved"
       }
     });
     console.log(`Created store: ${store3.name}`);
     
     // Seed products
     for (const productData of productDummyData) {
-      // Convert the dummy data format to match Prisma schema
       const product = await prisma.product.create({
         data: {
           id: productData.id,
@@ -92,7 +92,7 @@ async function seed() {
           description: productData.description,
           mrp: productData.mrp,
           price: productData.price,
-          images: productData.images, // Note: These are imported images, need to handle properly
+          images: productData.images,
           category: productData.category,
           subCategory: productData.genre || "",
           type: productData.type || "DIGITAL_DOWNLOAD",
@@ -100,50 +100,47 @@ async function seed() {
           eventDate: productData.eventDate ? new Date(productData.eventDate) : null,
           maxCapacity: productData.maxCapacity,
           downloadUrl: productData.downloadUrl,
-          storeId: productData.storeId || store1.id, // Default to first store
+          storeId: productData.storeId || store1.id,
         }
       });
       console.log(`Created product: ${product.name}`);
       
-        // Seed ratings for this product
-        const productRatings = dummyRatingsData.filter(rating => rating.productId === product.id);
-        for (const ratingData of productRatings) {
-          // Find or create user for this rating
-          let ratingUser = await prisma.user.findUnique({
-            where: { id: ratingData.userId }
-          });
+      const productRatings = dummyRatingsData.filter(rating => rating.productId === product.id);
+      for (const ratingData of productRatings) {
+        let ratingUser = await prisma.user.findUnique({
+          where: { id: ratingData.userId }
+        });
+        
+        if (!ratingUser) {
+          const nameParts = ratingData.userId.split('_').slice(1);
+          const name = nameParts.map(part => 
+            part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()
+          ).join(' ');
           
-          // If user doesn't exist, create them with reasonable defaults
-          if (!ratingUser) {
-            const nameParts = ratingData.userId.split('_').slice(1); // Remove 'user' prefix
-            const name = nameParts.map(part => 
-              part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()
-            ).join(' ');
-            
-            ratingUser = await prisma.user.create({
-              data: {
-                id: ratingData.userId,
-                name: name,
-                email: `${ratingData.userId.toLowerCase()}@nexa.co.ke`,
-                image: null, // No image available
-              }
-            });
-          }
-          
-          await prisma.rating.create({
+          ratingUser = await prisma.user.create({
             data: {
-              id: ratingData.id,
-              rating: ratingData.rating, // Already an int in our seed data
-              review: ratingData.review,
-              userId: ratingUser.id,
-              productId: product.id,
-              orderId: ratingData.orderId,
-              createdAt: ratingData.createdAt,
-              updatedAt: ratingData.updatedAt,
+              id: ratingData.userId,
+              name: name,
+              email: `${ratingData.userId.toLowerCase()}@nexa.co.ke`,
+              image: null,
             }
           });
         }
-        console.log(`Added ${productRatings.length} ratings for product: ${product.name}`);
+        
+        await prisma.rating.create({
+          data: {
+            id: ratingData.id,
+            rating: ratingData.rating,
+            review: ratingData.review,
+            userId: ratingUser.id,
+            productId: product.id,
+            orderId: ratingData.orderId,
+            createdAt: ratingData.createdAt,
+            updatedAt: ratingData.updatedAt,
+          }
+        });
+      }
+      console.log(`Added ${productRatings.length} ratings for product: ${product.name}`);
     }
     
     // Seed additional stores from storesDummyData
@@ -161,12 +158,6 @@ async function seed() {
       });
       console.log(`Created order: ${orderData.id}`);
     }
-    
-    // Seed address - SKIPPED: Address model doesn't exist in schema
-    // await prisma.address.create({
-    //   data: addressDummyData
-    // });
-    // console.log(`Created address: ${addressDummyData.name}`);
     
     // Seed coupons
     for (const couponData of couponDummyData) {
