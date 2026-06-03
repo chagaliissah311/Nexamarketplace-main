@@ -58,7 +58,7 @@ export async function POST(req: Request) {
       await prisma.user.upsert({
         where: { id: userId },
         update: { email, name, image },
-        create: { id: userId, email, name, image },
+        create: { id: userId, email, name, image, role: 'BUYER' },
       });
     }
 
