@@ -64,7 +64,7 @@ const Navbar = () => {
                         </div>
 
                         {/* Contact Dropdown */}
-                        <div className="relative">
+                        <div className="relative inline-block group">
                             <button
                                 onClick={() => handleDropdown('contact')}
                                 className="flex items-center gap-1 hover:text-slate-800"
@@ -79,7 +79,7 @@ const Navbar = () => {
                                     <Link href="https://www.instagram.com/nexaofficialcreativearts?utm_source=qr&igsh=bHJlaXp6em9ta2Mx" className="block px-4 py-2 text-sm hover:bg-slate-50"> Instagram</Link>
                                     <Link href="https://x.com/nexaofficial203" className="block px-4 py-2 text-sm hover:bg-slate-50"> Twitter</Link>
                                     <Link href="https://www.facebook.com/profile.php?id=61589350780519&mibextid=rS40aB7S9Ucbxw6v" className="block px-4 py-2 text-sm hover:bg-slate-50">Facebook</Link>
-                                    
+                                      <Link href="https://wa.me/254140246624" className="block px-4 py-2 text-sm hover:bg-slate-50">Customer Support</Link>
                                 </div>
                             )}
                         </div>
