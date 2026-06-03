@@ -11,8 +11,8 @@ export async function GET(request) {
         }
 
         // Check Clerk public metadata for admin role
-        const publicMetadata = sessionClaims?.publicMetadata
-        const clerkRole = typeof publicMetadata?.role === 'string' ? publicMetadata.role.toUpperCase() : null
+        const publicMetadata = sessionClaims && sessionClaims.publicMetadata ? sessionClaims.publicMetadata : {}
+        const clerkRole = publicMetadata.role && typeof publicMetadata.role === 'string' ? publicMetadata.role.toUpperCase() : null
         const hasClerkAdminRole = clerkRole === "ADMIN"
 
         // Check database role
