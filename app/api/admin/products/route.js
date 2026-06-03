@@ -2,11 +2,17 @@ import prisma from "@/lib/prisma";
 import { getAuth } from "@clerk/nextjs/server";
 import imagekit from "@/configs/imageKit";
 import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/adminAuth";
 
 const entertainmentTypes = ["DIGITAL_DOWNLOAD", "LIVE_STREAM_EVENT", "IN_PERSON_SESSION", "SUBSCRIPTION"];
 const mainCategories = ["DRAMA_AND_THEATER", "MUSIC", "DANCE", "FILM_AND_MEDIA", "LIVE_ENTERTAINMENT", "COACHING_AND_MASTERCLASSES"];
 
 export async function GET(request) {
+    const authResult = await requireAdmin(request);
+    if (!authResult.authorized) {
+        return NextResponse.json({ error: authResult.reason }, { status: 401 });
+    }
+
     try {
        const { searchParams } = new URL(request.url);
        const search = searchParams.get("search") || "";
@@ -69,11 +75,12 @@ export async function GET(request) {
   }
 
 export async function POST(request) {
+  const authResult = await requireAdmin(request)
+  if (!authResult.authorized) {
+    return NextResponse.json({ error: authResult.reason }, { status: 401 })
+  }
+
   try {
-    const { userId } = getAuth(request);
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
 
     const formData = await request.formData();
 

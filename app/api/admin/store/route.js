@@ -1,24 +1,15 @@
 import prisma from "@/lib/prisma";
-import { getAuth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/adminAuth";
 
 export async function PATCH(request) {
     try {
-        const { userId } = getAuth(request);
+        const authResult = await requireAdmin(request);
+        if (!authResult.authorized) {
+            return NextResponse.json({ error: authResult.reason }, { status: 401 });
+        }
+
         const { storeId, status } = await request.json();
-
-        if (!userId) {
-            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-        }
-
-        const adminUser = await prisma.user.findUnique({
-            where: { id: userId },
-            select: { role: true }
-        });
-
-        if (adminUser?.role !== "ADMIN") {
-            return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-        }
 
         if (!["approved", "rejected", "pending"].includes(status)) {
             return NextResponse.json({ error: "Invalid status" }, { status: 400 });

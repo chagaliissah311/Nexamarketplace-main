@@ -1,32 +1,21 @@
 import prisma from "@/lib/prisma";
-import { getAuth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
-import { storesDummyData } from "@/assets/assets";
+import { requireAdmin } from "@/lib/adminAuth";
 
 export async function GET(request) {
-    const { userId } = getAuth(request)
-
-    if (!userId) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const user = await prisma.user.findUnique({
-        where: { id: userId },
-        select: { role: true }
-    });
-
-    if (user?.role !== "ADMIN") {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const authResult = await requireAdmin(request);
+    if (!authResult.authorized) {
+        return NextResponse.json({ error: authResult.reason }, { status: 401 });
     }
 
     try {
         const stores = await prisma.store.findMany({
-            include: { user: true }
+            include: { user: { select: { id: true, name: true, email: true } } }
         });
 
         return NextResponse.json({ stores: stores || [] }, { status: 200 });
     } catch (error) {
-        console.error("Pending stores fetch error:", error);
-        return NextResponse.json({ stores: storesDummyData || [] }, { status: 200 });
+        console.error("Stores fetch error:", error);
+        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }
