@@ -39,10 +39,22 @@ export async function POST(request) {
         }
 
         if (!user) {
-            return NextResponse.json({
-                error: "User not found in database. Please sign in first to create your user record via Clerk webhook.",
-                hint: "Sign in at the homepage, then try again."
-            }, { status: 404 });
+            // Try to find by partial email match
+            try {
+                const potentialUsers = await prisma.user.findMany({
+                    where: { email: { contains: email || "" } },
+                    select: { id: true, email: true }
+                });
+                return NextResponse.json({
+                    error: "User not found with exact email. Potential matches:",
+                    users: potentialUsers
+                }, { status: 404 });
+            } catch (e) {
+                return NextResponse.json({
+                    error: "User not found. Please sign in first to create your user record.",
+                    hint: "Sign in at the homepage, then try again."
+                }, { status: 404 });
+            }
         }
 
         const updatedUser = await prisma.user.update({
@@ -51,9 +63,10 @@ export async function POST(request) {
         });
 
         return NextResponse.json({
-            message: "Admin role assigned successfully",
+            message: "Admin role assigned successfully in database",
             userId: updatedUser.id,
-            email: updatedUser.email
+            email: updatedUser.email,
+            role: updatedUser.role
         }, { status: 200 });
     } catch (error) {
         console.error("Error setting admin role:", error);
