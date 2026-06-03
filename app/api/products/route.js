@@ -33,6 +33,12 @@ export async function GET(request) {
             };
         }
 
+        // Only show available products on public explore page
+        where = {
+            ...where,
+            isAvailable: true
+        };
+
         const products = await prisma.product.findMany({
             where,
             include: { 
