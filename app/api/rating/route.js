@@ -1,6 +1,8 @@
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { getAuth } from "@clerk/nextjs/server";
+import { sanitizeText } from "@/lib/sanitize";
+import { checkRateLimit } from "@/lib/ratelimit";
 
 export async function POST(request) {
   try {
@@ -9,12 +11,24 @@ export async function POST(request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const clientIp = request.headers.get("x-forwarded-for") || "unknown";
+    const rateLimit = checkRateLimit(`rating:${clientIp}`, 10, 60000);
+    if (!rateLimit.allowed) {
+      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    }
+
     const body = await request.json();
     const { productId, rating, review, orderId } = body;
 
-    if (!productId || !rating) {
+    if (!productId || typeof rating !== 'number') {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
+
+    if (rating < 1 || rating > 5 || !Number.isInteger(rating)) {
+      return NextResponse.json({ error: "Rating must be between 1 and 5" }, { status: 400 });
+    }
+
+    const sanitizedReview = sanitizeText(typeof review === 'string' ? review : '');
 
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
@@ -60,7 +74,7 @@ export async function POST(request) {
     const newRating = await prisma.rating.create({
       data: {
         rating,
-        review: review || "",
+        review: sanitizedReview,
         userId,
         productId,
         orderId: finalOrderId,

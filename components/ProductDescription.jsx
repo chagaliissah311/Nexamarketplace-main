@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useEffect, useState } from "react"
 import { useUser } from "@clerk/nextjs"
 import toast from "react-hot-toast"
+import { sanitizeText } from "@/lib/sanitize"
 
 const ProductDescription = ({ product }) => {
 
@@ -59,13 +60,14 @@ const ProductDescription = ({ product }) => {
 
       setSubmitting(true)
       try {
+        const sanitizedReview = sanitizeText(reviewText.trim());
         const res = await fetch('/api/rating', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 productId: product.id,
                 rating: selectedRating,
-                review: reviewText.trim(),
+                review: sanitizedReview,
             }),
         })
 
