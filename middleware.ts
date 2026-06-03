@@ -15,16 +15,22 @@ export const config = {
 };
 
 const handler = clerkMiddleware(async (auth, req) => {
-    const { userId } = await auth();
+    const { userId, sessionClaims } = await auth();
 
-    // Protect admin routes - require authenticated user
+    // Protect admin routes
     if (isAdminRoute(req)) {
         if (!userId) {
             return NextResponse.redirect(new URL('/', req.url));
         }
+        // Check public_metadata role from Clerk session
+        const publicMetadata = sessionClaims?.publicMetadata as { role?: string } | undefined;
+        const clerkRole = publicMetadata?.role?.toUpperCase();
+        if (clerkRole !== "ADMIN") {
+            return NextResponse.redirect(new URL('/', req.url));
+        }
     }
 
-    // Protect vendor routes - require authenticated user
+    // Protect vendor routes
     if (isVendorRoute(req)) {
         if (!userId) {
             return NextResponse.redirect(new URL('/', req.url));
