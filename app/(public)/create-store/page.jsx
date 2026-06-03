@@ -1,9 +1,10 @@
-'use client'
+"use client"
 import { assets } from "@/assets/assets"
 import { useEffect, useState } from "react"
 import Image from "next/image"
 import toast from "react-hot-toast"
 import Loading from "@/components/Loading"
+import { useRouter } from "next/navigation"
 
 export default function CreateStore() {
 
@@ -11,6 +12,7 @@ export default function CreateStore() {
     const [status, setStatus] = useState("")
     const [loading, setLoading] = useState(true)
     const [message, setMessage] = useState("")
+    const router = useRouter()
 
     const [storeInfo, setStoreInfo] = useState({
         name: "",
@@ -22,71 +24,87 @@ export default function CreateStore() {
         image: null
     })
 
-     const onChangeHandler = (e) => {
-         setStoreInfo({ ...storeInfo, [e.target.name]: e.target.value })
-     }
-
- const fetchSellerStatus = async () => {
-     setLoading(true)
-     try {
-         const res = await fetch("/api/store/create")
-         const data = await res.json()
-         if (res.ok && data.status && data.status !== "not registered") {
-             setAlreadySubmitted(true)
-             setStatus(data.status)
-             setMessage(data.status === "approved" 
-                 ? "Your store has been approved! You can now start adding products."
-                 : data.status === "rejected"
-                 ? "Your store application has been rejected. Please review the feedback and resubmit if needed."
-                 : "Your store application is pending approval. We will notify you once it's reviewed."
-             )
-         }
-     } catch (error) {
-         console.error("Status check error:", error)
-     } finally {
-         setLoading(false)
-     }
- }
-
- const onSubmitHandler = async (e) => {
-    e.preventDefault()
-    
-    if (!storeInfo.name || !storeInfo.username || !storeInfo.description || !storeInfo.email || !storeInfo.contact || !storeInfo.address || !storeInfo.image) {
-        toast.error("All fields are required")
-        return
+    const onChangeHandler = (e) => {
+        setStoreInfo({ ...storeInfo, [e.target.name]: e.target.value })
     }
 
-    const formData = new FormData()
-    formData.append("name", storeInfo.name)
-    formData.append("username", storeInfo.username)
-    formData.append("description", storeInfo.description)
-    formData.append("imageUrl", storeInfo.email)
-    formData.append("contact", storeInfo.contact)
-    formData.append("address", storeInfo.address)
-    formData.append("image", storeInfo.image)
-
-    try {
-        const res = await fetch("/api/store/create", {
-            method: "POST",
-            body: formData
-        })
-        const data = await res.json()
-        if (res.ok) {
-            toast.success(data.message || "Store application submitted")
-            setAlreadySubmitted(true)
-            setStatus("pending") // Initially set to pending, will be updated by fetchSellerStatus
-            setMessage("Your store application is pending approval. We will notify you once it's reviewed.")
-        } else {
-            toast.error(data.error || "Failed to submit")
+    const fetchSellerStatus = async (isPolling = false) => {
+        if (!isPolling) setLoading(true)
+        try {
+            const res = await fetch("/api/store/create")
+            const data = await res.json()
+            if (res.ok && data.status && data.status !== "not registered") {
+                setAlreadySubmitted(true)
+                setStatus(data.status)
+                setMessage(data.status === "approved"
+                    ? "Your store has been approved! Redirecting to dashboard in 5 seconds..."
+                    : data.status === "rejected"
+                    ? "Your store application has been rejected. Please review the feedback and resubmit if needed."
+                    : "Your store application is pending approval. We will notify you once it's reviewed."
+                )
+            }
+        } catch (error) {
+            console.error("Status check error:", error)
+        } finally {
+            if (!isPolling) setLoading(false)
         }
-    } catch (error) {
-        toast.error("Something went wrong")
     }
-}
+
+    const onSubmitHandler = async (e) => {
+        e.preventDefault()
+
+        if (!storeInfo.name || !storeInfo.username || !storeInfo.description || !storeInfo.email || !storeInfo.contact || !storeInfo.address || !storeInfo.image) {
+            toast.error("All fields are required")
+            return
+        }
+
+        const formData = new FormData()
+        formData.append("name", storeInfo.name)
+        formData.append("username", storeInfo.username)
+        formData.append("description", storeInfo.description)
+        formData.append("imageUrl", storeInfo.email)
+        formData.append("contact", storeInfo.contact)
+        formData.append("address", storeInfo.address)
+        formData.append("image", storeInfo.image)
+
+        try {
+            const res = await fetch("/api/store/create", {
+                method: "POST",
+                body: formData
+            })
+            const data = await res.json()
+            if (res.ok) {
+                toast.success(data.message || "Store application submitted")
+                setAlreadySubmitted(true)
+                setStatus("pending")
+                setMessage("Your store application is pending approval. We will notify you once it's reviewed.")
+            } else {
+                toast.error(data.error || "Failed to submit")
+            }
+        } catch (error) {
+            toast.error("Something went wrong")
+        }
+    }
 
     useEffect(() => {
         fetchSellerStatus()
     }, [])
+
+    useEffect(() => {
+        if (status === "approved") {
+            const timer = setTimeout(() => {
+                router.push("/store")
+            }, 5000)
+            return () => clearTimeout(timer)
+        }
+    }, [status, router])
+
+    useEffect(() => {
+        if (alreadySubmitted && status === "pending") {
+            const interval = setInterval(() => fetchSellerStatus(true), 5000)
+            return () => clearInterval(interval)
+        }
+    }, [alreadySubmitted, status])
 
     if (loading) return <Loading />
 
@@ -130,7 +148,17 @@ export default function CreateStore() {
             ) : (
                 <div className="min-h-[80vh] flex flex-col items-center justify-center">
                     <p className="sm:text-2xl lg:text-3xl mx-5 font-semibold text-slate-500 text-center max-w-2xl">{message}</p>
-                    {status === "approved" && <p className="mt-5 text-slate-400">redirecting to dashboard in <span className="font-semibold">5 seconds</span></p>}
+                    {status === "approved" && (
+                        <>
+                            <p className="mt-5 text-slate-400">redirecting to dashboard in <span className="font-semibold">5 seconds</span></p>
+                            <button
+                                onClick={() => router.push("/store")}
+                                className="mt-4 bg-slate-800 text-white px-6 py-2 rounded hover:bg-slate-900 transition"
+                            >
+                                Go to Dashboard Now
+                            </button>
+                        </>
+                    )}
                 </div>
             )}
         </>
