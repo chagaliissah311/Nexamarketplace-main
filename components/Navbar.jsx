@@ -1,5 +1,5 @@
 'use client'
-import { Search, ShoppingCart, Package } from "lucide-react"; 
+import { Search, ShoppingCart, Package, ChevronDown } from "lucide-react"; 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -12,7 +12,12 @@ const Navbar = () => {
     const router = useRouter();
 
     const [search, setSearch] = useState('');
+    const [activeDropdown, setActiveDropdown] = useState('');
     const cartCount = useSelector(state => state.cart.total);
+
+    const handleDropdown = (name) => {
+        setActiveDropdown(prev => prev === name ? '' : name);
+    };
 
     const handleSearch = (e) => {
         e.preventDefault();
@@ -35,10 +40,70 @@ const Navbar = () => {
                     <div className="hidden sm:flex items-center gap-4 lg:gap-8 text-slate-600">
                         <Link href="/">Home</Link>
                         <Link href="/explore">Explore</Link>
-                        <Link href="/services">Services</Link>
-                        <Link href="/">Contact</Link>
-                        {/* UPDATE: Added anchor tag selector link destination */}
-                        <Link href="#genres-section">Genres</Link>
+
+                        {/* Services Dropdown */}
+                        <div className="relative">
+                            <button
+                                onClick={() => handleDropdown('services')}
+                                className="flex items-center gap-1 hover:text-slate-800"
+                            >
+                                Services
+                                <ChevronDown size={16} className={`transition-transform ${activeDropdown === 'services' ? 'rotate-180' : ''}`} />
+                            </button>
+                            {activeDropdown === 'services' && (
+                                <div className="absolute top-full left-0 mt-2 bg-white border border-slate-200 rounded-lg shadow-lg py-2 min-w-[200px] z-50">
+                                    <Link href="/services/in-house-training" className="block px-4 py-2 text-sm hover:bg-slate-50">In House Training Service</Link>
+                                    <Link href="/services/drama-festivals-training" className="block px-4 py-2 text-sm hover:bg-slate-50">Drama Festivals Training</Link>
+                                    <Link href="/services/music-festivals-training" className="block px-4 py-2 text-sm hover:bg-slate-50">Music Festivals Training</Link>
+                                    <Link href="/services/script-analysis" className="block px-4 py-2 text-sm hover:bg-slate-50">Script Analysis</Link>
+                                    <Link href="/services/dj-services" className="block px-4 py-2 text-sm hover:bg-slate-50">DJ Services</Link>
+                                    <Link href="/services/mc-services" className="block px-4 py-2 text-sm hover:bg-slate-50">MC Services</Link>
+                                    <Link href="/services/roadshows-services" className="block px-4 py-2 text-sm hover:bg-slate-50">Roadshows Services (Dance)</Link>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Contact Dropdown */}
+                        <div className="relative">
+                            <button
+                                onClick={() => handleDropdown('contact')}
+                                className="flex items-center gap-1 hover:text-slate-800"
+                            >
+                                Contact
+                                <ChevronDown size={16} className={`transition-transform ${activeDropdown === 'contact' ? 'rotate-180' : ''}`} />
+                            </button>
+                            {activeDropdown === 'contact' && (
+                                <div className="absolute top-full left-0 mt-2 bg-white border border-slate-200 rounded-lg shadow-lg py-2 min-w-[220px] z-50">
+                                    <Link href="https://wa.me/254719802774" className="block px-4 py-2 text-sm hover:bg-slate-50">Admin</Link>
+                                    <Link href="https://vt.tiktok.com/ZSxpXUXkr/" className="block px-4 py-2 text-sm hover:bg-slate-50"> TikTok</Link>
+                                    <Link href="https://www.instagram.com/nexaofficialcreativearts?utm_source=qr&igsh=bHJlaXp6em9ta2Mx" className="block px-4 py-2 text-sm hover:bg-slate-50"> Instagram</Link>
+                                    <Link href="https://x.com/nexaofficial203" className="block px-4 py-2 text-sm hover:bg-slate-50"> Twitter</Link>
+                                    <Link href="https://www.facebook.com/profile.php?id=61589350780519&mibextid=rS40aB7S9Ucbxw6v" className="block px-4 py-2 text-sm hover:bg-slate-50">Facebook</Link>
+                                    
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Genres Dropdown */}
+                        <div className="relative">
+                            <button
+                                onClick={() => handleDropdown('genres')}
+                                className="flex items-center gap-1 hover:text-slate-800"
+                            >
+                                Genres
+                                <ChevronDown size={16} className={`transition-transform ${activeDropdown === 'genres' ? 'rotate-180' : ''}`} />
+                            </button>
+                            {activeDropdown === 'genres' && (
+                                <div className="absolute top-full left-0 mt-2 bg-white border border-slate-200 rounded-lg shadow-lg py-2 min-w-[200px] z-50">
+                                    <Link href="/explore?category=DRAMA_AND_THEATER" className="block px-4 py-2 text-sm hover:bg-slate-50">Drama and Theatre</Link>
+                                    <Link href="/explore?category=MUSIC" className="block px-4 py-2 text-sm hover:bg-slate-50">Music</Link>
+                                    <Link href="/explore?category=DANCE" className="block px-4 py-2 text-sm hover:bg-slate-50">Dance</Link>
+                                    <Link href="/explore?category=FILM_AND_MEDIA" className="block px-4 py-2 text-sm hover:bg-slate-50">Film and Media</Link>
+                                    <Link href="/explore?category=LIVE_ENTERTAINMENT" className="block px-4 py-2 text-sm hover:bg-slate-50">Live Entertainment</Link>
+                                    <Link href="/explore?category=COACHING_AND_MASTERCLASSES" className="block px-4 py-2 text-sm hover:bg-slate-50">Coaching and Masterclasses</Link>
+                                </div>
+                            )}
+                        </div>
 
                         {/* OPTIMIZED SEARCH CONTAINER */}
                         <form 
