@@ -1,8 +1,7 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 import { NextResponse } from 'next/server';
 
-const isAdminRoute = createRouteMatcher(['/admin(.*)']);
-const isVendorRoute = createRouteMatcher(['/store(.*)']);
+const isProtectedRoute = createRouteMatcher(['/admin(.*)', '/store(.*)']);
 
 export const config = {
     matcher: [
@@ -17,15 +16,8 @@ export const config = {
 const handler = clerkMiddleware(async (auth, req) => {
     const { userId } = await auth();
 
-    // Protect admin routes - require authenticated user
-    // Client-side will verify actual admin role
-    if (isAdminRoute(req) && !userId) {
-        return NextResponse.redirect(new URL('/', req.url));
-    }
-
-    // Protect vendor routes - require authenticated user
-    // Client-side will verify store approval
-    if (isVendorRoute(req) && !userId) {
+    // Only require authentication for protected routes
+    if (isProtectedRoute(req) && !userId) {
         return NextResponse.redirect(new URL('/', req.url));
     }
 });
