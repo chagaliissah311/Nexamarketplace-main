@@ -18,7 +18,32 @@ const RatingModal = ({ ratingModal, setRatingModal }) => {
             return toast('write a short review');
         }
 
-        setRatingModal(null);
+        try {
+            const res = await fetch('/api/rating', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    orderId: ratingModal.orderId,
+                    productId: ratingModal.productId,
+                    rating,
+                    review,
+                }),
+            });
+
+            const data = await res.json();
+
+            if (!res.ok) {
+                return toast(data.error || 'Failed to submit rating');
+            }
+
+            toast.success('Rating submitted successfully');
+            setRatingModal(null);
+            setRating(0);
+            setReview('');
+            window.dispatchEvent(new CustomEvent('ratingSubmitted'));
+        } catch (error) {
+            toast.error('Something went wrong');
+        }
     }
 
     return (
