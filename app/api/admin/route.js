@@ -4,19 +4,41 @@ import { NextResponse } from "next/server";
 
 export async function GET(request) {
     try {
-        const { userId } = getAuth(request)
+        const { userId, sessionClaims } = getAuth(request)
 
         if (!userId) {
             return NextResponse.json({ error: "Unauthorized", isAdmin: false }, { status: 401 });
         }
 
+        // Check Clerk public metadata for admin role
+        const publicMetadata = sessionClaims?.publicMetadata as Record<string, unknown> | undefined;
+        const clerkRole = typeof publicMetadata?.role === 'string' ? publicMetadata.role.toUpperCase() : null;
+        const hasClerkAdminRole = clerkRole === "ADMIN";
+
         // Check database role
-        const user = await prisma.user.findUnique({
+        let user = await prisma.user.findUnique({
             where: { id: userId },
             select: { role: true }
         }).catch(() => null);
 
-        const finalAdminStatus = user?.role === "ADMIN"
+        // If not in our DB but has admin in Clerk, sync to DB
+        if (!user && hasClerkAdminRole) {
+            try {
+                await prisma.user.create({
+                    data: {
+                        id: userId,
+                        email: "",
+                        name: "Clerk Admin User",
+                        image: "",
+                        role: "ADMIN"
+                    }
+                });
+                user = { role: "ADMIN" };
+            } catch {}
+        }
+
+        const dbAdminStatus = user?.role === "ADMIN";
+        const finalAdminStatus = hasClerkAdminRole || dbAdminStatus;
 
         const [products, orders, stores] = await Promise.all([
             prisma.product.count(),
