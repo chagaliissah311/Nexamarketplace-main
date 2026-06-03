@@ -3,22 +3,33 @@ import { useEffect, useState } from "react"
 import Loading from "../Loading"
 import Link from "next/link"
 import { ArrowRightIcon } from "lucide-react"
-import { useAuth } from "@clerk/nextjs"
+import { useAuth, useUser } from "@clerk/nextjs"
 import AdminNavbar from "./AdminNavbar"
 import AdminSidebar from "./AdminSidebar"
 
 const AdminLayout = ({ children }) => {
 
-    const { userId, isLoaded } = useAuth()
+    const { isLoaded, isSignedIn } = useAuth()
+    const { user } = useUser()
     const [isAdmin, setIsAdmin] = useState(false)
     const [loading, setLoading] = useState(true)
 
-    const fetchIsAdmin = async () => {
-        if (!isLoaded || !userId) {
+    const checkAdminRole = async () => {
+        setLoading(true)
+        if (!isLoaded || !user) {
             setLoading(false)
             return
         }
 
+        // Check Clerk public metadata first
+        const publicMetadata = user.publicMetadata || {}
+        if (publicMetadata.role === "admin" || publicMetadata.role === "ADMIN") {
+            setIsAdmin(true)
+            setLoading(false)
+            return
+        }
+
+        // Fallback to API check for database role
         try {
             const res = await fetch("/api/admin")
             const data = await res.json()
@@ -33,14 +44,14 @@ const AdminLayout = ({ children }) => {
     }
 
     useEffect(() => {
-        fetchIsAdmin()
-    }, [isLoaded, userId])
+        checkAdminRole()
+    }, [isLoaded, user])
 
     if (!isLoaded || loading) {
         return <Loading />
     }
 
-    if (!userId) {
+    if (!isSignedIn) {
         return (
             <div className="min-h-screen flex flex-col items-center justify-center text-center px-6">
                 <h1 className="text-2xl sm:text-4xl font-semibold text-slate-400">Please sign in to access the admin panel</h1>
