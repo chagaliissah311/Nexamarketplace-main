@@ -8,16 +8,17 @@ export const metadata = {
 };
 
 export default async function RootAdminLayout({ children }) {
-    const { userId } = auth();
+    const session = auth();
+    const userId = session.userId;
     
     if (!userId) {
         redirect("/");
     }
 
     const user = await currentUser();
+    const primaryEmail = user?.primaryEmailAddress?.emailAddress || "";
     const adminEmails = ["chagaliissah311@gmail.com"];
-    const normalizedEmail = (user?.emailAddresses?.find(e => e.id === user.primaryEmailAddressId)?.emailAddress || "").toLowerCase();
-    const isSuperAdmin = adminEmails.includes(normalizedEmail);
+    const isSuperAdmin = adminEmails.includes(primaryEmail.toLowerCase());
 
     if (!isSuperAdmin) {
         redirect("/");
