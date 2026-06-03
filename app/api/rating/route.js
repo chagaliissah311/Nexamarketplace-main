@@ -21,15 +21,39 @@ export async function POST(request) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    const finalOrderId = orderId || `review-${userId}-${productId}`;
+    if (orderId) {
+      const existing = await prisma.rating.findUnique({
+        where: {
+          userId_productId_orderId: { userId, productId, orderId },
+        },
+      });
 
-    const existing = await prisma.rating.findUnique({
+      if (existing) {
+        return NextResponse.json({ error: "You already reviewed this order" }, { status: 409 });
+      }
+    }
+
+    const purchasedOrderItem = await prisma.orderItem.findFirst({
+      where: {
+        productId,
+        order: { userId },
+      },
+      include: { order: true },
+    });
+
+    if (!purchasedOrderItem) {
+      return NextResponse.json({ error: "You can only review products you have purchased" }, { status: 403 });
+    }
+
+    const finalOrderId = orderId || purchasedOrderItem.orderId;
+
+    const existingRating = await prisma.rating.findUnique({
       where: {
         userId_productId_orderId: { userId, productId, orderId: finalOrderId },
       },
     });
 
-    if (existing) {
+    if (existingRating) {
       return NextResponse.json({ error: "You already reviewed this product" }, { status: 409 });
     }
 
