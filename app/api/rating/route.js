@@ -10,7 +10,7 @@ export async function POST(request) {
     }
 
     const body = await request.json();
-    const { orderId, productId, rating, review } = body;
+    const { productId, rating, review, orderId } = body;
 
     if (!productId || !rating) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -21,31 +21,26 @@ export async function POST(request) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    if (orderId) {
-      const existing = await prisma.rating.findUnique({
-        where: {
-          userId_productId_orderId: { userId, productId, orderId },
-        },
-      });
+    const finalOrderId = orderId || `review-${userId}-${productId}`;
 
-      if (existing) {
-        return NextResponse.json({ error: "You already reviewed this order" }, { status: 409 });
-      }
-    }
+    const existing = await prisma.rating.findUnique({
+      where: {
+        userId_productId_orderId: { userId, productId, orderId: finalOrderId },
+      },
+    });
 
-    const data = {
-      rating,
-      review: review || "",
-      userId,
-      productId,
-    };
-
-    if (orderId) {
-      data.orderId = orderId;
+    if (existing) {
+      return NextResponse.json({ error: "You already reviewed this product" }, { status: 409 });
     }
 
     const newRating = await prisma.rating.create({
-      data,
+      data: {
+        rating,
+        review: review || "",
+        userId,
+        productId,
+        orderId: finalOrderId,
+      },
       include: {
         user: { select: { id: true, name: true, image: true } },
         product: { select: { id: true, name: true, category: true } },
