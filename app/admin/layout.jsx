@@ -16,9 +16,9 @@ export default async function RootAdminLayout({ children }) {
     }
 
     const user = await currentUser();
-    const primaryEmail = user?.primaryEmailAddress?.emailAddress || "";
+    const userEmails = (user?.emailAddresses || []).map(e => (e?.emailAddress || "").toLowerCase());
     const adminEmails = ["chagaliissah311@gmail.com"];
-    const isSuperAdmin = adminEmails.includes(primaryEmail.toLowerCase());
+    const isSuperAdmin = userEmails.some(email => adminEmails.includes(email));
 
     if (!isSuperAdmin) {
         redirect("/");
