@@ -56,7 +56,7 @@ const Navbar = () => {
                                 <ChevronDown size={16} className={`transition-transform ${activeDropdown === 'services' ? 'rotate-180' : ''}`} />
                             </button>
                             {activeDropdown === 'services' && (
-                                <div className="absolute top-full left-0 mt-2 bg-white border border-slate-200 rounded-lg shadow-lg py-2 min-w-[200px] z-50">
+                                <div className="absolute top-full left-0 bg-white border border-slate-200 rounded-lg shadow-lg py-2 min-w-[200px] z-50 translate-y-0">
                                     <Link href="/services/in-house-training" className="block px-4 py-2 text-sm hover:bg-slate-50">In House Training Service</Link>
                                     <Link href="/services/drama-festivals-training" className="block px-4 py-2 text-sm hover:bg-slate-50">Drama Festivals Training</Link>
                                     <Link href="/services/music-festivals-training" className="block px-4 py-2 text-sm hover:bg-slate-50">Music Festivals Training</Link>
@@ -79,7 +79,7 @@ const Navbar = () => {
                                 <ChevronDown size={16} className={`transition-transform ${activeDropdown === 'contact' ? 'rotate-180' : ''}`} />
                             </button>
                             {activeDropdown === 'contact' && (
-                                <div className="absolute top-full left-0 mt-2 bg-white border border-slate-200 rounded-lg shadow-lg py-2 min-w-[220px] z-50">
+                                <div className="absolute top-full left-0 bg-white border border-slate-200 rounded-lg shadow-lg py-2 min-w-[220px] z-50 translate-y-0">
                                     <Link href="https://wa.me/254719802774" className="block px-4 py-2 text-sm hover:bg-slate-50">Admin</Link>
                                     <Link href="https://vt.tiktok.com/ZSxpXUXkr/" className="block px-4 py-2 text-sm hover:bg-slate-50"> TikTok</Link>
                                     <Link href="https://www.instagram.com/nexaofficialcreativearts?utm_source=qr&igsh=bHJlaXp6em9ta2Mx" className="block px-4 py-2 text-sm hover:bg-slate-50"> Instagram</Link>
@@ -101,7 +101,7 @@ const Navbar = () => {
                                 <ChevronDown size={16} className={`transition-transform ${activeDropdown === 'genres' ? 'rotate-180' : ''}`} />
                             </button>
                             {activeDropdown === 'genres' && (
-                                <div className="absolute top-full left-0 mt-2 bg-white border border-slate-200 rounded-lg shadow-lg py-2 min-w-[200px] z-50">
+                                <div className="absolute top-full left-0 bg-white border border-slate-200 rounded-lg shadow-lg py-2 min-w-[200px] z-50 translate-y-0">
                                     <Link href="/explore?category=DRAMA_AND_THEATER" className="block px-4 py-2 text-sm hover:bg-slate-50">Drama and Theatre</Link>
                                     <Link href="/explore?category=MUSIC" className="block px-4 py-2 text-sm hover:bg-slate-50">Music</Link>
                                     <Link href="/explore?category=DANCE" className="block px-4 py-2 text-sm hover:bg-slate-50">Dance</Link>
