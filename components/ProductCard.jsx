@@ -28,9 +28,9 @@ const ProductCard = ({ product }) => {
                 <div>
                     <p className='font-medium line-clamp-2'>{product.name}</p>
                     <div className='flex mt-1'>
-                        {Array(5).fill('').map((_, index) => (
-                            <StarIcon key={index} size={14} className='text-transparent' fill={rating >= index + 1 ? "#00C950" : "#D1D5DB"} />
-                        ))}
+                            {Array(5).fill('').map((_, index) => (
+                                <StarIcon key={index} className='w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4 text-transparent' fill={rating >= index + 1 ? "#00C950" : "#D1D5DB"} />
+                            ))}
                     </div>
                 </div>
                 <p className='font-bold'>{currency}{product.price}</p>

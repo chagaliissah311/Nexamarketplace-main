@@ -112,9 +112,9 @@ export default function Dashboard() {
                                         <p className="text-slate-400">{review.product?.category?.replace(/_/g, ' ') || "N/A"}</p>
                                         <p className="font-medium">{review.product?.name || "Product"}</p>
                                         <div className='flex items-center'>
-                                            {Array(5).fill('').map((_, i) => (
-                                                <StarIcon key={i} size={17} className='text-transparent mt-0.5' fill={review.rating >= i + 1 ? "#00C950" : "#D1D5DB"} />
-                                            ))}
+                                                {Array(5).fill('').map((_, i) => (
+                                                    <StarIcon key={i} className='w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4 text-transparent mt-0.5' fill={review.rating >= i + 1 ? "#00C950" : "#D1D5DB"} />
+                                                ))}
                                         </div>
                                     </div>
                                     <button onClick={() => router.push(`/product/${review.productId}`)} className="bg-slate-100 px-5 py-2 hover:bg-slate-200 rounded transition-all">View Product</button>
