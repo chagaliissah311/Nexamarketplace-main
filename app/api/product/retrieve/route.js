@@ -1,6 +1,5 @@
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
-import { productDummyData } from "@/assets/assets";
 
 export async function GET(request) {
     try {
@@ -13,25 +12,25 @@ export async function GET(request) {
 
         const product = await prisma.product.findUnique({
             where: { id: productId },
-            include: { 
+            include: {
                 store: true,
-                rating: true
+                rating: { select: { id: true, rating: true, review: true, user: { select: { name: true, image: true } }, createdAt: true } }
             }
         });
 
         if (!product) {
-            // Fallback to dummy data
-            const dummyProduct = productDummyData?.find(p => p.id === productId);
-            return NextResponse.json({ product: dummyProduct || null }, { status: 200 });
+            return NextResponse.json({ product: null }, { status: 200 });
+        }
+
+        // Hide sensitive store fields from public
+        if (product.store) {
+            product.store.userId = undefined;
+            product.store.user = undefined;
         }
 
         return NextResponse.json({ product }, { status: 200 });
     } catch (error) {
         console.error("Product fetch error:", error);
-        // Fallback to dummy data
-        const { searchParams } = new URL(request.url);
-        const productId = searchParams.get("id");
-        const dummyProduct = productDummyData?.find(p => p.id === productId);
-        return NextResponse.json({ product: dummyProduct || null }, { status: 200 });
+        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }

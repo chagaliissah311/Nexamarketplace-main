@@ -10,10 +10,8 @@ const mainCategories = ["DRAMA_AND_THEATER", "MUSIC", "DANCE", "FILM_AND_MEDIA",
 export async function GET(request) {
     try {
         const { userId } = getAuth(request);
-        
         if (!userId) {
-            // Return dummy data for public access
-            return NextResponse.json({ products: productDummyData || [] }, { status: 200 });
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
         try {

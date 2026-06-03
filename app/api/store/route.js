@@ -8,7 +8,7 @@ export async function GET(request) {
         const { userId } = getAuth(request);
         
         if (!userId) {
-            return NextResponse.json({ store: dummyStoreData }, { status: 200 });
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
         const store = await prisma.store.findFirst({
@@ -27,7 +27,7 @@ export async function GET(request) {
         return NextResponse.json({ store }, { status: 200 });
     } catch (error) {
         console.error("Store fetch error:", error);
-        return NextResponse.json({ store: dummyStoreData }, { status: 200 });
+        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }
 

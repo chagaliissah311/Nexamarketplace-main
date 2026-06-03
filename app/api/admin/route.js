@@ -10,35 +10,43 @@ export async function GET(request) {
             return NextResponse.json({ error: "Unauthorized", isAdmin: false }, { status: 401 })
         }
 
-        // Check Clerk public metadata for admin role
         const publicMetadata = sessionClaims && sessionClaims.publicMetadata ? sessionClaims.publicMetadata : {}
         const clerkRole = publicMetadata.role && typeof publicMetadata.role === 'string' ? publicMetadata.role.toUpperCase() : null
         const hasClerkAdminRole = clerkRole === "ADMIN"
 
-        // Check database role
-        let user = await prisma.user.findUnique({
+        const user = await prisma.user.findUnique({
             where: { id: userId },
-            select: { role: true }
+            select: { role: true, id: true, email: true }
         }).catch(() => null)
 
-        // If not in our DB but has admin in Clerk, sync to DB
+        if (!user && !hasClerkAdminRole) {
+            return NextResponse.json({ error: "Forbidden", isAdmin: false }, { status: 403 })
+        }
+
         if (!user && hasClerkAdminRole) {
             try {
-                await prisma.user.create({
+                const createdUser = await prisma.user.create({
                     data: {
                         id: userId,
                         email: "",
-                        name: "Clerk Admin User",
+                        name: "Admin",
                         image: "",
                         role: "ADMIN"
-                    }
+                    },
+                    select: { role: true }
                 })
-                user = { role: "ADMIN" }
-            } catch (e) {}
+                user = createdUser
+            } catch (e) {
+                return NextResponse.json({ error: "Forbidden", isAdmin: false }, { status: 403 })
+            }
         }
 
         const dbAdminStatus = user?.role === "ADMIN"
         const finalAdminStatus = hasClerkAdminRole || dbAdminStatus
+
+        if (!finalAdminStatus) {
+            return NextResponse.json({ error: "Forbidden", isAdmin: false }, { status: 403 })
+        }
 
         const [products, orders, stores] = await Promise.all([
             prisma.product.count(),
@@ -46,20 +54,14 @@ export async function GET(request) {
             prisma.store.count()
         ]).catch(() => [0, 0, 0])
 
-        let allOrders = []
-        try {
-            allOrders = await prisma.order.findMany({
-                take: 20,
-                orderBy: { createdAt: "desc" },
-                select: { createdAt: true, total: true }
-            }).catch(() => [])
-        } catch {}
+        const allOrders = await prisma.order.findMany({
+            take: 20,
+            orderBy: { createdAt: "desc" },
+            select: { createdAt: true, total: true, id: true }
+        }).catch(() => [])
 
-        let revenue = 0
-        try {
-            const rev = await prisma.order.aggregate({ _sum: { total: true } })
-            revenue = rev._sum.total || 0
-        } catch {}
+        const revenueResult = await prisma.order.aggregate({ _sum: { total: true } }).catch(() => ({ _sum: { total: 0 } }))
+        const revenue = revenueResult._sum.total || 0
 
         return NextResponse.json({
             products,
@@ -67,17 +69,10 @@ export async function GET(request) {
             stores,
             revenue,
             allOrders,
-            isAdmin: finalAdminStatus
+            isAdmin: true
         }, { status: 200 })
     } catch (error) {
         console.error("Admin dashboard error:", error)
-        return NextResponse.json({
-            orders: 0,
-            stores: 0,
-            products: 0,
-            revenue: 0,
-            allOrders: [],
-            isAdmin: false
-        }, { status: 200 })
+        return NextResponse.json({ error: "Internal Server Error", isAdmin: false }, { status: 500 })
     }
 }

@@ -6,9 +6,8 @@ import { orderDummyData } from "@/assets/assets";
 export async function GET(request) {
     try {
         const { userId } = getAuth(request);
-        
         if (!userId) {
-            return NextResponse.json({ orders: orderDummyData || [] }, { status: 200 });
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
         const store = await prisma.store.findFirst({
