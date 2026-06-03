@@ -52,30 +52,19 @@ export async function GET(request) {
          };
        }
 
-       let products;
-       try {
-         // Try to fetch with store and rating included
-         products = await prisma.product.findMany({
-           where,
-           orderBy: { createdAt: "desc" },
-           include: { 
-             store: true,
-             rating: true
-           }
-         });
-       } catch (includeError) {
-         console.warn("Failed to include store and rating, fetching without", includeError);
-         // Fallback to fetching without include
-         products = await prisma.product.findMany({
-           where,
-           orderBy: { createdAt: "desc" }
-         });
-       }
+       const products = await prisma.product.findMany({
+         where,
+         orderBy: { createdAt: "desc" },
+         include: {
+           store: { select: { id: true, name: true, username: true } },
+           rating: { select: { id: true, rating: true, review: true, user: { select: { name: true, image: true } }, createdAt: true } }
+         }
+       });
 
-      return NextResponse.json({ products }, { status: 200 });
+       return NextResponse.json({ products }, { status: 200 });
     } catch (error) {
       console.error("Admin products fetch error:", error);
-      return NextResponse.json({ error: "Internal Server Error", details: error.message }, { status: 500 });
+      return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
   }
 
