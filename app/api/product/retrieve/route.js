@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { productDummyData } from "@/assets/assets";
 
 export async function GET(request) {
     try {
@@ -18,19 +19,21 @@ export async function GET(request) {
             }
         });
 
-        if (!product) {
-            return NextResponse.json({ product: null }, { status: 200 });
+        if (product) {
+            if (product.store) {
+                product.store.userId = undefined;
+                product.store.user = undefined;
+            }
+            return NextResponse.json({ product }, { status: 200 });
         }
 
-        // Hide sensitive store fields from public
-        if (product.store) {
-            product.store.userId = undefined;
-            product.store.user = undefined;
-        }
-
-        return NextResponse.json({ product }, { status: 200 });
+        const dummyProduct = productDummyData?.find(p => p.id === productId) || null;
+        return NextResponse.json({ product: dummyProduct }, { status: 200 });
     } catch (error) {
         console.error("Product fetch error:", error);
-        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+        const { searchParams } = new URL(request.url);
+        const productId = searchParams.get("id");
+        const dummyProduct = productDummyData?.find(p => p.id === productId) || null;
+        return NextResponse.json({ product: dummyProduct }, { status: 200 });
     }
 }

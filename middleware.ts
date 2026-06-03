@@ -14,14 +14,7 @@ const isProtectedRoute = createRouteMatcher([
 ]);
 
 export const config = {
-    matcher: [
-        "/api/:path*",
-        "/admin/:path*",
-        "/store/:path*",
-        "/orders/:path*",
-        "/cart/:path*",
-        "/((?!\\..*[^.])$)[/{slug}"
-    ],
+    matcher: ["/((?!.*\\.[a-zA-Z0-9]+$).*)", "/api/:path*"],
 };
 
 const handler = clerkMiddleware(async (auth, req) => {
