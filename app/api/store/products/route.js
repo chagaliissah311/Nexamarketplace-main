@@ -58,7 +58,7 @@ export async function POST(request) {
         const category = formData.get("category");
         const subCategory = formData.get("subCategory");
         const type = formData.get("type") || "DIGITAL_DOWNLOAD";
-        const isAvailable = formData.get("isAvailable") === "true";
+        const isAvailable = formData.get("isAvailable") === "true" || formData.get("isAvailable") === "on";
         const eventDate = formData.get("eventDate");
         const maxCapacity = formData.get("maxCapacity") ? parseInt(formData.get("maxCapacity")) : null;
         const downloadUrl = formData.get("downloadUrl") || null;
@@ -119,7 +119,11 @@ export async function POST(request) {
 
         const store = await prisma.store.findFirst({
             where: { userId: userId, status: "approved" }
-        });
+        }).catch(() => null);
+
+        if (!store) {
+            return NextResponse.json({ error: "No approved store found. Please create a store and wait for approval." }, { status: 403 });
+        }
 
         const product = await prisma.product.create({
             data: {
@@ -144,7 +148,12 @@ export async function POST(request) {
         return NextResponse.json({ message: "Product created successfully", product }, { status: 201 });
     } catch (error) {
         console.error("Store product creation error:", error);
-        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+        return NextResponse.json({ 
+            error: "Failed to create product", 
+            details: error.message,
+            // Include validation hints for debugging
+            hint: !name ? "name missing" : !description ? "description missing" : !category ? "category missing" : price <= 0 ? "price must be > 0" : "unknown error"
+        }, { status: 500 });
     }
 }
 
