@@ -32,17 +32,21 @@ const StoreLayout = ({ children }) => {
             }
             
             if (data.status === "approved") {
-                const storeRes = await fetch("/api/store")
-                if (storeRes.ok) {
-                    const storeText = await storeRes.text()
-                    let storeData = {}
-                    try {
-                        storeData = JSON.parse(storeText)
-                        setStoreInfo(storeData.store || data)
-                        setIsSeller(true)
-                    } catch {
-                        console.error("Invalid JSON from /api/store")
+                setIsSeller(true)
+                try {
+                    const storeRes = await fetch("/api/store")
+                    if (storeRes.ok) {
+                        const storeText = await storeRes.text()
+                        let storeData = {}
+                        try {
+                            storeData = JSON.parse(storeText)
+                            setStoreInfo(storeData.store || data)
+                        } catch {
+                            console.error("Invalid JSON from /api/store")
+                        }
                     }
+                } catch {
+                    console.error("Failed to fetch store info")
                 }
             } else if (data.status === "pending") {
                 setError("Your store application is pending approval")
