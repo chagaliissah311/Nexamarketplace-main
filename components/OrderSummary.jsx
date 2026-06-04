@@ -24,6 +24,11 @@ const OrderSummary = ({
     const [showAddressModal, setShowAddressModal] = React.useState(false);
     const [couponCodeInput, setCouponCodeInput] = React.useState('');
     const [coupon, setCoupon] = React.useState('');
+    const [deliveryType, setDeliveryType] = React.useState('digital');
+    const [pickupLocation, setPickupLocation] = React.useState('');
+    const [eventLocation, setEventLocation] = React.useState('');
+    const [eventDate, setEventDate] = React.useState('');
+    const [buyerNotes, setBuyerNotes] = React.useState('');
 
     const handleCouponCode = async (event) => {
         event.preventDefault();
@@ -32,20 +37,70 @@ const OrderSummary = ({
     const handlePlaceOrder = async (e) => {
         e.preventDefault();
 
-        // Check if M-Pesa is selected
+        const orderData = {
+            items: items.map(item => ({ productId: item.id, quantity: item.quantity })),
+            paymentMethod
+        };
+
+        if (deliveryType !== 'digital') {
+            orderData.deliveryType = deliveryType;
+            if (deliveryType === 'in_person') {
+                orderData.pickupLocation = pickupLocation;
+            } else if (deliveryType === 'event') {
+                orderData.eventLocation = eventLocation;
+                orderData.eventDate = eventDate;
+            }
+        }
+
+        if (buyerNotes.trim()) {
+            orderData.buyerNotes = buyerNotes.trim();
+        }
+
         if (paymentMethod === 'MPESA') {
             if (!mpesaPhone) {
                 toast.error("Please enter your M-Pesa phone number!");
                 return;
             }
-            // Trigger the M-Pesa API function passed from Cart
-            await onMpesaPay();
+            const res = await fetch("/api/order", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(orderData)
+            });
+            const text = await res.text();
+            let data = {}
+            try { data = JSON.parse(text) } catch {}
+            if (res.ok) {
+                await onMpesaPay();
+            } else {
+                toast.error(data.error || "Failed to create order");
+            }
             return;
         }
 
-        // For other payment methods, navigate to orders
-        router.push('/orders')
-    }
+        setIsProcessing(true);
+        try {
+            const res = await fetch("/api/order", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(orderData)
+            });
+            const text = await res.text();
+            let data = {}
+            try { data = JSON.parse(text) } catch {}
+
+            if (res.ok) {
+                toast.success("Order created successfully!");
+                router.push('/orders');
+            } else {
+                toast.error(data.error || "Failed to create order");
+            }
+        } catch (error) {
+            console.error("Order creation error:", error);
+            toast.error("A server communication error occurred.");
+        } finally {
+            setIsProcessing(false);
+        }
+    };
 
     return (
         <div className='w-full max-w-lg lg:max-w-[340px] bg-slate-50/30 border border-slate-200 text-slate-500 text-sm rounded-xl p-7'>
@@ -111,6 +166,71 @@ const OrderSummary = ({
                 }
             </div>
             
+            <div className='my-4 py-4 border-y border-slate-200 text-slate-400'>
+                <p>Delivery Type</p>
+                <select 
+                    value={deliveryType} 
+                    onChange={(e) => setDeliveryType(e.target.value)}
+                    className='border border-slate-400 p-2 w-full my-3 outline-none rounded'
+                >
+                    <option value="digital">Digital Download / Stream</option>
+                    <option value="in_person">In-Person Pickup</option>
+                    <option value="event">Event Attendance</option>
+                    <option value="subscription">Subscription Service</option>
+                </select>
+            </div>
+
+            {deliveryType === 'in_person' && (
+                <div className='my-3'>
+                    <label className='text-xs text-slate-400 block mb-1'>Pickup Location / Address</label>
+                    <input 
+                        type="text" 
+                        placeholder="Enter pickup location or address" 
+                        value={pickupLocation}
+                        onChange={(e) => setPickupLocation(e.target.value)}
+                        required
+                        className='w-full border border-slate-300 p-2 rounded outline-none focus:border-green-500 text-slate-700 text-sm'
+                    />
+                </div>
+            )}
+
+            {deliveryType === 'event' && (
+                <div className='my-3 space-y-3'>
+                    <div>
+                        <label className='text-xs text-slate-400 block mb-1'>Event Location</label>
+                        <input 
+                            type="text" 
+                            placeholder="Enter event venue or location" 
+                            value={eventLocation}
+                            onChange={(e) => setEventLocation(e.target.value)}
+                            required
+                            className='w-full border border-slate-300 p-2 rounded outline-none focus:border-green-500 text-slate-700 text-sm'
+                        />
+                    </div>
+                    <div>
+                        <label className='text-xs text-slate-400 block mb-1'>Event Date & Time</label>
+                        <input 
+                            type="datetime-local"
+                            value={eventDate}
+                            onChange={(e) => setEventDate(e.target.value)}
+                            required
+                            className='w-full border border-slate-300 p-2 rounded outline-none focus:border-green-500 text-slate-700 text-sm'
+                        />
+                    </div>
+                </div>
+            )}
+
+            <div className='my-3'>
+                <label className='text-xs text-slate-400 block mb-1'>Additional Notes (Optional)</label>
+                <textarea 
+                    placeholder="Any special instructions for the seller..."
+                    value={buyerNotes}
+                    onChange={(e) => setBuyerNotes(e.target.value)}
+                    rows={3}
+                    className='w-full border border-slate-300 p-2 rounded outline-none focus:border-green-500 text-slate-700 text-sm resize-none'
+                />
+            </div>
+
             <div className='pb-4 border-b border-slate-200'>
                 <div className='flex justify-between'>
                     <div className='flex flex-col gap-1 text-slate-400'>

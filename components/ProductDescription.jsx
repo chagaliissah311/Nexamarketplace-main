@@ -26,11 +26,20 @@ const ProductDescription = ({ product }) => {
 
       const checkPurchase = async () => {
         try {
-          const res = await fetch(`/api/user/purchase/verify?productId=${product.id}`)
-          const data = await res.json()
+          const res = await fetch(`/api/user/purchase?productId=${product.id}`)
+          const text = await res.text()
+          let data = {}
+          try {
+            data = JSON.parse(text)
+          } catch {
+            console.error("Invalid JSON from /api/user/purchase")
+            setHasPurchased(false)
+            return
+          }
           setHasPurchased(Boolean(data.hasPurchased))
         } catch (error) {
           console.error("Purchase check failed:", error)
+          setHasPurchased(false)
         } finally {
           setCheckingPurchase(false)
         }

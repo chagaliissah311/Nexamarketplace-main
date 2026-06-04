@@ -51,10 +51,30 @@ const OrderItem = ({ order }) => {
 
                 <td className="text-center max-md:hidden">{currency}{order.total || 0}</td>
 
-          <td className="text-left max-md:hidden px-4 py-3">
-    <p className="font-medium text-purple-700">Digital Access Only</p>
-    <p className="text-xs text-gray-500">Instant Download / Stream Link</p>
-</td>
+                <td className="text-left space-y-2 text-sm max-md:hidden px-4 py-3">
+                    {order.deliveryType === 'in_person' ? (
+                        <>
+                            <p className="font-medium text-purple-700">In-Person Pickup</p>
+                            <p className="text-xs text-gray-500">{order.pickupLocation || 'Location details pending'}</p>
+                        </>
+                    ) : order.deliveryType === 'event' ? (
+                        <>
+                            <p className="font-medium text-purple-700">Event Attendance</p>
+                            <p className="text-xs text-gray-500">{order.eventLocation || 'Location details pending'}</p>
+                            {order.eventDate && <p className="text-xs text-gray-500">{new Date(order.eventDate).toLocaleString()}</p>}
+                        </>
+                    ) : order.deliveryType === 'subscription' ? (
+                        <>
+                            <p className="font-medium text-purple-700">Subscription</p>
+                            <p className="text-xs text-gray-500">Access granted immediately after purchase</p>
+                        </>
+                    ) : (
+                        <>
+                            <p className="font-medium text-purple-700">Digital Access Only</p>
+                            <p className="text-xs text-gray-500">Instant Download / Stream Link</p>
+                        </>
+                    )}
+                </td>
 
                 <td className="text-left space-y-2 text-sm max-md:hidden">
                     <div
@@ -73,8 +93,28 @@ const OrderItem = ({ order }) => {
             {/* Mobile */}
            <tr className="md:hidden">
     <td colSpan={5} className="p-4 bg-slate-50 rounded-b-lg">
-        <p className="font-medium text-purple-700">Digital Access Only</p>
-        <p className="text-xs text-gray-500">Instant Download / Stream Link Available</p>
+        {order.deliveryType === 'in_person' ? (
+            <>
+                <p className="font-medium text-purple-700">In-Person Pickup</p>
+                <p className="text-xs text-gray-500">{order.pickupLocation || 'Location details pending'}</p>
+            </>
+        ) : order.deliveryType === 'event' ? (
+            <>
+                <p className="font-medium text-purple-700">Event Attendance</p>
+                <p className="text-xs text-gray-500">{order.eventLocation || 'Location details pending'}</p>
+                {order.eventDate && <p className="text-xs text-gray-500">{new Date(order.eventDate).toLocaleString()}</p>}
+            </>
+        ) : order.deliveryType === 'subscription' ? (
+            <>
+                <p className="font-medium text-purple-700">Subscription</p>
+                <p className="text-xs text-gray-500">Access granted immediately after purchase</p>
+            </>
+        ) : (
+            <>
+                <p className="font-medium text-purple-700">Digital Access Only</p>
+                <p className="text-xs text-gray-500">Instant Download / Stream Link Available</p>
+            </>
+        )}
     </td>
 </tr>
             <tr>

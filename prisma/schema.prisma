@@ -56,6 +56,11 @@ model Order {
   checkoutRequestId String?
   mpesaReceipt      String?
   mpesaPhone        String?
+  deliveryType      String?
+  pickupLocation    String?
+  eventLocation     String?
+  eventDate         DateTime?
+  buyerNotes        String?
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
   isCouponUsed      Boolean       @default(false)

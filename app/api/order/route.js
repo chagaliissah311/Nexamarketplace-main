@@ -21,7 +21,7 @@ export async function POST(request) {
     }
 
     const body = await request.json();
-    const { items, paymentMethod } = body;
+    const { items, paymentMethod, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes } = body;
 
     if (!Array.isArray(items) || items.length === 0) {
       return NextResponse.json({ error: "Invalid items" }, { status: 400 });
@@ -96,6 +96,11 @@ export async function POST(request) {
           storeId,
           total: orderTotal,
           paymentMethod: allowedPaymentMethods.includes(paymentMethod) ? paymentMethod : "STRIPE",
+          deliveryType,
+          pickupLocation,
+          eventLocation,
+          eventDate: eventDate ? new Date(eventDate) : undefined,
+          buyerNotes,
           orderItems: {
             create: orderItems.map(item => ({
               productId: item.productId,
