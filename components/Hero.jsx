@@ -1,106 +1,287 @@
 'use client'
+
+import { useState, useEffect, useCallback } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
 import { assets } from '@/assets/assets'
 import { ArrowRightIcon, ChevronRightIcon } from 'lucide-react'
 import Image from 'next/image'
 import React from 'react'
 import CategoriesMarquee from './CategoriesMarquee'
 
+const slides = [
+  {
+    id: 1,
+    tag: 'NEWS',
+    tagText: 'Now entertaiment services at your finger tips',
+    headline: "Nexa | Talent you'll love. Rates you'll trust.",
+    price: '50,000',
+    image: assets.hero_model_img3,
+    bgColor: 'bg-green-200',
+    tagBg: 'bg-green-300',
+    tagTextColor: 'text-green-600',
+    tagBadge: 'bg-green-600',
+    gradientFrom: 'from-slate-600',
+    gradientTo: 'to-[#A0FF74]',
+  },
+  {
+    id: 2,
+    tag: 'NEW',
+    tagText: 'Book professional DJs for your events',
+    headline: ' DJs that move the crowd.',
+    price: '35,000',
+    image: assets.Dj_Sutai_img,
+    bgColor: 'bg-blue-200',
+    tagBg: 'bg-blue-300',
+    tagTextColor: 'text-blue-600',
+    tagBadge: 'bg-blue-600',
+    gradientFrom: 'from-slate-600',
+    gradientTo: 'to-blue-400',
+  },
+  {
+    id: 3,
+    tag: 'TRENDING',
+    tagText: 'Live bands now available for booking',
+    headline: ' Live music. Unforgettable moments.',
+    price: '75,000',
+    image: assets.Live_music_img,
+    bgColor: 'bg-purple-200',
+    tagBg: 'bg-purple-300',
+    tagTextColor: 'text-purple-600',
+    tagBadge: 'bg-purple-600',
+    gradientFrom: 'from-slate-600',
+    gradientTo: 'to-purple-400',
+  },
+]
+
+// Book page turn animation variants
+const variants = {
+  enter: (direction) => ({
+    rotateY: direction > 0 ? 85 : -85,
+    opacity: 0,
+    scale: 0.95,
+    zIndex: 0,
+  }),
+  center: {
+    rotateY: 0,
+    opacity: 1,
+    scale: 1,
+    zIndex: 1,
+  },
+  exit: (direction) => ({
+    rotateY: direction > 0 ? -85 : 85,
+    opacity: 0,
+    scale: 0.95,
+    zIndex: 0,
+  }),
+}
+
 const Hero = () => {
+  const [current, setCurrent] = useState(0)
+  const [direction, setDirection] = useState(1)
+  const [isPaused, setIsPaused] = useState(false)
 
-    const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'Kshs'
+  const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'Kshs'
 
-    return (
-        <div className='mx-6'>
-            <div className='flex max-xl:flex-col gap-8 max-w-7xl mx-auto my-10'>
-                <div className='relative flex-1 flex flex-col bg-green-200 rounded-3xl xl:min-h-100 group'>
-                    <div className='p-5 sm:p-16'>
-                        <div className='inline-flex items-center gap-3 bg-green-300 text-green-600 pr-4 p-1 rounded-full text-xs sm:text-sm'>
-                            <span className='bg-green-600 px-3 py-1 max-sm:ml-1 rounded-full text-white text-xs'>NEWS</span> Now entertaiment services at your finger tips <ChevronRightIcon className='group-hover:ml-2 transition-all' size={16} />
-                        </div>
-                        <h2 className='text-3xl sm:text-5xl leading-[1.2] my-3 font-medium bg-gradient-to-r from-slate-600 to-[#A0FF74] bg-clip-text text-transparent max-w-xs  sm:max-w-md'>
-                           Nexa | Talent you'll love. Rates you'll trust.
-                        </h2>
-                        <div className='text-slate-800 text-sm font-medium mt-4 sm:mt-8'>
-                            <p>Starts from</p>
-                            <p className='text-3xl'>{currency}50,000</p>
-                        </div>
-                        <button className='bg-slate-800 text-white text-sm py-2.5 px-7 sm:py-5 sm:px-12 mt-4 sm:mt-10 rounded-md hover:bg-slate-900 hover:scale-103 active:scale-95 transition'>LEARN MORE</button>
-                    </div>
-<Image 
-    className="absolute bottom-0 right-0 max-w-[50%] h-[100%] object-contain object-bottom pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)]" 
-    src={assets.hero_model_img3} 
-    alt="Nexa Hero Model" 
-/>
-                </div>
-                <div className='flex flex-col md:flex-row xl:flex-col gap-5 w-full xl:max-w-sm text-sm text-slate-600'>
-    {/* 1. Added h-56 and items-stretch to force a fixed, controlled card height */}
-    <div className='relative overflow-hidden flex-1 flex items-stretch justify-between w-full bg-orange-200 rounded-3xl p-6 px-8 group h-56'>
+  const paginate = useCallback((newDirection) => {
+    setDirection(newDirection)
+    setCurrent((prev) => {
+      if (newDirection > 0) {
+        return (prev + 1) % slides.length
+      }
+      return prev === 0 ? slides.length - 1 : prev - 1
+    })
+  }, [])
+
+  const goToSlide = (index) => {
+    setDirection(index > current ? 1 : -1)
+    setCurrent(index)
+  }
+
+  // Auto-rotate every 6 seconds
+  useEffect(() => {
+    if (isPaused) return
+    const timer = setInterval(() => paginate(1), 6000)
+    return () => clearInterval(timer)
+  }, [isPaused, paginate])
+
+  const slide = slides[current]
+
+  return (
+    <div className='mx-6'>
+      <div className='flex max-xl:flex-col gap-8 max-w-7xl mx-auto my-10'>
         
-        {/* 2. Next.js image fills the boundary set by h-56 seamlessly */}
-        <Image 
-            src={assets.IMG_1065_jpg} 
-            alt="Best products" 
-            fill
-            className="object-cover" 
-            priority
-        />
+        {/* Main Hero with 3D Book Page Turn */}
+        <div 
+          className='relative flex-1 flex flex-col rounded-3xl h-[450px] sm:h-[500px] group overflow-hidden'
+          style={{ perspective: '1500px' }}
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => setIsPaused(false)}
+        >
+          <AnimatePresence initial={false} mode="sync" custom={direction}>
+            <motion.div
+              key={slide.id}
+              custom={direction}
+              variants={variants}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              transition={{ 
+                duration: 0.8, 
+                ease: [0.4, 0, 0.2, 1] 
+              }}
+              style={{
+                transformOrigin: 'left center',
+                backfaceVisibility: 'hidden',
+                transformStyle: 'preserve-3d',
+              }}
+              className={`absolute inset-0 flex flex-col ${slide.bgColor} rounded-3xl`}
+            >
+              <div className='p-5 sm:p-16 relative z-10'>
+                {/* Tag Pill */}
+                <div className={`inline-flex items-center gap-3 ${slide.tagBg} ${slide.tagTextColor} pr-4 p-1 rounded-full text-xs sm:text-sm`}>
+                  <span className={`${slide.tagBadge} px-3 py-1 max-sm:ml-1 rounded-full text-white text-xs`}>
+                    {slide.tag}
+                  </span>
+                  {slide.tagText}
+                  <ChevronRightIcon className='group-hover:ml-2 transition-all' size={16} />
+                </div>
 
-        {/* 3. Overlay to keep text readable */}
-        <div className="absolute inset-0 bg-black/20 mix-blend-multiply pointer-events-none" />
+                {/* Headline */}
+                <h2 className={`text-3xl sm:text-5xl leading-[1.2] my-3 font-medium bg-gradient-to-r ${slide.gradientFrom} ${slide.gradientTo} bg-clip-text text-transparent max-w-xs sm:max-w-md`}>
+                  {slide.headline}
+                </h2>
 
-        {/* 4. Text container aligned to distribute top/bottom using justify-between */}
-        <div className='relative z-10 flex flex-col justify-between h-full w-full'>
-            <div>
+                {/* Price */}
+                <div className='text-slate-800 text-sm font-medium mt-4 sm:mt-8'>
+                  <p>Starts from</p>
+                  <p className='text-3xl'>{currency}{slide.price}</p>
+                </div>
+
+                {/* CTA */}
+                <button className='bg-slate-800 text-white text-sm py-2.5 px-7 sm:py-5 sm:px-12 mt-4 sm:mt-10 rounded-md hover:bg-slate-900 hover:scale-103 active:scale-95 transition'>
+                  LEARN MORE
+                </button>
+              </div>
+
+              {/* Hero Image */}
+              {/* Hero Image */}
+<Image 
+  className="absolute top-0 right-0 w-[50%] h-[100%] object-cover object-up pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)]" 
+  src={slide.image} 
+  alt="Nexa Hero Model" 
+/>
+
+              {/* Book shadow overlay for depth */}
+              <div 
+                className="absolute inset-0 pointer-events-none z-20 rounded-3xl"
+                style={{
+                  background: 'linear-gradient(to right, rgba(0,0,0,0.08) 0%, transparent 15%, transparent 85%, rgba(0,0,0,0.08) 100%)'
+                }}
+              />
+            </motion.div>
+          </AnimatePresence>
+
+          {/* Navigation Arrows */}
+          <button
+            onClick={() => paginate(-1)}
+            className="absolute left-3 top-1/2 -translate-y-1/2 z-30 w-10 h-10 bg-white/80 backdrop-blur-sm rounded-full flex items-center justify-center text-slate-800 hover:bg-white transition shadow-lg opacity-0 group-hover:opacity-100"
+            aria-label="Previous page"
+          >
+            ‹
+          </button>
+          <button
+            onClick={() => paginate(1)}
+            className="absolute right-3 top-1/2 -translate-y-1/2 z-30 w-10 h-10 bg-white/80 backdrop-blur-sm rounded-full flex items-center justify-center text-slate-800 hover:bg-white transition shadow-lg opacity-0 group-hover:opacity-100"
+            aria-label="Next page"
+          >
+            ›
+          </button>
+
+          {/* Page Indicators (Dots) */}
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 z-30">
+            {slides.map((_, idx) => (
+              <button
+                key={idx}
+                onClick={() => goToSlide(idx)}
+                className={`transition-all duration-500 rounded-full ${
+                  idx === current 
+                    ? 'w-8 h-2 bg-slate-800' 
+                    : 'w-2 h-2 bg-slate-500/50 hover:bg-slate-700'
+                }`}
+                aria-label={`Go to slide ${idx + 1}`}
+              />
+            ))}
+          </div>
+
+          {/* Page Progress Bar */}
+          <div className="absolute bottom-0 left-0 right-0 h-1 bg-slate-300/30 z-30 rounded-b-3xl overflow-hidden">
+            <motion.div
+              className="h-full bg-slate-800"
+              initial={{ width: '0%' }}
+              animate={{ width: isPaused ? '0%' : '100%' }}
+              transition={{ duration: 6, ease: 'linear' }}
+              key={current}
+            />
+          </div>
+        </div>
+
+        {/* Side Cards - Static */}
+        <div className='flex flex-col md:flex-row xl:flex-col gap-5 w-full xl:max-w-sm text-sm text-slate-600'>
+          
+          {/* Card 1 - Modern Dance */}
+          <div className='relative overflow-hidden flex-1 flex items-stretch justify-between w-full bg-orange-200 rounded-3xl p-6 px-8 group h-56'>
+            <Image 
+              src={assets.IMG_1065_jpg} 
+              alt="Best products" 
+              fill
+              className="object-cover" 
+              priority
+            />
+            <div className="absolute inset-0 bg-black/20 mix-blend-multiply pointer-events-none" />
+            <div className='relative z-10 flex flex-col justify-between h-full w-full'>
+              <div>
                 <p className='text-3xl font-bold text-white drop-shadow-md max-w-40 leading-tight'>
-                    Modern dance
+                  Modern dance
                 </p>
-            </div>
-            <div>
+              </div>
+              <div>
                 <p className='flex items-center gap-1 text-white font-semibold drop-shadow-sm cursor-pointer w-fit'>
-                    View more <ArrowRightIcon className='group-hover:ml-2 transition-all' size={18} /> 
+                  View more <ArrowRightIcon className='group-hover:ml-2 transition-all' size={18} /> 
                 </p>
+              </div>
             </div>
-        </div>
+          </div>
 
-    </div>
-
-                <div className='relative overflow-hidden flex-1 flex items-stretch justify-between w-full bg-blue-200 rounded-3xl p-6 px-8 group h-56'>
-    
-    {/* 1. Background Image configured to span the entire card container */}
-    <Image 
-        src={assets.IMG_1115_jpg} 
-        alt="20% discounts" 
-        fill
-        className="object-cover" 
-        priority
-    />
-
-    {/* 2. Dark overlay layer to ensure your text stands out cleanly over the photo */}
-    <div className="absolute inset-0 bg-black/20 mix-blend-multiply pointer-events-none" />
-
-    {/* 3. Text layout moved to a higher z-index layer */}
-    <div className='relative z-10 flex flex-col justify-between h-full w-full'>
-        <div>
-            <p className='text-3xl font-bold text-white drop-shadow-md max-w-40 leading-tight'>
-                Theatre play
-            </p>
-        </div>
-        <div>
-            <p className='flex items-center gap-1 text-white font-semibold drop-shadow-sm cursor-pointer w-fit'>
-                View more <ArrowRightIcon className='group-hover:ml-2 transition-all' size={18} /> 
-            </p>
-        </div>
-    </div>
-
-</div> {/* Closes the card container */}
-
-{/* The trailing closing tags and marquee component continue outside the card layer cleanly */}
+          {/* Card 2 - Theatre Play */}
+          <div className='relative overflow-hidden flex-1 flex items-stretch justify-between w-full bg-blue-200 rounded-3xl p-6 px-8 group h-56'>
+            <Image 
+              src={assets.IMG_1115_jpg} 
+              alt="20% discounts" 
+              fill
+              className="object-cover" 
+              priority
+            />
+            <div className="absolute inset-0 bg-black/20 mix-blend-multiply pointer-events-none" />
+            <div className='relative z-10 flex flex-col justify-between h-full w-full'>
+              <div>
+                <p className='text-3xl font-bold text-white drop-shadow-md max-w-40 leading-tight'>
+                  Theatre play
+                </p>
+              </div>
+              <div>
+                <p className='flex items-center gap-1 text-white font-semibold drop-shadow-sm cursor-pointer w-fit'>
+                  View more <ArrowRightIcon className='group-hover:ml-2 transition-all' size={18} /> 
+                </p>
+              </div>
             </div>
-        </div>
-        <CategoriesMarquee />
-    </div>
+          </div>
 
-    )
+        </div>
+      </div>
+
+      <CategoriesMarquee />
+    </div>
+  )
 }
 
 export default Hero
