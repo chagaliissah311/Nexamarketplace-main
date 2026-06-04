@@ -76,8 +76,13 @@ export async function POST(req: Request) {
       });
     }
   } catch (error) {
-    console.error('Prisma webhook error:', error);
-    return new Response('Database error', { status: 500 });
+    const msg = error?.message || String(error);
+    const code = error?.code || 'unknown';
+    console.error('Prisma webhook error:', code, msg);
+    return new Response(JSON.stringify({ error: 'Database error', code, message: msg }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 
   return new Response('Webhook received', { status: 200 });
