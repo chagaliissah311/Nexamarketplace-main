@@ -53,10 +53,10 @@ const slides = [
   },
 ]
 
-// Book page turn animation variants
+// Book page turn animation variants — reduced angles for mobile
 const variants = {
   enter: (direction) => ({
-    rotateY: direction > 0 ? 85 : -85,
+    rotateY: direction > 0 ? 45 : -45,
     opacity: 0,
     scale: 0.95,
     zIndex: 0,
@@ -68,7 +68,7 @@ const variants = {
     zIndex: 1,
   },
   exit: (direction) => ({
-    rotateY: direction > 0 ? -85 : 85,
+    rotateY: direction > 0 ? -45 : 45,
     opacity: 0,
     scale: 0.95,
     zIndex: 0,
@@ -112,12 +112,12 @@ const Hero = () => {
         
         {/* Main Hero with 3D Book Page Turn */}
         <div 
-          className='relative flex-1 flex flex-col rounded-3xl h-[450px] sm:h-[500px] group overflow-hidden'
+          className='relative flex-1 flex flex-col rounded-3xl min-h-[400px] sm:min-h-[450px] md:h-[500px] group'
           style={{ perspective: '1500px' }}
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
         >
-          <AnimatePresence initial={false} mode="sync" custom={direction}>
+          <AnimatePresence initial={false} mode="wait" custom={direction}>
             <motion.div
               key={slide.id}
               custom={direction}
@@ -134,7 +134,7 @@ const Hero = () => {
                 backfaceVisibility: 'hidden',
                 transformStyle: 'preserve-3d',
               }}
-              className={`absolute inset-0 flex flex-col ${slide.bgColor} rounded-3xl`}
+              className={`absolute inset-0 flex flex-col ${slide.bgColor} rounded-3xl overflow-hidden`}
             >
               <div className='p-5 sm:p-16 relative z-10'>
                 {/* Tag Pill */}
@@ -164,12 +164,11 @@ const Hero = () => {
               </div>
 
               {/* Hero Image */}
-              {/* Hero Image */}
-<Image 
-  className="absolute top-0 right-0 w-[50%] h-[100%] object-cover object-top pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)]" 
-  src={slide.image} 
-  alt="Nexa Hero Model" 
-/>
+              <Image 
+                className="absolute top-0 right-0 w-[45%] sm:w-[50%] h-full object-cover object-top pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)]" 
+                src={slide.image} 
+                alt="Nexa Hero Model" 
+              />
 
               {/* Book shadow overlay for depth */}
               <div 
