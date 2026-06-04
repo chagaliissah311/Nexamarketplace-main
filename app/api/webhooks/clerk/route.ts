@@ -57,20 +57,21 @@ export async function POST(req: Request) {
     if (event.type === 'user.created') {
       await prisma.user.upsert({
         where: { id: userId },
-        update: { email, name, image },
+        update: { email, name, image, role: 'BUYER' },
         create: { id: userId, email, name, image, role: 'BUYER' },
       });
     }
 
     if (event.type === 'user.updated') {
-      await prisma.user.update({
+      await prisma.user.upsert({
         where: { id: userId },
-        data: { email, name, image },
+        update: { email, name, image, role: 'BUYER' },
+        create: { id: userId, email, name, image, role: 'BUYER' },
       });
     }
 
     if (event.type === 'user.deleted') {
-      await prisma.user.delete({
+      await prisma.user.deleteMany({
         where: { id: userId },
       });
     }

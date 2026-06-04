@@ -123,6 +123,19 @@ export async function GET(request) {
             return NextResponse.json({status: store.status})
         }
 
+        let user = await prisma.user.findUnique({ where: { id: userId } });
+        if (!user) {
+            user = await prisma.user.create({
+                data: {
+                    id: userId,
+                    email: "",
+                    name: "Clerk User",
+                    image: "",
+                    role: "BUYER"
+                }
+            });
+        }
+
         return NextResponse.json({
             status: "not registered"
         })
