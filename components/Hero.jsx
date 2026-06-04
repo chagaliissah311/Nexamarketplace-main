@@ -166,7 +166,7 @@ const Hero = () => {
               {/* Hero Image */}
               {/* Hero Image */}
 <Image 
-  className="absolute top-0 right-0 w-[50%] h-[100%] object-cover object-up pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)]" 
+  className="absolute top-0 right-0 w-[50%] h-[100%] object-cover object-top pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)]" 
   src={slide.image} 
   alt="Nexa Hero Model" 
 />
