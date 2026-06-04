@@ -39,13 +39,20 @@ import service_img9 from "./service_img9.jpeg"
 import service_img10 from "./service_img10.jpeg"
 import service_img11 from "./service_img11.jpeg"
 import service_img12 from "./service_img12.jpeg"
-
+import choral_verse_img from "./choral_verse_img.jpeg"
+import solo_verse_img from "./solo_verse_img.jpeg"
+import comedy_img from "./comedy_img.jpeg"
+import contemporary_img from "./contemporary_img.jpeg"
+import cultural_creative_img from "./cultural_creative_img.jpeg"
+import monologue_img from "./monologue_img.jpeg"
+import play_img from "./play_img.jpeg"
+import stage_play_img from "./stage_play_img.jpeg"
 
 export const assets = {
     upload_area,  IMG_1065_jpg, IMG_1115_jpg,dance_img1, dance_img2, dance_img3,theatre_img,service_img1, service_img2, service_img3, service_img4, service_img5, service_img6, service_img7, service_img8, service_img9, service_img10, service_img11, service_img12,
  gs_logo, hero_model_img3,vocal_img1, vocal_img2, vocal_img3,
     Document_folder,Dj_Sutai_img, Live_music_img,
-    
+    choral_verse_img, solo_verse_img, comedy_img, contemporary_img, cultural_creative_img, monologue_img, play_img, stage_play_img,
 }
 
 export const categories = [
@@ -143,7 +150,7 @@ export const productDummyData = [
         description: "A comprehensive, multi-act script package for competitive drama categories. Delivers original, engaging narratives alongside deep-dive structural synopses.",
         mrp: 18000,
         price: 12000,
-        images: [theatre_img],
+        images: [stage_play_img],
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
@@ -159,7 +166,7 @@ export const productDummyData = [
         description: "Bespoke contemporary dance routine blueprint incorporating structural themes, unique tracking patterns, and high emotional resonance setups.",
         mrp: 22000,
         price: 18000,
-        images: [service_img1],
+        images: [contemporary_img],
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
@@ -175,7 +182,7 @@ export const productDummyData = [
         description: "Complete professional casting alignment, script breakdown direction guidelines, and direct talent onboarding options for massive public exhibitions.",
         mrp: 45000,
         price: 35000,
-        images: [service_img2],
+        images: [play_img],
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
@@ -191,7 +198,7 @@ export const productDummyData = [
         description: "Specialized cultural movement training logs, style-merging choreography breakdowns, and dynamic live review consultations.",
         mrp: 15000,
         price: 12500,
-        images: [service_img3],
+        images: [cultural_creative_img],
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
@@ -207,7 +214,7 @@ export const productDummyData = [
         description: "Technical audio balance instructions, positioning structures, and complete presentation design for complex grand vocal ensembles.",
         mrp: 25000,
         price: 20000,
-        images: [service_img4],
+        images: [choral_verse_img],
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
@@ -223,7 +230,7 @@ export const productDummyData = [
         description: "Intense individual dramatic scripts fine-tuned for high-impact pacing, emotional projection boundaries, and national talent auditions.",
         mrp: 6000,
         price: 4500,
-        images: [service_img5],
+        images: [monologue_img],
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
@@ -239,7 +246,7 @@ export const productDummyData = [
         description: "Engaging script production balancing witty local humor, structured transitions, and customized integration pathways for rhythmic musical interludes.",
         mrp: 20000,
         price: 16000,
-        images: [service_img6],
+        images: [comedy_img],
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
@@ -255,7 +262,7 @@ export const productDummyData = [
         description: "Clean track arrangements and audio positioning layouts designed specifically for premium small-scale coffeehouse or private gallery exhibitions.",
         mrp: 14000,
         price: 11000,
-        images: [service_img7],
+        images: [contemporary_img],
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
@@ -271,7 +278,7 @@ export const productDummyData = [
         description: "Full stage play audio track matching cue books, emotional underscoring beats, and transition pacing notes for live production crews.",
         mrp: 30000,
         price: 24000,
-        images: [service_img8],
+        images: [vocal_img2],
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
@@ -303,7 +310,7 @@ export const productDummyData = [
         description: "Detailed voice analysis workbook covering projection milestones, rhythmic breathing intervals, and premium cadence blueprints.",
         mrp: 5000,
         price: 4000,
-        images: [service_img10],
+        images: [solo_verse_img],
         storeId: "seller_1",
         inStock: true,
         store: dummyStoreData,
