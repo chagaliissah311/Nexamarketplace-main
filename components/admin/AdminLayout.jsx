@@ -13,6 +13,8 @@ const AdminLayout = ({ children }) => {
     const [isAdmin, setIsAdmin] = useState(false)
     const [loading, setLoading] = useState(true)
 
+
+
     const checkAdminRole = async () => {
         setLoading(true)
         if (!isLoaded || !isSignedIn) {
@@ -22,6 +24,12 @@ const AdminLayout = ({ children }) => {
 
         try {
             const res = await fetch("/api/admin")
+            const contentType = res.headers.get("content-type")
+            if (!contentType || !contentType.includes("application/json")) {
+                console.error("Expected JSON but received non-JSON from /api/admin")
+                setLoading(false)
+                return
+            }
             const data = await res.json()
             if (res.ok && data.isAdmin) {
                 setIsAdmin(true)

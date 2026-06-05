@@ -5,7 +5,7 @@ const Newsletter = () => {
     return (
         <div className='flex flex-col items-center mx-4 my-36'>
             <Title title="Join Newsletter" description="Subscribe today and unlock a world of entertainment!  
-Get exclusive offers, the latest arrivals from top vendors, and insider updates on concerts, singing, drama, events, and more—delivered straight to your inbox every wee." visibleButton={false} />
+Get exclusive offers, the latest arrivals from top vendors, and insider updates on concerts, singing, drama, events, and more—delivered straight to your inbox every week." visibleButton={false} />
             <div className='flex bg-slate-100 text-sm p-1 rounded-full w-full max-w-xl my-10 border-2 border-white ring ring-slate-200'>
                 <input className='flex-1 pl-5 outline-none' type="text" placeholder='Enter your email address' />
                 <button className='font-medium bg-green-500 text-white px-7 py-3 rounded-full hover:scale-103 active:scale-95 transition'>Get Updates</button>

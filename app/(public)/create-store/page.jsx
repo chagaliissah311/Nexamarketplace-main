@@ -39,7 +39,7 @@ export default function CreateStore() {
                 setMessage(data.status === "approved"
                     ? "Your store has been approved! Redirecting to dashboard in 5 seconds..."
                     : data.status === "rejected"
-                    ? "Your store application has been rejected. Please review the feedback and resubmit if needed."
+                    ? "Your store application has been rejected. Please review your documents and resubmit if needed."
                     : "Your store application is pending approval. We will notify you once it's reviewed."
                 )
             }
@@ -123,6 +123,20 @@ export default function CreateStore() {
                             <Image src={storeInfo.image ? URL.createObjectURL(storeInfo.image) : assets.upload_area} className="rounded-lg mt-2 h-16 w-auto" alt="" width={150} height={100} />
                             <input type="file" accept="image/*" onChange={(e) => setStoreInfo({ ...storeInfo, image: e.target.files[0] })} hidden required />
                         </label>
+
+                     <label className="mt-10 cursor-pointer">
+                            Face picture
+                            <Image src={storeInfo.image ? URL.createObjectURL(storeInfo.image) : assets.upload_area} className="rounded-lg mt-2 h-16 w-auto" alt="" width={150} height={100} />
+                            <input type="file" accept="image/*" onChange={(e) => setStoreInfo({ ...storeInfo, image: e.target.files[0] })} hidden required />
+                        </label> 
+
+                        <label className="mt-10 cursor-pointer">
+                            National identity card
+                            <Image src={storeInfo.image ? URL.createObjectURL(storeInfo.image) : assets.upload_area} className="rounded-lg mt-2 h-16 w-auto" alt="" width={150} height={100} />
+                            <input type="file" accept="image/*" onChange={(e) => setStoreInfo({ ...storeInfo, image: e.target.files[0] })} hidden required />
+                        </label>
+
+
 
                         <p>Username</p>
                         <input name="username" onChange={onChangeHandler} value={storeInfo.username} type="text" placeholder="Enter your store username" className="border border-slate-300 outline-slate-400 w-full max-w-lg p-2 rounded" required />
