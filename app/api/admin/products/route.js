@@ -8,10 +8,10 @@ const entertainmentTypes = ["DIGITAL_DOWNLOAD", "LIVE_STREAM_EVENT", "IN_PERSON_
 const mainCategories = ["DRAMA_AND_THEATER", "MUSIC", "DANCE", "FILM_AND_MEDIA", "LIVE_ENTERTAINMENT", "COACHING_AND_MASTERCLASSES"];
 
 export async function GET(request) {
-    const authResult = await requireAdmin(request);
-    if (!authResult.authorized) {
-        return NextResponse.json({ error: authResult.reason }, { status: 401 });
-    }
+  const authResult = await requireAdmin(request);
+  if (!authResult.authorized) {
+    return NextResponse.json({ error: authResult.reason }, { status: 401 });
+  }
 
     try {
        const { searchParams } = new URL(request.url);
