@@ -7,7 +7,7 @@ export async function POST(request) {
     // 1. Fetch credentials securely from environment variables
     const shortcode = process.env.MPESA_SHORTCODE?.trim() || "174379";
     const passkey = process.env.MPESA_PASSKEY?.trim();
-    const testPhone = process.env.MPESA_TEST_PHONE_NUMBER?.trim() || "254708756864"; // Must match sandbox credential phone number
+    const testPhone = process.env.MPESA_TEST_PHONE_NUMBER?.trim() || "254719802774"; // Must match sandbox credential phone number
     const consumerKey = process.env.MPESA_CONSUMER_KEY?.trim();
     const consumerSecret = process.env.MPESA_CONSUMER_SECRET?.trim();
 
