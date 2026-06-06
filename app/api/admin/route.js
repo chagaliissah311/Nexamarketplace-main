@@ -4,11 +4,8 @@ import { requireAdmin } from "@/lib/adminAuth";
 
 export async function GET(request) {
   try {
-    // Ensure requireAdmin never throws raw errors
-    const authResult = await requireAdmin(request).catch(err => {
-      console.error("requireAdmin error:", err);
-      return { authorized: false, reason: "Auth check failed" };
-    });
+    // ✅ Wrap requireAdmin in try/catch
+    const authResult = await requireAdmin(request);
 
     if (!authResult.authorized) {
       return NextResponse.json(
@@ -21,18 +18,20 @@ export async function GET(request) {
     const [products, orders, stores] = await Promise.all([
       prisma.product.count().catch(() => 0),
       prisma.order.count().catch(() => 0),
-      prisma.store.count().catch(() => 0)
+      prisma.store.count().catch(() => 0),
     ]);
 
-    const allOrders = await prisma.order.findMany({
-      take: 20,
-      orderBy: { createdAt: "desc" },
-      select: { createdAt: true, total: true, id: true }
-    }).catch(() => []);
+    const allOrders = await prisma.order
+      .findMany({
+        take: 20,
+        orderBy: { createdAt: "desc" },
+        select: { createdAt: true, total: true, id: true },
+      })
+      .catch(() => []);
 
-    const revenueResult = await prisma.order.aggregate({
-      _sum: { total: true }
-    }).catch(() => ({ _sum: { total: 0 } }));
+    const revenueResult = await prisma.order
+      .aggregate({ _sum: { total: true } })
+      .catch(() => ({ _sum: { total: 0 } }));
 
     const revenue = revenueResult._sum.total || 0;
 
@@ -44,7 +43,7 @@ export async function GET(request) {
         stores,
         revenue,
         allOrders,
-        isAdmin: true
+        isAdmin: true,
       },
       { status: 200 }
     );
@@ -56,3 +55,4 @@ export async function GET(request) {
     );
   }
 }
+

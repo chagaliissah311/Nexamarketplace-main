@@ -21,8 +21,6 @@ export async function POST(request) {
     }
 
     const body = await request.json();
-    console.log("Incoming order body:", body);
-
     const {
       items,
       paymentMethod,
@@ -34,7 +32,6 @@ export async function POST(request) {
     } = body;
 
     if (!Array.isArray(items) || items.length === 0) {
-      console.warn("Invalid items array:", items);
       return NextResponse.json({ error: "Invalid items" }, { status: 400 });
     }
 
@@ -45,15 +42,11 @@ export async function POST(request) {
       }))
       .filter(isValidItem);
 
-    console.log("Sanitized items:", sanitizedItems);
-
     if (sanitizedItems.length === 0) {
-      console.warn("No valid items after sanitization");
       return NextResponse.json({ error: "No valid items" }, { status: 400 });
     }
 
     const productIds = sanitizedItems.map((item) => item.productId);
-    console.log("Product IDs:", productIds);
 
     const products = await prisma.product.findMany({
       where: { id: { in: productIds }, isAvailable: true },
@@ -68,13 +61,7 @@ export async function POST(request) {
       },
     });
 
-    console.log("Products found:", products);
-
     if (products.length !== productIds.length) {
-      console.warn("Product mismatch: expected vs found", {
-        expected: productIds.length,
-        found: products.length,
-      });
       return NextResponse.json(
         { error: "One or more products are unavailable or invalid" },
         { status: 400 }
@@ -86,22 +73,14 @@ export async function POST(request) {
     for (const item of sanitizedItems) {
       const product = products.find((p) => p.id === item.productId);
       if (!product) {
-        console.warn("Product not found:", item.productId);
         return NextResponse.json({ error: "Product not found" }, { status: 404 });
       }
 
+      // 🔎 Validate IN_PERSON_SESSION capacity and storeId
       if (product.type === "IN_PERSON_SESSION") {
         const maxCapacity = Number(product.maxCapacity) || 0;
         const ticketsSold = Number(product.ticketsSold) || 0;
         const availableTickets = maxCapacity - ticketsSold;
-
-        console.log("Ticket check:", {
-          product: product.name,
-          maxCapacity,
-          ticketsSold,
-          availableTickets,
-          requested: item.quantity,
-        });
 
         if (maxCapacity <= 0) {
           return NextResponse.json(
@@ -117,42 +96,57 @@ export async function POST(request) {
             { status: 400 }
           );
         }
+        if (!product.storeId) {
+          return NextResponse.json(
+            { error: `Product "${product.name}" is missing storeId and cannot be ordered.` },
+            { status: 400 }
+          );
+        }
       }
 
-      if (product.storeId) {
-        const order = await prisma.order.create({
-          data: {
-            userId,
-            storeId: product.storeId,
-            total: (Number(product.price) || 0) * item.quantity,
-            paymentMethod: allowedPaymentMethods.includes(paymentMethod)
-              ? paymentMethod
-              : "STRIPE",
-            deliveryType,
-            pickupLocation,
-            eventLocation,
-            eventDate: eventDate ? new Date(eventDate) : undefined,
-            buyerNotes,
-            orderItems: {
-              create: [
-                {
-                  productId: item.productId,
-                  quantity: item.quantity,
-                  price: product.price, // trusted DB price
-                },
-              ],
-            },
-          },
-          include: { orderItems: true },
-        });
-        createdOrders.push(order);
+      // ✅ Validate storeId for all products
+      if (!product.storeId) {
+        return NextResponse.json(
+          { error: `Product "${product.name}" is missing storeId and cannot be ordered.` },
+          { status: 400 }
+        );
       }
+
+      // Create order
+      const order = await prisma.order.create({
+        data: {
+          userId,
+          storeId: product.storeId,
+          total: (Number(product.price) || 0) * item.quantity,
+          paymentMethod: allowedPaymentMethods.includes(paymentMethod)
+            ? paymentMethod
+            : "STRIPE",
+          deliveryType,
+          pickupLocation,
+          eventLocation,
+          eventDate: eventDate ? new Date(eventDate) : undefined,
+          buyerNotes,
+          orderItems: {
+            create: [
+              {
+                productId: item.productId,
+                quantity: item.quantity,
+                price: product.price, // trusted DB price
+              },
+            ],
+          },
+        },
+        include: { orderItems: true },
+      });
+      createdOrders.push(order);
     }
 
-    await prisma.user.update({
-      where: { id: userId },
-      data: { cart: "{}" },
-    });
+    if (createdOrders.length > 0) {
+      await prisma.user.update({
+        where: { id: userId },
+        data: { cart: "{}" },
+      });
+    }
 
     return NextResponse.json(
       { message: "Orders created successfully", orders: createdOrders },
@@ -163,3 +157,4 @@ export async function POST(request) {
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
+

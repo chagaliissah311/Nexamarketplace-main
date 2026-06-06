@@ -1,4 +1,4 @@
-"use client"
+"use client";
 import Counter from "@/components/Counter";
 import OrderSummary from "@/components/OrderSummary";
 import PageTitle from "@/components/PageTitle";
@@ -52,7 +52,8 @@ export default function Cart() {
           try {
             data = JSON.parse(text);
           } catch (e) {
-            console.error(`Failed to parse product ${productId} JSON:`, e);
+            console.error(`Failed to parse product ${productId} JSON:`, e, "Raw:", text);
+            toast.error("Invalid product data received.");
             continue;
           }
 
@@ -62,7 +63,8 @@ export default function Cart() {
               ...product,
               quantity: quantity,
             });
-            setTotalPrice((prev) => prev + product.price * quantity);
+            // ✅ round to integer to avoid float precision issues
+            setTotalPrice((prev) => Math.round(prev + product.price * quantity));
           }
         } catch (error) {
           console.error(`Error fetching product ${productId}:`, error);
@@ -106,7 +108,11 @@ export default function Cart() {
       let data = {};
       try {
         data = JSON.parse(text);
-      } catch {}
+      } catch (err) {
+        console.error("Failed to parse API response:", err, "Raw text:", text);
+        toast.error("Server returned invalid data. Please try again later.");
+        return; // stop execution so you don’t proceed with bad data
+      }
 
       if (res.ok) {
         toast.success("Order created successfully!");
@@ -134,10 +140,21 @@ export default function Cart() {
       const res = await fetch("/api/stkpush", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: mpesaPhone, amount: totalPrice }),
+        body: JSON.stringify({
+          phone: mpesaPhone,
+          amount: Math.round(totalPrice), // ✅ ensure integer
+        }),
       });
 
-      const result = await res.json();
+      let result = {};
+      try {
+        result = await res.json();
+      } catch (err) {
+        console.error("Failed to parse STK response:", err);
+        toast.error("Invalid STK response from server.");
+        return;
+      }
+
       if (result.success) {
         toast.success("Prompt sent! Check your phone to enter your M-Pesa PIN.");
         await handleCreateOrder();
@@ -184,7 +201,15 @@ export default function Cart() {
                 <tr key={index} className="space-x-2">
                   <td className="flex gap-3 my-4">
                     <div className="flex gap-3 items-center justify-center bg-slate-100 size-18 rounded-md">
-                      <Image src={item.images[0]} className="h-14 w-auto" alt="" width={45} height={45} />
+                      {item.images?.[0] && (
+                        <Image
+                          src={item.images[0]}
+                          className="h-14 w-auto"
+                          alt={item.name || "Product image"}
+                          width={45}
+                          height={45}
+                        />
+                      )}
                     </div>
                     <div>
                       <p className="max-sm:text-sm">{item.name}</p>
@@ -195,7 +220,9 @@ export default function Cart() {
                   <td className="text-center">
                     <Counter productId={item.id} />
                   </td>
-                  <td className="text-center">{currency}{(item.price * item.quantity).toLocaleString()}</td>
+                  <td className="text-center">
+                    {currency}{(item.price * item.quantity).toLocaleString()}
+                  </td>
                   <td className="text-center max-md:hidden">
                     <button
                       onClick={() => handleDeleteItemFromCart(item.id)}
@@ -228,3 +255,4 @@ export default function Cart() {
     </div>
   );
 }
+

@@ -13,10 +13,12 @@ export default function TicketSalesTracker() {
       if (!res.ok) {
         throw new Error(`HTTP error! status: ${res.status}`);
       }
-       const data = await res.json();
-       
-       // Format data for display
-       const formattedEvents = data.products.map(product => ({
+      const data = await res.json();
+
+      // ✅ Guard against missing or invalid products
+      const products = Array.isArray(data?.products) ? data.products : [];
+
+      const formattedEvents = products.map(product => ({
         id: product.id,
         name: product.name,
         eventDate: product.eventDate ? new Date(product.eventDate) : null,
@@ -29,7 +31,7 @@ export default function TicketSalesTracker() {
         isAvailable: product.isAvailable,
         category: product.category
       }));
-      
+
       setTicketEvents(formattedEvents);
     } catch (err) {
       console.error("Failed to fetch ticket events:", err);
@@ -61,7 +63,7 @@ export default function TicketSalesTracker() {
         <h2 className="text-xl font-semibold">Ticket Sales Performance</h2>
         <button 
           onClick={fetchTicketEvents}
-          className="btn btn-sm btn-outline"
+          className="px-3 py-1.5 text-sm border border-slate-300 rounded-md text-slate-600 hover:bg-slate-50 transition"
         >
           Refresh
         </button>
@@ -97,7 +99,7 @@ export default function TicketSalesTracker() {
                 
                 <div className="w-full bg-slate-200 rounded-full h-2.5 mb-1">
                   <div 
-                    className={`bg-blue-600 h-2.5 rounded-full transition-all duration-500`} 
+                    className="bg-blue-600 h-2.5 rounded-full transition-all duration-500" 
                     style={{ width: `${event.progress}%` }}
                   ></div>
                 </div>
