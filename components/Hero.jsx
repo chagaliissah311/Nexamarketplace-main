@@ -164,17 +164,14 @@ const Hero = () => {
               </div>
 
               {/* Hero Image */}
-{/* Hero Image */}
-<div className="relative w-[45%] h-[300px]"> 
-  {assets.someImage && (
-    <Image
-      src={assets.someImage}
-      alt="Hero graphic"
-      fill
-      sizes="45vw"
-      className="object-contain"
-    />
-  )}
+
+<div className="absolute top-0 right-0 w-[45%] sm:w-[50%] h-full overflow-hidden">
+  <Image 
+    fill
+    className="object-cover object-top pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)]" 
+    src={slide.image} 
+    alt="Nexa Hero Model" 
+  />
 </div>
 
 
