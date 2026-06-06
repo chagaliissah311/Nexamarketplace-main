@@ -269,7 +269,7 @@ const Hero = () => {
               </div>
               <div>
                 <p className='flex items-center gap-1 text-white font-semibold drop-shadow-sm cursor-pointer w-fit'>
-                  View more <ArrowRightIcon className='group-hover:ml-2 transition-all' size={18} /> 
+                  Learn more <ArrowRightIcon className='group-hover:ml-2 transition-all' size={18} /> 
                 </p>
               </div>
             </div>
