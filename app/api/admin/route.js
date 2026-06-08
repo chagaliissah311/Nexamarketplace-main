@@ -44,9 +44,9 @@ export async function GET(request) {
     ]);
 
     return NextResponse.json({
-      products: stats[0].count,
-      orders: stats[1].count,
-      stores: stats[2].count,
+      products: stats[0],
+      orders: stats[1],
+      stores: stats[2],
       revenue: stats[3]._sum.total || 0,
       allOrders: recentOrders,
       isAdmin: true,
