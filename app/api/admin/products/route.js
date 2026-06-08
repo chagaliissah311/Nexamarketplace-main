@@ -1,37 +1,52 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/adminAuth"; // Adjust this path based on where requireAdmin is located
-import prisma from "@/lib/prisma";         // Adjust this path based on your Prisma client setup
-import imagekit from "@/configs/imageKit";    // Adjust this path based on your ImageKit setup
+import { getAuth } from "@clerk/nextjs/server";
+import prisma from "@/lib/prisma";
+import imagekit from "@/configs/imageKit";
 
-// Base arrays for validation checks
-const mainCategories = ["THEATRE", "CONCERT", "CINEMA", "STANDUP"]; // Replace with your actual category strings
-const entertainmentTypes = ["IN_PERSON_SESSION", "DIGITAL_DOWNLOAD"]; // Replace with your actual types
+function sanitize(value) {
+  if (typeof value !== 'string') return '';
+  return value.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+}
 
-// ==========================================
-// 1. GET HANDLER (Fixes the 405 error)
-// ==========================================
+const mainCategories = [
+  "DRAMA_AND_THEATER", "MUSIC", "DANCE",
+  "FILM_AND_MEDIA", "LIVE_ENTERTAINMENT", "COACHING_AND_MASTERCLASSES"
+];
+
+const entertainmentTypes = [
+  "DIGITAL_DOWNLOAD", "LIVE_STREAM_EVENT",
+  "IN_PERSON_SESSION", "SUBSCRIPTION"
+];
+
+async function verifyAdmin(request) {
+  const { userId } = getAuth(request);
+  if (!userId) return false;
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { email: true },
+  });
+
+  const adminEmail = process.env.ADMIN_EMAIL?.toLowerCase();
+  return !!user?.email && user.email.toLowerCase() === adminEmail;
+}
+
 export async function GET(request) {
   try {
-    // Wrap requireAdmin inside try-catch to intercept Clerk context exceptions safely
-    const authResult = await requireAdmin(request);
-    if (!authResult.authorized) {
-      return NextResponse.json({ error: authResult.reason }, { status: 401 });
+    const isAdmin = await verifyAdmin(request);
+    if (!isAdmin) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Parse query parameters
     const { searchParams } = new URL(request.url);
     const type = searchParams.get("type");
 
-    // Build conditional query filters
     const queryOptions = {};
     if (type) {
       queryOptions.where = { type: type };
     }
 
-    // Pull products from your Prisma database
     const products = await prisma.product.findMany(queryOptions);
-
-    // Return structured object matching ticketEvents state expectation: data?.products
     return NextResponse.json({ products }, { status: 200 });
 
   } catch (error) {
@@ -40,30 +55,28 @@ export async function GET(request) {
   }
 }
 
-// ==========================================
-// 2. POST HANDLER (Your existing logic)
-// ==========================================
 export async function POST(request) {
   try {
-    const authResult = await requireAdmin(request);
-    if (!authResult.authorized) {
-      return NextResponse.json({ error: authResult.reason }, { status: 401 });
+    const isAdmin = await verifyAdmin(request);
+    if (!isAdmin) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const formData = await request.formData();
 
-    const name = formData.get("name");
-    const description = formData.get("description");
-    const mrp = parseFloat(formData.get("mrp") || "0");
-    const price = parseFloat(formData.get("price") || "0");
-    const category = formData.get("category");
-    const subCategory = formData.get("subCategory");
-    const type = formData.get("type") || "DIGITAL_DOWNLOAD";
+    const name        = sanitize(formData.get("name"));
+    const description = sanitize(formData.get("description"));
+    const category    = sanitize(formData.get("category"));
+    const subCategory = sanitize(formData.get("subCategory"));
+    const type        = sanitize(formData.get("type")) || "DIGITAL_DOWNLOAD";
+
+    const mrp         = parseFloat(formData.get("mrp") || "0");
+    const price       = parseFloat(formData.get("price") || "0");
     const isAvailable = formData.get("isAvailable") === "true";
-    const eventDate = formData.get("eventDate");
+    const eventDate   = formData.get("eventDate");
     const maxCapacity = formData.get("maxCapacity") ? parseInt(formData.get("maxCapacity")) : null;
-    const downloadUrl = formData.get("downloadUrl") || null;
-    const storeId = formData.get("storeId"); 
+    const downloadUrl = sanitize(formData.get("downloadUrl") || "");
+    const storeId     = sanitize(formData.get("storeId"));
 
     const imageFiles = [];
     const videoPreviewFiles = [];
@@ -80,9 +93,11 @@ export async function POST(request) {
     if (!name || !description || !category || price <= 0 || !storeId) {
       return NextResponse.json({ error: "Missing or invalid required fields" }, { status: 400 });
     }
+
     if (!mainCategories.includes(category)) {
       return NextResponse.json({ error: "Invalid category" }, { status: 400 });
     }
+
     if (!entertainmentTypes.includes(type)) {
       return NextResponse.json({ error: "Invalid entertainment type" }, { status: 400 });
     }
@@ -129,11 +144,12 @@ export async function POST(request) {
         eventDate: eventDate ? new Date(eventDate) : null,
         maxCapacity,
         downloadUrl,
-        storeId: String(storeId), 
+        storeId: String(storeId),
       },
     });
 
     return NextResponse.json({ message: "Product created successfully", product }, { status: 201 });
+
   } catch (error) {
     console.error("Admin product creation error:", error);
     return NextResponse.json({ error: "Internal Server Error", details: error.message }, { status: 500 });

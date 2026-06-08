@@ -3,129 +3,160 @@ import { getAuth } from "@clerk/nextjs/server";
 import imagekit from "@/configs/imageKit";
 import { NextResponse } from "next/server";
 
+// ── Helpers ──────────────────────────────────────────────
+function sanitize(value) {
+    if (typeof value !== 'string') return '';
+    return value
+        .replace(/[\u0000-\u001F\u007F]/g, '') // strip control chars
+        .trim();
+}
 
+function isValidEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function isValidPhone(phone) {
+    return /^(\+254|254|07|01)\d{8,9}$/.test(phone.replace(/\s/g, ''));
+}
+
+// ── POST ─────────────────────────────────────────────────
 export async function POST(request) {
-    try{
+    try {
         const { userId } = getAuth(request);
         if (!userId) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
-        
-        // Check if user exists in our database, if not create them (similar to webhook)
-        let user = await prisma.user.findUnique({
-            where: { id: userId }
-        });
-        
+
+        // ── Get and sanitize form data ──
+        const formData = await request.formData();
+        const rawImage = formData.get("image");
+
+        const name        = sanitize(formData.get("name"));
+        const description = sanitize(formData.get("description"));
+        const email       = sanitize(formData.get("email"));     // ✅ fixed: was imageUrl
+        const address     = sanitize(formData.get("address"));
+        const contact     = sanitize(formData.get("contact"));
+        const username    = sanitize(formData.get("username")).toLowerCase();
+
+        // ── Validation ──
+        if (!name || !description || !email || !address || !contact || !username || !rawImage) {
+            return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+        }
+
+        if (name.length < 2 || name.length > 100) {
+            return NextResponse.json({ error: "Store name must be 2–100 characters" }, { status: 400 });
+        }
+
+        if (!isValidEmail(email)) {
+            return NextResponse.json({ error: "Invalid email address" }, { status: 400 });
+        }
+
+        if (!isValidPhone(contact)) {
+            return NextResponse.json({ error: "Invalid contact number. Use Kenyan format e.g. 0719…" }, { status: 400 });
+        }
+
+        if (username.length < 3 || username.length > 30 || !/^[a-z0-9_]+$/.test(username)) {
+            return NextResponse.json(
+                { error: "Username must be 3-30 chars, lowercase letters, numbers or underscores only" },
+                { status: 400 }
+            );
+        }
+
+        // ── Ensure user exists ──
+        let user = await prisma.user.findUnique({ where: { id: userId } });
+
         if (!user) {
-            // User doesn't exist in our database, we need to get their info from Clerk
-            // For now, we'll create a basic user record - in a real app, you might want to fetch from Clerk API
-            // or rely on the webhook to have created it already
-            // But to prevent the error, we'll create a minimal user record
             user = await prisma.user.create({
                 data: {
                     id: userId,
-                    email: "", // Will be updated when webhook fires or user updates profile
-                    name: "Clerk User", // Placeholder
-                    image: "", // Empty string instead of null to satisfy NOT NULL constraint
+                    email: email || "",
+                    name: "Clerk User",
+                    image: "",
                     role: "BUYER"
                 }
             });
         }
-        
-        //Get the data from the form
-        const formData = await request.formData();
-        const name = formData.get("name");
-        const description = formData.get("description");
-        const imageUrl = formData.get("imageUrl");
-        const address = formData.get("address");
-        const contact = formData.get("contact");
-        const username = formData.get("username");
-        const image = formData.get("image");
-        
-        if (!name || !description || !imageUrl || !address || !contact || !username || !image) {
-            return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+
+        // ── Check duplicate store ──
+        const existingStore = await prisma.store.findFirst({
+            where: { userId }
+        });
+
+        if (existingStore) {
+            return NextResponse.json({ status: existingStore.status });
         }
 
-        //check if the user has already registered a store
-        const store = await prisma.store.findFirst({
-            where: {userId: userId}
-        })
-
-        //if the user has already registered then send- status of store
-        if (store){
-            return NextResponse.json({status: store.status})
-        }
-
-        //check if username is already taken
+        // ── Check unique username ──
         const isUsernameTaken = await prisma.store.findFirst({
-            where:{username: username.toLowerCase()}
-        })
+            where: { username }
+        });
 
-        if (isUsernameTaken){
-            return NextResponse.json({error: "Username is already taken"},{status : 400})
-        
+        if (isUsernameTaken) {
+            return NextResponse.json({ error: "Username is already taken" }, { status: 400 });
         }
-        
-        //image upload to imagekit
-        const buffer = Buffer.from(await image.arrayBuffer());
+
+        // ── Upload image ──
+        const buffer = Buffer.from(await rawImage.arrayBuffer());
         const response = await imagekit.upload({
             file: buffer,
-            fileName: image.name,
+            fileName: rawImage.name,
             folder: "logos"
-        })
+        });
 
         const optimisedImage = imagekit.url({
             path: response.filePath,
             transformation: [
-                {quality: "auto"},
-                {format: "webp"},
-                {width: "512"},
+                { quality: "auto" },
+                { format: "webp" },
+                { width: "512" },
+            ]
+        });
 
-            ] 
-        })
+        // ── Save to DB ──
+        const newStore = await prisma.store.create({
+            data: {
+                userId,
+                name,
+                description,
+                username,
+                email,              // ✅ correct email field now
+                contact,
+                address,
+                logo: optimisedImage,
+            }
+        });
 
-         const newStore = await prisma.store.create({
-             data: {
-                 userId,
-                 name,
-                 description,
-                 username: username.toLowerCase(),
-                 email: imageUrl,
-                 contact,
-                 address,
-                 logo: optimisedImage,
-             }
-         })
-        
-         return NextResponse.json({message: "application submitted successfully, waiting for approval"}, {status: 201})
+        return NextResponse.json(
+            { message: "Application submitted successfully, waiting for approval" },
+            { status: 201 }
+        );
 
-          } catch (error) {
-              console.error("Error creating store:", error);
-              return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
-          }
+    } catch (error) {
+        console.error("Error creating store:", error);
+        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    }
 }
 
+// ── GET ──────────────────────────────────────────────────
 export async function GET(request) {
     try {
-        const { userId } = getAuth(request)
+        const { userId } = getAuth(request);
 
         if (!userId) {
             return NextResponse.json({ status: "not registered" }, { status: 200 });
         }
 
-        //check if the user has already registered a store
         const store = await prisma.store.findFirst({
-            where: {userId: userId}
-        })
+            where: { userId }
+        });
 
-        //if the user has already registered then send- status of store
-        if (store){
-            return NextResponse.json({status: store.status})
+        if (store) {
+            return NextResponse.json({ status: store.status });
         }
 
         let user = await prisma.user.findUnique({ where: { id: userId } });
         if (!user) {
-            user = await prisma.user.create({
+            await prisma.user.create({
                 data: {
                     id: userId,
                     email: "",
@@ -136,14 +167,10 @@ export async function GET(request) {
             });
         }
 
-        return NextResponse.json({
-            status: "not registered"
-        })
-
+        return NextResponse.json({ status: "not registered" });
 
     } catch (error) {
         console.error(error);
         return NextResponse.json({ status: "not registered" }, { status: 200 });
     }
-    
 }

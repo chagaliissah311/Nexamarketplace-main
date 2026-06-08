@@ -7,7 +7,7 @@ datasource db {
 }
 
 model User {
-  id String @id @default(cuid())
+  id          String   @id @default(cuid())
   name        String
   email       String
   image       String?
@@ -16,6 +16,9 @@ model User {
   buyerOrders Order[]  @relation("BuyerRelation")
   ratings     Rating[]
   store       Store?   @relation("StoreUser")
+
+  // 🚀 Index to accelerate admin email authorization checks
+  @@index([email])
 }
 
 model Product {
@@ -43,6 +46,8 @@ model Product {
   orderItems      OrderItem[]
   store           Store?            @relation(fields: [storeId], references: [id], onDelete: Cascade)
   rating          Rating[]
+
+  @@index([storeId])
 }
 
 model Order {
@@ -68,6 +73,11 @@ model Order {
   store             Store         @relation(fields: [storeId], references: [id])
   user              User          @relation("BuyerRelation", fields: [userId], references: [id])
   orderItems        OrderItem[]
+
+  @@index([userId])
+  @@index([storeId])
+  @@index([createdAt(sort: Desc)])
+  @@index([total])
 }
 
 model OrderItem {
@@ -126,6 +136,8 @@ model Store {
   orders      Order[]
   products    Product[]
   user        User      @relation("StoreUser", fields: [userId], references: [id])
+
+  @@index([userId])
 }
 
 enum MainCategory {

@@ -1,12 +1,14 @@
 'use client'
 import { assets, categories } from "@/assets/assets"
 import Image from "next/image"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "react-hot-toast"
 
 export default function AdminAddProduct() {
     const entertainmentTypes = ["DIGITAL_DOWNLOAD", "LIVE_STREAM_EVENT", "IN_PERSON_SESSION", "SUBSCRIPTION"];
     
+    const [stores, setStores] = useState([])
+    const [storeId, setStoreId] = useState("")
     const [images, setImages] = useState({ 1: null, 2: null, 3: null, 4: null })
     const [videos, setVideos] = useState({ 1: null, 2: null })
     const [productInfo, setProductInfo] = useState({
@@ -24,6 +26,25 @@ export default function AdminAddProduct() {
     })
     const [loading, setLoading] = useState(false)
 
+    useEffect(() => {
+        const loadStores = async () => {
+            try {
+                const res = await fetch("/api/admin/stores")
+                const data = await res.json()
+                if (res.ok) {
+                    setStores(data.stores || [])
+                    if (data.stores?.length) {
+                        setStoreId(data.stores[0].id)
+                    }
+                }
+            } catch (error) {
+                console.error("Failed to load stores", error)
+            }
+        }
+
+        loadStores()
+    }, [])
+
     const onChangeHandler = (e) => {
         const { name, value, type, checked } = e.target
         setProductInfo({ 
@@ -37,6 +58,33 @@ export default function AdminAddProduct() {
         setLoading(true)
         
         try {
+            // Validate required fields
+            if (!productInfo.name?.trim()) {
+                toast.error("Product name is required")
+                setLoading(false)
+                return
+            }
+            if (!productInfo.description?.trim()) {
+                toast.error("Product description is required")
+                setLoading(false)
+                return
+            }
+            if (!productInfo.category) {
+                toast.error("Category is required")
+                setLoading(false)
+                return
+            }
+            if (productInfo.price <= 0) {
+                toast.error("Price must be greater than 0")
+                setLoading(false)
+                return
+            }
+            if (!storeId) {
+                toast.error("Store is required")
+                setLoading(false)
+                return
+            }
+
             const formData = new FormData()
             formData.append("name", productInfo.name)
             formData.append("description", productInfo.description)
@@ -45,8 +93,9 @@ export default function AdminAddProduct() {
             formData.append("category", productInfo.category)
             formData.append("subCategory", productInfo.subCategory)
             formData.append("type", productInfo.type)
-            formData.append("isAvailable", productInfo.isAvailable)
-            
+            formData.append("isAvailable", String(productInfo.isAvailable))
+            formData.append("storeId", storeId)
+
             if (productInfo.eventDate) {
                 formData.append("eventDate", productInfo.eventDate)
             }
@@ -78,12 +127,14 @@ export default function AdminAddProduct() {
                     name: "", description: "", mrp: 0, price: 0, category: "", subCategory: "", type: "DIGITAL_DOWNLOAD",
                     isAvailable: true, eventDate: "", maxCapacity: "", downloadUrl: ""
                 })
+                setStoreId("")
                 setImages({ 1: null, 2: null, 3: null, 4: null })
                 setVideos({ 1: null, 2: null })
             } else {
                 toast.error(data.error || "Failed to add product")
             }
         } catch (error) {
+            console.error("Form submission error:", error)
             toast.error("Something went wrong")
         } finally {
             setLoading(false)
@@ -214,6 +265,17 @@ export default function AdminAddProduct() {
                     <option value="">Select a category</option>
                     {categories.map((category) => (
                         <option key={category} value={category}>{category.replace(/_/g, ' ')}</option>
+                    ))}
+                </select>
+            </label>
+
+            <label className="flex flex-col gap-2 my-4">
+                Store
+                <select name="storeId" value={storeId} onChange={(e) => setStoreId(e.target.value)}
+                    className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" required>
+                    <option value="">Select a store</option>
+                    {stores.map((store) => (
+                        <option key={store.id} value={store.id}>{store.name}</option>
                     ))}
                 </select>
             </label>
