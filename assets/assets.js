@@ -5,7 +5,7 @@ import upload_area from "./upload_area.svg"
 import hero_model_img3 from "./hero_model_img3.png"
 import Dj_Sutai_img from "./Dj_Sutai_img.jpeg"
 import Live_music_img from "./Live_music_img.jpeg"
-
+import gavanor_img from "./gavanor_img.jpeg"
 
 
 
@@ -51,7 +51,7 @@ import stage_play_img from "./stage_play_img.jpeg"
 export const assets = {
     upload_area,  IMG_1065_jpg, IMG_1115_jpg,dance_img1, dance_img2, dance_img3,theatre_img,service_img1, service_img2, service_img3, service_img4, service_img5, service_img6, service_img7, service_img8, service_img9, service_img10, service_img11, service_img12,
  gs_logo, hero_model_img3,vocal_img1, vocal_img2, vocal_img3,
-    Document_folder,Dj_Sutai_img, Live_music_img,
+    Document_folder,Dj_Sutai_img, Live_music_img,gavanor_img,
     choral_verse_img, solo_verse_img, comedy_img, contemporary_img, cultural_creative_img, monologue_img, play_img, stage_play_img,
 }
 

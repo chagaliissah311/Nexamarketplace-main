@@ -26,10 +26,10 @@ const slides = [
   {
     id: 2,
     tag: 'NEW',
-    tagText: 'Book professional DJs for your events',
-    headline: ' DJs that move the crowd.',
-    price: '35,000',
-    image: assets.Dj_Sutai_img,
+    tagText: 'Support the 2027 vision',
+    headline: ' Leadership that delivers.',
+    
+    image: assets.gavanor_img,
     bgColor: 'bg-blue-200',
     tagBg: 'bg-blue-300',
     tagTextColor: 'text-blue-600',
@@ -153,8 +153,8 @@ const Hero = () => {
 
                 {/* Price */}
                 <div className='text-slate-800 text-sm font-medium mt-4 sm:mt-8'>
-                  <p>Starts from</p>
-                  <p className='text-3xl'>{currency}{slide.price}</p>
+                  <p>Kiongozi wa vijanaa</p>
+                  <p className='text-3xl'>Tuko Kadi #TUTAM</p>
                 </div>
 
                 {/* CTA */}
