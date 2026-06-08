@@ -7,8 +7,7 @@ import { toast } from "react-hot-toast"
 export default function AdminAddProduct() {
     const entertainmentTypes = ["DIGITAL_DOWNLOAD", "LIVE_STREAM_EVENT", "IN_PERSON_SESSION", "SUBSCRIPTION"];
     
-    const [stores, setStores] = useState([])
-    const [storeId, setStoreId] = useState("")
+    
     const [images, setImages] = useState({ 1: null, 2: null, 3: null, 4: null })
     const [videos, setVideos] = useState({ 1: null, 2: null })
     const [productInfo, setProductInfo] = useState({
@@ -26,24 +25,7 @@ export default function AdminAddProduct() {
     })
     const [loading, setLoading] = useState(false)
 
-    useEffect(() => {
-        const loadStores = async () => {
-            try {
-                const res = await fetch("/api/admin/stores")
-                const data = await res.json()
-                if (res.ok) {
-                    setStores(data.stores || [])
-                    if (data.stores?.length) {
-                        setStoreId(data.stores[0].id)
-                    }
-                }
-            } catch (error) {
-                console.error("Failed to load stores", error)
-            }
-        }
-
-        loadStores()
-    }, [])
+  
 
     const onChangeHandler = (e) => {
         const { name, value, type, checked } = e.target
@@ -79,11 +61,7 @@ export default function AdminAddProduct() {
                 setLoading(false)
                 return
             }
-            if (!storeId) {
-                toast.error("Store is required")
-                setLoading(false)
-                return
-            }
+
 
             const formData = new FormData()
             formData.append("name", productInfo.name)
@@ -94,7 +72,8 @@ export default function AdminAddProduct() {
             formData.append("subCategory", productInfo.subCategory)
             formData.append("type", productInfo.type)
             formData.append("isAvailable", String(productInfo.isAvailable))
-            formData.append("storeId", storeId)
+           
+
 
             if (productInfo.eventDate) {
                 formData.append("eventDate", productInfo.eventDate)
@@ -127,7 +106,7 @@ export default function AdminAddProduct() {
                     name: "", description: "", mrp: 0, price: 0, category: "", subCategory: "", type: "DIGITAL_DOWNLOAD",
                     isAvailable: true, eventDate: "", maxCapacity: "", downloadUrl: ""
                 })
-                setStoreId("")
+                
                 setImages({ 1: null, 2: null, 3: null, 4: null })
                 setVideos({ 1: null, 2: null })
             } else {
@@ -269,16 +248,7 @@ export default function AdminAddProduct() {
                 </select>
             </label>
 
-            <label className="flex flex-col gap-2 my-4">
-                Store
-                <select name="storeId" value={storeId} onChange={(e) => setStoreId(e.target.value)}
-                    className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" required>
-                    <option value="">Select a store</option>
-                    {stores.map((store) => (
-                        <option key={store.id} value={store.id}>{store.name}</option>
-                    ))}
-                </select>
-            </label>
+           
 
             <label className="flex flex-col gap-2 my-4">
                 Sub-Category (Optional)

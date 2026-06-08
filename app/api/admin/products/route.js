@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAuth } from "@clerk/nextjs/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
 import prisma from "@/lib/prisma";
 import imagekit from "@/configs/imageKit";
 
@@ -9,8 +9,9 @@ function sanitize(value) {
 }
 
 const mainCategories = [
-  "DRAMA_AND_THEATER", "MUSIC", "DANCE",
-  "FILM_AND_MEDIA", "LIVE_ENTERTAINMENT", "COACHING_AND_MASTERCLASSES"
+  "DRAMA_AND_THEATER", "MUSIC", "DANCE", "KENYAN RENTAL HOUSES", "COMEDY",
+  "ART_AND_CULTURE", "FASHION_AND_BEAUTY", "FILM_AND_MEDIA",
+  "LIVE_ENTERTAINMENT", "COACHING_AND_MASTERCLASSES"
 ];
 
 const entertainmentTypes = [
@@ -18,32 +19,62 @@ const entertainmentTypes = [
   "IN_PERSON_SESSION", "SUBSCRIPTION"
 ];
 
-async function verifyAdmin(request) {
-  const { userId } = getAuth(request);
-  if (!userId) return false;
+// ✅ UPDATED: Validates access and returns user details to customize data mapping queries
+async function verifyAccess() {
+  const { userId } = await auth();
+  console.log("DEBUG Products API: Clerk UserId:", userId);
+  if (!userId) return { allowed: false, role: null, userId: null };
 
+  // 1. Check user email directly via Clerk
+  let clerkEmail = "";
+  try {
+    const clerkUser = await currentUser();
+    clerkEmail = clerkUser?.emailAddresses?.[0]?.emailAddress?.toLowerCase() || "";
+  } catch (err) {
+    console.error("Clerk user fetch failed in products route:", err);
+  }
+
+  const adminEmail = (process.env.ADMIN_EMAIL || "chagaliissah311@gmail.com").toLowerCase();
+  if (clerkEmail && clerkEmail === adminEmail) {
+    return { allowed: true, role: "ADMIN", userId };
+  }
+
+  // 2. Fallback check: look up user role by Clerk ID in your DB
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { email: true },
+    select: { role: true },
   });
+  console.log("DEBUG Products API: Database User Found:", user);
 
-  const adminEmail = process.env.ADMIN_EMAIL?.toLowerCase();
-  return !!user?.email && user.email.toLowerCase() === adminEmail;
+  const allowedRoles = ["ADMIN", "VENDOR"];
+  const isAllowed = user?.role && allowedRoles.includes(user.role);
+
+  return { 
+    allowed: !!isAllowed, 
+    role: user?.role || null, 
+    userId 
+  };
 }
 
 export async function GET(request) {
   try {
-    const isAdmin = await verifyAdmin(request);
-    if (!isAdmin) {
+    const { allowed, role, userId } = await verifyAccess();
+    if (!allowed) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const { searchParams } = new URL(request.url);
     const type = searchParams.get("type");
 
-    const queryOptions = {};
+    // ✅ FIXED: Scopes the query constraints safely so VENDORs only read their own entries
+    const queryOptions = { where: {} };
     if (type) {
-      queryOptions.where = { type: type };
+      queryOptions.where.type = type;
+    }
+
+    if (role === "VENDOR") {
+      // Looks up rows matching the vendor's assigned store records
+      queryOptions.where.store = { userId: userId };
     }
 
     const products = await prisma.product.findMany(queryOptions);
@@ -57,8 +88,8 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const isAdmin = await verifyAdmin(request);
-    if (!isAdmin) {
+    const { allowed, role } = await verifyAccess();
+    if (!allowed) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -78,20 +109,13 @@ export async function POST(request) {
     const downloadUrl = sanitize(formData.get("downloadUrl") || "");
     const storeId     = sanitize(formData.get("storeId"));
 
-    const imageFiles = [];
-    const videoPreviewFiles = [];
-
-    for (const [key, value] of formData.entries()) {
-      if (key.startsWith("images_") && value && typeof value === "object" && "arrayBuffer" in value) {
-        imageFiles.push(value);
-      }
-      if (key.startsWith("videoPreviews_") && value && typeof value === "object" && "arrayBuffer" in value) {
-        videoPreviewFiles.push(value);
-      }
-    }
-
-    if (!name || !description || !category || price <= 0 || !storeId) {
+    if (!name || !description || !category || price <= 0) {
       return NextResponse.json({ error: "Missing or invalid required fields" }, { status: 400 });
+    }
+    
+    // Admins can skip storeId, vendors must provide it
+    if (role !== "ADMIN" && !storeId) {
+      return NextResponse.json({ error: "Store ID required for vendors" }, { status: 400 });
     }
 
     if (!mainCategories.includes(category)) {
@@ -144,7 +168,7 @@ export async function POST(request) {
         eventDate: eventDate ? new Date(eventDate) : null,
         maxCapacity,
         downloadUrl,
-        storeId: String(storeId),
+        storeId: role === "ADMIN" ? null : String(storeId),
       },
     });
 
@@ -156,11 +180,10 @@ export async function POST(request) {
   }
 }
 
-// ✅ Add PATCH handler for toggleAvailability
 export async function PATCH(request) {
   try {
-    const isAdmin = await verifyAdmin(request);
-    if (!isAdmin) {
+    const { allowed } = await verifyAccess();
+    if (!allowed) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -182,11 +205,10 @@ export async function PATCH(request) {
   }
 }
 
-// ✅ Add DELETE handler for deleteProduct
 export async function DELETE(request) {
   try {
-    const isAdmin = await verifyAdmin(request);
-    if (!isAdmin) {
+    const { allowed } = await verifyAccess();
+    if (!allowed) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -206,4 +228,7 @@ export async function DELETE(request) {
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 

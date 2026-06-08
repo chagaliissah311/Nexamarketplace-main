@@ -11,8 +11,10 @@ export default function AdminDashboard() {
   const router = useRouter()
   const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || "kshs"
 
+  // 1. ALL HOOKS DECLARATIONS MUST BE AT THE TOP LEVEL
   const [loading, setLoading] = useState(true)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [products, setProducts] = useState([])
   const [dashboardData, setDashboardData] = useState({
     products: 0,
     revenue: 0,
@@ -21,14 +23,15 @@ export default function AdminDashboard() {
     allOrders: [],
   })
 
+  // Hook for overall Dashboard stats data
   useEffect(() => {
     const loadDashboard = async () => {
       try {
         const res = await fetch("/api/admin")
         const data = await res.json()
-        console.log("API response:", data)
+        console.log("API response:", res.status, data)
 
-        if (res.ok && data.isAdmin) {
+        if (res.ok) {
           setIsAdmin(true)
           setDashboardData({
             products: data.products || 0,
@@ -38,7 +41,7 @@ export default function AdminDashboard() {
             allOrders: data.allOrders || [],
           })
         } else {
-          // 🚨 Redirect non-admins once, not in a loop
+          console.warn("Admin check failed:", res.status, data)
           router.replace("/")
         }
       } catch (error) {
@@ -52,10 +55,23 @@ export default function AdminDashboard() {
     loadDashboard()
   }, [router])
 
+  // Hook for detailed products list
+  useEffect(() => {
+    if (!isAdmin) return
+    fetch("/api/admin/products")
+      .then(res => res.json())
+      .then(data => setProducts(data.products || []))
+      .catch(err => console.error("Error fetching admin products list:", err))
+  }, [isAdmin])
+
+
+  // 2. CONDITIONAL EARLY RETURNS COME AFTER ALL HOOKS
   if (loading) return <Loading />
 
   if (!isAdmin) return null // prevent rendering before redirect
 
+
+  // 3. SECURE LOCAL VARIABLES MAPPING AFTER CHECKS
   const dashboardCardsData = [
     { title: "Total Products", value: dashboardData.products, icon: ShoppingBasketIcon },
     { title: "Total Revenue", value: currency + " " + dashboardData.revenue, icon: CircleDollarSignIcon },
@@ -63,12 +79,15 @@ export default function AdminDashboard() {
     { title: "Total Stores", value: dashboardData.stores, icon: StoreIcon },
   ]
 
+
+  // 4. MAIN JSX VIEW LAYOUT
   return (
     <div className="text-slate-500">
       <h1 className="text-2xl">
         Admin <span className="text-slate-800 font-medium">Dashboard</span>
       </h1>
 
+      {/* Metrics Cards Grid Layout */}
       <div className="flex flex-wrap gap-5 my-10 mt-4">
         {dashboardCardsData.map((card, index) => (
           <div
@@ -87,11 +106,48 @@ export default function AdminDashboard() {
         ))}
       </div>
 
+      {/* Charts Visualization Layout */}
       <OrdersAreaChart allOrders={dashboardData.allOrders} />
 
+      {/* Recent Products Table Layout Section */}
+      {products.length > 0 && (
+        <div className="mt-10 overflow-x-auto border border-slate-200 rounded-lg">
+          <table className="w-full text-left text-sm border-collapse">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 font-medium">
+                <th className="p-3">Product Name</th>
+                <th className="p-3">Category</th>
+                <th className="p-3">Price</th>
+                <th className="p-3">Store</th>
+                <th className="p-3">Created At</th>
+                <th className="p-3">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {products.slice(0, 10).map(p => (
+                <tr key={p.id} className="hover:bg-slate-50/50 transition">
+                  <td className="p-3 font-medium text-slate-700">{p.name}</td>
+                  <td className="p-3">{p.category?.replace(/_/g, ' ')}</td>
+                  <td className="p-3">kshs {p.price?.toLocaleString()}</td>
+                  <td className="p-3">{p.store?.name || "Direct"}</td>
+                  <td className="p-3">{p.createdAt ? new Date(p.createdAt).toLocaleDateString() : 'N/A'}</td>
+                  <td className="p-3">
+                    <span className={`px-2 py-0.5 rounded text-xs font-medium ${p.isAvailable ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-slate-100 text-slate-600'}`}>
+                      {p.isAvailable ? "Active" : "Hidden"}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Sub-component Area */}
       <div className="mt-10">
         <TicketSalesTracker />
       </div>
     </div>
   )
 }
+

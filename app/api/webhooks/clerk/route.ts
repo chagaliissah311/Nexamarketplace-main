@@ -54,19 +54,21 @@ export async function POST(req: Request) {
   }
 
   try {
+    const role = email === process.env.ADMIN_EMAIL ? 'ADMIN' : 'BUYER';
+
     if (event.type === 'user.created') {
       await prisma.user.upsert({
         where: { id: userId },
-        update: { email, name, image, role: 'BUYER' },
-        create: { id: userId, email, name, image, role: 'BUYER' },
+        update: { email, name, image, role },
+        create: { id: userId, email, name, image, role },
       });
     }
 
     if (event.type === 'user.updated') {
       await prisma.user.upsert({
         where: { id: userId },
-        update: { email, name, image, role: 'BUYER' },
-        create: { id: userId, email, name, image, role: 'BUYER' },
+        update: { email, name, image, role },
+        create: { id: userId, email, name, image, role },
       });
     }
 

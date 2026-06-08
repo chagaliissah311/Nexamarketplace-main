@@ -9,16 +9,13 @@ datasource db {
 model User {
   id          String   @id @default(cuid())
   name        String
-  email       String
+  email       String   @unique
   image       String?
   role        Role     @default(BUYER)
   cart        Json     @default("{}")
   buyerOrders Order[]  @relation("BuyerRelation")
   ratings     Rating[]
   store       Store?   @relation("StoreUser")
-
-  // 🚀 Index to accelerate admin email authorization checks
-  @@index([email])
 }
 
 model Product {
@@ -38,16 +35,14 @@ model Product {
   isAvailable     Boolean           @default(true)
   eventDate       DateTime?
   maxCapacity     Int?
-  ticketsSold     Int               @default(0)
   downloadUrl     String?
   storeId         String?
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
+  ticketsSold     Int               @default(0)
   orderItems      OrderItem[]
   store           Store?            @relation(fields: [storeId], references: [id], onDelete: Cascade)
   rating          Rating[]
-
-  @@index([storeId])
 }
 
 model Order {
@@ -61,11 +56,6 @@ model Order {
   checkoutRequestId String?
   mpesaReceipt      String?
   mpesaPhone        String?
-  deliveryType      String?
-  pickupLocation    String?
-  eventLocation     String?
-  eventDate         DateTime?
-  buyerNotes        String?
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
   isCouponUsed      Boolean       @default(false)
@@ -73,11 +63,6 @@ model Order {
   store             Store         @relation(fields: [storeId], references: [id])
   user              User          @relation("BuyerRelation", fields: [userId], references: [id])
   orderItems        OrderItem[]
-
-  @@index([userId])
-  @@index([storeId])
-  @@index([createdAt(sort: Desc)])
-  @@index([total])
 }
 
 model OrderItem {
@@ -124,7 +109,6 @@ model Store {
   name        String
   username    String    @unique
   description String
-  address     String
   status      String    @default("pending")
   isActive    Boolean   @default(false)
   logo        String
@@ -133,11 +117,10 @@ model Store {
   websiteUrl  String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+  address     String
   orders      Order[]
   products    Product[]
   user        User      @relation("StoreUser", fields: [userId], references: [id])
-
-  @@index([userId])
 }
 
 enum MainCategory {
@@ -147,6 +130,10 @@ enum MainCategory {
   FILM_AND_MEDIA
   LIVE_ENTERTAINMENT
   COACHING_AND_MASTERCLASSES
+  KENYAN_RENTAL_HOUSES
+  FASHION_AND_BEAUTY
+  ART_AND_CULTURE
+  COMEDY
 }
 
 enum EntertainmentType {
