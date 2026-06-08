@@ -4,8 +4,8 @@ import prisma from "@/lib/prisma";
 import imagekit from "@/configs/imageKit";
 
 function sanitize(value) {
-  if (typeof value !== 'string') return '';
-  return value.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  if (typeof value !== "string") return "";
+  return value.replace(/[\u0000-\u001F\u007F]/g, "").trim();
 }
 
 const mainCategories = [
@@ -155,3 +155,55 @@ export async function POST(request) {
     return NextResponse.json({ error: "Internal Server Error", details: error.message }, { status: 500 });
   }
 }
+
+// ✅ Add PATCH handler for toggleAvailability
+export async function PATCH(request) {
+  try {
+    const isAdmin = await verifyAdmin(request);
+    if (!isAdmin) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { productId, isAvailable } = await request.json();
+
+    if (!productId) {
+      return NextResponse.json({ error: "Product ID required" }, { status: 400 });
+    }
+
+    const updated = await prisma.product.update({
+      where: { id: productId },
+      data: { isAvailable },
+    });
+
+    return NextResponse.json({ message: "Product availability updated", product: updated }, { status: 200 });
+  } catch (error) {
+    console.error("Admin product PATCH error:", error);
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+  }
+}
+
+// ✅ Add DELETE handler for deleteProduct
+export async function DELETE(request) {
+  try {
+    const isAdmin = await verifyAdmin(request);
+    if (!isAdmin) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { productId } = await request.json();
+
+    if (!productId) {
+      return NextResponse.json({ error: "Product ID required" }, { status: 400 });
+    }
+
+    await prisma.product.delete({
+      where: { id: productId },
+    });
+
+    return NextResponse.json({ message: "Product deleted successfully" }, { status: 200 });
+  } catch (error) {
+    console.error("Admin product DELETE error:", error);
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+  }
+}
+
