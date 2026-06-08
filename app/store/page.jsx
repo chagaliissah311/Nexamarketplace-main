@@ -2,114 +2,101 @@
 import Loading from "@/components/Loading"
 import { CircleDollarSignIcon, ShoppingBasketIcon, StarIcon, TagsIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
+import useSWR from 'swr' // ✅ Import SWR Hook
+
+// Reusable fetcher helper function
+const fetcher = async (url) => {
+    const res = await fetch(url)
+    if (!res.ok) throw new Error(`API fetch failed with status: ${res.status}`)
+    return res.json()
+}
 
 export default function Dashboard() {
 
     const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'kshs'
     const router = useRouter()
 
-    const [loading, setLoading] = useState(true)
-    // ✅ ADDED: Added fields to track pending earnings and average score metric parameters 
-    const [dashboardData, setDashboardData] = useState({
-        totalProducts: 0,
-        totalEarnings: 0,
-        pendingEarnings: 0,
-        totalOrders: 0,
-        averageRating: 0,
-        ratings: [],
-    })
-
-    // ✅ UPDATED: Dynamic matrix cards expanded to showcase metrics for clarity
-    const dashboardCardsData = [
-        { title: 'Total Products', value: dashboardData.totalProducts, icon: ShoppingBasketIcon },
-        { title: 'Total Earnings', value: currency + " " + dashboardData.totalEarnings.toLocaleString(), icon: CircleDollarSignIcon },
-        { title: 'Pending Earnings', value: currency + " " + dashboardData.pendingEarnings.toLocaleString(), icon: CircleDollarSignIcon },
-        { title: 'Total Orders', value: dashboardData.totalOrders, icon: TagsIcon },
-        { title: 'Average Rating', value: dashboardData.averageRating > 0 ? `${dashboardData.averageRating.toFixed(1)} / 5` : '0.0 / 5', icon: StarIcon },
-        { title: 'Total Ratings', value: dashboardData.ratings.length, icon: StarIcon },
-    ]
-
-    const fetchDashboardData = async () => {
-        setLoading(true)
-        try {
-            // Fetch endpoints concurrently to optimize dashboard loading times
-            const [productsRes, ordersRes] = await Promise.all([
-                fetch("/api/admin/products"),
-                fetch("/api/admin/orders")
-            ])
-
-            if (!productsRes.ok || !ordersRes.ok) {
-                throw new Error("Failed to load backend metrics components cleanly")
-            }
-
-            const productsData = await productsRes.json()
-            const ordersData = await ordersRes.json()
-            
-            const currentProducts = productsData.products || []
-            const currentOrders = ordersData.orders || []
-
-            // Filter out unpaid entries before aggregating final total earnings
-            const totalEarnings = currentOrders
-                .filter(order => order.isPaid === true)
-                .reduce((sum, order) => sum + (order.total || 0), 0) || 0
-
-            // ✅ ADDED: Aggregate pending pipeline numbers from order logs where payments remain open
-            const pendingEarnings = currentOrders
-                .filter(order => order.isPaid !== true)
-                .reduce((sum, order) => sum + (order.total || 0), 0) || 0
-            
-            // Extract, flatten, and filter out falsy ratings values from product schema tracks
-            const allRatings = currentProducts.flatMap(p => {
-                const reviewsArray = p.reviews || p.ratings || p.rating || []
-                
-                return reviewsArray.map(reviewItem => {
-                    if (typeof reviewItem === 'number') {
-                        return {
-                            rating: reviewItem,
-                            review: "No written review text.",
-                            productId: p.id,
-                            product: { name: p.name, category: p.category }
-                        }
-                    }
-                    
-                    return {
-                        ...reviewItem,
-                        productId: p.id,
-                        product: reviewItem.product || { name: p.name, category: p.category }
-                    }
-                })
-            }).filter(Boolean)
-
-            // ✅ ADDED: Math parser calculation processing to compute accurate average metrics 
-            const totalScore = allRatings.reduce((sum, r) => sum + (r.rating || 0), 0)
-            const averageRating = allRatings.length > 0 ? totalScore / allRatings.length : 0
-
-            setDashboardData({
-                totalProducts: currentProducts.length,
-                totalEarnings,
-                pendingEarnings,
-                totalOrders: currentOrders.length,
-                averageRating,
-                ratings: allRatings.slice(0, 5) // Limit feed display preview safely
-            })
-        } catch (error) {
-            console.error("Dashboard fetch error layout sequence crash:", error)
-        } finally {
-            setLoading(false)
-        }
+    // ✅ SWR Tracking Options Config
+    const swrOptions = { 
+        refreshInterval: 10000, // Polls background endpoints every 10 seconds automatically
+        revalidateOnFocus: true  // Instantly refreshes metrics when switching tabs back to the app
     }
 
-    useEffect(() => {
-        fetchDashboardData()
-    }, [])
+    // ✅ Real-time Auto Polling Data Endpoints
+    const { data: productsData, error: productsErr } = useSWR("/api/admin/products", fetcher, swrOptions)
+    const { data: ordersData, error: ordersErr } = useSWR("/api/admin/orders", fetcher, swrOptions)
 
-    if (loading) return <Loading />
+    // Log live network statuses silently to developer terminal console
+    useEffect(() => {
+        if (productsData || ordersData) {
+            console.log("👉 REAL-TIME SYNC - Products Loaded:", !!productsData, " | Orders Loaded:", !!ordersData);
+        }
+    }, [productsData, ordersData])
+
+    // Render loading indicator placeholder wrapper cleanly on first-load lifecycle state mount
+    if (!productsData || !ordersData) {
+        if (productsErr || ordersErr) {
+            console.error("Dashboard real-time tracking error state:", { productsErr, ordersErr })
+        }
+        return <Loading />
+    }
+
+    // Safe fallback value arrays extraction
+    const currentProducts = productsData.products || []
+    const currentOrders = ordersData.orders || []
+
+    // Calculate total earnings safely from confirmed checkouts
+    const totalEarnings = currentOrders
+        .filter(order => order.isPaid === true)
+        .reduce((sum, order) => sum + (order.total || 0), 0) || 0
+
+    // Calculate outstanding pending metrics pipeline securely
+    const pendingEarnings = currentOrders
+        .filter(order => order.isPaid !== true)
+        .reduce((sum, order) => sum + (order.total || 0), 0) || 0
+    
+    // Extract review components safely across inventory models
+    const allRatings = currentProducts.flatMap(p => {
+        const reviewsArray = p.reviews || p.ratings || p.rating || []
+        
+        return reviewsArray.map(reviewItem => {
+            if (typeof reviewItem === 'number') {
+                return {
+                    rating: reviewItem,
+                    review: "No written review text.",
+                    productId: p.id,
+                    product: { name: p.name, category: p.category }
+                }
+            }
+            
+            return {
+                ...reviewItem,
+                productId: p.id,
+                product: reviewItem.product || { name: p.name, category: p.category }
+            }
+        })
+    }).filter(Boolean)
+
+    // Compute active current average scoring variables
+    const totalScore = allRatings.reduce((sum, r) => sum + (r.rating || 0), 0)
+    const averageRating = allRatings.length > 0 ? totalScore / allRatings.length : 0
+
+    // Structural metric payload matrix definitions mapped on rendering layers
+    const dashboardCardsData = [
+        { title: 'Total Products', value: currentProducts.length, icon: ShoppingBasketIcon },
+        { title: 'Total Earnings', value: currency + " " + totalEarnings.toLocaleString(), icon: CircleDollarSignIcon },
+        { title: 'Pending Earnings', value: currency + " " + pendingEarnings.toLocaleString(), icon: CircleDollarSignIcon },
+        { title: 'Total Orders', value: currentOrders.length, icon: TagsIcon },
+        { title: 'Average Rating', value: averageRating > 0 ? `${averageRating.toFixed(1)} / 5` : '0.0 / 5', icon: StarIcon },
+        { title: 'Total Ratings', value: allRatings.length, icon: StarIcon },
+    ]
 
     return (
         <div className=" text-slate-500 mb-28">
             <h1 className="text-2xl">Seller <span className="text-slate-800 font-medium">Dashboard</span></h1>
 
+            {/* Metrics Dashboard Layout Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 my-10 mt-4">
                 {
                     dashboardCardsData.map((card, index) => (
@@ -126,10 +113,11 @@ export default function Dashboard() {
 
             <h2 className="text-lg font-medium text-slate-800 mb-4">Total Reviews</h2>
 
+            {/* Dynamic Customer Review Timeline Feed */}
             <div className="mt-5">
                 {
-                    dashboardData.ratings.length > 0 ? (
-                        dashboardData.ratings.map((review, index) => (
+                    allRatings.length > 0 ? (
+                        allRatings.slice(0, 5).map((review, index) => (
                             <div key={index} className="flex max-sm:flex-col gap-5 sm:items-center justify-between py-6 border-b border-slate-200 text-sm text-slate-600 max-w-4xl">
                                 <div>
                                     <div className="flex gap-3">
@@ -165,3 +153,4 @@ export default function Dashboard() {
         </div>
     )
 }
+
