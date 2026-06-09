@@ -7,7 +7,7 @@ import { ArrowRightIcon, ChevronRightIcon } from 'lucide-react'
 import Image from 'next/image'
 import React from 'react'
 import CategoriesMarquee from './CategoriesMarquee'
-
+import Link from 'next/link'
 const slides = [
   {
     id: 1,
@@ -158,9 +158,12 @@ const Hero = () => {
                 </div>
 
                 {/* CTA */}
-                <button className='bg-slate-800 text-white text-sm py-2.5 px-7 sm:py-5 sm:px-12 mt-4 sm:mt-10 rounded-md hover:bg-slate-900 hover:scale-103 active:scale-95 transition'>
-                  LEARN MORE
-                </button>
+                <Link 
+  href={`/items/${slide.id}`} 
+  className='inline-block bg-slate-800 text-white text-sm py-2.5 px-7 sm:py-5 sm:px-12 mt-6 sm:mt-16 rounded-md hover:bg-slate-900 hover:scale-103 active:scale-95 transition md:pb-10'
+>
+  LEARN MORE
+</Link>
               </div>
 
               {/* Hero Image */}
@@ -251,9 +254,9 @@ const Hero = () => {
                 </p>
               </div>
               <div>
-                <p className='flex items-center gap-1 text-white font-semibold drop-shadow-sm cursor-pointer w-fit'>
-                  View more <ArrowRightIcon className='group-hover:ml-2 transition-all' size={18} /> 
-                </p>
+                <Link href="/items/modern-dance" className='flex items-center gap-1 text-white font-semibold drop-shadow-sm cursor-pointer w-fit group'>
+  View more <ArrowRightIcon className='group-hover:ml-2 transition-all' size={18} /> 
+</Link>
               </div>
             </div>
           </div>
@@ -274,11 +277,15 @@ const Hero = () => {
                   Theatre play
                 </p>
               </div>
-              <div>
-                <p className='flex items-center gap-1 text-white font-semibold drop-shadow-sm cursor-pointer w-fit'>
-                  Learn more <ArrowRightIcon className='group-hover:ml-2 transition-all' size={18} /> 
-                </p>
-              </div>
+    <div className="pt-4 sm:pt-6 block w-full">
+  <Link 
+    href={`/items/${slide.id}`} 
+    className='inline-flex items-center text-white text-sm font-semibold hover:underline transition gap-1'
+  >
+    <span>View more</span>
+    <span>&rarr;</span>
+  </Link>
+</div>
             </div>
           </div>
 
