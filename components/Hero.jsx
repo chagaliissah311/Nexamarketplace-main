@@ -34,15 +34,15 @@ const variants = {
   }),
 }
 
-const Hero = () => {
+const Hero = ({ config: externalConfig }) => {
   const [current, setCurrent] = useState(0)
   const [direction, setDirection] = useState(1)
   const [isPaused, setIsPaused] = useState(false)
-  const [config, setConfig] = useState(null)
-  const [useFallback, setUseFallback] = useState(false)
-  const [loading, setLoading] = useState(true)
+  const [config, setConfig] = useState(externalConfig)
+  const [loading, setLoading] = useState(!externalConfig)
 
   useEffect(() => {
+    if (externalConfig) return
     fetch('/api/homepage')
       .then(r => r.ok ? r.json() : Promise.reject())
       .then(data => {
@@ -50,10 +50,10 @@ const Hero = () => {
         setLoading(false)
       })
       .catch(() => {
-        setUseFallback(true)
+        setConfig(null)
         setLoading(false)
       })
-  }, [])
+  }, [externalConfig])
 
   const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'Kshs'
 
