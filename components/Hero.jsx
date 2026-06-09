@@ -1,3 +1,6 @@
+
+
+
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
@@ -8,50 +11,6 @@ import Image from 'next/image'
 import React from 'react'
 import CategoriesMarquee from './CategoriesMarquee'
 import Link from 'next/link'
-const slides = [
-  {
-    id: 1,
-    tag: 'NEWS',
-    tagText: 'Now entertaiment services at your finger tips',
-    headline: "Nexa | Talent you'll love. Rates you'll trust.",
-    price: '50,000',
-    image: assets.hero_model_img3,
-    bgColor: 'bg-green-200',
-    tagBg: 'bg-green-300',
-    tagTextColor: 'text-green-600',
-    tagBadge: 'bg-green-600',
-    gradientFrom: 'from-slate-600',
-    gradientTo: 'to-[#A0FF74]',
-  },
-  {
-    id: 2,
-    tag: 'NEW',
-    tagText: 'Support the 2027 vision',
-    headline: ' Leadership that delivers.',
-    
-    image: assets.gavanor_img,
-    bgColor: 'bg-blue-200',
-    tagBg: 'bg-blue-300',
-    tagTextColor: 'text-blue-600',
-    tagBadge: 'bg-blue-600',
-    gradientFrom: 'from-slate-600',
-    gradientTo: 'to-blue-400',
-  },
-  {
-    id: 3,
-    tag: 'TRENDING',
-    tagText: 'Live bands now available for booking',
-    headline: ' Live music. Unforgettable moments.',
-    price: '75,000',
-    image: assets.Live_music_img,
-    bgColor: 'bg-purple-200',
-    tagBg: 'bg-purple-300',
-    tagTextColor: 'text-purple-600',
-    tagBadge: 'bg-purple-600',
-    gradientFrom: 'from-slate-600',
-    gradientTo: 'to-purple-400',
-  },
-]
 
 // Book page turn animation variants — reduced angles for mobile
 const variants = {
@@ -79,8 +38,68 @@ const Hero = () => {
   const [current, setCurrent] = useState(0)
   const [direction, setDirection] = useState(1)
   const [isPaused, setIsPaused] = useState(false)
+  const [config, setConfig] = useState(null)
+  const [useFallback, setUseFallback] = useState(false)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    fetch('/api/homepage')
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then(data => {
+        setConfig(data)
+        setLoading(false)
+      })
+      .catch(() => {
+        setUseFallback(true)
+        setLoading(false)
+      })
+  }, [])
 
   const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'Kshs'
+
+  const slides = config?.heroSlides || [
+    {
+      id: 1,
+      tag: 'NEWS',
+      tagText: 'Now entertaiment services at your finger tips',
+      headline: "Nexa | Talent you'll love. Rates you'll trust.",
+      price: '50,000',
+      image: assets.hero_model_img3,
+      bgColor: 'bg-green-200',
+      tagBg: 'bg-green-300',
+      tagTextColor: 'text-green-600',
+      tagBadge: 'bg-green-600',
+      gradientFrom: 'from-slate-600',
+      gradientTo: 'to-[#A0FF74]',
+    },
+    {
+      id: 2,
+      tag: 'NEW',
+      tagText: 'Support the 2027 vision',
+      headline: 'Leadership that delivers.',
+      image: assets.gavanor_img,
+      bgColor: 'bg-blue-200',
+      tagBg: 'bg-blue-300',
+      tagTextColor: 'text-blue-600',
+      tagBadge: 'bg-blue-600',
+      gradientFrom: 'from-slate-600',
+      gradientTo: 'to-blue-400',
+    },
+    {
+      id: 3,
+      tag: 'TRENDING',
+      tagText: 'Live bands now available for booking',
+      headline: 'Live music. Unforgettable moments.',
+      price: '75,000',
+      image: assets.Live_music_img,
+      bgColor: 'bg-purple-200',
+      tagBg: 'bg-purple-300',
+      tagTextColor: 'text-purple-600',
+      tagBadge: 'bg-purple-600',
+      gradientFrom: 'from-slate-600',
+      gradientTo: 'to-purple-400',
+    },
+  ]
 
   const paginate = useCallback((newDirection) => {
     setDirection(newDirection)
@@ -90,7 +109,7 @@ const Hero = () => {
       }
       return prev === 0 ? slides.length - 1 : prev - 1
     })
-  }, [])
+  }, [slides.length])
 
   const goToSlide = (index) => {
     setDirection(index > current ? 1 : -1)
@@ -99,10 +118,20 @@ const Hero = () => {
 
   // Auto-rotate every 6 seconds
   useEffect(() => {
-    if (isPaused) return
+    if (isPaused || slides.length === 0) return
     const timer = setInterval(() => paginate(1), 6000)
     return () => clearInterval(timer)
-  }, [isPaused, paginate])
+  }, [isPaused, paginate, slides.length])
+
+  if (loading || slides.length === 0) {
+    return (
+      <div className='mx-6'>
+        <div className='flex max-xl:flex-col gap-8 max-w-7xl mx-auto my-10'>
+          <div className='relative flex-1 flex flex-col rounded-3xl min-h-[400px] sm:min-h-[450px] md:h-[500px] group bg-gray-200 animate-pulse' />
+        </div>
+      </div>
+    )
+  }
 
   const slide = slides[current]
 
@@ -176,7 +205,6 @@ const Hero = () => {
     alt="Nexa Hero Model" 
   />
 </div>
-
 
 
 

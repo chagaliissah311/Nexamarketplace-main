@@ -250,21 +250,86 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { productId, isAvailable } = await request.json();
+    const contentType = request.headers.get("content-type") || "";
+    let productId, name, description, price, mrp, isAvailable, category;
+    let images = [];
+    let imageBase64 = null;
 
-    if (!productId) {
-      return NextResponse.json({ error: "Product ID required" }, { status: 400 });
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await request.formData();
+      productId = sanitize(formData.get("productId"));
+      name = sanitize(formData.get("name"));
+      description = sanitize(formData.get("description"));
+      price = parseFloat(formData.get("price") || "0");
+      mrp = parseFloat(formData.get("mrp") || "0");
+      isAvailable = formData.get("isAvailable") === "true";
+      category = sanitize(formData.get("category"));
+      imageBase64 = formData.get("imageBase64");
+
+      if (imageBase64 && typeof imageBase64 === 'string' && imageBase64.startsWith('data:')) {
+        const base64Data = imageBase64.split(',')[1];
+        const buffer = Buffer.from(base64Data, 'base64');
+        const ext = imageBase64.split(';')[0].split('/')[1] || 'jpg';
+        try {
+          const response = await imagekit.upload({
+            file: buffer,
+            fileName: `product-${productId}-${Date.now()}.${ext}`,
+            folder: "products/images",
+          });
+          const optimizedUrl = imagekit.url({
+            path: response.filePath,
+            transformation: [{ quality: "auto" }, { format: "webp" }, { width: "800" }],
+          });
+          images.push(optimizedUrl);
+        } catch (uploadError) {
+          console.error("Image upload failed:", uploadError);
+        }
+      }
+
+      for (const [key, value] of formData.entries()) {
+        if (key.startsWith("image_") && value && typeof value === "object" && "arrayBuffer" in value) {
+          const buffer = Buffer.from(await value.arrayBuffer());
+          const response = await imagekit.upload({
+            file: buffer,
+            fileName: value.name,
+            folder: "products/images",
+          });
+          images.push(imagekit.url({
+            path: response.filePath,
+            transformation: [{ quality: "auto" }, { format: "webp" }, { width: "800" }],
+          }));
+        }
+      }
+
+      const updateData = {};
+      if (name) updateData.name = name;
+      if (description) updateData.description = description;
+      if (price > 0) updateData.price = price;
+      if (mrp > 0) updateData.mrp = mrp;
+      if (category) updateData.category = category;
+      if (isAvailable !== undefined) updateData.isAvailable = isAvailable;
+      if (images.length > 0) updateData.images = images;
+
+      const updated = await prisma.product.update({
+        where: { id: productId },
+        data: updateData,
+      });
+
+      return NextResponse.json({ message: "Product updated", product: updated }, { status: 200 });
+    } else {
+      const { productId, isAvailable } = await request.json();
+      if (!productId) {
+        return NextResponse.json({ error: "Product ID required" }, { status: 400 });
+      }
+      const updated = await prisma.product.update({
+        where: { id: productId },
+        data: { isAvailable },
+      });
+      return NextResponse.json({ message: "Product availability updated", product: updated }, { status: 200 });
     }
-
-    const updated = await prisma.product.update({
-      where: { id: productId },
-      data: { isAvailable },
-    });
-
-    return NextResponse.json({ message: "Product availability updated", product: updated }, { status: 200 });
   } catch (error) {
-    console.error("Admin product PATCH error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    console.error("Admin product update error:", error);
+    return NextResponse.json({ error: "Internal Server Error", details: error.message }, { status: 500 });
   }
 }
 
