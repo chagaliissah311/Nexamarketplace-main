@@ -9,7 +9,7 @@ const mainCategories = ["DRAMA_AND_THEATER", "MUSIC", "DANCE", "FILM_AND_MEDIA",
 
 export async function GET(request) {
     try {
-        const { userId } = getAuth(request);
+        const { userId } = await getAuth({ req: request });
         if (!userId) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
@@ -42,7 +42,7 @@ export async function GET(request) {
 
 export async function POST(request) {
     try {
-        const { userId } = getAuth(request);
+        const { userId } = await getAuth({ req: request });
         if (!userId) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
@@ -157,7 +157,7 @@ export async function POST(request) {
 
 export async function DELETE(request) {
     try {
-        const { userId } = getAuth(request);
+        const { userId } = await getAuth({ req: request });
         const { productId } = await request.json();
         
         if (!userId) {
@@ -193,7 +193,7 @@ export async function DELETE(request) {
 
 export async function PATCH(request) {
     try {
-        const { userId } = getAuth(request);
+        const { userId } = await getAuth({ req: request });
         const { productId, isAvailable, name, description, price } = await request.json();
         
         if (!userId) {

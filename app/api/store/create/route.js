@@ -22,7 +22,7 @@ function isValidPhone(phone) {
 // ── POST ─────────────────────────────────────────────────
 export async function POST(request) {
     try {
-        const { userId } = getAuth(request);
+        const { userId } = await getAuth({ req: request });
         if (!userId) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
@@ -140,7 +140,7 @@ export async function POST(request) {
 // ── GET ──────────────────────────────────────────────────
 export async function GET(request) {
     try {
-        const { userId } = getAuth(request);
+        const { userId } = await getAuth({ req: request });
 
         if (!userId) {
             return NextResponse.json({ status: "not registered" }, { status: 200 });

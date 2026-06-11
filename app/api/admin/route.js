@@ -20,7 +20,14 @@ export async function GET(request) {
       console.error("Clerk user fetch failed:", clerkError);
     }
 
-    const adminEmail = (process.env.ADMIN_EMAIL || "chagaliissah311@gmail.com").toLowerCase();
+    if (!clerkEmail) {
+      return NextResponse.json({ error: "User email not found", isAdmin: false }, { status: 403 });
+    }
+
+    const adminEmail = process.env.ADMIN_EMAIL?.toLowerCase();
+    if (!adminEmail) {
+      throw new Error("ADMIN_EMAIL environment variable is not configured");
+    }
     const isAdminByEmail = clerkEmail === adminEmail;
 
     // 3. Look up user role by Clerk ID in your DB

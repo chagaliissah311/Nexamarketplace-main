@@ -15,7 +15,7 @@ const isValidItem = (item) => {
 
 export async function POST(request) {
   try {
-    const { userId } = getAuth(request);
+    const { userId } = await getAuth({ req: request });
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

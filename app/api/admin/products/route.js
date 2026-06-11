@@ -9,7 +9,7 @@ function sanitize(value) {
 }
 
 const mainCategories = [
-  "DRAMA_AND_THEATER", "MUSIC", "DANCE", "KENYAN RENTAL HOUSES", "COMEDY",
+  "DRAMA_AND_THEATER", "MUSIC", "DANCE", "KENYAN_RENTAL_HOUSES", "COMEDY",
   "ART_AND_CULTURE", "FASHION_AND_BEAUTY", "FILM_AND_MEDIA",
   "LIVE_ENTERTAINMENT", "COACHING_AND_MASTERCLASSES"
 ];
@@ -19,40 +19,36 @@ const entertainmentTypes = [
   "IN_PERSON_SESSION", "SUBSCRIPTION"
 ];
 
-// ✅ Validates access and returns user details to customize data mapping queries
 async function verifyAccess() {
   const { userId } = await auth();
-  console.log("DEBUG Products API: Clerk UserId:", userId);
   if (!userId) return { allowed: false, role: null, userId: null };
 
-  // 1. Check user email directly via Clerk
   let clerkEmail = "";
   try {
     const clerkUser = await currentUser();
     clerkEmail = clerkUser?.emailAddresses?.[0]?.emailAddress?.toLowerCase() || "";
-  } catch (err) {
-    console.error("Clerk user fetch failed in products route:", err);
+  } catch {
+    // silently ignore Clerk fetch failures
   }
 
-  const adminEmail = (process.env.ADMIN_EMAIL || "chagaliissah311@gmail.com").toLowerCase();
-  if (clerkEmail && clerkEmail === adminEmail) {
+  const adminEmail = process.env.ADMIN_EMAIL?.toLowerCase();
+  // ✅ Require ADMIN_EMAIL to be configured - no fallback
+  if (adminEmail && clerkEmail === adminEmail) {
     return { allowed: true, role: "ADMIN", userId };
   }
 
-  // 2. Fallback check: look up user role by Clerk ID in your DB
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { role: true },
   });
-  console.log("DEBUG Products API: Database User Found:", user);
 
   const allowedRoles = ["ADMIN", "VENDOR"];
   const isAllowed = user?.role && allowedRoles.includes(user.role);
 
-  return { 
-    allowed: !!isAllowed, 
-    role: user?.role || null, 
-    userId 
+  return {
+    allowed: !!isAllowed,
+    role: user?.role || null,
+    userId
   };
 }
 
@@ -68,10 +64,8 @@ export async function GET(request) {
 
     let products = [];
 
-    // ✅ FIXED: Two-step lookup guarded with try/catch blocks to prevent 500 relation crashes
     if (role === "VENDOR") {
       try {
-        // 1. Find the store uniquely tied to this vendor user account string
         const vendorStore = await prisma.store.findFirst({
           where: {
             OR: [
@@ -81,21 +75,16 @@ export async function GET(request) {
           }
         });
 
-        console.log("DEBUG Vendor Products Lookup: Store Found ->", vendorStore?.id);
-
         if (vendorStore) {
-          // 2. HARD LOCK DOWN: Try querying products with deep relation inclusions
           try {
             products = await prisma.product.findMany({
               where: {
                 storeId: vendorStore.id,
                 ...(type ? { type } : {})
               },
-              include: { reviews: true, store: true }
+include: { rating: true, store: true }
             });
-          } catch (includeErr) {
-            console.warn("⚠️ Relational include fields failed (reviews/store). Fetching raw rows instead...");
-            // Flat database lookup fallback if relation names don't match your schema exactly
+          } catch {
             products = await prisma.product.findMany({
               where: {
                 storeId: vendorStore.id,
@@ -104,7 +93,6 @@ export async function GET(request) {
             });
           }
         } else {
-          // 3. Flat lookup check if no store record exists yet
           products = await prisma.product.findMany({
             where: {
               storeId: userId,
@@ -112,16 +100,14 @@ export async function GET(request) {
             }
           });
         }
-      } catch (vendorBlockError) {
-        console.error("❌ Vendor products query totally collapsed:", vendorBlockError.message);
+      } catch {
         products = [];
       }
     } else {
-      // Admin accounts keep global visibility access parameters intact
       try {
         products = await prisma.product.findMany({
           where: type ? { type } : {},
-          include: { reviews: true, store: true }
+          include: { rating: true, store: true }
         });
       } catch {
         products = await prisma.product.findMany({
@@ -132,8 +118,7 @@ export async function GET(request) {
 
     return NextResponse.json({ products }, { status: 200 });
 
-  } catch (error) {
-    console.error("Auth / admin products GET error:", error);
+  } catch {
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
@@ -164,7 +149,7 @@ export async function POST(request) {
     if (!name || !description || !category || price <= 0) {
       return NextResponse.json({ error: "Missing or invalid required fields" }, { status: 400 });
     }
-    
+
     if (role !== "ADMIN" && !storeId) {
       return NextResponse.json({ error: "Store ID required for vendors" }, { status: 400 });
     }
@@ -237,9 +222,8 @@ export async function POST(request) {
 
     return NextResponse.json({ message: "Product created successfully", product }, { status: 201 });
 
-  } catch (error) {
-    console.error("Admin product creation error:", error);
-    return NextResponse.json({ error: "Internal Server Error", details: error.message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
 
@@ -281,8 +265,8 @@ export async function PATCH(request) {
             transformation: [{ quality: "auto" }, { format: "webp" }, { width: "800" }],
           });
           images.push(optimizedUrl);
-        } catch (uploadError) {
-          console.error("Image upload failed:", uploadError);
+        } catch {
+          // image upload failed, continue without it
         }
       }
 
@@ -310,17 +294,63 @@ export async function PATCH(request) {
       if (isAvailable !== undefined) updateData.isAvailable = isAvailable;
       if (images.length > 0) updateData.images = images;
 
-      const updated = await prisma.product.update({
-        where: { id: productId },
-        data: updateData,
-      });
+      if (!productId) {
+        return NextResponse.json({ error: "Product ID required" }, { status: 400 });
+      }
+      // ==========================================
+      // BRANCH 1: Full Product Update (Cleansed)
+      // ==========================================
+      
+      // FIX: Destructure raw form data to isolate fields that do not exist on your Prisma model
+    const { imageUrl, status, tagBg, manifesto, ...validFields } = updateData;  
 
-      return NextResponse.json({ message: "Product updated", product: updated }, { status: 200 });
+      // Map incoming fields to strictly match your Postgres/Prisma schema requirements
+      const cleanUpdateData = {
+        ...validFields,
+        
+        // Convert singular text field to the schema's required String[] array
+        ...(imageUrl && { images: [imageUrl] }),
+
+        // Map status text options safely to your real boolean tracking column
+        ...(status !== undefined && { 
+          isAvailable: status === "IN_STOCK" || status === "Available" || status === true 
+        }),
+
+        // Format raw text category entries to match upper-cased MainCategory Enums cleanly
+        ...(category && { 
+          category: category.toUpperCase().replace(/[\s&]+/g, '_') 
+        }),
+
+        // NOTE: tagBg and manifesto are intentionally dropped as they are omitted from the schema
+      };
+
+      try {
+  const updated = await prisma.product.update({
+    where: { id: productId },
+    data: cleanUpdateData,
+  });
+
+  return NextResponse.json({ message: "Product updated", product: updated }, { status: 200 });
+} catch (prismaError) {
+  if (prismaError.code === "P2025") {
+    return NextResponse.json(
+      { error: `Product update failed: No record found with ID "${productId}"` },
+      { status: 404 }
+    );
+  }
+  throw prismaError;
+}
+
     } else {
+      // ==========================================
+      // BRANCH 2: Direct Availability Toggle Status Switch
+      // ==========================================
       const { productId, isAvailable } = await request.json();
       if (!productId) {
         return NextResponse.json({ error: "Product ID required" }, { status: 400 });
       }
+
+      // This branch is already solid because 'isAvailable' perfectly maps to your schema column
       const updated = await prisma.product.update({
         where: { id: productId },
         data: { isAvailable },
@@ -328,12 +358,13 @@ export async function PATCH(request) {
       return NextResponse.json({ message: "Product availability updated", product: updated }, { status: 200 });
     }
   } catch (error) {
-    console.error("Admin product update error:", error);
-    return NextResponse.json({ error: "Internal Server Error", details: error.message }, { status: 500 });
+    // Highly recommended debug logging: prints out real validation failure strings to server console
+    console.error("🚨 CRITICAL PRODUCT PATCH CRASH ERROR:", error);
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
 
-// ✅ FIXED: Restored completely truncated execution payload sequence to resolve build blocks
+
 export async function DELETE(request) {
   try {
     const { allowed } = await verifyAccess();
@@ -352,13 +383,7 @@ export async function DELETE(request) {
     });
 
     return NextResponse.json({ message: "Product deleted successfully" }, { status: 200 });
-  } catch (error) {
-    console.error("Admin product DELETE error:", error);
+  } catch {
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
-
-
-//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-

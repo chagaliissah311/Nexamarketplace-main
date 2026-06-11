@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 
 export async function GET(request) {
     try {
-        const { userId } = getAuth(request);
+        const { userId } = await getAuth({ req: request });
         if (!userId) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
@@ -13,7 +13,7 @@ export async function GET(request) {
             where: { userId: userId, status: "approved" },
             include: {
                 _count: {
-                    select: { Product: true, Order: true }
+                    select: { products: true, orders: true }
                 }
             }
         });
@@ -31,7 +31,7 @@ export async function GET(request) {
 
 export async function PATCH(request) {
     try {
-        const { userId } = getAuth(request);
+        const { userId } = await getAuth({ req: request });
         const { isActive } = await request.json();
         
         if (!userId) {

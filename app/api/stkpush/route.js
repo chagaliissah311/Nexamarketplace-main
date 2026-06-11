@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
+import { getAuth } from "@clerk/nextjs/server";
 
 export async function POST(request) {
   try {
+    // ✅ Verify user is authenticated
+    const { userId } = await getAuth({ req: request });
+    if (!userId) {
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+    
     const { amount, phone } = await request.json();
 
     // ✅ Fetch credentials securely from environment variables
@@ -83,7 +90,6 @@ export async function POST(request) {
     );
 
     const rawStkText = await stkResponse.text();
-    console.log("STK Response:", rawStkText);
 
     let data;
     try {
@@ -100,8 +106,7 @@ export async function POST(request) {
         { status: 400 }
       );
     }
-  } catch (error) {
-    console.error("--- MPESA API CRASH ---", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ success: false, error: "Payment processing failed" }, { status: 500 });
   }
 }

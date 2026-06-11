@@ -1,3 +1,4 @@
+"use client";
 import { categories } from "@/assets/assets";
 import { useState, useEffect } from 'react'
 

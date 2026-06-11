@@ -1,6 +1,3 @@
-
-
-
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
@@ -8,11 +5,9 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { assets } from '@/assets/assets'
 import { ArrowRightIcon, ChevronRightIcon } from 'lucide-react'
 import Image from 'next/image'
-import React from 'react'
 import CategoriesMarquee from './CategoriesMarquee'
 import Link from 'next/link'
 
-// Book page turn animation variants — reduced angles for mobile
 const variants = {
   enter: (direction) => ({
     rotateY: direction > 0 ? 45 : -45,
@@ -34,15 +29,15 @@ const variants = {
   }),
 }
 
-const Hero = ({ config: externalConfig }) => {
+const Hero = () => {
   const [current, setCurrent] = useState(0)
   const [direction, setDirection] = useState(1)
   const [isPaused, setIsPaused] = useState(false)
-  const [config, setConfig] = useState(externalConfig)
-  const [loading, setLoading] = useState(!externalConfig)
+  const [config, setConfig] = useState(null)
+  const [useFallback, setUseFallback] = useState(false)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    if (externalConfig) return
     fetch('/api/homepage')
       .then(r => r.ok ? r.json() : Promise.reject())
       .then(data => {
@@ -50,18 +45,16 @@ const Hero = ({ config: externalConfig }) => {
         setLoading(false)
       })
       .catch(() => {
-        setConfig(null)
+        setUseFallback(true)
         setLoading(false)
       })
-  }, [externalConfig])
-
-  const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'Kshs'
+  }, [])
 
   const slides = config?.heroSlides || [
     {
       id: 1,
       tag: 'NEWS',
-      tagText: 'Now entertaiment services at your finger tips',
+      tagText: 'Now entertainment services at your finger tips',
       headline: "Nexa | Talent you'll love. Rates you'll trust.",
       price: '50,000',
       image: assets.hero_model_img3,
@@ -91,7 +84,7 @@ const Hero = ({ config: externalConfig }) => {
       tagText: 'Live bands now available for booking',
       headline: 'Live music. Unforgettable moments.',
       price: '75,000',
-      image: assets.Live_music_img,
+      image: assets.vocal_img3,
       bgColor: 'bg-purple-200',
       tagBg: 'bg-purple-300',
       tagTextColor: 'text-purple-600',
@@ -116,7 +109,6 @@ const Hero = ({ config: externalConfig }) => {
     setCurrent(index)
   }
 
-  // Auto-rotate every 6 seconds
   useEffect(() => {
     if (isPaused || slides.length === 0) return
     const timer = setInterval(() => paginate(1), 6000)
@@ -186,27 +178,24 @@ const Hero = ({ config: externalConfig }) => {
                   <p className='text-3xl'>Tuko Kadi #TUTAM</p>
                 </div>
 
-                {/* CTA */}
+                {/* CTA - Dynamic link using slide.id */}
                 <Link 
-  href={`/items/${slide.id}`} 
-  className='inline-block bg-slate-800 text-white text-sm py-2.5 px-7 sm:py-5 sm:px-12 mt-6 sm:mt-16 rounded-md hover:bg-slate-900 hover:scale-103 active:scale-95 transition md:pb-10'
->
-  LEARN MORE
-</Link>
+                  href={`/items/${slide.id}`} 
+                  className='inline-block bg-slate-800 text-white text-sm py-2.5 px-7 sm:py-5 sm:px-12 mt-6 sm:mt-16 rounded-md hover:bg-slate-900 hover:scale-103 active:scale-95 transition md:pb-10'
+                >
+                  LEARN MORE
+                </Link>
               </div>
 
               {/* Hero Image */}
-
-<div className="absolute top-0 right-0 w-[45%] sm:w-[50%] h-full overflow-hidden">
-  <Image 
-    fill
-    className="object-cover object-top pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)]" 
-    src={slide.image} 
-    alt="Nexa Hero Model" 
-  />
-</div>
-
-
+              <div className="absolute top-0 right-0 w-[45%] sm:w-[50%] h-full overflow-hidden">
+                <Image 
+                  fill
+                  className="object-cover object-top pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)]" 
+                  src={slide.image} 
+                  alt="Nexa Hero Model" 
+                />
+              </div>
 
               {/* Book shadow overlay for depth */}
               <div 
@@ -283,13 +272,13 @@ const Hero = ({ config: externalConfig }) => {
               </div>
               <div>
                 <Link href="/items/modern-dance" className='flex items-center gap-1 text-white font-semibold drop-shadow-sm cursor-pointer w-fit group'>
-  View more <ArrowRightIcon className='group-hover:ml-2 transition-all' size={18} /> 
-</Link>
+                  View more <ArrowRightIcon className='group-hover:ml-2 transition-all' size={18} /> 
+                </Link>
               </div>
             </div>
           </div>
 
-          {/* Card 2 - Theatre Play */}
+          {/* Card 2 - Theatre Play - Fixed to use dynamic slide index */}
           <div className='relative overflow-hidden flex-1 flex items-stretch justify-between w-full bg-blue-200 rounded-3xl p-6 px-8 group h-56'>
             <Image 
               src={assets.IMG_1115_jpg} 
@@ -305,18 +294,17 @@ const Hero = ({ config: externalConfig }) => {
                   Theatre play
                 </p>
               </div>
-    <div className="pt-4 sm:pt-6 block w-full">
-  <Link 
-    href={`/items/${slide.id}`} 
-    className='inline-flex items-center text-white text-sm font-semibold hover:underline transition gap-1'
-  >
-    <span>View more</span>
-    <span>&rarr;</span>
-  </Link>
-</div>
+              <div className="pt-4 sm:pt-6 block w-full">
+                <Link 
+                  href={`/items/${slides[1]?.id || 2}`} 
+                  className='inline-flex items-center text-white text-sm font-semibold hover:underline transition gap-1'
+                >
+                  <span>View more</span>
+                  <span>&rarr;</span>
+                </Link>
+              </div>
             </div>
           </div>
-
         </div>
       </div>
 

@@ -58,7 +58,7 @@ export default function Dashboard() {
     
     // Extract review components safely across inventory models
     const allRatings = currentProducts.flatMap(p => {
-        const reviewsArray = p.reviews || p.ratings || p.rating || []
+        const reviewsArray = p.rating || []
         
         return reviewsArray.map(reviewItem => {
             if (typeof reviewItem === 'number') {

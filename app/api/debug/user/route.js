@@ -4,7 +4,7 @@ import { NextResponse } from "next/server"
 
 export async function GET(request) {
     try {
-        const { userId, sessionClaims } = getAuth(request)
+        const { userId, sessionClaims } = await getAuth({ req: request })
 
         const result = {
             hasUserId: !!userId,

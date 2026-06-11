@@ -17,20 +17,25 @@ const BestSelling = () => {
       .catch(() => setUseFallback(true))
   }, [])
 
-  // Use admin-configured featured products if available, otherwise fall back to Redux
+  const getSortByAvgRating = () => {
+    return products.slice().sort((a, b) => {
+      const aAvg = a.rating?.length ? a.rating.reduce((sum, r) => sum + r.rating, 0) / a.rating.length : 0;
+      const bAvg = b.rating?.length ? b.rating.reduce((sum, r) => sum + r.rating, 0) / b.rating.length : 0;
+      return bAvg - aAvg;
+    }).slice(0, displayQuantity)
+  }
+
   const getDisplayProducts = () => {
     if (config?.featuredProducts && config.featuredProducts.length > 0) {
-      // Merge admin config with Redux data (in case full product details are needed)
       return config.featuredProducts.map(fp => {
         const match = products.find(p => p.id === fp.id)
         return match ? { ...match, ...fp } : fp
       })
     }
-    // Fallback to current behavior
-    return products.slice().sort((a, b) => b.rating.length - a.rating.length).slice(0, displayQuantity)
+    return getSortByAvgRating()
   }
 
-  const displayProducts = useFallback ? products.slice().sort((a, b) => b.rating.length - a.rating.length).slice(0, displayQuantity) : getDisplayProducts()
+  const displayProducts = useFallback ? getSortByAvgRating() : getDisplayProducts()
 
   if (displayProducts.length === 0 && products.length > 0) {
     return (
@@ -43,7 +48,7 @@ const BestSelling = () => {
   return (
     <div className='px-6 my-30 max-w-6xl mx-auto'>
       <Title title='Best Selling' description={`Showing ${displayProducts.length < displayQuantity ? displayProducts.length : displayQuantity} of ${products.length} products`} href='/shop' />
-      <div className='mt-12  grid grid-cols-2 sm:flex flex-wrap gap-6 xl:gap-12'>
+      <div className='mt-12 grid grid-cols-2 sm:flex flex-wrap gap-6 xl:gap-12'>
         {displayProducts.map((product, index) => (
           <ProductCard key={product.id || index} product={product} />
         ))}

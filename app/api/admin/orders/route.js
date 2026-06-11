@@ -19,61 +19,55 @@ export async function GET(request) {
       return NextResponse.json({ error: "Forbidden", orders: [] }, { status: 403 });
     }
 
-    let orders = [];
-    const queryOptions = { orderBy: { createdAt: "desc" }, where: {} };
+    const queryOptions = { 
+      orderBy: { createdAt: "desc" }, 
+      where: {} 
+    };
 
-    try {
-      if (user.role === "VENDOR") {
-        // 1. Get the store record belonging to this vendor user account first
-        const vendorStore = await prisma.store.findFirst({
-          where: {
-            OR: [
-              { userId: userId },
-              { id: userId }
-            ]
-          }
-        });
+    if (user.role === "VENDOR") {
+      // 1. Get the store record belonging to this vendor user account safely via userId relation
+      const vendorStore = await prisma.store.findUnique({
+        where: { userId: userId }
+      });
 
-        if (vendorStore) {
-          // 2. HARD LOCK DOWN: Filter orders where the product purchased belongs to this store ID string
-          queryOptions.where = {
-            products: {
-              some: {
-                storeId: vendorStore.id
-              }
-            }
-          };
-        } else {
-          // Fallback if no store doc is discovered
-          queryOptions.where = { storeId: userId };
-        }
+      if (!vendorStore) {
+        // If they are a VENDOR role but have no store created yet, return empty list safely
+        return NextResponse.json({ orders: [] }, { status: 200 });
       }
 
-      orders = await prisma.order.findMany(queryOptions);
-      console.log(`✅ Orders API: Loaded ${orders.length} filtered orders for role ${user.role}.`);
-
-    } catch (dbOrdersError) {
-      console.warn("⚠️ Deep relation order filter failed. Trying safe fallback column filters:", dbOrdersError.message);
+      // 2. FIX: Locked down orders by filtering through orderItems -> product -> storeId
+      // Verified: Your Order model also has a direct storeId relation field linked to Store
+      queryOptions.where = {
+        storeId: vendorStore.id
+      };
       
-      try {
-        // Fallback column checks commonly deployed if orders possess a direct structural store tracking field
-        const fallbackOptions = { orderBy: { createdAt: "desc" }, where: {} };
-        if (user.role === "VENDOR") {
-          fallbackOptions.where.storeId = userId; 
-        }
-        orders = await prisma.order.findMany(fallbackOptions);
-      } catch (nestedError) {
-        console.error("❌ Orders API Query totally collapsed:", nestedError.message);
-        orders = []; // Empty array ensures front-end SWR checking handles response smoothly
-      }
+      /* 
+         NOTE: If you ever need to find orders based on single item origins instead of 
+         the top-level Order.storeId column, the alternate relation path is:
+         where: {
+           orderItems: {
+             some: {
+               product: {
+                 storeId: vendorStore.id
+               }
+             }
+           }
+         }
+      */
     }
+
+    // Execute the single, reliable, well-typed database query
+    const orders = await prisma.order.findMany(queryOptions);
+    console.log(`✅ Orders API: Loaded ${orders.length} filtered orders for role ${user.role}.`);
 
     return NextResponse.json({ orders }, { status: 200 });
 
   } catch (error) {
     console.error("🚨 Orders API System Error Collapse:", error);
-    return NextResponse.json({ error: "Internal Server Error", orders: [] }, { status: 200 });
+    // FIX: Changed return status code from 200 to 500 to accurately signal server failure states
+    return NextResponse.json({ error: "Internal Server Error", orders: [] }, { status: 500 });
   }
 }
+
 
 

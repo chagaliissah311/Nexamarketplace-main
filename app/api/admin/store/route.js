@@ -21,10 +21,16 @@ export async function PATCH(request) {
         });
 
         if (status === "approved") {
-            await prisma.user.update({
+            const user = await prisma.user.findUnique({
                 where: { id: updatedStore.userId },
-                data: { role: "VENDOR" }
+                select: { role: true },
             });
+            if (user?.role === "BUYER") {
+                await prisma.user.update({
+                    where: { id: updatedStore.userId },
+                    data: { role: "VENDOR" },
+                });
+            }
         }
 
         return NextResponse.json({ message: "Store updated", store: updatedStore }, { status: 200 });

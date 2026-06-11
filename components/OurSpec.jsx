@@ -3,6 +3,14 @@ import { useState, useEffect } from 'react'
 import Title from './Title'
 import { ourSpecsData } from '@/assets/assets'
 
+const hexToRgba = (hex, alpha) => {
+  const clean = hex.replace('#', '')
+  const r = parseInt(clean.substring(0, 2), 16)
+  const g = parseInt(clean.substring(2, 4), 16)
+  const b = parseInt(clean.substring(4, 6), 16)
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`
+}
+
 const OurSpecs = () => {
   const [config, setConfig] = useState(null)
   const [useFallback, setUseFallback] = useState(false)
@@ -24,10 +32,20 @@ const OurSpecs = () => {
         {
           specs.map((spec, index) => {
             return (
-              <div className='relative h-44 px-8 flex flex-col items-center justify-center w-full text-center border rounded-lg group' style={{ backgroundColor: spec.accent + 10, borderColor: spec.accent + 30 }} key={index}>
+              <div 
+                className='relative h-44 px-8 flex flex-col items-center justify-center w-full text-center border rounded-lg group' 
+                key={index}
+                style={{ 
+                  backgroundColor: hexToRgba(spec.accent, 0.1), 
+                  borderColor: hexToRgba(spec.accent, 0.3) 
+                }}
+              >
                 <h3 className='text-slate-800 font-medium'>{spec.title}</h3>
                 <p className='text-sm text-slate-600 mt-3'>{spec.description}</p>
-                <div className='absolute -top-5 text-white size-10 flex items-center justify-center rounded-md group-hover:scale-105 transition' style={{ backgroundColor: spec.accent }}>
+                <div 
+                  className='absolute -top-5 text-white size-10 flex items-center justify-center rounded-md group-hover:scale-105 transition' 
+                  style={{ backgroundColor: spec.accent }}
+                >
                   {typeof spec.icon === 'string' ? (
                     <span className='text-xs'>{spec.icon}</span>
                   ) : (
@@ -39,7 +57,6 @@ const OurSpecs = () => {
           })
         }
       </div>
-
     </div>
   )
 }

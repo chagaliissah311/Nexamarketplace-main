@@ -93,7 +93,7 @@ const Footer = () => {
   ];
 
   // Build dynamic link sections from config
-  const servicesLinks = (config?.services || ["Modern dance", "Play", "Choral verse", "Film", "Solo verse", "Narative", "Mime", "Cultural creative dance"]).map(text => ({ text, path: "/" }));
+const servicesLinks = (config?.services || ["Modern dance", "Play", "Choral verse", "Film", "Solo verse", "Narative", "Mime", "Cultural creative dance"]).map(text => ({ label: text, href: "/" }));
 
   const websiteLinks = footer?.links?.services || [
     { text: "Home", href: "/" },
@@ -128,7 +128,7 @@ const Footer = () => {
           <ul className='space-y-2 text-sm'>
             {linkSections[0].links.map((link, i) => (
               <li key={i}>
-                <Link href={link.path || '#'} className='hover:text-white transition'>{link.text}</Link>
+<Link href={link.href || '#'} className='hover:text-white transition'>{link.label || link.text}</Link>
               </li>
             ))}
           </ul>
@@ -140,7 +140,7 @@ const Footer = () => {
           <ul className='space-y-2 text-sm'>
             {linkSections[1].links.map((link, i) => (
               <li key={i}>
-<Link href={link.href || link.path || '#'} className='hover:text-white transition'>{link.label || link.text}</Link>
+<Link href={link.href || '#'} className='hover:text-white transition'>{link.label || link.text}</Link>
               </li>
             ))}
           </ul>

@@ -8,7 +8,7 @@ const mainCategories = ["DRAMA_AND_THEATER", "MUSIC", "DANCE", "FILM_AND_MEDIA",
 
 export async function POST(request) {
     try {
-        const { userId } = getAuth(request);
+        const { userId } = await getAuth({ req: request });
         if (!userId) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }

@@ -1,11 +1,11 @@
 'use client'
-
+import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import Image from 'next/image'
 import Loading from "@/components/Loading"
 import OrdersAreaChart from "@/components/OrdersAreaChart"
 import TicketSalesTracker from "@/components/admin/TicketSalesTracker"
-import { CircleDollarSignIcon, ShoppingBasketIcon, StoreIcon, TagsIcon } from "lucide-react"
+import { CircleDollarSignIcon,  ShoppingBasketIcon, StoreIcon, TagsIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 
 export default function AdminDashboard() {
@@ -27,6 +27,14 @@ export default function AdminDashboard() {
   const [homepage, setHomepage] = useState(null)
   const [imageFiles, setImageFiles] = useState({})
   const [saveMsg, setSaveMsg] = useState('')
+
+  // Hero text and featured product form state
+  const [heroTitleInput, setHeroTitleInput] = useState('')
+const [activeProduct, setActiveProduct] = useState(null);
+  const [productNameInput, setProductNameInput] = useState('')
+  const [productPriceInput, setProductPriceInput] = useState('')
+  const [productDescriptionInput, setProductDescriptionInput] = useState('')
+  const [uploadedImageUrl, setUploadedImageUrl] = useState('')
 
   useEffect(() => {
     const loadDashboard = async () => {
@@ -100,32 +108,88 @@ export default function AdminDashboard() {
     reader.readAsDataURL(file)
   }
 
-    const handleSaveFeaturedProduct = async (prod, idx) => {
+  const handleSaveFeaturedProduct = async (prod, idx) => {
     try {
-      const formData = new FormData();
-      formData.append("productId", prod.id);
+      const isAliasId = String(prod.id || '').startsWith('prod_');
+      let productId = prod.id;
+
+      if (isAliasId) {
+        const formData = new FormData();
+        formData.append("name", prod.name || "Untitled Product");
+        formData.append("description", prod.description || "No description provided");
+        formData.append("category", prod.category || "DRAMA_AND_THEATER");
+        formData.append("subCategory", prod.subCategory || "");
+        formData.append("price", String(prod.price || 1));
+        formData.append("type", "DIGITAL_DOWNLOAD");
+        formData.append("isAvailable", "true");
+
+        if (prod.images?.[0]) {
+          formData.append("imageBase64", prod.images[0]);
+        }
+
+        const createRes = await fetch('/api/admin/products', {
+          method: 'POST',
+          body: formData,
+        });
+
+      if (!createRes.ok) {
+  const errText = await createRes.text();
+  console.warn('Skipping featured product DB create:', createRes.status, errText);
+  return;
+}
+
+        const data = await createRes.json();
+        productId = data.product.id;
+
+        setHomepage(prev => {
+          const updated = { ...prev };
+          updated.featuredProducts = [...(prev.featuredProducts || [])];
+          updated.featuredProducts[idx] = {
+            ...updated.featuredProducts[idx],
+            id: productId,
+            images: updated.featuredProducts[idx].images || []
+          };
+
+          const replaceAlias = (ids) =>
+            (Array.isArray(ids) ? ids : []).map(id =>
+              id === String(prod.id) ? productId : id
+            );
+
+updated.entertainmentGenres = replaceAlias(prev.entertainmentGenres);
+           updated.bestSelling = replaceAlias(prev.bestSelling);
+
+           return updated;
+         });
+       }
+
+       const formData = new FormData();
+      formData.append("productId", productId);
       if (prod.name) formData.append("name", prod.name);
       if (prod.price) formData.append("price", String(prod.price));
       if (prod.description) formData.append("description", prod.description);
       formData.append("isAvailable", "true");
-      
+
       if (imageFiles[`featured_${idx}`]) {
         formData.append("imageBase64", imageFiles[`featured_${idx}`]);
       }
-      
+      if (prod.category) formData.append("category", prod.category);
+      if (prod.subCategory) formData.append("subCategory", prod.subCategory);
+
       const res = await fetch('/api/admin/products', {
         method: 'PATCH',
         body: formData,
       });
-      
+
       if (!res.ok) {
-        const err = await res.json();
-        console.error('Failed to update product:', err);
+        const errText = await res.text();
+        console.error('Failed to update product:', res.status, errText);
       }
     } catch (err) {
       console.error('Error updating product:', err);
     }
   }
+
+
 
   const handleCategoriesChange = (value) => {
     const arr = value.split(',').map(s => s.trim()).filter(Boolean)
@@ -145,38 +209,50 @@ export default function AdminDashboard() {
 
 
 
-  const handleSave = async () => {
-    setSaveMsg('Saving...')
-    try {
-      // Save featured products individually so one failure doesn't block all
-      if (homepage.featuredProducts) {
-        for (const [idx, prod] of homepage.featuredProducts.entries()) {
-          try {
-            await handleSaveFeaturedProduct(prod, idx)
-          } catch (err) {
-            console.error(`Failed to update product ${prod.id}:`, err)
-          }
-        }
-      }
-      
-      const res = await fetch('/api/homepage', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(homepage),
+  const handleSaveAllChanges = async () => {
+  setSaveMsg('Saving homepage configurations...');
+  
+  try {
+    const homepageRes = await fetch('/api/homepage', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        heroText: heroTitleInput,
+        featuredProductId: activeProduct?.id || null, 
+        productFormPayload: {
+          name: productNameInput,
+          price: parseFloat(productPriceInput || "0"),
+          description: productDescriptionInput,
+          imageUrl: uploadedImageUrl
+        },
+        ...homepage
       })
-      if (res.ok) {
-        setSaveMsg('Saved successfully!')
-        setTimeout(() => setSaveMsg(''), 2000)
-      } else {
-        const errText = await res.text()
-        console.error('Homepage save failed:', res.status, errText)
-        setSaveMsg('Homepage config save failed')
-      }
-    } catch (err) {
-      console.error('Save error:', err)
-      setSaveMsg('Error saving')
+    });
+
+    if (!homepageRes.ok) {
+      const errText = await homepageRes.text();
+      console.error('Homepage save failed:', homepageRes.status, errText);
+      setSaveMsg('Failed to save homepage settings.');
+      return;
     }
+
+    const data = await homepageRes.json();
+    setSaveMsg('Homepage and featured items saved perfectly!');
+
+    if (data.productId) {
+      setActiveProduct(prev => ({ 
+        ...prev, 
+        id: data.productId 
+      }));
+    }
+
+  } catch (err) {
+    console.error('General submission execution error:', err);
+    setSaveMsg('An unexpected save breakdown occurred.');
   }
+};
+
+
 
   if (loading) return <Loading />
   if (!isAdmin) return null
@@ -200,6 +276,13 @@ export default function AdminDashboard() {
       <h1 className="text-2xl">
         Admin <span className="text-slate-800 font-medium">Dashboard</span>
       </h1>
+      <Link 
+        href="/admin/newsletter" 
+        className="text-sm mb-4 inline-block bg-slate-800 text-white px-4 py-2 rounded hover:bg-slate-700 transition"
+      >
+        Newsletter Subscribers
+      </Link>
+
 
       <div className="flex flex-wrap gap-5 my-10 mt-4">
         {dashboardCardsData.map((card, index) => (
@@ -252,17 +335,29 @@ export default function AdminDashboard() {
         <TicketSalesTracker />
       </div>
 
-      {/* ======================== HOMEPAGE EDITOR ======================== */}
+{/* ======================== HOMEPAGE EDITOR ======================== */}
       <div className='mt-16 border-t border-slate-200 pt-10'>
         <div className='flex items-center justify-between mb-6'>
           <div>
             <h1 className='text-2xl font-bold text-slate-900'>Homepage Editor</h1>
             <p className='text-sm text-slate-500 mt-1'>Edit all homepage content below. Changes go live on save.</p>
           </div>
-          <button onClick={handleSave} className='bg-black text-white px-6 py-2 rounded hover:bg-slate-800 transition'>
+          <button onClick={handleSaveAllChanges} className='bg-black text-white px-6 py-2 rounded hover:bg-slate-800 transition'>
             {saveMsg || 'Save All Changes'}
           </button>
         </div>
+
+        {/* Hero Text & Featured Product Form */}
+        <section className='mb-10'>
+          <h2 className='text-xl font-semibold text-slate-900 mb-4'>Hero Text & Featured Product</h2>
+          <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
+            <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={heroTitleInput} onChange={e => setHeroTitleInput(e.target.value)} placeholder='Hero Title Text' />
+            <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={productNameInput} onChange={e => setProductNameInput(e.target.value)} placeholder='Featured Product Name' />
+            <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={productPriceInput} onChange={e => setProductPriceInput(e.target.value)} placeholder='Product Price' />
+            <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={uploadedImageUrl} onChange={e => setUploadedImageUrl(e.target.value)} placeholder='Image URL' />
+            <textarea className='border border-slate-300 p-2 rounded bg-white text-slate-900 col-span-1 sm:col-span-2 min-h-[80px]' value={productDescriptionInput} onChange={e => setProductDescriptionInput(e.target.value)} placeholder='Product Description...' />
+          </div>
+        </section>
 
         {/* Hero Slides */}
         <section className='mb-10'>
@@ -442,76 +537,6 @@ export default function AdminDashboard() {
           </div>
         </section>
 
-        {/* Footer */}
-        <section className='mb-10'>
-          <h2 className='text-xl font-semibold text-slate-900 mb-4'>Footer</h2>
-          <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
-            <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={homepage.footer?.brandName || ''} onChange={e => setHomepage(prev => ({ ...prev, footer: { ...(prev.footer || {}), brandName: e.target.value } }))} placeholder='Brand Name' />
-            <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={homepage.footer?.copyright || ''} onChange={e => setHomepage(prev => ({ ...prev, footer: { ...(prev.footer || {}), copyright: e.target.value } }))} placeholder='Copyright' />
-            <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={homepage.footer?.contact?.phone1 || ''} onChange={e => setHomepage(prev => ({ ...prev, footer: { ...(prev.footer || {}), contact: { ...(prev.footer?.contact || {}), phone1: e.target.value } } }))} placeholder='Phone 1' />
-            <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={homepage.footer?.contact?.phone2 || ''} onChange={e => setHomepage(prev => ({ ...prev, footer: { ...(prev.footer || {}), contact: { ...(prev.footer?.contact || {}), phone2: e.target.value } } }))} placeholder='Phone 2' />
-            <input className='border border-slate-300 p-2 rounded bg-white text-slate-900 col-span-1 sm:col-span-2' value={homepage.footer?.contact?.address || ''} onChange={e => setHomepage(prev => ({ ...prev, footer: { ...(prev.footer || {}), contact: { ...(prev.footer?.contact || {}), address: e.target.value } } }))} placeholder='Address' />
-            <textarea className='w-full border border-slate-300 rounded-xl p-4 bg-white text-slate-900 min-h-[80px] col-span-1 sm:col-span-2' value={homepage.footer?.description || ''} onChange={e => setHomepage(prev => ({ ...prev, footer: { ...(prev.footer || {}), description: e.target.value } }))} placeholder='Brand Description' />
-          </div>
-        </section>
-
-        {/* Footer Links Editor */}
-<section className='mb-10'>
-  <h2 className='text-xl font-semibold text-slate-900 mb-4'>Footer Links</h2>
-{(homepage.footer?.links?.services || []).length === 0 && (
-    <p className='text-slate-500 text-sm mb-4'>No custom footer links configured.</p>
-  )}
-  {(homepage.footer?.links?.services || [
-    { text: "Home", href: "/" },
-    { text: "Privacy Policy", href: "/privacy-policy" },
-    { text: "Become Plus Member", href: "/pricing" },
-    { text: "Create Your Store", href: "/create-store" }
-  ]).map((link, idx) => (
-    <div key={idx} className='grid grid-cols-1 sm:grid-cols-2 gap-4 mb-3'>
-      <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={link.label || link.text || ''} onChange={e => {
-        const updated = [...(homepage.footer?.links?.services || [])]
-        updated[idx] = { ...updated[idx], text: e.target.value }
-        setHomepage(prev => ({
-          ...prev,
-          footer: {
-            ...(prev.footer || {}),
-            links: {
-              ...(prev.footer?.links || {}),
-              services: updated
-            }
-          }
-        }))
-      }} placeholder='Link text' />
-<input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={link.href || link.path || ''} onChange={e => {
-        const updated = [...(homepage.footer?.links?.services || [])]
-        updated[idx] = { ...updated[idx], href: e.target.value, path: e.target.value }
-        setHomepage(prev => ({
-          ...prev,
-          footer: {
-            ...(prev.footer || {}),
-            links: {
-              ...(prev.footer?.links || {}),
-              services: updated
-            }
-          }
-        }))
-      }} placeholder='URL / path (e.g. /about)' />
-    </div>
-  ))}
-  <button type='button' className='text-sm text-blue-600 hover:underline' onClick={() => {
-    const current = homepage.footer?.links?.services || []
-    setHomepage(prev => ({
-      ...prev,
-      footer: {
-        ...(prev.footer || {}),
-        links: {
-          ...(prev.footer?.links || {}),
-          services: [...current, { text: 'New Link', href: '/' }]
-        }
-      }
-    }))
-  }}>+ Add Link</button>
-</section>
 
 {/* Footer Links */}
 <section className='mb-10'>
