@@ -19,6 +19,7 @@ export default function AdminDashboard() {
     products: 0,
     revenue: 0,
     orders: 0,
+    platformRevenue: 0,
     stores: 0,
     allOrders: [],
   })
@@ -47,6 +48,7 @@ const [activeProduct, setActiveProduct] = useState(null);
             products: data.products || 0,
             revenue: data.revenue || 0,
             orders: data.orders || 0,
+            platformRevenue: data.platformRevenue || 0,
             stores: data.stores || 0,
             allOrders: data.allOrders || [],
           })
@@ -261,6 +263,7 @@ updated.entertainmentGenres = replaceAlias(prev.entertainmentGenres);
   const dashboardCardsData = [
     { title: "Total Products", value: dashboardData.products, icon: ShoppingBasketIcon },
     { title: "Total Revenue", value: currency + " " + dashboardData.revenue, icon: CircleDollarSignIcon },
+    {title: "Platform Revenue", value: currency + " " + dashboardData.platformRevenue, icon: CircleDollarSignIcon },
     { title: "Total Orders", value: dashboardData.orders, icon: TagsIcon },
     { title: "Total Stores", value: dashboardData.stores, icon: StoreIcon },
   ]
@@ -458,6 +461,52 @@ updated.entertainmentGenres = replaceAlias(prev.entertainmentGenres);
                     {(imageFiles[`featured_${idx}`] || prod.images?.[0]) && (
                       <Image src={imageFiles[`featured_${idx}`] || prod.images[0]} alt={prod.name} width={120} height={80} className='mt-2 rounded object-cover' />
                     )}
+                  </div>
+                  <div className='mt-4 flex gap-3'>
+                    <button
+                      type='button'
+                      onClick={() => handleSaveFeaturedProduct(prod, idx)}
+                      className='bg-slate-800 text-white px-4 py-2 rounded hover:bg-slate-700 transition text-sm'
+                    >
+                      Save Product
+                    </button>
+                    <button
+                      type='button'
+                      onClick={async () => {
+                        const confirmed = confirm('Remove this product from homepage?')
+                        if (!confirmed) return
+                        const res = await fetch(`/api/homepage?type=featured&id=${prod.id}`, {
+                          method: 'DELETE'
+                        })
+                        if (res.ok) {
+                          const updated = [...homepage.featuredProducts]
+                          updated.splice(idx, 1)
+                          setHomepage(prev => ({ ...prev, featuredProducts: updated }))
+                        } else {
+                          alert('Failed to remove product')
+                        }
+                      }}
+                      className='text-red-600 hover:text-red-800 text-sm font-medium px-4 py-2 border border-red-200 rounded hover:bg-red-50 transition'
+                    >
+                      Remove
+                    </button>
+                    <button 
+  type='button' 
+  onClick={() => setHomepage(prev => ({
+    ...prev,
+    featuredProducts: [...(prev.featuredProducts || []), {
+      id: `prod_${Date.now()}`,
+      name: '',
+      price: '',
+      description: '',
+      category: '',
+      images: []
+    }]
+  }))}
+  className='text-sm text-blue-600 hover:underline'
+>
+  + Add Featured Product
+</button>
                   </div>
                 </div>
               ))}

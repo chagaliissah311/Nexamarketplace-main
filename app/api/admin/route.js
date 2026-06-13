@@ -51,7 +51,7 @@ export async function GET(request) {
         prisma.product.count(),
         prisma.order.count(),
         prisma.store.count(),
-        // ✅ FIXED: Filter added to only aggregate revenue from paid orders
+        // Aggregate revenue from paid orders
         prisma.order.aggregate({
           where: { isPaid: true },
           _sum: { total: true }
@@ -68,12 +68,21 @@ export async function GET(request) {
       // Keeps going so your dashboard frames load instead of crashing hard
     }
 
-    // 6. Return response matching frontend state structure exactly
+    // 6. Calculate platform cut split parameters
+    const grossRevenue = stats[3]?._sum?.total || 0;
+    
+    // Adjust the 0.10 (10%) value to match your actual platform commission setup
+    // If your DB explicitly tracks a `platformFee` amount per order, you should aggregate that instead.
+    const platformCommissionRate = 0.10; 
+    const platformRevenue = grossRevenue * platformCommissionRate;
+
+    // 7. Return response matching frontend state structure exactly
     return NextResponse.json({
       products: stats[0] || 0,
       orders: stats[1] || 0,
       stores: stats[2] || 0,
-      revenue: stats[3]._sum?.total || 0,
+      revenue: grossRevenue,
+      platformRevenue: platformRevenue, // ✅ FIXED: Now safely provided to UI state
       allOrders: recentOrders,
       isAdmin: true,
     }, { status: 200 });
@@ -86,4 +95,3 @@ export async function GET(request) {
     );
   }
 }
-

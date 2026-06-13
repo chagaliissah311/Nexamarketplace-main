@@ -1,10 +1,11 @@
-'use client'
+"use client";
 
 import { useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { assets } from '@/assets/assets'
 import { ArrowRightIcon, ChevronRightIcon } from 'lucide-react'
 import Image from 'next/image'
+import React from 'react'
 import CategoriesMarquee from './CategoriesMarquee'
 import Link from 'next/link'
 
@@ -49,6 +50,8 @@ const Hero = () => {
         setLoading(false)
       })
   }, [])
+
+  const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'Kshs'
 
   const slides = config?.heroSlides || [
     {

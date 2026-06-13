@@ -1,0 +1,196 @@
+'use client'
+import { useEffect, useState } from "react"
+import Loading from "@/components/Loading"
+
+function ClientDate({ dateString }) {
+    const [mounted, setMounted] = useState(false)
+    useEffect(() => { setMounted(true) }, [])
+    if (!mounted) return <span className="animate-pulse text-gray-400">...</span>
+    return <>{new Date(dateString).toLocaleDateString()}</>
+}
+
+export default function AdminOrdersManagement() {
+    const [orders, setOrders] = useState([])
+    const [loading, setLoading] = useState(true)
+    const [selectedOrder, setSelectedOrder] = useState(null)
+    const [isModalOpen, setIsModalOpen] = useState(false)
+    const [updatingStatus, setUpdatingStatus] = useState(false)
+
+    const fetchAllOrders = async () => {
+        setLoading(true)
+        try {
+            // Hit your main admin orders endpoint
+            const res = await fetch("/api/admin/orders")
+            const data = await res.json()
+            setOrders(data.orders || [])
+        } catch (error) {
+            console.error("Failed to load global admin orders:", error)
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    const handleUpdateStatus = async (orderId, status) => {
+        setUpdatingStatus(true)
+        try {
+            const res = await fetch("/api/admin/orders", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ orderId, status })
+            })
+            if (res.ok) {
+                setOrders(orders.map(o => o.id === orderId ? { ...o, status } : o))
+                if (selectedOrder?.id === orderId) {
+                    setSelectedOrder({ ...selectedOrder, status })
+                }
+            }
+        } catch (error) {
+            console.error("Failed to alter order status:", error)
+        } finally {
+            setUpdatingStatus(false)
+        }
+    }
+
+    useEffect(() => {
+        fetchAllOrders()
+    }, [])
+
+    if (loading) return <Loading />
+
+    return (
+        <div className="p-6 max-w-6xl mx-auto">
+            <h1 className="text-2xl font-semibold text-slate-800 mb-6">Global Order Fulfillment</h1>
+            
+            {orders.length === 0 ? (
+                <div className="bg-white rounded-lg p-6 text-center border border-dashed">
+                    <p className="text-gray-500">No buyer orders recorded on the platform yet.</p>
+                </div>
+            ) : (
+                <div className="overflow-x-auto bg-white rounded-lg shadow border border-gray-200">
+                    <table className="w-full text-sm text-left text-gray-600">
+                        <thead className="bg-gray-50 text-gray-700 text-xs uppercase tracking-wider border-b">
+                            <tr>
+                                <th className="px-6 py-4">Order ID</th>
+                                <th className="px-4 py-4">Buyer Info</th>
+                                <th className="px-4 py-4">Total Price</th>
+                                <th className="px-4 py-4">Fulfillment Status</th>
+                                <th className="px-6 py-4">Date Placed</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                            {orders.map((order, index) => (
+                                <tr
+                                    key={order?.id || index}
+                                    className="hover:bg-slate-50/80 transition-colors cursor-pointer"
+                                    onClick={() => { setSelectedOrder(order); setIsModalOpen(true); }}
+                                >
+                                    <td className="px-6 py-4 font-mono text-xs text-purple-600 font-semibold">
+                                        #{order?.id?.slice(-8) || index + 1}
+                                    </td>
+                                    <td className="px-4 py-4">
+                                        <div className="font-medium text-slate-800">{order?.user?.name || "Guest Buyer"}</div>
+                                        <div className="text-xs text-gray-400">{order?.user?.email}</div>
+                                    </td>
+                                    <td className="px-4 py-4 font-semibold text-slate-900">
+                                        Ksh {order?.total || 0}
+                                    </td>
+                                    <td className="px-4 py-4">
+                                        <span className={`px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide ${
+                                            order?.status === 'DELIVERED' ? 'bg-green-100 text-green-700' :
+                                            order?.status === 'CANCELLED' ? 'bg-red-100 text-red-700' :
+                                            'bg-amber-100 text-amber-700'
+                                        }`}>
+                                            {order?.status || "PENDING"}
+                                        </span>
+                                    </td>
+                                    <td className="px-6 py-4 text-gray-500 whitespace-nowrap">
+                                        {order?.createdAt ? <ClientDate dateString={order.createdAt} /> : "N/A"}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+
+            {/* Admin Management Modal */}
+            {isModalOpen && selectedOrder && (
+                <div onClick={() => setIsModalOpen(false)} className="fixed inset-0 flex items-center justify-center bg-black/50 text-slate-700 text-sm backdrop-blur-xs z-50 p-4">
+                    <div onClick={e => e.stopPropagation()} className="bg-white rounded-lg shadow-xl max-w-2xl w-full p-6 relative max-h-[90vh] overflow-y-auto">
+                        <h2 className="text-xl font-bold text-slate-900 mb-4">
+                            Fulfillment Update Manager
+                        </h2>
+
+                        <div className="grid grid-cols-2 gap-4 mb-4 bg-slate-50 p-4 rounded-lg border">
+                            <div>
+                                <h3 className="font-semibold text-xs uppercase tracking-wider text-gray-400 mb-1">Customer</h3>
+                                <p className="font-medium text-slate-800">{selectedOrder?.user?.name || "N/A"}</p>
+                                <p className="text-xs text-gray-500">{selectedOrder?.user?.email}</p>
+                            </div>
+                            <div>
+                                <h3 className="font-semibold text-xs uppercase tracking-wider text-gray-400 mb-1">Financial Overview</h3>
+                                <p className="font-bold text-slate-900 text-base">Ksh {selectedOrder?.total || 0}</p>
+                                <p className="text-xs text-gray-500">Method: {selectedOrder?.paymentMethod || "M-PESA"}</p>
+                            </div>
+                        </div>
+
+                        <div className="mb-6">
+                            <h3 className="font-semibold text-sm text-slate-800 mb-2">Items Breakdown</h3>
+                            <div className="space-y-2">
+                                {selectedOrder?.orderItems?.map((item, i) => (
+                                    <div key={i} className="flex items-center gap-4 border border-slate-100 rounded p-3 bg-white shadow-xs">
+                                        <div className="flex-1">
+                                            <p className="text-slate-900 font-medium">{item?.product?.name || "Asset Item"}</p>
+                                            <p className="text-xs text-purple-600">Fulfillment Store ID: {item?.product?.storeId || "Global"}</p>
+                                        </div>
+                                        <div className="text-right text-xs">
+                                            <p className="font-semibold text-slate-800">Ksh {item?.price || 0}</p>
+                                            <p className="text-gray-400">Qty: {item?.quantity || 1}</p>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Order Operations Control Panel */}
+                        <div className="border-t pt-4 flex flex-col sm:flex-row gap-4 items-center justify-between">
+                            <div className="w-full sm:w-auto">
+                                <span className="block text-xs font-semibold text-gray-400 uppercase mb-2">Set Live Status</span>
+                                <div className="flex gap-2">
+                                    <button 
+                                        disabled={updatingStatus || selectedOrder?.status === 'PENDING'}
+                                        onClick={() => handleUpdateStatus(selectedOrder.id, 'PENDING')}
+                                        className="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 disabled:opacity-40 font-semibold rounded text-xs transition-colors"
+                                    >
+                                        Mark Pending
+                                    </button>
+                                    <button 
+                                        disabled={updatingStatus || selectedOrder?.status === 'DELIVERED'}
+                                        onClick={() => handleUpdateStatus(selectedOrder.id, 'DELIVERED')}
+                                        className="px-3 py-2 bg-green-50 hover:bg-green-100 text-green-700 border border-green-200 disabled:opacity-40 font-semibold rounded text-xs transition-colors"
+                                    >
+                                        Mark Delivered
+                                    </button>
+                                    <button 
+                                        disabled={updatingStatus || selectedOrder?.status === 'CANCELLED'}
+                                        onClick={() => handleUpdateStatus(selectedOrder.id, 'CANCELLED')}
+                                        className="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 disabled:opacity-40 font-semibold rounded text-xs transition-colors"
+                                    >
+                                        Cancel Order
+                                    </button>
+                                </div>
+                            </div>
+
+                            <button 
+                                onClick={() => setIsModalOpen(false)} 
+                                className="w-full sm:w-auto mt-4 sm:mt-0 px-6 py-2 bg-slate-800 hover:bg-slate-900 text-white font-medium rounded-lg transition-colors text-xs self-end"
+                            >
+                                Close Details
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    )
+}

@@ -7,41 +7,75 @@ import { useState } from "react";
 import RatingModal from "./RatingModal";
 
 const OrderItem = ({ order }) => {
-
-    const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'kshs';
+    const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'Ksh ';
     const [ratingModal, setRatingModal] = useState(null);
-
     const { ratings } = useSelector(state => state.rating);
+
+    // Dynamic clean helper to display status text symmetrically for the buyer
+    const getStatusDisplay = (status) => {
+        const normalized = status?.toUpperCase() || 'PENDING';
+        if (normalized === 'COMPLETED' || normalized === 'DELIVERED') return 'Delivered';
+        if (normalized === 'CONFIRMED') return 'Confirmed';
+        if (normalized === 'CANCELLED') return 'Cancelled';
+        return normalized.split('_').join(' ').toLowerCase();
+    };
+
+    // Helper to style status badges cleanly
+    const getStatusStyle = (status) => {
+        const normalized = status?.toUpperCase() || 'PENDING';
+        if (normalized === 'COMPLETED' || normalized === 'DELIVERED') return 'text-green-500 bg-green-100';
+        if (normalized === 'CONFIRMED') return 'text-yellow-500 bg-yellow-100';
+        if (normalized === 'CANCELLED') return 'text-red-500 bg-red-100';
+        return 'text-slate-500 bg-slate-100';
+    };
 
     return (
         <>
-            <tr className="text-sm">
-                <td className="text-left">
+            <tr className="text-sm align-top border-b border-slate-100 last:border-0">
+                {/* 1. Product Details & Ratings Column */}
+                <td className="py-5 text-left">
                     <div className="flex flex-col gap-6">
-                        {order.orderItems?.map((item, index) => (
-                            <div key={index} className="flex items-center gap-4">
-                                <div className="w-20 aspect-square bg-slate-100 flex items-center justify-center rounded-md">
+                        {order?.orderItems?.map((item, index) => (
+                            <div key={index} className="flex items-start gap-4">
+                                <div className="w-16 h-16 bg-slate-100 flex items-center justify-center rounded-md shrink-0 border overflow-hidden">
                                     <Image
-                    className="h-14 w-auto object-cover rounded"
-                    src={
-                        typeof item?.product?.images?.[0] === 'string' ? item?.product?.images?.[0] :
-                        item?.product?.images?.[0]?.src ||
-                        "/placeholder-media.png"
-                    }
-                    alt={item?.product?.name || "product_img"}
-                    width={56}
-                    height={56}
-                />
+                                        className="h-full w-full object-cover"
+                                        src={
+                                            typeof item?.product?.images?.[0] === 'string' ? item?.product?.images?.[0] :
+                                            item?.product?.images?.[0]?.src ||
+                                            "/placeholder-media.png"
+                                        }
+                                        alt={item?.product?.name || "product_img"}
+                                        width={64}
+                                        height={64}
+                                    />
                                 </div>
-                                <div className="flex flex-col justify-center text-sm">
-                                    <p className="font-medium text-slate-600 text-base">{item.product?.name || "Product"}</p>
-                                    <p>{currency}{item.price || 0} Qty : {item.quantity || 1} </p>
-                                    <p className="mb-1">{new Date(order.createdAt).toDateString()}</p>
-                                    <div>
-                                        {ratings?.find(rating => order.id === rating.orderId && item.product?.id === rating.productId)
-                                            ? <Rating value={ratings.find(rating => order.id === rating.orderId && item.product?.id === rating.productId).rating} />
-                                            : <button onClick={() => setRatingModal({ orderId: order.id, productId: item.product?.id })} className={`text-green-500 hover:bg-green-50 transition ${order.status === "COMPLETED" ? "" : 'hidden'}`}>Rate Product</button>
-                                            }</div>
+                                <div className="flex flex-col text-sm">
+                                    <p className="font-semibold text-slate-800 text-base leading-tight mb-0.5">
+                                        {item.product?.name || "Product"}
+                                    </p>
+                                    <p className="text-slate-500 font-medium">
+                                        {currency}{item.price || 0} <span className="text-xs text-slate-400">Qty: {item.quantity || 1}</span>
+                                    </p>
+                                    <p className="text-xs text-slate-400 mt-1">
+                                        Ordered: {order.createdAt ? new Date(order.createdAt).toDateString() : "N/A"}
+                                    </p>
+                                    
+                                    {/* Ratings Engine Section */}
+                                    <div className="mt-2">
+                                        {ratings?.find(rating => order.id === rating.orderId && item.product?.id === rating.productId) ? (
+                                            <Rating value={ratings.find(rating => order.id === rating.orderId && item.product?.id === rating.productId).rating} />
+                                        ) : (
+                                            <button 
+                                                onClick={() => setRatingModal({ orderId: order.id, productId: item.product?.id })} 
+                                                className={`text-xs font-semibold text-green-600 bg-green-50 px-2 py-1 rounded hover:bg-green-100 transition ${
+                                                    (order.status === "COMPLETED" || order.status === "DELIVERED") ? "inline-block" : 'hidden'
+                                                }`}
+                                            >
+                                                Rate Product
+                                            </button>
+                                        )}
+                                    </div>
                                     {ratingModal && <RatingModal ratingModal={ratingModal} setRatingModal={setRatingModal} />}
                                 </div>
                             </div>
@@ -49,81 +83,88 @@ const OrderItem = ({ order }) => {
                     </div>
                 </td>
 
-                <td className="text-center max-md:hidden">{currency}{order.total || 0}</td>
+                {/* 2. Desktop Total Column */}
+                <td className="py-5 text-center font-semibold text-slate-900 max-md:hidden">
+                    {currency}{order.total || 0}
+                </td>
 
-                <td className="text-left space-y-2 text-sm max-md:hidden px-4 py-3">
+                {/* 3. Desktop Fulfillment Type Column */}
+                <td className="py-5 text-left space-y-1 text-sm max-md:hidden px-4">
                     {order.deliveryType === 'in_person' ? (
                         <>
-                            <p className="font-medium text-purple-700">In-Person Pickup</p>
-                            <p className="text-xs text-gray-500">{order.pickupLocation || 'Location details pending'}</p>
+                            <p className="font-semibold text-purple-700">In-Person Pickup</p>
+                            <p className="text-xs text-gray-500">{order.pickupLocation || 'Location pending'}</p>
                         </>
                     ) : order.deliveryType === 'event' ? (
                         <>
-                            <p className="font-medium text-purple-700">Event Attendance</p>
-                            <p className="text-xs text-gray-500">{order.eventLocation || 'Location details pending'}</p>
-                            {order.eventDate && <p className="text-xs text-gray-500">{new Date(order.eventDate).toLocaleString()}</p>}
+                            <p className="font-semibold text-purple-700">Event Attendance</p>
+                            <p className="text-xs text-gray-500">{order.eventLocation || 'Venue pending'}</p>
+                            {order.eventDate && <p className="text-[11px] text-gray-400">{new Date(order.eventDate).toLocaleString()}</p>}
                         </>
                     ) : order.deliveryType === 'subscription' ? (
                         <>
-                            <p className="font-medium text-purple-700">Subscription</p>
-                            <p className="text-xs text-gray-500">Access granted immediately after purchase</p>
+                            <p className="font-semibold text-purple-700">Subscription</p>
+                            <p className="text-xs text-gray-500">Access granted immediately</p>
                         </>
                     ) : (
                         <>
-                            <p className="font-medium text-purple-700">Digital Access Only</p>
+                            <p className="font-semibold text-purple-700">Digital Access Only</p>
                             <p className="text-xs text-gray-500">Instant Download / Stream Link</p>
                         </>
                     )}
                 </td>
 
-                <td className="text-left space-y-2 text-sm max-md:hidden">
-                    <div
-                        className={`flex items-center justify-center gap-1 rounded-full p-1 ${order.status === 'CONFIRMED'
-                            ? 'text-yellow-500 bg-yellow-100'
-                            : order.status === 'COMPLETED'
-                                ? 'text-green-500 bg-green-100'
-                                : 'text-slate-500 bg-slate-100'
-                            }`}
-                    >
-                        <DotIcon size={10} className="scale-250" />
-                        {(order.status || "").split('_').join(' ').toLowerCase() || "pending"}
+                {/* 4. Desktop Real-time Status Badge Column */}
+                <td className="py-5 text-left max-md:hidden">
+                    <div className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider ${getStatusStyle(order.status)}`}>
+                        <DotIcon size={12} className="scale-250" />
+                        {getStatusDisplay(order.status)}
                     </div>
                 </td>
             </tr>
-            {/* Mobile */}
-           <tr className="md:hidden">
-    <td colSpan={5} className="p-4 bg-slate-50 rounded-b-lg">
-        {order.deliveryType === 'in_person' ? (
-            <>
-                <p className="font-medium text-purple-700">In-Person Pickup</p>
-                <p className="text-xs text-gray-500">{order.pickupLocation || 'Location details pending'}</p>
-            </>
-        ) : order.deliveryType === 'event' ? (
-            <>
-                <p className="font-medium text-purple-700">Event Attendance</p>
-                <p className="text-xs text-gray-500">{order.eventLocation || 'Location details pending'}</p>
-                {order.eventDate && <p className="text-xs text-gray-500">{new Date(order.eventDate).toLocaleString()}</p>}
-            </>
-        ) : order.deliveryType === 'subscription' ? (
-            <>
-                <p className="font-medium text-purple-700">Subscription</p>
-                <p className="text-xs text-gray-500">Access granted immediately after purchase</p>
-            </>
-        ) : (
-            <>
-                <p className="font-medium text-purple-700">Digital Access Only</p>
-                <p className="text-xs text-gray-500">Instant Download / Stream Link Available</p>
-            </>
-        )}
-    </td>
-</tr>
-            <tr>
-                <td colSpan={4}>
-                    <div className="border-b border-slate-300 w-6/7 mx-auto" />
+
+            {/* --- MOBILE RESPONSIVE ADAPTATION OVERLAY VIEW --- */}
+            <tr className="md:hidden border-b border-slate-200">
+                <td colSpan={2} className="px-4 pb-5 pt-1 bg-slate-50/50 rounded-b-lg space-y-3">
+                    {/* Price and Status shown directly on mobile */}
+                    <div className="flex items-center justify-between border-b pb-2 border-slate-200/60">
+                        <span className="text-xs text-slate-500">
+                            Total Paid: <strong className="text-slate-800 text-sm">{currency}{order.total || 0}</strong>
+                        </span>
+                        <div className={`inline-flex items-center gap-0.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${getStatusStyle(order.status)}`}>
+                            {getStatusDisplay(order.status)}
+                        </div>
+                    </div>
+
+                    {/* Delivery Context Matrix on mobile */}
+                    <div>
+                        {order.deliveryType === 'in_person' ? (
+                            <>
+                                <p className="font-medium text-xs text-purple-700">In-Person Pickup</p>
+                                <p className="text-[11px] text-gray-500">{order.pickupLocation || 'Location details pending'}</p>
+                            </>
+                        ) : order.deliveryType === 'event' ? (
+                            <>
+                                <p className="font-medium text-xs text-purple-700">Event Attendance</p>
+                                <p className="text-[11px] text-gray-500">{order.eventLocation || 'Location details pending'}</p>
+                                {order.eventDate && <p className="text-[10px] text-gray-400">{new Date(order.eventDate).toLocaleString()}</p>}
+                            </>
+                        ) : order.deliveryType === 'subscription' ? (
+                            <>
+                                <p className="font-medium text-xs text-purple-700">Subscription</p>
+                                <p className="text-[11px] text-gray-500">Access granted immediately after purchase</p>
+                            </>
+                        ) : (
+                            <>
+                                <p className="font-medium text-xs text-purple-700">Digital Access Only</p>
+                                <p className="text-[11px] text-gray-500">Instant Download / Stream Link Available</p>
+                            </>
+                        )}
+                    </div>
                 </td>
             </tr>
         </>
-    )
-}
+    );
+};
 
-export default OrderItem
+export default OrderItem;

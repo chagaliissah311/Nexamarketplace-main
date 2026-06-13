@@ -2,6 +2,7 @@ import prisma from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
+// --- GET METHOD: FETCH ALL FILTERED ORDERS WITH DEEP RELATIONS ---
 export async function GET(request) {
   try {
     const { userId } = await auth();
@@ -19,53 +20,110 @@ export async function GET(request) {
       return NextResponse.json({ error: "Forbidden", orders: [] }, { status: 403 });
     }
 
+    // FIXED: Removed the invalid coupon include statement
     const queryOptions = { 
       orderBy: { createdAt: "desc" }, 
-      where: {} 
+      where: {},
+      include: {
+        user: {
+          select: { name: true, email: true }
+        },
+        orderItems: {
+          include: {
+            product: {
+              select: { name: true, images: true, category: true, type: true, storeId: true }
+            }
+          }
+        }
+      }
     };
 
     if (user.role === "VENDOR") {
-      // 1. Get the store record belonging to this vendor user account safely via userId relation
       const vendorStore = await prisma.store.findUnique({
         where: { userId: userId }
       });
 
       if (!vendorStore) {
-        // If they are a VENDOR role but have no store created yet, return empty list safely
         return NextResponse.json({ orders: [] }, { status: 200 });
       }
 
-      // 2. FIX: Locked down orders by filtering through orderItems -> product -> storeId
-      // Verified: Your Order model also has a direct storeId relation field linked to Store
       queryOptions.where = {
         storeId: vendorStore.id
       };
-      
-      /* 
-         NOTE: If you ever need to find orders based on single item origins instead of 
-         the top-level Order.storeId column, the alternate relation path is:
-         where: {
-           orderItems: {
-             some: {
-               product: {
-                 storeId: vendorStore.id
-               }
-             }
-           }
-         }
-      */
     }
 
-    // Execute the single, reliable, well-typed database query
+    // Execute the database lookup with attached structures
     const orders = await prisma.order.findMany(queryOptions);
-    console.log(`✅ Orders API: Loaded ${orders.length} filtered orders for role ${user.role}.`);
+    console.log(`✅ Orders API: Loaded ${orders.length} complete orders with relations for role ${user.role}.`);
 
     return NextResponse.json({ orders }, { status: 200 });
 
   } catch (error) {
     console.error("🚨 Orders API System Error Collapse:", error);
-    // FIX: Changed return status code from 200 to 500 to accurately signal server failure states
     return NextResponse.json({ error: "Internal Server Error", orders: [] }, { status: 500 });
+  }
+}
+
+// --- PATCH METHOD: LIVE STATUS TRACKING (WITH ENUM ALIGNMENT GUARD) ---
+export async function PATCH(request) {
+  try {
+    const { userId } = await auth();
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    // Verify authorized modification clearance
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true },
+    });
+
+    if (user?.role !== "ADMIN" && user?.role !== "VENDOR") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    // 1. Extract payloads passed from state handler functions
+    const body = await request.json();
+    const { orderId, status } = body;
+
+    if (!orderId || !status) {
+      return NextResponse.json({ error: "Missing required fields: orderId, status" }, { status: 400 });
+    }
+
+    // 2. Add Alignment Guard: Intercept 'DELIVERED' or 'delivered' and map it to DB Enum 'COMPLETED'
+    let targetStatus = status.toUpperCase();
+    if (targetStatus === 'DELIVERED') {
+      targetStatus = 'COMPLETED';
+    }
+
+    // Guard checking: VENDORS must only mutate actions targeting their own workspace
+    if (user.role === "VENDOR") {
+      const vendorStore = await prisma.store.findUnique({
+        where: { userId: userId }
+      });
+
+      const orderTarget = await prisma.order.findUnique({
+        where: { id: orderId },
+        select: { storeId: true }
+      });
+
+      if (!vendorStore || orderTarget?.storeId !== vendorStore.id) {
+        return NextResponse.json({ error: "Unauthorized access modification boundary." }, { status: 403 });
+      }
+    }
+
+    // 3. Commit tracking alteration directly using the sanitized status variable
+    const updatedOrder = await prisma.order.update({
+      where: { id: orderId },
+      data: { status: targetStatus }, 
+    });
+
+    console.log(`🚀 Order Status Updated: ID ${orderId} changed to ${targetStatus}`);
+    return NextResponse.json({ success: true, order: updatedOrder }, { status: 200 });
+
+  } catch (error) {
+    console.error("🚨 Orders API PATCH Error Collapse:", error);
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
 

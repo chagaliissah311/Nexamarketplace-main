@@ -15,10 +15,17 @@ const isValidItem = (item) => {
 
 export async function POST(request) {
   try {
-    const { userId } = await getAuth({ req: request });
+    const { userId } = await getAuth(request);
+
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    // 🛡️ ALIGNMENT GUARD: Prevent Admin/Store-Owner account from making self-purchases
+    const checkingUser = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true },
+    });
 
     const body = await request.json();
     const {
@@ -69,6 +76,7 @@ export async function POST(request) {
     }
 
     const createdOrders = [];
+    const ticketUpdates = []; 
 
     for (const item of sanitizedItems) {
       const product = products.find((p) => p.id === item.productId);
@@ -76,7 +84,15 @@ export async function POST(request) {
         return NextResponse.json({ error: "Product not found" }, { status: 404 });
       }
 
-      // 🔎 Validate IN_PERSON_SESSION capacity and storeId
+      // 🛡️ OWNER TRANSACTION GUARD: Prevent vendor from buying their own items
+      if (checkingUser?.role === "ADMIN" || product.storeId === userId) {
+        return NextResponse.json(
+          { error: "Order Blocked: System detected an administrative account or store owner attempting to checkout inventory. Please use a distinct customer account to test buyer checkout paths." },
+          { status: 403 }
+        );
+      }
+
+      // 🔎 Validate IN_PERSON_SESSION capacity
       if (product.type === "IN_PERSON_SESSION") {
         const maxCapacity = Number(product.maxCapacity) || 0;
         const ticketsSold = Number(product.ticketsSold) || 0;
@@ -90,18 +106,17 @@ export async function POST(request) {
         }
         if (availableTickets < item.quantity) {
           return NextResponse.json(
-            {
-              error: `Not enough tickets available for "${product.name}". Only ${availableTickets} tickets left.`,
-            },
+            { error: `Not enough tickets available for "${product.name}". Only ${availableTickets} left.` },
             { status: 400 }
           );
         }
-        if (!product.storeId) {
-          return NextResponse.json(
-            { error: `Product "${product.name}" is missing storeId and cannot be ordered.` },
-            { status: 400 }
-          );
-        }
+        
+        ticketUpdates.push(
+          prisma.product.update({
+            where: { id: product.id },
+            data: { ticketsSold: { increment: item.quantity } },
+          })
+        );
       }
 
       // ✅ Validate storeId for all products
@@ -112,15 +127,13 @@ export async function POST(request) {
         );
       }
 
-      // Create order
+      // Create order safely
       const order = await prisma.order.create({
         data: {
           userId,
           storeId: product.storeId,
           total: (Number(product.price) || 0) * item.quantity,
-          paymentMethod: allowedPaymentMethods.includes(paymentMethod)
-            ? paymentMethod
-            : "STRIPE",
+          paymentMethod: allowedPaymentMethods.includes(paymentMethod) ? paymentMethod : "STRIPE",
           deliveryType,
           pickupLocation,
           eventLocation,
@@ -131,7 +144,7 @@ export async function POST(request) {
               {
                 productId: item.productId,
                 quantity: item.quantity,
-                price: product.price, // trusted DB price
+                price: product.price,
               },
             ],
           },
@@ -142,10 +155,15 @@ export async function POST(request) {
     }
 
     if (createdOrders.length > 0) {
-      await prisma.user.update({
-        where: { id: userId },
-        data: { cart: "{}" },
-      });
+      const batchTransactions = [
+        prisma.user.update({
+          where: { id: userId },
+          data: { cart: "{}" },
+        }),
+        ...ticketUpdates
+      ];
+
+      await prisma.$transaction(batchTransactions);
     }
 
     return NextResponse.json(
@@ -157,4 +175,3 @@ export async function POST(request) {
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
-

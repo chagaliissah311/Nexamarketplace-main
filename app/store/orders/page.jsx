@@ -2,11 +2,27 @@
 import { useEffect, useState } from "react"
 import Loading from "@/components/Loading"
 
+// Helper component to prevent Next.js Hydration Mismatch Errors
+function ClientDate({ dateString }) {
+    const [mounted, setMounted] = useState(false)
+    
+    useEffect(() => {
+        setMounted(true)
+    }, [])
+    
+    if (!mounted) {
+        return <span className="animate-pulse text-gray-400">Loading date...</span>
+    }
+    
+    return <>{new Date(dateString).toLocaleDateString()}</>
+}
+
 export default function StoreOrders() {
     const [orders, setOrders] = useState([])
     const [loading, setLoading] = useState(true)
     const [selectedOrder, setSelectedOrder] = useState(null)
     const [isModalOpen, setIsModalOpen] = useState(false)
+    const [updatingStatus, setUpdatingStatus] = useState(false)
 
     const fetchOrders = async () => {
         setLoading(true)
@@ -28,6 +44,7 @@ export default function StoreOrders() {
     }
 
     const updateOrderStatus = async (orderId, status) => {
+        setUpdatingStatus(true)
         try {
             const res = await fetch("/api/store/orders", {
                 method: "PATCH",
@@ -35,13 +52,17 @@ export default function StoreOrders() {
                 body: JSON.stringify({ orderId, status })
             })
             if (res.ok) {
+                // Sync the main list table state
                 setOrders(orders.map(o => o.id === orderId ? { ...o, status } : o))
+                // Sync the active open modal view state
                 if (selectedOrder?.id === orderId) {
                     setSelectedOrder({ ...selectedOrder, status })
                 }
             }
         } catch (error) {
             console.error("Order update error:", error)
+        } finally {
+            setUpdatingStatus(false)
         }
     }
 
@@ -63,9 +84,12 @@ export default function StoreOrders() {
 
     return (
         <>
-            <h1 className="text-2xl text-slate-500 mb-5">Studio & Booking <span className="text-slate-800 font-medium">Orders</span></h1>
+            <h1 className="text-2xl text-slate-500 mb-5">
+                Studio & Booking <span className="text-slate-800 font-medium">Orders</span>
+            </h1>
+            
             {orders.length === 0 ? (
-                <p>No entertainment bookings found</p>
+                <p className="text-gray-500">No entertainment bookings found</p>
             ) : (
                 <div className="overflow-x-auto max-w-4xl rounded-md shadow border border-gray-200">
                     <table className="w-full text-sm text-left text-gray-600">
@@ -86,12 +110,16 @@ export default function StoreOrders() {
                                     <td className="pl-6 text-purple-600 font-medium">
                                         {index + 1}
                                     </td>
-                                    <td className="px-4 py-3">{order?.user?.name || "Unknown Student"}</td>
-                                    <td className="px-4 py-3 font-medium text-slate-800">kshs{order?.total || 0}</td>
+                                    <td className="px-4 py-3 font-medium text-slate-700">
+                                        {order?.user?.name || "Unknown Student"}
+                                    </td>
+                                    <td className="px-4 py-3 font-semibold text-slate-800">
+                                        Ksh {order?.total || 0}
+                                    </td>
                                     <td className="px-4 py-3">{order?.paymentMethod || "N/A"}</td>
                                     <td className="px-4 py-3">
                                         {order?.isCouponUsed ? (
-                                            <span className="bg-green-100 text-green-700 text-xs px-2 py-1 rounded-full">
+                                            <span className="bg-green-100 text-green-700 text-xs px-2 py-1 rounded-full font-medium">
                                                 {order?.coupon?.code}
                                             </span>
                                         ) : (
@@ -99,17 +127,17 @@ export default function StoreOrders() {
                                         )}
                                     </td>
                                     <td className="px-4 py-3">
-                                        <span className={`px-2 py-1 rounded-full text-xs ${
+                                        <span className={`px-2 py-1 rounded-full text-xs font-medium capitalize ${
                                             order?.status === 'CONFIRMED' ? 'bg-yellow-100 text-yellow-700' :
                                             order?.status === 'COMPLETED' ? 'bg-green-100 text-green-700' :
                                             order?.status === 'CANCELLED' ? 'bg-red-100 text-red-700' :
                                             'bg-slate-100 text-slate-700'
                                         }`}>
-                                            {order?.status?.split('_').join(' ').toLowerCase() || "pending"}
+                                            {order?.status ? order.status.split('_').join(' ').toLowerCase() : "pending"}
                                         </span>
                                     </td>
-                                    <td className="px-4 py-3 text-gray-500">
-                                        {order?.createdAt ? new Date(order.createdAt).toLocaleDateString() : "No Date"}
+                                    <td className="px-4 py-3 text-gray-500 whitespace-nowrap">
+                                        {order?.createdAt ? <ClientDate dateString={order.createdAt} /> : "No Date"}
                                     </td>
                                 </tr>
                             ))}
@@ -120,8 +148,8 @@ export default function StoreOrders() {
 
             {/* Modal */}
             {isModalOpen && selectedOrder && (
-                <div onClick={closeModal} className="fixed inset-0 flex items-center justify-center bg-black/50 text-slate-700 text-sm backdrop-blur-xs z-50">
-                    <div onClick={e => e.stopPropagation()} className="bg-white rounded-lg shadow-lg max-w-2xl w-full p-6 relative">
+                <div onClick={closeModal} className="fixed inset-0 flex items-center justify-center bg-black/50 text-slate-700 text-sm backdrop-blur-xs z-50 p-4">
+                    <div onClick={e => e.stopPropagation()} className="bg-white rounded-lg shadow-lg max-w-2xl w-full p-6 relative max-h-[90vh] overflow-y-auto">
                         <h2 className="text-xl font-semibold text-slate-900 mb-4 text-center">
                             Booking & Asset Details
                         </h2>
@@ -149,13 +177,13 @@ export default function StoreOrders() {
                                                     <span className="bg-purple-100 text-purple-800 px-2 py-0.5 rounded capitalize">
                                                         {item?.product?.category ? item.product.category.replace(/_/g, ' ').toLowerCase() : "General Media"}
                                                     </span>
-                                                    <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
+                                                    <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded uppercase text-[10px]">
                                                         {item?.product?.type || "DIGITAL_DOWNLOAD"}
                                                     </span>
                                                 </div>
                                             </div>
                                             <div className="text-right text-xs">
-                                                 <p className="font-medium text-slate-800">kshs{item?.price || 0}</p>
+                                                 <p className="font-semibold text-slate-800">Ksh {item?.price || 0}</p>
                                                 <p className="text-gray-500">Qty: {item?.quantity || 1}</p>
                                             </div>
                                         </div>
@@ -163,7 +191,7 @@ export default function StoreOrders() {
                                         {item?.accessKey && (
                                             <div className="mt-2 bg-purple-50 border border-purple-100 p-2 rounded text-xs">
                                                 <span className="font-semibold text-purple-900">Digital Access/Stream Key: </span>
-                                                <code className="bg-white px-1.5 py-0.5 border rounded text-purple-700">{item.accessKey}</code>
+                                                <code className="bg-white px-1.5 py-0.5 border rounded text-purple-700 font-mono select-all">{item.accessKey}</code>
                                             </div>
                                         )}
                                     </div>
@@ -174,12 +202,46 @@ export default function StoreOrders() {
                         <div className="mb-6 grid grid-cols-2 gap-2 text-xs border-t pt-3">
                             <p><span className="text-gray-500">Payment:</span> {selectedOrder?.paymentMethod || "N/A"}</p>
                             <p><span className="text-gray-500">Settled:</span> {selectedOrder?.isPaid ? "✅ Completed" : "❌ Pending"}</p>
-                            <p><span className="text-gray-500">Gross Total:</span> <strong className="text-slate-900">kshs{selectedOrder?.total || 0}</strong></p>
-                            <p><span className="text-gray-500">Date Registered:</span> {selectedOrder?.createdAt ? new Date(selectedOrder.createdAt).toLocaleDateString() : "No Date"}</p>
+                            <p><span className="text-gray-500">Gross Total:</span> <strong className="text-slate-900">Ksh {selectedOrder?.total || 0}</strong></p>
+                            <p>
+                                <span className="text-gray-500">Current Status:</span>{' '}
+                                <span className="font-semibold capitalize text-purple-700">
+                                    {selectedOrder?.status?.toLowerCase() || 'pending'}
+                                </span>
+                            </p>
+                            <p className="col-span-2"><span className="text-gray-500">Date Registered:</span> {selectedOrder?.createdAt ? <ClientDate dateString={selectedOrder.createdAt} /> : "No Date"}</p>
                         </div>
 
-                        <div className="flex justify-end">
-                            <button onClick={closeModal} className="px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg transition-colors">
+                        {/* Status Management Buttons */}
+                        <div className="border-t pt-4 flex flex-wrap gap-2 items-center justify-between">
+                            <div className="flex gap-1.5">
+                                <button 
+                                    disabled={updatingStatus || selectedOrder?.status === 'CONFIRMED'}
+                                    onClick={() => updateOrderStatus(selectedOrder.id, 'CONFIRMED')}
+                                    className="px-3 py-1.5 bg-yellow-50 hover:bg-yellow-100 text-yellow-700 disabled:opacity-50 font-medium rounded text-xs transition-colors"
+                                >
+                                    Confirm
+                                </button>
+                                <button 
+                                    disabled={updatingStatus || selectedOrder?.status === 'COMPLETED'}
+                                    onClick={() => updateOrderStatus(selectedOrder.id, 'COMPLETED')}
+                                    className="px-3 py-1.5 bg-green-50 hover:bg-green-100 text-green-700 disabled:opacity-50 font-medium rounded text-xs transition-colors"
+                                >
+                                    Complete
+                                </button>
+                                <button 
+                                    disabled={updatingStatus || selectedOrder?.status === 'CANCELLED'}
+                                    onClick={() => updateOrderStatus(selectedOrder.id, 'CANCELLED')}
+                                    className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 disabled:opacity-50 font-medium rounded text-xs transition-colors"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+
+                            <button 
+                                onClick={closeModal} 
+                                className="px-5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg transition-colors text-xs"
+                            >
                                 Close Overview
                             </button>
                         </div>

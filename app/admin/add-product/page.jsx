@@ -10,6 +10,8 @@ export default function AdminAddProduct() {
     
     const [images, setImages] = useState({ 1: null, 2: null, 3: null, 4: null })
     const [videos, setVideos] = useState({ 1: null, 2: null })
+    const [stores, setStores] = useState([])
+    const [selectedStoreId, setSelectedStoreId] = useState("")
     const [productInfo, setProductInfo] = useState({
         name: "",
         description: "",
@@ -24,6 +26,21 @@ export default function AdminAddProduct() {
         downloadUrl: ""
     })
     const [loading, setLoading] = useState(false)
+
+    useEffect(() => {
+        const fetchStores = async () => {
+            try {
+                const res = await fetch("/api/admin/stores")
+                const data = await res.json()
+                if (res.ok) {
+                    setStores(data.stores || [])
+                }
+            } catch (error) {
+                console.error("Failed to fetch stores:", error)
+            }
+        }
+        fetchStores()
+    }, [])
 
   
 
@@ -72,6 +89,9 @@ export default function AdminAddProduct() {
             formData.append("subCategory", productInfo.subCategory)
             formData.append("type", productInfo.type)
             formData.append("isAvailable", String(productInfo.isAvailable))
+            if (selectedStoreId) {
+                formData.append("storeId", selectedStoreId)
+            }
            
 
 
@@ -244,6 +264,17 @@ export default function AdminAddProduct() {
                     <option value="">Select a category</option>
                     {categories.map((category) => (
                         <option key={category} value={category}>{category.replace(/_/g, ' ')}</option>
+                    ))}
+                </select>
+            </label>
+
+            <label className="flex flex-col gap-2 my-4">
+                Store
+                <select name="storeId" onChange={(e) => setSelectedStoreId(e.target.value)} value={selectedStoreId}
+                    className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" required>
+                    <option value="">Select a store (optional)</option>
+                    {stores.map((store) => (
+                        <option key={store.id} value={store.id}>{store.name} (@{store.username})</option>
                     ))}
                 </select>
             </label>

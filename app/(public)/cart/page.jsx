@@ -27,7 +27,7 @@ export default function Cart() {
   const [mpesaPhone, setMpesaPhone] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const createCartArray = async () => {
+   const createCartArray = async () => {
     if (Object.keys(cartItems).length === 0) {
       setCartArray([]);
       setTotalPrice(0);
@@ -35,8 +35,9 @@ export default function Cart() {
     }
 
     setLoading(true);
-    setTotalPrice(0);
-    const cartArray = [];
+    const tempCartArray = [];
+    // 1. ✅ Initialize a local number accumulator variable
+    let calculatedTotal = 0; 
 
     try {
       for (const [productId, quantity] of Object.entries(cartItems)) {
@@ -59,12 +60,13 @@ export default function Cart() {
 
           if (res.ok && data.product) {
             const product = data.product;
-            cartArray.push({
+            tempCartArray.push({
               ...product,
               quantity: quantity,
             });
-            // ✅ round to integer to avoid float precision issues
-            setTotalPrice((prev) => Math.round(prev + product.price * quantity));
+            
+            // 2. ✅ Add to the local tracking variable instead of updating the state loop
+            calculatedTotal += product.price * quantity;
           }
         } catch (error) {
           console.error(`Error fetching product ${productId}:`, error);
@@ -75,8 +77,11 @@ export default function Cart() {
       setLoading(false);
     }
 
-    setCartArray(cartArray);
+    // 3. ✅ Commit both final states exactly once, avoiding compounding loop errors
+    setTotalPrice(Math.round(calculatedTotal));
+    setCartArray(tempCartArray);
   };
+
 
   const handleDeleteItemFromCart = (productId) => {
     dispatch(deleteItemFromCart({ productId }));
