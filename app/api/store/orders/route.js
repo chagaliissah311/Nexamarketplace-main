@@ -56,7 +56,7 @@ export async function PATCH(request) {
         }
 
         // Map status input cleanly against your OrderStatus Prisma Enum
-        const validStatuses = ["ORDER_PLACED", "CONFIRMED", "COMPLETED", "CANCELLED"];
+        const validStatuses = ["ORDER_PLACED", "CONFIRMED", "COMPLETED", "CANCELLED", "VIEWING_SCHEDULED", "VIEWING_COMPLETED"];
         if (!validStatuses.includes(status)) {
             return NextResponse.json({ error: "Invalid status parameter" }, { status: 400 });
         }

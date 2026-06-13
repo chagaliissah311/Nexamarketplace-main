@@ -179,6 +179,8 @@ enum OrderStatus {
   CONFIRMED
   COMPLETED
   CANCELLED
+  VIEWING_SCHEDULED
+  VIEWING_COMPLETED
 }
 
 enum PaymentMethod {

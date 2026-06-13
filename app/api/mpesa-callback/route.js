@@ -23,42 +23,60 @@ export async function POST(request) {
       const receipt = items.find(i => i.Name === "MpesaReceiptNumber")?.Value;
       const phone = items.find(i => i.Name === "PhoneNumber")?.Value;
 
-      // 1. Fetch matching pending orders to find their items before updating
       const pendingOrders = await prisma.order.findMany({
         where: searchCondition,
         include: { orderItems: true }
       });
 
-      // 2. Prepare atomic database increment operations for ordered products
+      const updates = [];
       const ticketUpdates = [];
+
       for (const order of pendingOrders) {
-        for (const item of order.orderItems) {
-          ticketUpdates.push(
-            prisma.product.update({
-              where: { id: item.productId },
-              data: { ticketsSold: { increment: item.quantity } }
+        if (order.status === "VIEWING_SCHEDULED") {
+          updates.push(
+            prisma.order.update({
+              where: { id: order.id },
+              data: {
+                status: "CONFIRMED",
+                isPaid: true,
+                paymentMethod: "MPESA",
+                mpesaReceipt: receipt ? String(receipt) : undefined,
+                mpesaPhone: phone ? String(phone) : undefined,
+              },
             })
           );
+        } else {
+          updates.push(
+            prisma.order.update({
+              where: { id: order.id },
+              data: {
+                status: "CONFIRMED",
+                isPaid: true,
+                paymentMethod: "MPESA",
+                mpesaReceipt: receipt ? String(receipt) : undefined,
+                mpesaPhone: phone ? String(phone) : undefined,
+              },
+            })
+          );
+          for (const item of order.orderItems) {
+            ticketUpdates.push(
+              prisma.product.update({
+                where: { id: item.productId },
+                data: { ticketsSold: { increment: item.quantity } },
+              })
+            );
+          }
         }
       }
 
-      // 3. Commit the transaction payment confirmations and counter updates in an atomic pipeline
-      await prisma.$transaction([
-        prisma.order.updateMany({
-          where: searchCondition,
-          data: {
-            status: "CONFIRMED",
-            isPaid: true,
-            paymentMethod: "MPESA", // ✅ Fixed: Custom designated payment provider mapping
-            mpesaReceipt: receipt ? String(receipt) : undefined,
-            mpesaPhone: phone ? String(phone) : undefined
-          },
-        }),
-        ...ticketUpdates // ✅ Fixed: Tickets sold increment tracking counters update
-      ]);
+      const transactionItems = [...updates, ...ticketUpdates];
 
+      if (transactionItems.length === 0) {
+        return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });
+      }
+
+      await prisma.$transaction(transactionItems);
     } else {
-      // Payment transaction dropped, failed, or was explicitly cancelled by the client device
       await prisma.order.updateMany({
         where: searchCondition,
         data: { status: "CANCELLED" },

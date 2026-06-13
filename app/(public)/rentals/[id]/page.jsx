@@ -1,0 +1,220 @@
+'use client'
+import { useState, useEffect } from "react"
+import { useParams } from "next/navigation"
+import { CheckCircle2Icon, CalendarIcon, PhoneIcon, ArrowRightIcon, Loader2Icon, MapPinIcon, BedIcon, BathIcon } from "lucide-react"
+import Link from "next/link"
+import Loading from "@/components/Loading"
+import Image from "next/image"
+
+export default function RentalBookingPage() {
+  const params = useParams()
+  const rentalId = params?.id
+  const [rental, setRental] = useState(null)
+  const [bookingStatus, setBookingStatus] = useState("idle")
+  const [phoneNumber, setPhoneNumber] = useState("")
+  const [error, setError] = useState("")
+  const [selectedImage, setSelectedImage] = useState(0)
+
+  useEffect(() => {
+    if (!rentalId) return
+    const load = async () => {
+      try {
+        const res = await fetch(`/api/rentals`)
+        const data = await res.json()
+        const found = (data.rentals || []).find((r) => r.id === rentalId)
+        setRental(found || null)
+      } catch (err) {
+        console.error("Failed to load rental:", err)
+      }
+    }
+    load()
+  }, [rentalId])
+
+  const handleBookViewing = async (e) => {
+    e.preventDefault()
+    setBookingStatus("loading")
+    setError("")
+
+    try {
+      const res = await fetch("/api/store/rentals/book", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rentalId, phone: phoneNumber }),
+      })
+      const data = await res.json()
+      if (res.ok) {
+        setBookingStatus("success")
+      } else {
+        setError(data.error || "Booking failed")
+        setBookingStatus("error")
+      }
+    } catch (err) {
+      setError("Network error")
+      setBookingStatus("error")
+    }
+  }
+
+  if (!rental) return <Loading />
+
+  if (bookingStatus === "success") {
+    return (
+      <div className="max-w-md mx-auto my-12 p-8 border border-slate-100 rounded-2xl shadow-xl bg-white text-center animate-in fade-in-50 duration-300">
+        <div className="flex justify-center mb-4">
+          <CheckCircle2Icon className="w-16 h-16 text-green-500 bg-green-50 p-2 rounded-full" />
+        </div>
+        <h2 className="text-2xl font-bold text-slate-800 mb-2">Viewing Request Sent!</h2>
+        <p className="text-sm text-slate-500 mb-6">
+          An M-Pesa STK push has been sent to your phone. Once payment is confirmed, your slot will lock in.
+        </p>
+
+        <div className="bg-slate-50 rounded-xl p-4 text-left space-y-3 mb-6 border border-slate-100 text-sm">
+          <div className="flex items-center gap-3 text-slate-600">
+            <CalendarIcon size={16} className="text-slate-400" />
+            <span>Viewing for: <strong className="text-slate-800">{rental?.name || "Property"}</strong></span>
+          </div>
+          <div className="flex items-center gap-3 text-slate-600">
+            <PhoneIcon size={16} className="text-slate-400" />
+            <span>M-Pesa Number: <strong className="text-slate-800">{phoneNumber}</strong></span>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <Link
+            href="/orders"
+            className="flex items-center justify-center gap-2 w-full bg-slate-900 text-white font-medium py-3 px-4 rounded-xl hover:bg-slate-800 transition"
+          >
+            Track in My Orders <ArrowRightIcon size={16} />
+          </Link>
+          <button
+            onClick={() => setBookingStatus("idle")}
+            className="text-xs text-slate-400 hover:text-slate-600 transition underline"
+          >
+            Back to Rental Details
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 py-10 px-4">
+      <div className="max-w-5xl mx-auto">
+        <Link href="/rentals" className="text-xs text-slate-400 hover:text-slate-600 underline mb-4 inline-block">
+          ← Back to listings
+        </Link>
+
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          {/* Image Gallery */}
+          <div className="relative h-48 sm:h-64 bg-slate-100">
+            {rental.images && rental.images.length > 0 ? (
+              <>
+                <Image
+                  src={rental.images[selectedImage]}
+                  alt={rental.name}
+                  fill
+                  className="object-contain"
+                />
+                {rental.images.length > 1 && (
+                  <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-2">
+                    {rental.images.map((img, idx) => (
+                      <button
+                        key={idx}
+                        onClick={() => setSelectedImage(idx)}
+                        className={`w-2.5 h-2.5 rounded-full transition ${selectedImage === idx ? "bg-white" : "bg-white/50"}`}
+                      />
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-slate-400">
+                No image available
+              </div>
+            )}
+          </div>
+
+          <div className="p-6 sm:p-8">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-bold text-slate-800">{rental.name}</h1>
+                <p className="text-sm text-slate-500 mt-1 flex items-center gap-1">
+                  <MapPinIcon size={14} /> {rental.location || "Eldoret / Location Pending"}
+                </p>
+              </div>
+              <div className="text-left sm:text-right">
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  {rental.viewingFee ? "Viewing / Booking Fee" : "Monthly Price"}
+                </p>
+                <p className="text-2xl font-black text-slate-800">
+                  Ksh {rental.viewingFee || rental.price || 0}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-4 mb-6">
+              {rental.bedrooms ? (
+                <span className="flex items-center gap-1.5 text-sm text-slate-600 bg-slate-50 px-3 py-1.5 rounded-lg">
+                  <BedIcon size={16} className="text-slate-400" /> {rental.bedrooms} Bedroom{rental.bedrooms > 1 ? "s" : ""}
+                </span>
+              ) : null}
+              {rental.bathrooms ? (
+                <span className="flex items-center gap-1.5 text-sm text-slate-600 bg-slate-50 px-3 py-1.5 rounded-lg">
+                  <BathIcon size={16} className="text-slate-400" /> {rental.bathrooms} Bathroom{rental.bathrooms > 1 ? "s" : ""}
+                </span>
+              ) : null}
+            </div>
+
+            <div className="mb-8">
+              <h3 className="text-sm font-bold text-slate-700 uppercase tracking-wider mb-2">Description</h3>
+              <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
+                {rental.description && !/Theatrical Production Script/i.test(rental.description)
+                  ? rental.description
+                  : "A well-maintained rental unit available in a secure, accessible neighborhood."}
+              </p>
+            </div>
+
+            <div className="border-t border-slate-100 pt-6">
+              <h3 className="text-lg font-bold text-slate-800 mb-4">Book a Viewing</h3>
+              <p className="text-sm text-slate-500 mb-4">
+                Pay the viewing fee of <strong className="text-slate-800">Ksh {rental.viewingFee || 200}</strong> to schedule your visit.
+              </p>
+
+              <form onSubmit={handleBookViewing} className="space-y-4 max-w-md">
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+                    M-Pesa Phone Number <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="tel"
+                    value={phoneNumber}
+                    onChange={(e) => setPhoneNumber(e.target.value)}
+                    placeholder="2547..."
+                    required
+                    className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400"
+                  />
+                </div>
+
+                {error && <p className="text-red-600 text-xs">{error}</p>}
+
+                <button
+                  type="submit"
+                  disabled={bookingStatus === "loading"}
+                  className="w-full bg-green-600 text-white text-sm font-bold py-3 rounded-xl hover:bg-green-700 disabled:opacity-50 transition flex items-center justify-center gap-2"
+                >
+                  {bookingStatus === "loading" ? (
+                    <>
+                      <Loader2Icon className="animate-spin" size={16} />
+                      Processing...
+                    </>
+                  ) : (
+                    "Pay Viewing Fee"
+                  )}
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

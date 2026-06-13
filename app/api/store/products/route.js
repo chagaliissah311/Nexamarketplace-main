@@ -17,7 +17,7 @@ const mainCategories = [
 
 export async function GET(request) {
     try {
-        const { userId } = await getAuth({ req: request });
+        const { userId } = await getAuth(request);
         if (!userId) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
@@ -165,7 +165,7 @@ const { userId } = await getAuth(request);
 
 export async function DELETE(request) {
     try {
-        const { userId } = await getAuth({ req: request });
+        const { userId } = await getAuth(request);
         const { productId } = await request.json();
         
         if (!userId) {
@@ -201,7 +201,7 @@ export async function DELETE(request) {
 
 export async function PATCH(request) {
     try {
-        const { userId } = await getAuth({ req: request });
+        const { userId } = await getAuth(request);
         const { productId, isAvailable, name, description, price } = await request.json();
         
         if (!userId) {

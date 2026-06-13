@@ -3,10 +3,12 @@ import PageTitle from "@/components/PageTitle"
 import { useEffect, useState } from "react";
 import OrderItem from "@/components/OrderItem";
 import Loading from "@/components/Loading";
+import { ShoppingBagIcon, CalendarDaysIcon, CheckCircle2Icon, LayersIcon } from "lucide-react";
 
 export default function Orders() {
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [activeTab, setActiveTab] = useState("all"); // Options: "all", "products", "viewings"
 
     const fetchOrders = async () => {
         setLoading(true)
@@ -32,32 +34,127 @@ export default function Orders() {
 
     if (loading) return <Loading />
 
+    // Helper to identify if an entire order contains a rental viewing item
+    const isViewingOrder = (order) => {
+        return order.items?.some(item => 
+            ['VIEWING_SCHEDULED', 'VIEWING_COMPLETED'].includes(item.status) || item.isViewing
+        ) || ['VIEWING_SCHEDULED', 'VIEWING_COMPLETED'].includes(order.status);
+    };
+
+    // --- DISTINCT SUMMARY METRICS CALCULATION ---
+    const totalOrdersCount = orders.length;
+    const activeViewingsCount = orders.filter(o => 
+        o.status === 'VIEWING_SCHEDULED' || o.items?.some(i => i.status === 'VIEWING_SCHEDULED')
+    ).length;
+    const completedViewingsCount = orders.filter(o => 
+        o.status === 'VIEWING_COMPLETED' || o.items?.some(i => i.status === 'VIEWING_COMPLETED')
+    ).length;
+    const productOrdersCount = totalOrdersCount - orders.filter(isViewingOrder).length;
+
+    // --- TAB FILTER FILTERING ---
+    const filteredOrders = orders.filter(order => {
+        if (activeTab === "products") return !isViewingOrder(order);
+        if (activeTab === "viewings") return isViewingOrder(order);
+        return true; // "all"
+    });
+
     return (
         <div className="min-h-[70vh] px-4 sm:px-6">
             {orders.length > 0 ? (
                 <div className="my-12 max-w-5xl mx-auto">
                     <PageTitle 
-                        heading="My Purchases" 
-                        text={`Showing your total ${orders.length} orders`} 
+                        heading="My History & Bookings" 
+                        text={`Showing your total ${orders.length} activities`} 
                         linkText={'Go to home'} 
                     />
 
+                    {/* ✅ FIXED: DISTINCT SUMMARY CARDS (Lines 46-65) */}
+                    <div className="mt-8 grid grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div className="bg-white p-4 border border-slate-200 rounded-xl shadow-xs flex items-center gap-3">
+                            <div className="p-2 bg-blue-50 rounded-lg text-blue-600"><ShoppingBagIcon size={18} /></div>
+                            <div>
+                                <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">Product Orders</p>
+                                <p className="text-xl font-bold text-slate-800">{productOrdersCount}</p>
+                            </div>
+                        </div>
+
+                        <div className="bg-white p-4 border border-slate-200 rounded-xl shadow-xs flex items-center gap-3">
+                            <div className="p-2 bg-amber-50 rounded-lg text-amber-600"><CalendarDaysIcon size={18} /></div>
+                            <div>
+                                <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">Scheduled Viewings</p>
+                                <p className="text-xl font-bold text-slate-800">{activeViewingsCount}</p>
+                            </div>
+                        </div>
+
+                        <div className="bg-white p-4 border border-slate-200 rounded-xl shadow-xs flex items-center gap-3">
+                            <div className="p-2 bg-green-50 rounded-lg text-green-600"><CheckCircle2Icon size={18} /></div>
+                            <div>
+                                <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">Completed Viewings</p>
+                                <p className="text-xl font-bold text-slate-800">{completedViewingsCount}</p>
+                            </div>
+                        </div>
+
+                        <div className="bg-white p-4 border border-slate-200 rounded-xl shadow-xs flex items-center gap-3">
+                            <div className="p-2 bg-slate-100 rounded-lg text-slate-600"><LayersIcon size={18} /></div>
+                            <div>
+                                <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">Total Actions</p>
+                                <p className="text-xl font-bold text-slate-800">{totalOrdersCount}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* ✅ FIXED: DEDICATED TAB SWITCHER NAVIGATION */}
+                    <div className="flex border-b border-slate-200 mt-8 mb-6 gap-6">
+                        <button 
+                            onClick={() => setActiveTab("all")} 
+                            className={`pb-3 font-semibold text-xs uppercase tracking-wider transition relative ${activeTab === "all" ? "text-slate-900" : "text-slate-400 hover:text-slate-600"}`}
+                        >
+                            All History ({totalOrdersCount})
+                            {activeTab === "all" && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-slate-900 rounded-full" />}
+                        </button>
+                        <button 
+                            onClick={() => setActiveTab("products")} 
+                            className={`pb-3 font-semibold text-xs uppercase tracking-wider transition relative ${activeTab === "products" ? "text-slate-900" : "text-slate-400 hover:text-slate-600"}`}
+                        >
+                            Products & Media ({productOrdersCount})
+                            {activeTab === "products" && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-slate-900 rounded-full" />}
+                        </button>
+                        <button 
+                            onClick={() => setActiveTab("viewings")} 
+                            className={`pb-3 font-semibold text-xs uppercase tracking-wider transition relative ${activeTab === "viewings" ? "text-slate-900" : "text-slate-400 hover:text-slate-600"}`}
+                        >
+                            Rental Viewings ({activeViewingsCount + completedViewingsCount})
+                            {activeTab === "viewings" && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-slate-900 rounded-full" />}
+                        </button>
+                    </div>
+
                     {/* --- INTEGRATED ORDERS OVERVIEW GRID --- */}
-                    <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {orders.map((order) => (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {filteredOrders.map((order) => (
                             <div key={`summary-${order.id}`} className="flex items-center justify-between p-4 border border-slate-200 rounded-xl bg-white shadow-xs hover:border-slate-300 transition-all">
                                 <div>
-                                    <p className="text-sm font-semibold text-slate-800">Order #{order.id ? order.id.slice(-8).toUpperCase() : 'N/A'}</p>
+                                    <div className="flex items-center gap-2">
+                                        <p className="text-sm font-semibold text-slate-800">Order #{order.id ? order.id.slice(-8).toUpperCase() : 'N/A'}</p>
+                                        {isViewingOrder(order) && (
+                                            <span className="text-[9px] bg-indigo-50 text-indigo-600 px-1.5 py-0.5 rounded font-bold tracking-wide uppercase">Rental</span>
+                                        )}
+                                    </div>
                                     <p className="text-xs font-medium text-gray-500 mt-0.5">Total: Ksh {order.total || 0}</p>
                                 </div>
                                 
                                 <div>
+                                    {/* ✅ FIXED STATUS BADGES TO SUPPORT RENTAL STATUS VALUES */}
                                     <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase ${
                                         order.status === 'COMPLETED' || order.status === 'DELIVERED' ? 'bg-green-100 text-green-700' :
+                                        order.status === 'VIEWING_SCHEDULED' ? 'bg-amber-100 text-amber-800 border border-amber-200' :
+                                        order.status === 'VIEWING_COMPLETED' ? 'bg-indigo-100 text-indigo-700' :
                                         order.status === 'CANCELLED' ? 'bg-red-100 text-red-700' :
-                                        'bg-amber-100 text-amber-700'
+                                        'bg-slate-100 text-slate-700'
                                     }`}>
-                                        {order.status === 'COMPLETED' || order.status === 'DELIVERED' ? 'Delivered' : (order.status?.toLowerCase() || 'pending')}
+                                        {order.status === 'VIEWING_SCHEDULED' ? 'Scheduled' : 
+                                         order.status === 'VIEWING_COMPLETED' ? 'Completed' : 
+                                         order.status === 'COMPLETED' || order.status === 'DELIVERED' ? 'Delivered' : 
+                                         (order.status?.toLowerCase() || 'pending')}
                                     </span>
                                 </div>
                             </div>
@@ -76,17 +173,23 @@ export default function Orders() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                                {orders.map((order) => (
+                                {filteredOrders.map((order) => (
                                     <OrderItem order={order} key={order.id} />
                                 ))}
                             </tbody>
                         </table>
                     </div>
+
+                    {filteredOrders.length === 0 && (
+                        <div className="text-center py-12 text-slate-400 border border-dashed rounded-xl mt-4 bg-slate-50/50">
+                            No activities found matching this tab category.
+                        </div>
+                    )}
                 </div>
             ) : (
                 <div className="min-h-[60vh] flex flex-col items-center justify-center text-slate-400 gap-2">
                     <h1 className="text-xl sm:text-2xl font-medium text-slate-600">You haven't ordered any items yet</h1>
-                    <p className="text-sm text-slate-400">Your custom booked studio slots and media downloads will show up right here.</p>
+                    <p className="text-sm text-slate-400">Your custom booked studio slots, media downloads, and rental viewings will show up right here.</p>
                 </div>
             )}
         </div>

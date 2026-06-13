@@ -89,7 +89,7 @@ export default function StoreOrders() {
             </h1>
             
             {orders.length === 0 ? (
-                <p className="text-gray-500">No entertainment bookings found</p>
+                <p className="text-gray-500">No house bookings found</p>
             ) : (
                 <div className="overflow-x-auto max-w-4xl rounded-md shadow border border-gray-200">
                     <table className="w-full text-sm text-left text-gray-600">
@@ -130,6 +130,8 @@ export default function StoreOrders() {
                                         <span className={`px-2 py-1 rounded-full text-xs font-medium capitalize ${
                                             order?.status === 'CONFIRMED' ? 'bg-yellow-100 text-yellow-700' :
                                             order?.status === 'COMPLETED' ? 'bg-green-100 text-green-700' :
+                                            order?.status === 'VIEWING_SCHEDULED' ? 'bg-blue-100 text-blue-700' :
+                                            order?.status === 'VIEWING_COMPLETED' ? 'bg-purple-100 text-purple-700' :
                                             order?.status === 'CANCELLED' ? 'bg-red-100 text-red-700' :
                                             'bg-slate-100 text-slate-700'
                                         }`}>
@@ -229,6 +231,15 @@ export default function StoreOrders() {
                                 >
                                     Complete
                                 </button>
+                                {selectedOrder?.status === 'VIEWING_SCHEDULED' && (
+                                <button 
+                                    disabled={updatingStatus}
+                                    onClick={() => updateOrderStatus(selectedOrder.id, 'VIEWING_COMPLETED')}
+                                    className="px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 disabled:opacity-50 font-medium rounded text-xs transition-colors"
+                                >
+                                    Mark Viewing Done
+                                </button>
+                                )}
                                 <button 
                                     disabled={updatingStatus || selectedOrder?.status === 'CANCELLED'}
                                     onClick={() => updateOrderStatus(selectedOrder.id, 'CANCELLED')}

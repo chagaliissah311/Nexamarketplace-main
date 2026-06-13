@@ -3,11 +3,38 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Loading from "@/components/Loading";
-import { MapPin } from "lucide-react";
+import { MapPin, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@clerk/nextjs";
 
 export default function RentalsPage() {
   const [rentals, setRentals] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [booking, setBooking] = useState({ loading: false, error: "", phone: "" });
+
+  const handleBookViewing = async (house) => {
+    const phone = prompt("Enter M-Pesa phone number (2547...):");
+    if (!phone) return;
+
+    setBooking({ loading: true, error: "", phone });
+    try {
+      const res = await fetch("/api/store/rentals/book", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rentalId: house.id, phone }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert("Viewing booked! Complete payment on your phone.");
+      } else {
+        setBooking({ loading: false, error: data.error || "Booking failed", phone });
+      }
+    } catch (err) {
+      setBooking({ loading: false, error: "Network error", phone });
+    } finally {
+      setBooking((prev) => ({ ...prev, loading: false }));
+    }
+  };
 
   useEffect(() => {
     fetch("/api/rentals")
@@ -56,9 +83,21 @@ export default function RentalsPage() {
                       Ksh {house.viewingFee || house.price || 0}
                     </p>
                   </div>
-                  <Link href={`/items/${house.id}`} className="px-4 py-2 bg-slate-900 text-white text-xs font-bold rounded-xl hover:bg-slate-800 transition">
-                    View House
-                  </Link>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleBookViewing(house)}
+                      disabled={booking.loading}
+                      className="px-4 py-2 bg-green-600 text-white text-xs font-bold rounded-xl hover:bg-green-700 transition disabled:opacity-50"
+                    >
+                      {booking.loading ? "Processing..." : "Book Viewing"}
+                    </button>
+                    <Link href={`/rentals/${house.id}`} className="px-4 py-2 bg-slate-900 text-white text-xs font-bold rounded-xl hover:bg-slate-800 transition">
+                      View House
+                    </Link>
+                  </div>
+                  {booking.error && (
+                    <p className="text-red-600 text-xs mt-1">{booking.error}</p>
+                  )}
                 </div>
               </div>
             </div>

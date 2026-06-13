@@ -17,15 +17,18 @@ const OrderItem = ({ order }) => {
         if (normalized === 'COMPLETED' || normalized === 'DELIVERED') return 'Delivered';
         if (normalized === 'CONFIRMED') return 'Confirmed';
         if (normalized === 'CANCELLED') return 'Cancelled';
+        if (normalized === 'VIEWING_SCHEDULED') return 'Viewing Scheduled';
+        if (normalized === 'VIEWING_COMPLETED') return 'Viewing Completed';
         return normalized.split('_').join(' ').toLowerCase();
     };
 
-    // Helper to style status badges cleanly
     const getStatusStyle = (status) => {
         const normalized = status?.toUpperCase() || 'PENDING';
         if (normalized === 'COMPLETED' || normalized === 'DELIVERED') return 'text-green-500 bg-green-100';
         if (normalized === 'CONFIRMED') return 'text-yellow-500 bg-yellow-100';
         if (normalized === 'CANCELLED') return 'text-red-500 bg-red-100';
+        if (normalized === 'VIEWING_SCHEDULED') return 'text-blue-500 bg-blue-100';
+        if (normalized === 'VIEWING_COMPLETED') return 'text-purple-500 bg-purple-100';
         return 'text-slate-500 bg-slate-100';
     };
 
