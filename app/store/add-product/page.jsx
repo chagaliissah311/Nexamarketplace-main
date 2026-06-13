@@ -1,7 +1,7 @@
 'use client'
 import { assets, categories } from "@/assets/assets"
 import Image from "next/image"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { toast } from "react-hot-toast"
 
 export default function StoreAddProduct() {
@@ -9,6 +9,8 @@ export default function StoreAddProduct() {
     
     const [images, setImages] = useState({ 1: null, 2: null, 3: null, 4: null })
     const [videos, setVideos] = useState({ 1: null, 2: null })
+    const [storeType, setStoreType] = useState("GENERAL") // ⚡ ADDED: State to track landlord vs general merchant status
+    
     const [productInfo, setProductInfo] = useState({
         name: "",
         description: "",
@@ -23,6 +25,28 @@ export default function StoreAddProduct() {
         downloadUrl: ""
     })
     const [loading, setLoading] = useState(false)
+
+    // ⚡ ADDED: Fetch the store configuration layout on mount
+    useEffect(() => {
+        const fetchStoreProfile = async () => {
+            try {
+                const res = await fetch("/api/store")
+                if (res.ok) {
+                    const data = await res.json()
+                    const type = data?.store?.storeType || "GENERAL"
+                    setStoreType(type)
+                    
+                    // If it's a rental workspace, auto-select the database category immediately
+                    if (type === "RENTALS") {
+                        setProductInfo(prev => ({ ...prev, category: "KENYAN_RENTAL_HOUSES" }))
+                    }
+                }
+            } catch (err) {
+                console.error("Error reading store type boundary context:", err)
+            }
+        }
+        fetchStoreProfile()
+    }, [])
 
     const onChangeHandler = (e) => {
         const { name, value, type, checked } = e.target
@@ -73,9 +97,11 @@ export default function StoreAddProduct() {
             const data = await res.json()
             
             if (res.ok) {
-                toast.success("Product added successfully!")
+                toast.success(storeType === "RENTALS" ? "Rental property added successfully!" : "Product added successfully!")
                 setProductInfo({
-                    name: "", description: "", mrp: 0, price: 0, category: "", subCategory: "", type: "DIGITAL_DOWNLOAD",
+                    name: "", description: "", mrp: 0, price: 0, 
+                    category: storeType === "RENTALS" ? "KENYAN_RENTAL_HOUSES" : "", 
+                    subCategory: "", type: "DIGITAL_DOWNLOAD",
                     isAvailable: true, eventDate: "", maxCapacity: "", downloadUrl: ""
                 })
                 setImages({ 1: null, 2: null, 3: null, 4: null })
@@ -90,9 +116,16 @@ export default function StoreAddProduct() {
         }
     }
 
+    // ⚡ ADDED: Compute filtered options list matching store profile settings
+    const filteredCategories = storeType === "RENTALS" 
+        ? categories.filter(cat => cat === "KENYAN_RENTAL_HOUSES")
+        : categories.filter(cat => cat !== "KENYAN_RENTAL_HOUSES");
+
     return (
         <form onSubmit={onSubmitHandler} className="text-slate-500 mb-28">
-            <h1 className="text-2xl">Add New <span className="text-slate-800 font-medium">Product</span></h1>
+            <h1 className="text-2xl">
+                Add New {storeType === "RENTALS" ? <span className="text-slate-800 font-medium">Rental Property</span> : <span className="text-slate-800 font-medium">Product</span>}
+            </h1>
             
             <p className="mt-7">Product Images</p>
             <div className="flex gap-3 mt-4 flex-wrap">
@@ -106,39 +139,43 @@ export default function StoreAddProduct() {
                 ))}
             </div>
 
-            <p className="mt-4">Video Previews (Optional)</p>
-            <div className="flex gap-3 mt-2 flex-wrap">
-                {Object.keys(videos).map((key) => (
-                    <label key={key} htmlFor={`upload_videos_${key}`}>
-                        <div className="h-15 w-28 border border-slate-200 rounded cursor-pointer flex items-center justify-center bg-slate-50">
-                            {videos[key] ? <span className="text-xs">✓ Added</span> : '+ Add Video'}
-                        </div>
-                        <input type="file" accept='video/*' id={`upload_videos_${key}`} 
-                            onChange={e => setVideos({ ...videos, [key]: e.target.files[0] })} hidden />
-                    </label>
-                ))}
-            </div>
+            {storeType !== "RENTALS" && (
+                <>
+                    <p className="mt-4">Video Previews (Optional)</p>
+                    <div className="flex gap-3 mt-2 flex-wrap">
+                        {Object.keys(videos).map((key) => (
+                            <label key={key} htmlFor={`upload_videos_${key}`}>
+                                <div className="h-15 w-28 border border-slate-200 rounded cursor-pointer flex items-center justify-center bg-slate-50">
+                                    {videos[key] ? <span className="text-xs">✓ Added</span> : '+ Add Video'}
+                                </div>
+                                <input type="file" accept='video/*' id={`upload_videos_${key}`} 
+                                    onChange={e => setVideos({ ...videos, [key]: e.target.files[0] })} hidden />
+                            </label>
+                        ))}
+                    </div>
+                </>
+            )}
 
             <label className="flex flex-col gap-2 my-4">
-                Name
+                {storeType === "RENTALS" ? "Property Title" : "Name"}
                 <input type="text" name="name" onChange={onChangeHandler} value={productInfo.name} 
-                    placeholder="Enter product name" className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" required />
+                    placeholder={storeType === "RENTALS" ? "e.g. Luxury 2BR Apartment, Kapsoya" : "Enter product name"} className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" required />
             </label>
 
             <label className="flex flex-col gap-2 my-4">
                 Description
                 <textarea name="description" onChange={onChangeHandler} value={productInfo.description} 
-                    placeholder="Enter product description" rows={5} className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded resize-none" required />
+                    placeholder={storeType === "RENTALS" ? "Describe amenities, water access, electricity structure etc." : "Enter product description"} rows={5} className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded resize-none" required />
             </label>
 
             <div className="flex gap-5">
                 <label className="flex flex-col gap-2">
-                    MRP (kshs)
+                    {storeType === "RENTALS" ? "Security Deposit (Optional)" : "MRP (kshs)"}
                     <input type="number" name="mrp" onChange={onChangeHandler} value={productInfo.mrp} 
                         placeholder="0" className="w-full max-w-45 p-2 px-4 outline-none border border-slate-200 rounded" />
                 </label>
                 <label className="flex flex-col gap-2">
-                    Offer Price (kshs)
+                    {storeType === "RENTALS" ? "Monthly Rent (kshs)" : "Offer Price (kshs)"}
                     <input type="number" name="price" onChange={onChangeHandler} value={productInfo.price} 
                         placeholder="0" className="w-full max-w-45 p-2 px-4 outline-none border border-slate-200 rounded" required />
                 </label>
@@ -148,60 +185,67 @@ export default function StoreAddProduct() {
                 Category
                 <select name="category" onChange={onChangeHandler} value={productInfo.category} 
                     className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" required>
-                    <option value="">Select a category</option>
-                    {categories.map((category) => (
+                    {storeType !== "RENTALS" && <option value="">Select a category</option>}
+                    {filteredCategories.map((category) => (
                         <option key={category} value={category}>{category.replace(/_/g, ' ')}</option>
                     ))}
                 </select>
             </label>
 
             <label className="flex flex-col gap-2 my-4">
-                Sub-Category (Optional)
+                {storeType === "RENTALS" ? "Specific Location / Neighborhood" : "Sub-Category (Optional)"}
                 <input type="text" name="subCategory" onChange={onChangeHandler} value={productInfo.subCategory} 
-                    placeholder="e.g., Screenwriting, Vocal Coaching" className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
+                    placeholder={storeType === "RENTALS" ? "e.g. Eldoret CBD, near Rupa Mall" : "e.g., Screenwriting, Vocal Coaching"} className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
             </label>
 
-            <label className="flex flex-col gap-2 my-4">
-                Service Type
-                <select name="type" onChange={onChangeHandler} value={productInfo.type} 
-                    className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" required>
-                    {entertainmentTypes.map((type) => (
-                        <option key={type} value={type}>{type.replace(/_/g, ' ')}</option>
-                    ))}
-                </select>
-            </label>
+            {storeType !== "RENTALS" ? (
+                <>
+                    <label className="flex flex-col gap-2 my-4">
+                        Service Type
+                        <select name="type" onChange={onChangeHandler} value={productInfo.type} 
+                            className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" required>
+                            {entertainmentTypes.map((type) => (
+                                <option key={type} value={type}>{type.replace(/_/g, ' ')}</option>
+                            ))}
+                        </select>
+                    </label>
+
+                    {productInfo.type === "IN_PERSON_SESSION" && (
+                        <>
+                            <label className="flex flex-col gap-2 my-4">
+                                Event Date (for live sessions)
+                                <input type="datetime-local" name="eventDate" onChange={onChangeHandler} value={productInfo.eventDate} 
+                                    className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
+                            </label>
+                            <label className="flex flex-col gap-2 my-4">
+                                Max Capacity
+                                <input type="number" name="maxCapacity" onChange={onChangeHandler} value={productInfo.maxCapacity} 
+                                    placeholder="Max students" className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
+                            </label>
+                        </>
+                    )}
+
+                    <label className="flex flex-col gap-2 my-4">
+                        Download URL (for digital products)
+                        <input type="text" name="downloadUrl" onChange={onChangeHandler} value={productInfo.downloadUrl} 
+                            placeholder="Secure download link" className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
+                    </label>
+                </>
+            ) : (
+                /* Hidden safe fallback overrides to prevent Prisma model schema constraints from breaking */
+                <input type="hidden" name="type" value="DIGITAL_DOWNLOAD" />
+            )}
 
             <div className="flex gap-4 my-4">
                 <label className="flex items-center gap-2">
                     <input type="checkbox" name="isAvailable" checked={productInfo.isAvailable} 
                         onChange={onChangeHandler} className="w-4 h-4" />
-                    Available for booking
+                    {storeType === "RENTALS" ? "Vacant & Available for Immediate Move-in" : "Available for booking"}
                 </label>
             </div>
 
-            {productInfo.type === "IN_PERSON_SESSION" && (
-                <>
-                    <label className="flex flex-col gap-2 my-4">
-                        Event Date (for live sessions)
-                        <input type="datetime-local" name="eventDate" onChange={onChangeHandler} value={productInfo.eventDate} 
-                            className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
-                    </label>
-                    <label className="flex flex-col gap-2 my-4">
-                        Max Capacity
-                        <input type="number" name="maxCapacity" onChange={onChangeHandler} value={productInfo.maxCapacity} 
-                            placeholder="Max students" className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
-                    </label>
-                </>
-            )}
-
-            <label className="flex flex-col gap-2 my-4">
-                Download URL (for digital products)
-                <input type="text" name="downloadUrl" onChange={onChangeHandler} value={productInfo.downloadUrl} 
-                    placeholder="Secure download link" className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
-            </label>
-
             <button disabled={loading} className="bg-slate-800 text-white px-6 mt-7 py-2 hover:bg-slate-900 rounded transition disabled:opacity-50">
-                Add Product
+                {storeType === "RENTALS" ? "Publish Housing Listing" : "Add Product"}
             </button>
         </form>
     )

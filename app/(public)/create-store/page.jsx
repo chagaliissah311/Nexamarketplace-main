@@ -20,7 +20,8 @@ export default function CreateStore() {
     email: "",
     contact: "",
     address: "",
-    image: null, // logo or main image
+    storeType: "GENERAL", // 🏷️ Tracks choice matching schema enum options (GENERAL | RENTALS)
+    image: null, 
   })
 
   const onChangeHandler = (e) => {
@@ -60,6 +61,7 @@ export default function CreateStore() {
       !storeInfo.email ||
       !storeInfo.contact ||
       !storeInfo.address ||
+      !storeInfo.storeType || // 🏷️ Validate type selection
       !storeInfo.image
     ) {
       toast.error("All fields are required")
@@ -73,9 +75,9 @@ export default function CreateStore() {
     formData.append("email", storeInfo.email)
     formData.append("contact", storeInfo.contact)
     formData.append("address", storeInfo.address)
+    formData.append("storeType", storeInfo.storeType) // 🏷️ Pass selection choice onto API boundary
 
-    // ✅ Fix: send actual image file instead of email
-    formData.append("imageUrl", storeInfo.image) // file object
+    formData.append("imageUrl", storeInfo.image) 
     formData.append("image", storeInfo.image)
 
     try {
@@ -154,9 +156,41 @@ export default function CreateStore() {
               />
             </label>
 
-            {/* Other fields remain unchanged */}
+            {/* 🏷️ Store Type Selection UI Segment */}
+            <p className="mt-6 font-medium text-slate-700">Business Model / Store Type</p>
+            <div className="flex flex-col sm:flex-row gap-4 w-full max-w-lg">
+              <label className={`flex-1 flex items-center justify-between p-4 border rounded-xl cursor-pointer transition-all ${storeInfo.storeType === "GENERAL" ? "border-slate-800 bg-slate-50 text-slate-900 font-medium ring-1 ring-slate-800" : "border-slate-200 hover:border-slate-300"}`}>
+                <div className="flex flex-col text-left pr-2">
+                  <span className="text-sm font-semibold text-slate-800">General Marketplace</span>
+                  <span className="text-[11px] text-slate-400 font-normal mt-0.5">Digital resources, masterclasses, physical art tools</span>
+                </div>
+                <input
+                  type="radio"
+                  name="storeType"
+                  value="GENERAL"
+                  checked={storeInfo.storeType === "GENERAL"}
+                  onChange={onChangeHandler}
+                  className="accent-slate-800 h-4 w-4 shrink-0"
+                />
+              </label>
 
-            <p>Username</p>
+              <label className={`flex-1 flex items-center justify-between p-4 border rounded-xl cursor-pointer transition-all ${storeInfo.storeType === "RENTALS" ? "border-slate-800 bg-slate-50 text-slate-900 font-medium ring-1 ring-slate-800" : "border-slate-200 hover:border-slate-300"}`}>
+                <div className="flex flex-col text-left pr-2">
+                  <span className="text-sm font-semibold text-slate-800">Kenyan Rentals</span>
+                  <span className="text-[11px] text-slate-400 font-normal mt-0.5">Housing structures, student bedsitters, apartments</span>
+                </div>
+                <input
+                  type="radio"
+                  name="storeType"
+                  value="RENTALS"
+                  checked={storeInfo.storeType === "RENTALS"}
+                  onChange={onChangeHandler}
+                  className="accent-slate-800 h-4 w-4 shrink-0"
+                />
+              </label>
+            </div>
+
+            <p className="mt-4">Username</p>
             <input
               name="username"
               onChange={onChangeHandler}
@@ -223,7 +257,7 @@ export default function CreateStore() {
             />
 
             <button className="bg-slate-800 text-white px-12 py-2 rounded mt-10 mb-40 active:scale-95 hover:bg-slate-900 transition">
-              Submit
+              Submit Application
             </button>
           </form>
         </div>

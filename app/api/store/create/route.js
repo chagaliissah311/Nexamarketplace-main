@@ -22,7 +22,8 @@ function isValidPhone(phone) {
 // ── POST ─────────────────────────────────────────────────
 export async function POST(request) {
     try {
-        const { userId } = await getAuth({ req: request });
+        // Pass the raw request object directly to avoid Clerk runtime errors
+        const { userId } = await getAuth(request);
         if (!userId) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
@@ -33,10 +34,13 @@ export async function POST(request) {
 
         const name        = sanitize(formData.get("name"));
         const description = sanitize(formData.get("description"));
-        const email       = sanitize(formData.get("email"));     // ✅ fixed: was imageUrl
+        const email       = sanitize(formData.get("email"));     
         const address     = sanitize(formData.get("address"));
         const contact     = sanitize(formData.get("contact"));
         const username    = sanitize(formData.get("username")).toLowerCase();
+        
+        // 🏷️ ADDED: Extract and clean storeType form parameter (Default to GENERAL if omitted)
+        const storeType   = sanitize(formData.get("storeType")) || "GENERAL";
 
         // ── Validation ──
         if (!name || !description || !email || !address || !contact || !username || !rawImage) {
@@ -60,6 +64,11 @@ export async function POST(request) {
                 { error: "Username must be 3-30 chars, lowercase letters, numbers or underscores only" },
                 { status: 400 }
             );
+        }
+
+        // 🛡️ Ensure storeType matches Prisma schema enums safely before insertion
+        if (!["GENERAL", "RENTALS"].includes(storeType)) {
+            return NextResponse.json({ error: "Invalid business model configuration selected" }, { status: 400 });
         }
 
         // ── Ensure user exists ──
@@ -113,16 +122,17 @@ export async function POST(request) {
         });
 
         // ── Save to DB ──
-        const newStore = await prisma.store.create({
+        await prisma.store.create({
             data: {
                 userId,
                 name,
                 description,
                 username,
-                email,              // ✅ correct email field now
+                email,              
                 contact,
                 address,
                 logo: optimisedImage,
+                storeType, // 🏷️ SAVED: Sets category choice dynamically in PostgreSQL
             }
         });
 
@@ -132,7 +142,7 @@ export async function POST(request) {
         );
 
     } catch (error) {
-        console.error("Error creating store:", error);
+        console.error("🚨 Error creating store:", error);
         return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }
@@ -140,7 +150,7 @@ export async function POST(request) {
 // ── GET ──────────────────────────────────────────────────
 export async function GET(request) {
     try {
-        const { userId } = await getAuth({ req: request });
+        const { userId } = await getAuth(request);
 
         if (!userId) {
             return NextResponse.json({ status: "not registered" }, { status: 200 });
@@ -170,7 +180,7 @@ export async function GET(request) {
         return NextResponse.json({ status: "not registered" });
 
     } catch (error) {
-        console.error(error);
-        return NextResponse.json({ status: "not registered" }, { status: 200 });
+        console.error("🚨 Error checking store status:", error);
+        return NextResponse.json({ error: "Internal Server Error", status: "error" }, { status: 500 });
     }
 }

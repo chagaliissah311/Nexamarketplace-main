@@ -4,7 +4,8 @@ import { NextResponse } from "next/server";
 
 export async function GET(request) {
     try {
-        const { userId } = await getAuth({ req: request });
+        // ⚡ FIX: Pass the raw request object directly to avoid Clerk runtime errors
+        const { userId } = await getAuth(request);
         if (!userId) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
@@ -31,14 +32,15 @@ export async function GET(request) {
 
 export async function PATCH(request) {
     try {
-        const { userId } = await getAuth({ req: request });
+        // ⚡ FIX: Pass the raw request object directly to avoid Clerk runtime errors
+        const { userId } = await getAuth(request);
         const { isActive } = await request.json();
         
         if (!userId) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        const store = await prisma.store.updateMany({
+        await prisma.store.updateMany({
             where: { userId: userId, status: "approved" },
             data: { isActive }
         });

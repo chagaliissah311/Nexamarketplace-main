@@ -1,0 +1,294 @@
+'use client'
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import Image from "next/image"
+import Link from "next/link"
+import { Plus, X, Upload } from "lucide-react"
+import { toast } from "react-hot-toast"
+import { useAuth } from "@clerk/nextjs" // 🔐 IMPORTED: Clerk Client Hooks Module
+
+export default function NewRentalPage() {
+  const router = useRouter()
+  const { getToken } = useAuth() // ⚡ EXTRAPOLATED: Live Session Token Generator Engine
+  const [loading, setLoading] = useState(false)
+  const [images, setImages] = useState([])
+  const [formData, setFormData] = useState({
+    name: "",
+    description: "",
+    location: "",
+    price: "",
+    bedrooms: "",
+    bathrooms: "",
+    viewingFee: "",
+    isAvailable: true,
+  })
+
+  const handleChange = (e) => {
+    const { name, value, type, checked } = e.target
+    setFormData((prev) => ({
+      ...prev,
+      [name]: type === "checkbox" ? checked : value,
+    }))
+  }
+
+  const handleImageChange = (e) => {
+    const files = Array.from(e.target.files || [])
+    if (images.length + files.length > 5) {
+      toast.error("Maximum 5 images allowed")
+      return
+    }
+    setImages((prev) => [...prev, ...files])
+    e.target.value = ""
+  }
+
+  const removeImage = (index) => {
+    setImages((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setLoading(true)
+
+    try {
+      if (!formData.name.trim()) {
+        toast.error("Property name is required")
+        setLoading(false)
+        return
+      }
+      if (!formData.description.trim()) {
+        toast.error("Description is required")
+        setLoading(false)
+        return
+      }
+      if (!formData.price || parseFloat(formData.price) <= 0) {
+        toast.error("Valid monthly rent is required")
+        setLoading(false)
+        return
+      }
+      if (!formData.location.trim()) {
+        toast.error("Location is required")
+        setLoading(false)
+        return
+      }
+
+      const data = new FormData()
+      data.append("name", formData.name)
+      data.append("description", formData.description)
+      data.append("location", formData.location)
+      data.append("price", formData.price)
+      if (formData.bedrooms) data.append("bedrooms", formData.bedrooms)
+      if (formData.bathrooms) data.append("bathrooms", formData.bathrooms)
+      if (formData.viewingFee) data.append("viewingFee", formData.viewingFee)
+      data.append("isAvailable", String(formData.isAvailable))
+
+      images.forEach((file, index) => {
+        data.append(`images${index}`, file)
+      })
+
+      // ⚡ CRITICAL AUTH FIX: Fetch a guaranteed, non-expired secure Bearer JWT directly from Clerk
+      const token = await getToken()
+
+      const res = await fetch("/api/store/rentals", {
+        method: "POST",
+        headers: {
+          // Explicitly passing the header avoids multi-part content session stripping
+          "Authorization": `Bearer ${token}`
+        },
+        body: data, // Keep passing the original Form Data stream as expected
+      })
+
+      if (res.ok) {
+        toast.success("Rental listed successfully")
+        router.push("/store/rentals")
+      } else {
+        const error = await res.json().catch(() => ({}))
+        toast.error(error.error || "Failed to list rental")
+      }
+    } catch (err) {
+      console.error("Rental creation error:", err)
+      toast.error("Something went wrong")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 py-10 px-4">
+      <div className="max-w-3xl mx-auto">
+        <div className="flex items-center justify-between mb-6">
+          <h1 className="text-2xl font-bold text-slate-800">List New Rental Property</h1>
+          <Link
+            href="/store/rentals"
+            className="text-sm text-slate-500 hover:text-slate-800 underline"
+          >
+            Back to Rentals
+          </Link>
+        </div>
+
+        <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-5">
+          <div>
+            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+              Property Name <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              name="name"
+              value={formData.name}
+              onChange={handleChange}
+              placeholder="e.g. 2BR Bedsitter in Eldoret CBD"
+              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+              Location <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              name="location"
+              value={formData.location}
+              onChange={handleChange}
+              placeholder="e.g. Eldoret, Kapsoya"
+              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+                Monthly Rent (Ksh) <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="number"
+                name="price"
+                value={formData.price}
+                onChange={handleChange}
+                placeholder="15000"
+                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+                Viewing / Booking Fee (Ksh)
+              </label>
+              <input
+                type="number"
+                name="viewingFee"
+                value={formData.viewingFee}
+                onChange={handleChange}
+                placeholder="1000"
+                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+                Bedrooms
+              </label>
+              <input
+                type="number"
+                name="bedrooms"
+                value={formData.bedrooms}
+                onChange={handleChange}
+                placeholder="1"
+                min="0"
+                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+                Bathrooms
+              </label>
+              <input
+                type="number"
+                name="bathrooms"
+                value={formData.bathrooms}
+                onChange={handleChange}
+                placeholder="1"
+                min="0"
+                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+              Description <span className="text-red-500">*</span>
+            </label>
+            <textarea
+              name="description"
+              value={formData.description}
+              onChange={handleChange}
+              rows="4"
+              placeholder="Describe the property, amenities, neighborhood, etc."
+              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+              Images (Max 5)
+            </label>
+            <div className="flex flex-wrap gap-3">
+              {images.map((file, i) => (
+                <div key={i} className="relative w-24 h-24 rounded-xl overflow-hidden border border-slate-200">
+                  <Image
+                    src={URL.createObjectURL(file)}
+                    alt={`Upload ${i + 1}`}
+                    fill
+                    className="object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeImage(i)}
+                    className="absolute top-1 right-1 bg-black/60 hover:bg-black text-white rounded-full p-1"
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              ))}
+              {images.length < 5 && (
+                <label className="w-24 h-24 rounded-xl border-2 border-dashed border-slate-300 flex flex-col items-center justify-center cursor-pointer hover:border-slate-400 text-slate-400 hover:text-slate-600">
+                  <Upload size={20} />
+                  <span className="text-[10px] mt-1">Add</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleImageChange}
+                    className="hidden"
+                  />
+                </label>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              id="isAvailable"
+              name="isAvailable"
+              checked={formData.isAvailable}
+              onChange={handleChange}
+              className="rounded border-slate-300"
+            />
+            <label htmlFor="isAvailable" className="text-sm text-slate-700">
+              Available for immediate booking
+            </label>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full bg-slate-900 text-white text-sm font-bold py-3 rounded-xl hover:bg-slate-800 disabled:opacity-50 transition"
+          >
+            {loading ? "Publishing..." : "Publish Rental Listing"}
+          </button>
+        </form>
+      </div>
+    </div>
+  )
+}

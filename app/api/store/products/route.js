@@ -5,7 +5,15 @@ import { NextResponse } from "next/server";
 import { productDummyData } from "@/assets/assets";
 
 const entertainmentTypes = ["DIGITAL_DOWNLOAD", "LIVE_STREAM_EVENT", "IN_PERSON_SESSION", "SUBSCRIPTION"];
-const mainCategories = ["DRAMA_AND_THEATER", "MUSIC", "DANCE", "FILM_AND_MEDIA", "LIVE_ENTERTAINMENT", "COACHING_AND_MASTERCLASSES"];
+const mainCategories = [
+  "DRAMA_AND_THEATER",
+  "KENYAN_RENTAL_HOUSES",
+  "MUSIC",
+  "DANCE",
+  "FILM_AND_MEDIA",
+  "LIVE_ENTERTAINMENT",
+  "COACHING_AND_MASTERCLASSES"
+];
 
 export async function GET(request) {
     try {
@@ -42,7 +50,7 @@ export async function GET(request) {
 
 export async function POST(request) {
     try {
-        const { userId } = await getAuth({ req: request });
+const { userId } = await getAuth(request);
         if (!userId) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }

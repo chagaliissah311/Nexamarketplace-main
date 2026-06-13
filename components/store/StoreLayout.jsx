@@ -40,6 +40,7 @@ const StoreLayout = ({ children }) => {
                         let storeData = {}
                         try {
                             storeData = JSON.parse(storeText)
+                            // ⚡ The DB payload now passes store structure fields down: e.g. storeData.store.storeType
                             setStoreInfo(storeData.store || data)
                         } catch {
                             console.error("Invalid JSON from /api/store")
@@ -90,12 +91,29 @@ const StoreLayout = ({ children }) => {
         )
     }
 
+    // ⚡ EXTRACT TYPE TYPE CONDITIONALS: Safe fallback fallback setup if fields aren't completely initialized yet
+    const isRentalStore = storeInfo?.storeType === "RENTALS"
+
     return (
         <div className="flex flex-col h-screen">
-            <SellerNavbar />
+            {/* You can pass down the type property if your global header links ever change contextual layout rules too */}
+            <SellerNavbar storeType={storeInfo?.storeType || "GENERAL"} />
+            
             <div className="flex flex-1 items-start h-full overflow-y-scroll no-scrollbar">
+                {/* 🔐 OPTION A: Passing the object into the sidebar lets you handle the condition internally via props: 
+                  e.g., if (storeInfo.storeType === 'RENTALS') render rental links 
+                */}
                 <SellerSidebar storeInfo={storeInfo} />
-                <div className="flex-1 h-full p-5 lg:pl-12 lg:pt-12 overflow-y-scroll">
+
+                {/* 🔐 OPTION B: Dynamic inline wrapper layout swapping for different presentation styles
+                */}
+                <div className={`flex-1 h-full p-5 lg:pl-12 lg:pt-12 overflow-y-scroll ${isRentalStore ? 'bg-slate-50/50' : 'bg-white'}`}>
+                    {isRentalStore && (
+                        <div className="mb-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                          Kenyan Rental Management Mode
+                        </div>
+                    )}
                     {children}
                 </div>
             </div>

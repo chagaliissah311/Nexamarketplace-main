@@ -6,9 +6,10 @@ import {
     ShieldCheckIcon, 
     StoreIcon, 
     TicketPercentIcon, 
-    ShoppingBasketIcon, 
+    ShoppingBasketIcon,
     Trash2Icon,
-    ClipboardListIcon // <-- Imported for the new Orders tab
+    ClipboardListIcon,
+    Building2Icon
 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
@@ -22,10 +23,12 @@ const AdminSidebar = () => {
         { name: 'Dashboard', href: '/admin', icon: HomeIcon },
         { name: 'Stores', href: '/admin/stores', icon: StoreIcon },
         { name: 'Approve Store', href: '/admin/approve', icon: ShieldCheckIcon },
-        { name: 'Orders', href: '/admin/orders', icon: ClipboardListIcon }, // <-- Added right here
+        { name: 'Orders', href: '/admin/orders', icon: ClipboardListIcon },
         { name: 'Coupons', href: '/admin/coupons', icon: TicketPercentIcon  },
         { name: 'Add Product', href: '/admin/add-product', icon: ShoppingBasketIcon },
         { name: 'Manage Products', href: '/admin/manage-product', icon: Trash2Icon },
+        { name: 'Manage Rentals', href: '/admin/manage-rentals', icon: Building2Icon },
+        { name: 'Manage Rentals', href: '/admin/manage-rentals', icon: HomeIcon },
     ]
 
     return (

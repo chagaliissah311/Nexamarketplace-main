@@ -37,8 +37,13 @@ const Navbar = () => {
 
           {/* Desktop Menu */}
           <div className="hidden sm:flex items-center gap-4 lg:gap-8 text-slate-600">
-            <Link href="/">Home</Link>
-            <Link href="/explore">Explore</Link>
+            <Link href="/" className="hover:text-slate-800 transition-colors">Home</Link>
+            <Link href="/explore" className="hover:text-slate-800 transition-colors">Explore</Link>
+            
+            {/* Rentals Link */}
+            <Link href="/rentals" className="hover:text-slate-800 transition-colors">
+              Rentals
+            </Link>
 
             {/* Services Dropdown */}
             <div
@@ -74,57 +79,14 @@ const Navbar = () => {
                 <ChevronDown size={16} className={`transition-transform ${activeDropdown === 'contact' ? 'rotate-180' : ''}`} />
               </button>
               {activeDropdown === 'contact' && (
-               <div className="absolute top-full left-0 bg-white border border-slate-200 rounded-lg shadow-lg py-2 min-w-[220px] z-50">
-  <a 
-    href="https://wa.me/254719802774" 
-    target="_blank" 
-    rel="noopener noreferrer" 
-    className="block px-4 py-2 text-sm hover:bg-slate-50"
-  >
-    Admin
-  </a>
-  <a 
-    href="https://vt.tiktok.com/ZSxpXUXkr/" 
-    target="_blank" 
-    rel="noopener noreferrer" 
-    className="block px-4 py-2 text-sm hover:bg-slate-50"
-  >
-    TikTok
-  </a>
-  <a 
-    href="https://www.instagram.com/nexaofficialcreativearts" 
-    target="_blank" 
-    rel="noopener noreferrer" 
-    className="block px-4 py-2 text-sm hover:bg-slate-50"
-  >
-    Instagram
-  </a>
-  <a 
-    href="https://x.com/nexaofficial203" 
-    target="_blank" 
-    rel="noopener noreferrer" 
-    className="block px-4 py-2 text-sm hover:bg-slate-50"
-  >
-    Twitter
-  </a>
-  <a 
-    href="https://www.facebook.com/profile.php?id=61589350780519" 
-    target="_blank" 
-    rel="noopener noreferrer" 
-    className="block px-4 py-2 text-sm hover:bg-slate-50"
-  >
-    Facebook
-  </a>
-  <a 
-    href="https://wa.me/254140246624" 
-    target="_blank" 
-    rel="noopener noreferrer" 
-    className="block px-4 py-2 text-sm hover:bg-slate-50"
-  >
-    Customer Support
-  </a>
-</div>
-
+                <div className="absolute top-full left-0 bg-white border border-slate-200 rounded-lg shadow-lg py-2 min-w-[220px] z-50">
+                  <a href="https://wa.me/254719802774" target="_blank" rel="noopener noreferrer" className="block px-4 py-2 text-sm hover:bg-slate-50">Admin</a>
+                  <a href="https://vt.tiktok.com/ZSxpXUXkr/" target="_blank" rel="noopener noreferrer" className="block px-4 py-2 text-sm hover:bg-slate-50">TikTok</a>
+                  <a href="https://www.instagram.com/nexaofficialcreativearts" target="_blank" rel="noopener noreferrer" className="block px-4 py-2 text-sm hover:bg-slate-50">Instagram</a>
+                  <a href="https://x.com/nexaofficial203" target="_blank" rel="noopener noreferrer" className="block px-4 py-2 text-sm hover:bg-slate-50">Twitter</a>
+                  <a href="https://www.facebook.com/profile.php?id=61589350780519" target="_blank" rel="noopener noreferrer" className="block px-4 py-2 text-sm hover:bg-slate-50">Facebook</a>
+                  <a href="https://wa.me/254140246624" target="_blank" rel="noopener noreferrer" className="block px-4 py-2 text-sm hover:bg-slate-50">Customer Support</a>
+                </div>
               )}
             </div>
 
@@ -150,7 +112,16 @@ const Navbar = () => {
               )}
             </div>
 
-            {/* Search */}
+            {/* Algolia Search Page Link Trigger */}
+            <Link 
+              href="/search" 
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-sm border border-indigo-100/40"
+            >
+              <Search size={13} className="stroke-[2.5]" />
+              Search Pro
+            </Link>
+
+            {/* Search Form (Original legacy search field) */}
             <form
               onSubmit={handleSearch}
               className="hidden xl:flex items-center w-full max-w-[200px] text-xs gap-2 bg-slate-100 px-3 py-1.5 rounded-full border border-transparent focus-within:border-slate-300 transition-all"
@@ -167,7 +138,7 @@ const Navbar = () => {
             </form>
 
             {/* Cart link with badge */}
-            <Link href="/cart" className="relative flex items-center gap-2 text-slate-600">
+            <Link href="/cart" className="relative flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
               <ShoppingCart size={18} />
               Cart
               <span className="absolute -top-1 left-3 text-[8px] text-white bg-slate-600 size-3.5 rounded-full flex items-center justify-center">

@@ -1,9 +1,9 @@
-const { defineConfig } = require("@prisma/config");
-require("dotenv/config");
+import 'dotenv/config'
+import { defineConfig, env } from 'prisma/config'
 
-module.exports = defineConfig({
-  schema: "prisma/schema.prisma",
+export default defineConfig({
+  schema: 'prisma/schema.prisma',
   datasource: {
-    url: process.env.DATABASE_URL,
+    url: env('DIRECT_URL'),
   },
-});
+})

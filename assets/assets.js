@@ -1,22 +1,11 @@
 import gs_logo from "./gs_logo.jpg"
 // happy_store is now in public directory: /happy_store.webp
 import upload_area from "./upload_area.svg"
-
 import hero_model_img3 from "./hero_model_img3.png"
 import Dj_Sutai_img from "./Dj_Sutai_img.jpeg"
 import Live_music_img from "./Live_music_img.jpeg"
 import gavanor_img from "./gavanor_img.jpeg"
-
-
-
-
-
-
-
 import { ShieldCheckIcon, ZapIcon, HeadphonesIcon } from 'lucide-react';
-
-
-
 import IMG_1065_jpg from "./IMG_1065_JPG.jpeg"
 import IMG_1115_jpg from "./IMG_1115_JPG.jpeg"
 import dance_img1 from "./dance_img1.jpeg"
@@ -61,7 +50,8 @@ export const categories = [
     "DANCE",
     "FILM_AND_MEDIA",
     "LIVE_ENTERTAINMENT",
-    "COACHING_AND_MASTERCLASSES"
+    "COACHING_AND_MASTERCLASSES",
+    "KENYAN_RENTAL_HOUSES",  // ← add this line
 ];
 
 export const dummyRatingsData = [

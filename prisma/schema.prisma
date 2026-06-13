@@ -3,20 +3,22 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider  = "postgresql"
+
   
 }
 
 model User {
-  id          String   @id @default(cuid())
-  name        String
-  email       String   @unique
-  image       String?
-  role        Role     @default(BUYER)
-  cart        Json     @default("{}")
-  buyerOrders Order[]  @relation("BuyerRelation")
-  ratings     Rating[]
-  store       Store?   @relation("StoreUser")
+  id            String        @id @default(cuid())
+  name          String
+  email         String        @unique
+  image         String?
+  role          Role          @default(BUYER)
+  cart          Json          @default("{}")
+  buyerOrders   Order[]       @relation("BuyerRelation")
+  ratings       Rating[]
+  store         Store?        @relation("StoreUser")
+  savedSearches SavedSearch[] 
 }
 
 model Product {
@@ -41,6 +43,13 @@ model Product {
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
   ticketsSold     Int               @default(0)
+  
+  // 🏢 Specialized Kenyan Rental Housing Fields (Optional)
+  location        String?           @default("Eldoret")
+  bedrooms        Int?
+  bathrooms       Int?
+  viewingFee      Float?            @default(200.0)
+
   orderItems      OrderItem[]
   store           Store?            @relation(fields: [storeId], references: [id], onDelete: Cascade)
   rating          Rating[]
@@ -49,6 +58,7 @@ model Product {
 model Order {
   id                String        @id @default(cuid())
   total             Float
+  platformFee       Float         @default(0.0) 
   status            OrderStatus   @default(ORDER_PLACED)
   userId            String
   storeId           String
@@ -112,6 +122,10 @@ model Store {
   description String
   status      String    @default("pending")
   isActive    Boolean   @default(false)
+  
+  // 🏷️ StoreType definition linked directly to Enum below
+  storeType   StoreType @default(GENERAL) 
+  
   logo        String
   email       String
   contact     String
@@ -122,6 +136,22 @@ model Store {
   orders      Order[]
   products    Product[]
   user        User      @relation("StoreUser", fields: [userId], references: [id])
+}
+
+model SavedSearch {
+  id          String   @id @default(cuid())
+  userId      String
+  query       String
+  filters     Json
+  lastChecked DateTime @default(now())
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ── ENUMS ────────────────────────────────────────────────
+enum StoreType {
+  GENERAL
+  RENTALS
 }
 
 enum MainCategory {

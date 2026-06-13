@@ -2,6 +2,19 @@ import { NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import prisma from "@/lib/prisma";
 import imagekit from "@/configs/imageKit";
+import { algoliasearch } from "algoliasearch";
+
+// 🚀 Safe Lazy Algolia Initialization Wrapper (Prevents root-level initialization crashes)
+function getAlgoliaClient() {
+  const appId = process.env.NEXT_PUBLIC_ALGOLIA_APP_ID;
+  const adminKey = process.env.ALGOLIA_ADMIN_API_KEY;
+
+  if (!appId || !adminKey) {
+    console.warn("⚠️ Algolia Warning: Missing environment variables. Search sync step skipped.");
+    return null;
+  }
+  return algoliasearch(appId, adminKey);
+}
 
 function sanitize(value) {
   if (typeof value !== "string") return "";
@@ -51,6 +64,60 @@ async function verifyAccess() {
   };
 }
 
+// 🔄 Helper function to sync product object to Algolia Index
+async function syncToAlgolia(productId) {
+  try {
+    const client = getAlgoliaClient();
+    if (!client) return; // Safely skip execution if keys are unpopulated
+
+    const fullProduct = await prisma.product.findUnique({
+      where: { id: productId },
+      include: { store: true }
+    });
+
+    if (!fullProduct) return;
+
+    await client.saveObject({
+      indexName: "products", 
+      body: {
+        objectID: fullProduct.id,
+        name: fullProduct.name,
+        description: fullProduct.description,
+        category: fullProduct.category,
+        subCategory: fullProduct.subCategory,
+        type: fullProduct.type,
+        price: fullProduct.price,
+        mrp: fullProduct.mrp, 
+        isAvailable: fullProduct.isAvailable,
+        eventDate: fullProduct.eventDate,
+        storeId: fullProduct.storeId,
+        images: fullProduct.images,
+        storeName: fullProduct.store?.name || "Nexa Vendor",
+        updatedAt_timestamp: Math.floor(new Date(fullProduct.updatedAt).getTime() / 1000)
+      }
+    });
+    console.log(`✨ Algolia sync successful for product: ${productId}`);
+  } catch (algoliaError) {
+    console.error("🚨 Algolia Sync Failed:", algoliaError);
+  }
+}
+
+// 🗑️ Helper function to explicitly remove an item from the search index
+async function removeFromAlgolia(productId) {
+  try {
+    const client = getAlgoliaClient();
+    if (!client) return;
+
+    await client.deleteObject({
+      indexName: "products",
+      objectID: String(productId)
+    });
+    console.log(`🗑️ Algolia record removed for product: ${productId}`);
+  } catch (algoliaError) {
+    console.error("🚨 Algolia Deletion Trigger Failed:", algoliaError);
+  }
+}
+
 export async function GET(request) {
   try {
     const { allowed, role, userId } = await verifyAccess();
@@ -62,42 +129,47 @@ export async function GET(request) {
     const type = searchParams.get("type");
 
     let products = [];
-
-    // If the administrator specifies a targeted shop dropdown, scope queries specifically to it
     const filterStoreId = searchParams.get("storeId");
 
-    if (role === "VENDOR") {
-      const vendorStore = await prisma.store.findUnique({
-        where: { userId: userId }
-      });
+    try {
+      if (role === "VENDOR") {
+        const vendorStore = await prisma.store.findUnique({
+          where: { userId: userId }
+        });
 
-      if (!vendorStore) {
-        return NextResponse.json({ products: [] }, { status: 200 });
+        if (!vendorStore) {
+          return NextResponse.json({ products: [] }, { status: 200 });
+        }
+
+        products = await prisma.product.findMany({
+          where: {
+            storeId: vendorStore.id,
+            ...(type ? { type } : {}),
+            ...(searchParams.get("category") ? { category: searchParams.get("category") } : {})
+          },
+          include: { rating: true, store: true }
+        });
+      } else {
+        products = await prisma.product.findMany({
+          where: {
+            ...(filterStoreId ? { storeId: filterStoreId } : {}),
+            ...(type ? { type } : {}),
+            ...(searchParams.get("category") ? { category: searchParams.get("category") } : {})
+          },
+          include: { rating: true, store: true }
+        });
       }
-
-      products = await prisma.product.findMany({
-        where: {
-          storeId: vendorStore.id,
-          ...(type ? { type } : {})
-        },
-        include: { rating: true, store: true }
-      });
-    } else {
-      // ADMIN: Can see everything, but can also filter by a specific store parameter via dropdowns
-      products = await prisma.product.findMany({
-        where: {
-          ...(filterStoreId ? { storeId: filterStoreId } : {}),
-          ...(type ? { type } : {})
-        },
-        include: { rating: true, store: true }
-      });
+    } catch (prismaError) {
+      console.error("🚨 Prisma query failed:", prismaError);
+      return NextResponse.json({ error: `Database error: ${prismaError.message}` }, { status: 500 });
     }
 
     return NextResponse.json({ products }, { status: 200 });
 
   } catch (error) {
     console.error("🚨 Products GET Fetch Error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    const message = error?.message || "Internal Server Error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -129,7 +201,6 @@ export async function POST(request) {
       return NextResponse.json({ error: "Missing or invalid required fields" }, { status: 400 });
     }
 
-    // ENHANCEMENT: Auto-resolve store mapping if a VENDOR posts without providing a form field
     if (role === "VENDOR") {
       const vendorStore = await prisma.store.findUnique({
         where: { userId: userId }
@@ -210,6 +281,8 @@ export async function POST(request) {
       },
     });
 
+    await syncToAlgolia(product.id);
+
     return NextResponse.json({ message: "Product created successfully", product }, { status: 201 });
 
   } catch (error) {
@@ -265,7 +338,7 @@ export async function PATCH(request) {
         if (key.startsWith("image_") && value && typeof value === "object" && "arrayBuffer" in value) {
           const buffer = Buffer.from(await value.arrayBuffer());
           const response = await imagekit.upload({
-            file: buffer,
+            file: value.name,
             fileName: value.name,
             folder: "products/images",
           });
@@ -307,6 +380,9 @@ export async function PATCH(request) {
           where: { id: productId },
           data: cleanUpdateData,
         });
+
+        await syncToAlgolia(updated.id);
+
         return NextResponse.json({ message: "Product updated", product: updated }, { status: 200 });
       } catch (prismaError) {
         if (prismaError.code === "P2025") {
@@ -316,15 +392,22 @@ export async function PATCH(request) {
       }
 
     } else {
-      const { productId, isAvailable } = await request.json();
-      if (!productId) {
-        return NextResponse.json({ error: "Product ID required" }, { status: 400 });
+      // 🌟 FIXED: Captures payload variants seamlessly whether rentalId or productId is passed
+      const body = await request.json();
+      const targetId = body.productId || body.rentalId;
+      const isAvailableToggle = body.isAvailable;
+
+      if (!targetId) {
+        return NextResponse.json({ error: "Product ID (or rentalId) is required" }, { status: 400 });
       }
 
       const updated = await prisma.product.update({
-        where: { id: productId },
-        data: { isAvailable },
+        where: { id: targetId },
+        data: { isAvailable: isAvailableToggle },
       });
+
+      await syncToAlgolia(updated.id);
+
       return NextResponse.json({ message: "Product availability updated", product: updated }, { status: 200 });
     }
   } catch (error) {
@@ -349,8 +432,11 @@ export async function DELETE(request) {
       where: { id: productId },
     });
 
+    await removeFromAlgolia(productId);
+
     return NextResponse.json({ message: "Product deleted successfully" }, { status: 200 });
-  } catch {
+  } catch (error) {
+    console.error("🚨 Product deletion error:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
