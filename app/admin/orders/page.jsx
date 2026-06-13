@@ -96,8 +96,11 @@ export default function AdminOrdersManagement() {
                                     </td>
                                     <td className="px-4 py-4">
                                         <span className={`px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide ${
-                                            order?.status === 'DELIVERED' ? 'bg-green-100 text-green-700' :
+                                            order?.status === 'DELIVERED' || order?.status === 'COMPLETED' ? 'bg-green-100 text-green-700' :
                                             order?.status === 'CANCELLED' ? 'bg-red-100 text-red-700' :
+                                            order?.status === 'VIEWING_SCHEDULED' ? 'bg-blue-100 text-blue-700' :
+                                            order?.status === 'VIEWING_COMPLETED' ? 'bg-purple-100 text-purple-700' :
+                                            order?.status === 'CONFIRMED' ? 'bg-yellow-100 text-yellow-700' :
                                             'bg-amber-100 text-amber-700'
                                         }`}>
                                             {order?.status || "PENDING"}
@@ -156,13 +159,27 @@ export default function AdminOrdersManagement() {
                         <div className="border-t pt-4 flex flex-col sm:flex-row gap-4 items-center justify-between">
                             <div className="w-full sm:w-auto">
                                 <span className="block text-xs font-semibold text-gray-400 uppercase mb-2">Set Live Status</span>
-                                <div className="flex gap-2">
+                                <div className="flex flex-wrap gap-2">
                                     <button 
                                         disabled={updatingStatus || selectedOrder?.status === 'PENDING'}
                                         onClick={() => handleUpdateStatus(selectedOrder.id, 'PENDING')}
                                         className="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 disabled:opacity-40 font-semibold rounded text-xs transition-colors"
                                     >
                                         Mark Pending
+                                    </button>
+                                    <button 
+                                        disabled={updatingStatus || selectedOrder?.status === 'VIEWING_SCHEDULED'}
+                                        onClick={() => handleUpdateStatus(selectedOrder.id, 'VIEWING_SCHEDULED')}
+                                        className="px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 disabled:opacity-40 font-semibold rounded text-xs transition-colors"
+                                    >
+                                        Schedule Viewing
+                                    </button>
+                                    <button 
+                                        disabled={updatingStatus || selectedOrder?.status === 'VIEWING_COMPLETED'}
+                                        onClick={() => handleUpdateStatus(selectedOrder.id, 'VIEWING_COMPLETED')}
+                                        className="px-3 py-2 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 disabled:opacity-40 font-semibold rounded text-xs transition-colors"
+                                    >
+                                        Mark Viewing Done
                                     </button>
                                     <button 
                                         disabled={updatingStatus || selectedOrder?.status === 'DELIVERED'}

@@ -96,6 +96,11 @@ export async function PATCH(request) {
       targetStatus = 'COMPLETED';
     }
 
+    const validStatuses = ["PENDING", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED", "REFUNDED", "FAILED", "VIEWING_SCHEDULED", "VIEWING_COMPLETED", "COMPLETED"];
+    if (!validStatuses.includes(targetStatus)) {
+      return NextResponse.json({ error: `Invalid status: ${status}` }, { status: 400 });
+    }
+
     // Guard checking: VENDORS must only mutate actions targeting their own workspace
     if (user.role === "VENDOR") {
       const vendorStore = await prisma.store.findUnique({

@@ -1,10 +1,11 @@
 'use client'
 import { useState, useEffect } from "react"
 import { useParams } from "next/navigation"
-import { CheckCircle2Icon, CalendarIcon, PhoneIcon, ArrowRightIcon, Loader2Icon, MapPinIcon, BedIcon, BathIcon } from "lucide-react"
+import { CheckCircle2Icon, CalendarIcon, PhoneIcon, ArrowRightIcon, Loader2Icon, MapPinIcon, BedIcon, BathIcon, StarIcon } from "lucide-react"
 import Link from "next/link"
 import Loading from "@/components/Loading"
 import Image from "next/image"
+import RatingModal from "@/components/RatingModal"
 
 export default function RentalBookingPage() {
   const params = useParams()
@@ -14,6 +15,8 @@ export default function RentalBookingPage() {
   const [phoneNumber, setPhoneNumber] = useState("")
   const [error, setError] = useState("")
   const [selectedImage, setSelectedImage] = useState(0)
+  const [ratingModal, setRatingModal] = useState(null)
+  const [lastOrderId, setLastOrderId] = useState(null)
 
   useEffect(() => {
     if (!rentalId) return
@@ -43,6 +46,7 @@ export default function RentalBookingPage() {
       })
       const data = await res.json()
       if (res.ok) {
+        setLastOrderId(data.order?.id || null)
         setBookingStatus("success")
       } else {
         setError(data.error || "Booking failed")
@@ -86,7 +90,10 @@ export default function RentalBookingPage() {
             Track in My Orders <ArrowRightIcon size={16} />
           </Link>
           <button
-            onClick={() => setBookingStatus("idle")}
+            onClick={() => {
+              setBookingStatus("idle")
+              setRatingModal(null)
+            }}
             className="text-xs text-slate-400 hover:text-slate-600 transition underline"
           >
             Back to Rental Details
@@ -173,7 +180,47 @@ export default function RentalBookingPage() {
               </p>
             </div>
 
+            {rental.rating && rental.rating.length > 0 && (
+              <div className="mb-8">
+                <h3 className="text-sm font-bold text-slate-700 uppercase tracking-wider mb-2">Ratings & Reviews</h3>
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="flex items-center gap-1">
+                    <StarIcon className="text-yellow-500 fill-current" size={18} />
+                    <span className="text-lg font-bold text-slate-800">
+                      {(rental.rating.reduce((sum, r) => sum + (r.rating || 0), 0) / rental.rating.length).toFixed(1)}
+                    </span>
+                  </div>
+                  <span className="text-xs text-slate-400">({rental.rating.length} review{rental.rating.length !== 1 ? "s" : ""})</span>
+                </div>
+                <div className="space-y-2 max-h-40 overflow-y-auto">
+                  {rental.rating.slice(0, 5).map((reviewItem, idx) => (
+                    <div key={idx} className="bg-slate-50 rounded-lg p-3 border border-slate-100">
+                      <div className="flex items-center gap-1 mb-1">
+                        {Array.from({ length: 5 }, (_, i) => (
+                          <StarIcon
+                            key={i}
+                            className={`size-3.5 ${i < (reviewItem.rating || 0) ? "text-yellow-500 fill-current" : "text-gray-300"}`}
+                          />
+                        ))}
+                      </div>
+                      {reviewItem.review && (
+                        <p className="text-xs text-slate-600 leading-relaxed">{reviewItem.review}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="border-t border-slate-100 pt-6">
+              <button
+                onClick={() => setRatingModal({ productId: rental.id })}
+                className="mb-4 flex items-center gap-2 text-sm font-bold text-slate-700 hover:text-slate-900 transition"
+              >
+                <StarIcon size={16} className="text-yellow-500" />
+                Rate this property
+              </button>
+
               <h3 className="text-lg font-bold text-slate-800 mb-4">Book a Viewing</h3>
               <p className="text-sm text-slate-500 mb-4">
                 Pay the viewing fee of <strong className="text-slate-800">Ksh {rental.viewingFee || 200}</strong> to schedule your visit.
@@ -209,6 +256,15 @@ export default function RentalBookingPage() {
                   ) : (
                     "Pay Viewing Fee"
                   )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setRatingModal({ productId: rental.id, orderId: lastOrderId })}
+                  className="mt-3 flex items-center justify-center gap-2 w-full bg-white border border-slate-200 text-slate-700 text-sm font-bold py-2.5 rounded-xl hover:bg-slate-50 transition"
+                >
+                  <StarIcon size={16} className="text-yellow-500" />
+                  Rate this property
                 </button>
               </form>
             </div>
