@@ -1,18 +1,19 @@
 import prisma from "@/lib/prisma";
-import { getAuth } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server"; // FIXED: Swapped getAuth to standard async auth()
 import { NextResponse } from "next/server";
 
+// 1. GET HANDLER — Fetches all orders belonging to a vendor's specific store
 export async function GET(request) {
     try {
-        // FIX: Removed the wrapper object. Passed request directly to stop the 'x-clerk-debug' error and eliminate server lag.
-        const { userId } = await getAuth(request);
+        // FIXED: Modern async auth pattern prevents infinite hanging loops
+        const { userId } = await auth();
         if (!userId) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
         // Check if the vendor's store profile is set up
         const store = await prisma.store.findFirst({
-            where: { userId: userId } // Removed 'status: "approved"' unless explicitly required by your business setup
+            where: { userId: userId }
         });
 
         if (!store) {
@@ -33,14 +34,15 @@ export async function GET(request) {
         return NextResponse.json({ orders }, { status: 200 });
     } catch (error) {
         console.error("Store orders fetch error:", error);
-        // Cleaned up fallback to prevent front-end framework breakdown hooks
         return NextResponse.json({ orders: [] }, { status: 500 });
     }
 }
 
+// 2. PATCH HANDLER — Updates status parameter mappings safely via transactions
 export async function PATCH(request) {
     try {
-        const { userId } = await getAuth(request);
+        // FIXED: Swapped getAuth(request) to dynamic async auth() format wrapper
+        const { userId } = await auth();
         const { orderId, status } = await request.json();
         
         if (!userId) {
@@ -62,7 +64,7 @@ export async function PATCH(request) {
         }
 
         // ==========================================================
-        // FIXING THE RACE CONDITION (PRISMA TRANSACTION WORKFLOW)
+        // FIXED RACE CONDITION (PRISMA TRANSACTION WORKFLOW)
         // ==========================================================
         const result = await prisma.$transaction(async (tx) => {
             
@@ -143,7 +145,6 @@ export async function PATCH(request) {
     } catch (error) {
         console.error("Order update transaction failure exception:", error);
 
-        // Catch errors thrown during the transaction to send clean API responses
         if (error.message === "ORDER_NOT_FOUND") {
             return NextResponse.json({ error: "Order record not found" }, { status: 404 });
         }

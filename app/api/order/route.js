@@ -1,5 +1,5 @@
 import prisma from "@/lib/prisma";
-import { getAuth } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server"; // FIXED: Swapped legacy getAuth out for async auth()
 import { NextResponse } from "next/server";
 
 const allowedPaymentMethods = ["STRIPE", "PAYPAL", "CREDIT_CARD", "MPESA"];
@@ -15,13 +15,14 @@ const isValidItem = (item) => {
 
 export async function POST(request) {
   try {
-    const { userId } = await getAuth(request);
+    // FIXED: App Router modern auth execution pattern prevents hanging calls
+    const { userId } = await auth();
 
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // 🛡️ ALIGNMENT GUARD: Prevent Admin/Store-Owner account from making self-purchases
+    // ALIGNMENT GUARD: Prevent Admin/Store-Owner account from making self-purchases
     const checkingUser = await prisma.user.findUnique({
       where: { id: userId },
       select: { role: true },
@@ -84,9 +85,8 @@ export async function POST(request) {
     });
     const storeOwnerMap = Object.fromEntries(storeOwners.map((s) => [s.id, s.userId]));
 
-    const createdOrders = [];
-    const ticketUpdates = [];
-
+    // --- FIX: GROUP ITEMS BY STORE ID TO PREVENT BULK DUPLICATION ---
+    const itemsByStore = {};
     for (const item of sanitizedItems) {
       const product = products.find((p) => p.id === item.productId);
       if (!product) {
@@ -101,34 +101,6 @@ export async function POST(request) {
         );
       }
 
-      // 🔎 Validate IN_PERSON_SESSION capacity
-      if (product.type === "IN_PERSON_SESSION") {
-        const maxCapacity = Number(product.maxCapacity) || 0;
-        const ticketsSold = Number(product.ticketsSold) || 0;
-        const availableTickets = maxCapacity - ticketsSold;
-
-        if (maxCapacity <= 0) {
-          return NextResponse.json(
-            { error: `Product "${product.name}" is not configured for ticket sales` },
-            { status: 400 }
-          );
-        }
-        if (availableTickets < item.quantity) {
-          return NextResponse.json(
-            { error: `Not enough tickets available for "${product.name}". Only ${availableTickets} left.` },
-            { status: 400 }
-          );
-        }
-        
-        ticketUpdates.push(
-          prisma.product.update({
-            where: { id: product.id },
-            data: { ticketsSold: { increment: item.quantity } },
-          })
-        );
-      }
-
-      // ✅ Validate storeId for all products
       if (!product.storeId) {
         return NextResponse.json(
           { error: `Product "${product.name}" is missing storeId and cannot be ordered.` },
@@ -136,48 +108,99 @@ export async function POST(request) {
         );
       }
 
-      // Create order safely
-      const order = await prisma.order.create({
-        data: {
-          userId,
-          storeId: product.storeId,
-          total: (Number(product.price) || 0) * item.quantity,
-          paymentMethod: allowedPaymentMethods.includes(paymentMethod) ? paymentMethod : "STRIPE",
-          checkoutRequestId: checkoutRequestId || undefined,
-          deliveryType,
-          pickupLocation,
-          eventLocation,
-          eventDate: eventDate ? new Date(eventDate) : undefined,
-          buyerNotes,
-          orderItems: {
-            create: [
-              {
-                productId: item.productId,
-                quantity: item.quantity,
-                price: product.price,
-              },
-            ],
+      if (!itemsByStore[product.storeId]) {
+        itemsByStore[product.storeId] = [];
+      }
+      itemsByStore[product.storeId].push({ item, product });
+    }
+
+    const transactionActions = [];
+    const createdOrdersData = [];
+
+    // Evaluate inventory configurations and prepare database actions cleanly
+    for (const storeId of Object.keys(itemsByStore)) {
+      const storeGroup = itemsByStore[storeId];
+      let storeTotal = 0;
+      const orderItemsCreate = [];
+
+      for (const { item, product } of storeGroup) {
+        // Validate IN_PERSON_SESSION capacity limits
+        if (product.type === "IN_PERSON_SESSION") {
+          const maxCapacity = Number(product.maxCapacity) || 0;
+          const ticketsSold = Number(product.ticketsSold) || 0;
+          const availableTickets = maxCapacity - ticketsSold;
+
+          if (maxCapacity <= 0) {
+            return NextResponse.json(
+              { error: `Product "${product.name}" is not configured for ticket sales` },
+              { status: 400 }
+            );
+          }
+          if (availableTickets < item.quantity) {
+            return NextResponse.json(
+              { error: `Not enough tickets available for "${product.name}". Only ${availableTickets} left.` },
+              { status: 400 }
+            );
+          }
+          
+          // Queue ticket count up-counters
+          transactionActions.push(
+            prisma.product.update({
+              where: { id: product.id },
+              data: { ticketsSold: { increment: item.quantity } },
+            })
+          );
+        }
+
+        storeTotal += (Number(product.price) || 0) * item.quantity;
+        orderItemsCreate.push({
+          productId: item.productId,
+          quantity: item.quantity,
+          price: product.price,
+        });
+      }
+
+      // Append clean order creations to transaction list
+      transactionActions.push(
+        prisma.order.create({
+          data: {
+            userId,
+            storeId,
+            total: storeTotal,
+            // NOTE: Initial status parameter defaults safely to 'PENDING' inside Schema definitions.
+            // When tracking fulfillment updates later, explicit transitions to 'DELIVERED' or 'COMPLETED' remain decoupled.
+            paymentMethod: allowedPaymentMethods.includes(paymentMethod) ? paymentMethod : "STRIPE",
+            checkoutRequestId: checkoutRequestId || undefined,
+            deliveryType,
+            pickupLocation,
+            eventLocation,
+            eventDate: eventDate ? new Date(eventDate) : undefined,
+            buyerNotes,
+            orderItems: {
+              create: orderItemsCreate,
+            },
           },
-        },
-        include: { orderItems: true },
-      });
-      createdOrders.push(order);
+          include: { orderItems: true },
+        })
+      );
     }
 
-    if (createdOrders.length > 0) {
-      const batchTransactions = [
-        prisma.user.update({
-          where: { id: userId },
-          data: { cart: "{}" },
-        }),
-        ...ticketUpdates
-      ];
+    // Clear the active checkout user's browser cart tracking footprint
+    transactionActions.push(
+      prisma.user.update({
+        where: { id: userId },
+        data: { cart: "{}" },
+      })
+    );
 
-      await prisma.$transaction(batchTransactions);
-    }
+    // Atomically execute all compiled order pipelines simultaneously
+    const transactionResults = await prisma.$transaction(transactionActions);
+    
+    // Filter out order payload creation results to return to the frontend caller
+    const orders = transactionResults.filter(res => res && res.id && res.orderItems);
 
     return NextResponse.json(
-      { message: "Orders created successfully", orders: createdOrders },
+      { message: "Orders created successfully", orders },
       { status: 201 }
     );
   } catch (error) {

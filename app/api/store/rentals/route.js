@@ -1,19 +1,21 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { auth } from "@clerk/nextjs/server"; // FIXED: Swapped getAuth to standard async auth()
+import { auth } from "@clerk/nextjs/server"; 
 import imagekit from "@/configs/imageKit";
 import { checkRateLimit } from "@/lib/ratelimit";
 
+// Clean up input strings to protect against basic hidden character injections
 function sanitize(value) {
   if (typeof value !== "string") return "";
   return value.replace(/[\u0000-\u001F\u007F]/g, "").trim();
 }
 
+// Fetch the vendor's store based on their verified Clerk ID
 async function getStoreForUser(userId) {
   return prisma.store.findFirst({ where: { userId } });
 }
 
-// 1. GET HANDLER
+// 1. GET HANDLER — Fetches a vendor's specific rental units
 export async function GET(request) {
   try {
     const ip = request.headers.get("x-forwarded-for") || "global";
@@ -22,7 +24,6 @@ export async function GET(request) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
 
-    // FIXED: Using standard App Router auth extraction framework
     const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized. Please log in again." }, { status: 401 });
@@ -45,7 +46,7 @@ export async function GET(request) {
   }
 }
 
-// 2. POST HANDLER
+// 2. POST HANDLER — Validates and pushes new rental files/metadata to ImageKit and database
 export async function POST(request) {
   try {
     const ip = request.headers.get("x-forwarded-for") || "global";
@@ -54,9 +55,7 @@ export async function POST(request) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
 
-    // FIXED: Extracted userId asynchronously without passing request parameter structures
     const { userId } = await auth();
-
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized. Valid landlord session required." }, { status: 401 });
     }
@@ -130,7 +129,7 @@ export async function POST(request) {
   }
 }
 
-// 3. PATCH HANDLER
+// 3. PATCH HANDLER — Modifies vacancy availability statuses safely 
 export async function PATCH(request) {
   try {
     const ip = request.headers.get("x-forwarded-for") || "global";
@@ -139,7 +138,6 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
 
-    // FIXED: Swapped getAuth(request) to dynamic async auth() format wrapper
     const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

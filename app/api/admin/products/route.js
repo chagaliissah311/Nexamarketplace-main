@@ -20,6 +20,7 @@ const entertainmentTypes = [
   "IN_PERSON_SESSION", "SUBSCRIPTION"
 ];
 
+// Re-engineered access verification layer to cleanly support VENDORS
 async function verifyAccess() {
   const { userId } = await auth();
   if (!userId) return { allowed: false, role: null, userId: null };
@@ -29,9 +30,10 @@ async function verifyAccess() {
     const clerkUser = await currentUser();
     clerkEmail = clerkUser?.emailAddresses?.[0]?.emailAddress?.toLowerCase() || "";
   } catch {
-    // silently ignore Clerk fetch failures
+    // silently ignore Clerk API connection drops
   }
 
+  // Absolute fallback escape hatch check for Master Site Administrators
   const adminEmail = (process.env.ADMIN_EMAIL || "").toLowerCase();
   if (adminEmail && clerkEmail === adminEmail) {
     return { allowed: true, role: "ADMIN", userId };
@@ -42,7 +44,8 @@ async function verifyAccess() {
     select: { role: true },
   });
 
-  const allowedRoles = ["ADMIN"];
+  // FIXED: Expanded access validation boundary list to allow core actions for vendors
+  const allowedRoles = ["ADMIN", "VENDOR"];
   const isAllowed = user?.role && allowedRoles.includes(user.role);
 
   return {
@@ -62,12 +65,13 @@ export async function GET(request) {
 
     const { searchParams } = new URL(request.url);
     const type = searchParams.get("type");
-
-    let products = [];
     const filterStoreId = searchParams.get("storeId");
 
+    let products = [];
+
+    // Filter scope based strictly on execution security token metrics
     if (role === "VENDOR") {
-      const vendorStore = await prisma.store.findUnique({
+      const vendorStore = await prisma.store.findFirst({
         where: { userId: userId },
       });
 
@@ -84,6 +88,7 @@ export async function GET(request) {
         include: { rating: true, store: true },
       });
     } else {
+      // Admins are granted unfiltered read sweeps
       products = await prisma.product.findMany({
         where: {
           ...(filterStoreId ? { storeId: filterStoreId } : {}),
@@ -97,8 +102,7 @@ export async function GET(request) {
     return NextResponse.json({ products }, { status: 200 });
   } catch (error) {
     console.error("🚨 Products GET Fetch Error:", error);
-    const message = error?.message || "Internal Server Error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: error?.message || "Internal Server Error" }, { status: 500 });
   }
 }
 
@@ -143,13 +147,13 @@ export async function POST(request) {
     }
 
     if (role === "VENDOR") {
-      const vendorStore = await prisma.store.findUnique({
+      const vendorStore = await prisma.store.findFirst({
         where: { userId: userId },
       });
       if (!vendorStore) {
         return NextResponse.json({ error: "Vendor store configuration profile not found." }, { status: 404 });
       }
-      storeId = vendorStore.id;
+      storeId = vendorStore.id; // Enforce ownership protection mapping boundaries
     }
 
     if (!storeId) {
@@ -247,6 +251,7 @@ export async function PATCH(request) {
     let images = [];
     let productIdRaw;
 
+    // A. Handling Dynamic Multi-Part Content Types
     if (contentType.includes("multipart/form-data")) {
       let formData;
       try {
@@ -256,6 +261,19 @@ export async function PATCH(request) {
       }
 
       productIdRaw = formData.get("productId");
+      if (!productIdRaw) {
+        return NextResponse.json({ error: "Product ID required" }, { status: 400 });
+      }
+
+      // STRICT PROTECTION DETECTOR: Vendors can't cross-modify elements belonging to others
+      if (role === "VENDOR") {
+        const vendorStore = await prisma.store.findFirst({ where: { userId } });
+        const existingTarget = await prisma.product.findUnique({ where: { id: String(productIdRaw) } });
+        if (!vendorStore || !existingTarget || existingTarget.storeId !== vendorStore.id) {
+          return NextResponse.json({ error: "Forbidden modification target assignment" }, { status: 403 });
+        }
+      }
+
       const name = sanitize(formData.get("name"));
       const description = sanitize(formData.get("description"));
       const price = parseFloat(formData.get("price") || "0");
@@ -305,35 +323,25 @@ export async function PATCH(request) {
         }
       }
 
-      if (!productIdRaw) {
-        return NextResponse.json({ error: "Product ID required" }, { status: 400 });
-      }
-
-      // FIXED: Build the update object dynamically directly without dead destructuring steps
       const cleanUpdateData = {};
       if (name) cleanUpdateData.name = name;
       if (description) cleanUpdateData.description = description;
       if (price > 0) cleanUpdateData.price = price;
       if (mrp > 0) cleanUpdateData.mrp = mrp;
-      if (isAvailable !== undefined) cleanUpdateData.isAvailable = isAvailable;
+      if (formData.get("isAvailable") !== null) cleanUpdateData.isAvailable = isAvailable;
       if (images.length > 0) cleanUpdateData.images = images;
       if (category) {
         cleanUpdateData.category = category.toUpperCase().replace(/[\s&]+/g, "_");
       }
 
-      try {
-        const updated = await prisma.product.update({
-          where: { id: String(productIdRaw) },
-          data: cleanUpdateData,
-        });
+      const updated = await prisma.product.update({
+        where: { id: String(productIdRaw) },
+        data: cleanUpdateData,
+      });
 
-        return NextResponse.json({ message: "Product updated", product: updated }, { status: 200 });
-      } catch (prismaError) {
-        if (prismaError.code === "P2025") {
-          return NextResponse.json({ error: `Product update failed: No record found.` }, { status: 404 });
-        }
-        throw prismaError;
-      }
+      return NextResponse.json({ message: "Product updated", product: updated }, { status: 200 });
+
+    // B. Handling JSON Body Toggle Formats
     } else {
       let body;
       try {
@@ -342,16 +350,19 @@ export async function PATCH(request) {
         return NextResponse.json({ error: "Malformed JSON body" }, { status: 400 });
       }
 
-      if (!body || typeof body !== "object") {
-        return NextResponse.json({ error: "Invalid JSON body structure" }, { status: 400 });
-      }
-
-      // FIXED: Removed body.rentalId fallback leakage
-      const targetId = body.productId;
-      const isAvailableToggle = body.isAvailable;
+      const targetId = body?.productId;
+      const isAvailableToggle = body?.isAvailable;
 
       if (!targetId) {
         return NextResponse.json({ error: "Product ID is required" }, { status: 400 });
+      }
+
+      if (role === "VENDOR") {
+        const vendorStore = await prisma.store.findFirst({ where: { userId } });
+        const existingTarget = await prisma.product.findUnique({ where: { id: String(targetId) } });
+        if (!vendorStore || !existingTarget || existingTarget.storeId !== vendorStore.id) {
+          return NextResponse.json({ error: "Forbidden modification target assignment" }, { status: 403 });
+        }
       }
 
       const updated = await prisma.product.update({
@@ -376,7 +387,7 @@ export async function DELETE(request) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
 
-    const { allowed } = await verifyAccess();
+    const { allowed, role, userId } = await verifyAccess();
     if (!allowed) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -384,15 +395,21 @@ export async function DELETE(request) {
     let productId;
     try {
       const body = await request.json();
-      if (body && typeof body === "object") {
-        productId = body.productId;
-      }
+      productId = body?.productId;
     } catch {
-      productId = null;
+      return NextResponse.json({ error: "Invalid JSON input" }, { status: 400 });
     }
 
     if (!productId) {
       return NextResponse.json({ error: "Product ID required" }, { status: 400 });
+    }
+
+    if (role === "VENDOR") {
+      const vendorStore = await prisma.store.findFirst({ where: { userId } });
+      const targetProduct = await prisma.product.findUnique({ where: { id: String(productId) } });
+      if (!vendorStore || !targetProduct || targetProduct.storeId !== vendorStore.id) {
+        return NextResponse.json({ error: "Unauthorized product destruction request" }, { status: 403 });
+      }
     }
 
     await prisma.product.delete({
