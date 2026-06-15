@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { getAuth } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server"; // FIXED: Swapped getAuth to standard async auth()
 import imagekit from "@/configs/imageKit";
 import { checkRateLimit } from "@/lib/ratelimit";
 
@@ -13,6 +13,7 @@ async function getStoreForUser(userId) {
   return prisma.store.findFirst({ where: { userId } });
 }
 
+// 1. GET HANDLER
 export async function GET(request) {
   try {
     const ip = request.headers.get("x-forwarded-for") || "global";
@@ -21,7 +22,8 @@ export async function GET(request) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
 
-    const { userId } = await getAuth(request);
+    // FIXED: Using standard App Router auth extraction framework
+    const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized. Please log in again." }, { status: 401 });
     }
@@ -43,6 +45,7 @@ export async function GET(request) {
   }
 }
 
+// 2. POST HANDLER
 export async function POST(request) {
   try {
     const ip = request.headers.get("x-forwarded-for") || "global";
@@ -51,8 +54,8 @@ export async function POST(request) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
 
-    const authContext = await getAuth(request);
-    const userId = authContext.userId;
+    // FIXED: Extracted userId asynchronously without passing request parameter structures
+    const { userId } = await auth();
 
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized. Valid landlord session required." }, { status: 401 });
@@ -127,6 +130,7 @@ export async function POST(request) {
   }
 }
 
+// 3. PATCH HANDLER
 export async function PATCH(request) {
   try {
     const ip = request.headers.get("x-forwarded-for") || "global";
@@ -135,7 +139,8 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
 
-    const { userId } = await getAuth(request);
+    // FIXED: Swapped getAuth(request) to dynamic async auth() format wrapper
+    const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
