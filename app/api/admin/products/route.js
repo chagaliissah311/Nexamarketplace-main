@@ -32,7 +32,7 @@ async function verifyAccess() {
     // silently ignore Clerk fetch failures
   }
 
-  const adminEmail = process.env.ADMIN_EMAIL?.toLowerCase();
+  const adminEmail = (process.env.ADMIN_EMAIL || "").toLowerCase();
   if (adminEmail && clerkEmail === adminEmail) {
     return { allowed: true, role: "ADMIN", userId };
   }
@@ -116,7 +116,13 @@ export async function POST(request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const formData = await request.formData();
+    let formData;
+    try {
+      formData = await request.formData();
+    } catch {
+      return NextResponse.json({ error: "Malformed or missing form data body" }, { status: 400 });
+    }
+
     const name = sanitize(formData.get("name"));
     const description = sanitize(formData.get("description"));
     const category = sanitize(formData.get("category"));
@@ -242,7 +248,13 @@ export async function PATCH(request) {
     let productIdRaw;
 
     if (contentType.includes("multipart/form-data")) {
-      const formData = await request.formData();
+      let formData;
+      try {
+        formData = await request.formData();
+      } catch {
+        return NextResponse.json({ error: "Malformed multipart form data" }, { status: 400 });
+      }
+
       productIdRaw = formData.get("productId");
       const name = sanitize(formData.get("name"));
       const description = sanitize(formData.get("description"));
@@ -267,63 +279,51 @@ export async function PATCH(request) {
             transformation: [{ quality: "auto" }, { format: "webp" }, { width: "800" }],
           });
           images.push(optimizedUrl);
-        } catch {
-          // fallback silently
+        } catch (uploadError) {
+          console.error("⚠️ Silent ImageKit Base64 Upload Failure:", uploadError);
         }
       }
 
       for (const [key, value] of formData.entries()) {
         if (key.startsWith("image_") && value && typeof value === "object" && "arrayBuffer" in value) {
-          const buffer = Buffer.from(await value.arrayBuffer());
-          const response = await imagekit.upload({
-            file: buffer,
-            fileName: value.name,
-            folder: "products/images",
-          });
-          images.push(
-            imagekit.url({
-              path: response.filePath,
-              transformation: [{ quality: "auto" }, { format: "webp" }, { width: "800" }],
-            })
-          );
+          try {
+            const buffer = Buffer.from(await value.arrayBuffer());
+            const response = await imagekit.upload({
+              file: buffer,
+              fileName: value.name,
+              folder: "products/images",
+            });
+            images.push(
+              imagekit.url({
+                path: response.filePath,
+                transformation: [{ quality: "auto" }, { format: "webp" }, { width: "800" }],
+              })
+            );
+          } catch (uploadError) {
+            console.error("⚠️ Silent ImageKit File Upload Failure:", uploadError);
+          }
         }
       }
-
-      const updateData = {};
-      if (name) updateData.name = name;
-      if (description) updateData.description = description;
-      if (price > 0) updateData.price = price;
-      if (mrp > 0) updateData.mrp = mrp;
-      if (category) updateData.category = category;
-      if (isAvailable !== undefined) updateData.isAvailable = isAvailable;
-      if (images.length > 0) updateData.images = images;
 
       if (!productIdRaw) {
         return NextResponse.json({ error: "Product ID required" }, { status: 400 });
       }
 
-      const productId = String(productIdRaw);
-      const { imageUrl, status, tagBg, manifesto } = updateData;
-      const validFields = { ...updateData };
-      delete validFields.tagBg;
-      delete validFields.manifesto;
-      delete validFields.imageUrl;
-
-      const cleanUpdateData = {
-        ...validFields,
-        ...(imageUrl ? { images: [imageUrl] } : {}),
-        ...(status !== undefined
-          ? {
-              isAvailable:
-                status === "IN_STOCK" || status === "Available" || status === true,
-            }
-          : {}),
-        ...(category ? { category: category.toUpperCase().replace(/[\s&]+/g, "_") } : {}),
-      };
+      // FIXED: Build the update object dynamically directly without dead destructuring steps
+      const cleanUpdateData = {};
+      if (name) cleanUpdateData.name = name;
+      if (description) cleanUpdateData.description = description;
+      if (price > 0) cleanUpdateData.price = price;
+      if (mrp > 0) cleanUpdateData.mrp = mrp;
+      if (isAvailable !== undefined) cleanUpdateData.isAvailable = isAvailable;
+      if (images.length > 0) cleanUpdateData.images = images;
+      if (category) {
+        cleanUpdateData.category = category.toUpperCase().replace(/[\s&]+/g, "_");
+      }
 
       try {
         const updated = await prisma.product.update({
-          where: { id: productId },
+          where: { id: String(productIdRaw) },
           data: cleanUpdateData,
         });
 
@@ -335,17 +335,28 @@ export async function PATCH(request) {
         throw prismaError;
       }
     } else {
-      const body = await request.json();
-      const targetId = body.productId || body.rentalId;
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return NextResponse.json({ error: "Malformed JSON body" }, { status: 400 });
+      }
+
+      if (!body || typeof body !== "object") {
+        return NextResponse.json({ error: "Invalid JSON body structure" }, { status: 400 });
+      }
+
+      // FIXED: Removed body.rentalId fallback leakage
+      const targetId = body.productId;
       const isAvailableToggle = body.isAvailable;
 
       if (!targetId) {
-        return NextResponse.json({ error: "Product ID (or rentalId) is required" }, { status: 400 });
+        return NextResponse.json({ error: "Product ID is required" }, { status: 400 });
       }
 
       const updated = await prisma.product.update({
-        where: { id: targetId },
-        data: { isAvailable: isAvailableToggle },
+        where: { id: String(targetId) },
+        data: { isAvailable: !!isAvailableToggle },
       });
 
       return NextResponse.json({ message: "Product availability updated", product: updated }, { status: 200 });
@@ -373,7 +384,9 @@ export async function DELETE(request) {
     let productId;
     try {
       const body = await request.json();
-      productId = body?.productId;
+      if (body && typeof body === "object") {
+        productId = body.productId;
+      }
     } catch {
       productId = null;
     }
@@ -383,7 +396,7 @@ export async function DELETE(request) {
     }
 
     await prisma.product.delete({
-      where: { id: productId },
+      where: { id: String(productId) },
     });
 
     return NextResponse.json({ message: "Product deleted successfully" }, { status: 200 });
