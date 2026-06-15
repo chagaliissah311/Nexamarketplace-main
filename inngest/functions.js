@@ -38,7 +38,6 @@ export const syncUserCreation = inngest.createFunction(
     }
 );
 
-// Inngest function to update user data when they edit profile information
 export const syncUserUpdation = inngest.createFunction(
     { 
         id: "sync-user-update",
@@ -65,7 +64,6 @@ export const syncUserUpdation = inngest.createFunction(
     }
 );
 
-// Inngest function to delete user data from the database 
 export const syncUserDeletion = inngest.createFunction(
     { 
         id: "sync-user-deletion",
@@ -86,9 +84,13 @@ export const syncUserDeletion = inngest.createFunction(
     }
 );
 
+// ✅ FIXED: Combined configurations into the 1st argument so the handler function is exactly the 2nd argument.
 export const nightlyPriceAlertsEngine = inngest.createFunction(
-  { id: "nexa-nightly-price-alerts" },
-  { cron: "0 2 * * *" },
+  { 
+    id: "nexa-nightly-price-alerts",
+    name: "Nexa Nightly Price Alerts",
+    cron: "0 2 * * *" // The cron trigger belongs inside the configuration object
+  },
   async ({ step }) => {
     
     const savedProfiles = await step.run("retrieve-active-monitors", async () => {
@@ -102,9 +104,9 @@ export const nightlyPriceAlertsEngine = inngest.createFunction(
     const triggeredAlerts = [];
 
     for (const profile of savedProfiles) {
-      await step.run(`evaluate-profile-${profile.id}`, async () => {
+      // ✅ FIX: step.run results must be returned to a variable if needed outside the scope, and await rules apply.
+      const alertResult = await step.run(`evaluate-profile-${profile.id}`, async () => {
         const savedFilters = profile.filters || {};
-
         const where = {};
 
         if (Array.isArray(savedFilters.category) && savedFilters.category.length > 0) {
@@ -136,22 +138,27 @@ export const nightlyPriceAlertsEngine = inngest.createFunction(
         const uniqueMatches = Array.from(new Map(matchedProducts.map(m => [m.id, m])).values());
         const validPriceDrops = uniqueMatches.filter(hit => hit.price < hit.mrp);
 
+        await prisma.savedSearch.update({
+          where: { id: profile.id },
+          data: { lastChecked: new Date() }
+        });
+
         if (validPriceDrops.length > 0 || uniqueMatches.length > 0) {
-          triggeredAlerts.push({
+          return {
             email: profile.user.email,
             userId: profile.userId,
             query: profile.query,
             newMatchesCount: uniqueMatches.length,
             priceDropsCount: validPriceDrops.length,
             items: uniqueMatches.map(m => ({ name: m.name, price: m.price })),
-          });
+          };
         }
-
-        await prisma.savedSearch.update({
-          where: { id: profile.id },
-          data: { lastChecked: new Date() }
-        });
+        return null;
       });
+
+      if (alertResult) {
+        triggeredAlerts.push(alertResult);
+      }
     }
 
     return { 
