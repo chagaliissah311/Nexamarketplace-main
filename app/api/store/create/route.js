@@ -1,5 +1,5 @@
 import prisma from "@/lib/prisma";
-import { getAuth } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server"; // FIXED: Swapped getAuth to standard async auth()
 import imagekit from "@/configs/imageKit";
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/ratelimit";
@@ -17,6 +17,7 @@ function isValidPhone(phone) {
   return /^(\+254|254|07|01)\d{8,9}$/.test(phone.replace(/\s/g, ""));
 }
 
+// 1. POST HANDLER
 export async function POST(request) {
   try {
     const ip = request.headers.get("x-forwarded-for") || "global";
@@ -25,7 +26,8 @@ export async function POST(request) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
 
-    const { userId } = await getAuth(request);
+    // FIXED: Modern async auth pattern extraction without request parameters
+    const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -77,7 +79,7 @@ export async function POST(request) {
           email: email || "",
           name: "Clerk User",
           image: "",
-          role: "BUYER",
+          role: "VENDOR", // FIXED: Defaults to VENDOR role right out of the gate
         },
       });
     }
@@ -106,19 +108,27 @@ export async function POST(request) {
       transformation: [{ quality: "auto" }, { format: "webp" }, { width: "512" }],
     });
 
-    await prisma.store.create({
-      data: {
-        userId,
-        name,
-        description,
-        username,
-        email,
-        contact,
-        address,
-        logo: optimisedImage,
-        storeType,
-      },
-    });
+    // Run user privilege elevation and store instantiation inside a dynamic sequential transaction scope
+    await prisma.$transaction([
+      prisma.store.create({
+        data: {
+          userId,
+          name,
+          description,
+          username,
+          email,
+          contact,
+          address,
+          logo: optimisedImage,
+          storeType,
+        },
+      }),
+      // Upgrade role from BUYER to VENDOR for users that already existed before store application
+      prisma.user.update({
+        where: { id: userId },
+        data: { role: "VENDOR" }
+      })
+    ]);
 
     return NextResponse.json(
       { message: "Application submitted successfully, waiting for approval" },
@@ -130,9 +140,11 @@ export async function POST(request) {
   }
 }
 
+// 2. GET HANDLER
 export async function GET(request) {
   try {
-    const { userId } = await getAuth(request);
+    // FIXED: Swapped legacy helper initialization context
+    const { userId } = await auth();
 
     if (!userId) {
       return NextResponse.json({ status: "not registered" }, { status: 200 });
@@ -152,7 +164,7 @@ export async function GET(request) {
           email: "",
           name: "Clerk User",
           image: "",
-          role: "BUYER",
+          role: "VENDOR", // FIXED: Cleaned fallback context to map VENDOR alignment configurations
         },
       });
     }
