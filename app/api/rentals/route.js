@@ -10,7 +10,7 @@ export async function GET() {
       },
       include: { 
         store: { 
-          select: { name: true, email: true } 
+          select: { name: true } 
         } 
       },
       orderBy: { 

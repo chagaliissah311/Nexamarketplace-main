@@ -3,7 +3,7 @@ import PageTitle from "@/components/PageTitle"
 import { useEffect, useState } from "react";
 import OrderItem from "@/components/OrderItem";
 import Loading from "@/components/Loading";
-import { ShoppingBagIcon, CalendarDaysIcon, CheckCircle2Icon, LayersIcon } from "lucide-react";
+import { ShoppingBagIcon, CalendarDaysIcon, CheckCircle2Icon, LayersIcon, DownloadIcon } from "lucide-react";
 
 export default function Orders() {
     const [orders, setOrders] = useState([]);
@@ -27,6 +27,10 @@ export default function Orders() {
             setLoading(false)
         }
     }
+
+    const handleDownloadInvoice = (orderId) => {
+        window.open(`/api/order/${orderId}/invoice`, "_blank");
+    };
 
     useEffect(() => {
         fetchOrders()

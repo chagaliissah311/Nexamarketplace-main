@@ -249,12 +249,21 @@ export default function StoreOrders() {
                                 </button>
                             </div>
 
-                            <button 
-                                onClick={closeModal} 
-                                className="px-5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg transition-colors text-xs"
-                            >
-                                Close Overview
-                            </button>
+                            <div className="flex gap-2">
+                                <button
+                                    onClick={() => window.open(`/api/order/${selectedOrder.id}/invoice`, "_blank")}
+                                    className="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg transition-colors text-xs"
+                                >
+                                    Download Invoice
+                                </button>
+
+                                <button 
+                                    onClick={closeModal} 
+                                    className="px-5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg transition-colors text-xs"
+                                >
+                                    Close Overview
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>

@@ -28,7 +28,6 @@ const AdminSidebar = () => {
         { name: 'Add Product', href: '/admin/add-product', icon: ShoppingBasketIcon },
         { name: 'Manage Products', href: '/admin/manage-product', icon: Trash2Icon },
         { name: 'Manage Rentals', href: '/admin/manage-rentals', icon: Building2Icon },
-        { name: 'Manage Rentals', href: '/admin/manage-rentals', icon: HomeIcon },
     ]
 
     return (

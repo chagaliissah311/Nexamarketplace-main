@@ -87,7 +87,7 @@ export default function Cart() {
     dispatch(deleteItemFromCart({ productId }));
   };
 
-  const handleCreateOrder = async () => {
+  const handleCreateOrder = async (checkoutRequestId, orderDataOverrides = {}) => {
     if (!mpesaPhone && paymentMethod === "MPESA") {
       toast.error("Please enter your M-Pesa phone number.");
       return;
@@ -100,13 +100,17 @@ export default function Cart() {
         quantity: item.quantity,
       }));
 
+      const basePayload = {
+        items: orderItems,
+        paymentMethod: paymentMethod,
+        checkoutRequestId: checkoutRequestId || undefined,
+        ...orderDataOverrides,
+      };
+
       const res = await fetch("/api/order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          items: orderItems,
-          paymentMethod: paymentMethod,
-        }),
+        body: JSON.stringify(basePayload),
       });
 
       const text = await res.text();
@@ -116,13 +120,13 @@ export default function Cart() {
       } catch (err) {
         console.error("Failed to parse API response:", err, "Raw text:", text);
         toast.error("Server returned invalid data. Please try again later.");
-        return; // stop execution so you don’t proceed with bad data
+        return;
       }
 
       if (res.ok) {
         toast.success("Order created successfully!");
         dispatch(clearCart());
-        router.push("/orders"); // ✅ now works
+        router.push("/orders");
       } else {
         toast.error(data.error || "Failed to create order");
       }
@@ -134,7 +138,7 @@ export default function Cart() {
     }
   };
 
-  const handleMpesaCheckout = async () => {
+  const handleMpesaCheckout = async (orderDataOverrides = {}) => {
     if (!mpesaPhone) {
       toast.error("Please enter your M-Pesa phone number.");
       return;
@@ -147,7 +151,7 @@ export default function Cart() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           phone: mpesaPhone,
-          amount: Math.round(totalPrice), // ✅ ensure integer
+          amount: Math.round(totalPrice),
         }),
       });
 
@@ -162,7 +166,7 @@ export default function Cart() {
 
       if (result.success) {
         toast.success("Prompt sent! Check your phone to enter your M-Pesa PIN.");
-        await handleCreateOrder();
+        await handleCreateOrder(result.data?.CheckoutRequestID, orderDataOverrides);
       } else {
         toast.error("STK Push initialization failed. Check your API logs.");
       }

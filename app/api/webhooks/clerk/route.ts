@@ -6,7 +6,7 @@ import prisma from '@/lib/prisma';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  return new Response('Clerk webhook endpoint is live', { status: 200 });
+  return new Response('Webhook endpoint is live', { status: 200 });
 }
 
 export async function POST(req: Request) {
@@ -53,9 +53,11 @@ export async function POST(req: Request) {
     return new Response('Missing user ID', { status: 400 });
   }
 
-  try {
-    const role = email === process.env.ADMIN_EMAIL ? 'ADMIN' : 'BUYER';
+  const adminEmail = process.env.ADMIN_EMAIL?.toLowerCase();
+  const isAdminByEmail = adminEmail ? email.toLowerCase() === adminEmail : false;
+  const role = isAdminByEmail ? 'ADMIN' : 'BUYER';
 
+  try {
     if (event.type === 'user.created') {
       await prisma.user.upsert({
         where: { id: userId },

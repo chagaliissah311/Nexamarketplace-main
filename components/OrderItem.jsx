@@ -1,6 +1,6 @@
 'use client'
 import Image from "next/image";
-import { DotIcon } from "lucide-react";
+import { DotIcon, DownloadIcon } from "lucide-react";
 import { useSelector } from "react-redux";
 import Rating from "./Rating";
 import { useState } from "react";
@@ -119,9 +119,19 @@ const OrderItem = ({ order }) => {
 
                 {/* 4. Desktop Real-time Status Badge Column */}
                 <td className="py-5 text-left max-md:hidden">
-                    <div className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider ${getStatusStyle(order.status)}`}>
-                        <DotIcon size={12} className="scale-250" />
-                        {getStatusDisplay(order.status)}
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <div className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider ${getStatusStyle(order.status)}`}>
+                            <DotIcon size={12} className="scale-250" />
+                            {getStatusDisplay(order.status)}
+                        </div>
+                        <button
+                            onClick={() => window.open(`/api/order/${order.id}/invoice`, "_blank")}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded transition-colors"
+                            title="Download Invoice"
+                        >
+                            <DownloadIcon size={12} />
+                            Invoice
+                        </button>
                     </div>
                 </td>
             </tr>

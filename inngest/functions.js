@@ -1,18 +1,6 @@
 import { inngest } from './client'
 import prisma from '../lib/prisma'
-import { algoliasearch } from "algoliasearch"
 
-// 🚀 Initialize Algolia Client using the Admin Key (Required for writing/deleting indices)
-const algoliaClient = algoliasearch(
-  process.env.NEXT_PUBLIC_ALGOLIA_APP_ID || "",
-  process.env.ALGOLIA_ADMIN_API_KEY || ""
-);
-
-// =========================================================================
-// 1. CLERK USER WEBHOOK SYNCHRONIZATION FUNCTIONS
-// =========================================================================
-
-// Inngest function to save user data when they sign up
 export const syncUserCreation = inngest.createFunction(
     { 
         id: "sync-user-create",
@@ -98,100 +86,11 @@ export const syncUserDeletion = inngest.createFunction(
     }
 );
 
-// =========================================================================
-// 2. PRODUCT INDEX SYNCHRONIZATION ENGINE (DB -> ALGOLIA)
-// =========================================================================
-
-/**
- * Syncs a newly created or updated product to the Algolia index
- * Triggers on: 'product/upserted'
- */
-export const syncProductToAlgolia = inngest.createFunction(
-  { id: "sync-product-to-algolia" },
-  { triggers: [{ event: "product/upserted" }] },
-  async ({ event, step }) => {
-    const { productId } = event.data;
-
-    if (!productId) {
-      throw new Error("Aborting: Missing productId in event payload.");
-    }
-
-    // 1. Fetch the fresh product details from your database
-    const product = await step.run("fetch-product-from-db", async () => {
-      return await prisma.product.findUnique({
-        where: { id: productId },
-        include: {
-          store: true, // Captures details if items are categorized by vendor/store
-        }
-      });
-    });
-
-    if (!product) {
-      return { message: `Product ${productId} not found in database. Skipping sync.` };
-    }
-
-    // 2. Format the record for Algolia mapping (Algolia strictly requires an 'objectID')
-    const algoliaRecord = {
-      objectID: product.id,
-      name: product.name,
-      description: product.description,
-      price: product.price,
-      mrp: product.mrp || product.price,
-      category: product.category ? [product.category] : [], 
-      type: product.type ? [product.type] : [],
-      storeName: product.store?.name || "Unknown Store",
-      image: product.images?.[0] || null,
-      updatedAt_timestamp: Math.floor(new Date(product.updatedAt).getTime() / 1000),
-    };
-
-    // 3. Save or overwrite the record inside your targeted Algolia search index
-    await step.run("save-to-algolia-index", async () => {
-      await algoliaClient.saveObject({
-        indexName: "products",
-        body: algoliaRecord,
-      });
-    });
-
-    return { success: true, objectID: product.id };
-  }
-);
-
-/**
- * Removes a deleted product from the Algolia index
- * Triggers on: 'product/deleted'
- */
-export const removeProductFromAlgolia = inngest.createFunction(
-  { id: "remove-product-from-algolia" },
-  { triggers: [{ event: "product/deleted" }] },
-  async ({ event, step }) => {
-    const { productId } = event.data;
-
-    if (!productId) {
-      throw new Error("Aborting: Missing productId for deletion validation context.");
-    }
-
-    // Remove the object directly from the index using its ID record configuration
-    await step.run("delete-from-algolia-index", async () => {
-      await algoliaClient.deleteObject({
-        indexName: "products",
-        objectID: productId,
-      });
-    });
-
-    return { success: true, removedID: productId };
-  }
-);
-
-// =========================================================================
-// 3. NIGHTLY SAVED SEARCHES & PRICE-DROP ALERTS CRON ENGINE
-// =========================================================================
-
 export const nightlyPriceAlertsEngine = inngest.createFunction(
   { id: "nexa-nightly-price-alerts" },
-  { cron: "0 2 * * *" }, // Triggers completely automatically at 2:00 AM every night
+  { cron: "0 2 * * *" },
   async ({ step }) => {
     
-    // Fetch active client search tracking profiles from database
     const savedProfiles = await step.run("retrieve-active-monitors", async () => {
       return await prisma.savedSearch.findMany({
         include: { user: true }
@@ -202,64 +101,52 @@ export const nightlyPriceAlertsEngine = inngest.createFunction(
 
     const triggeredAlerts = [];
 
-    // Scan each registered monitor inside your processing matrix
     for (const profile of savedProfiles) {
       await step.run(`evaluate-profile-${profile.id}`, async () => {
-        const twentyFourHoursAgo = Math.floor((Date.now() - 24 * 60 * 60 * 1000) / 1000);
-        
-        // Assemble Algolia filtering strings safely
-        const facetFilters = [];
-        const numericFilters = [`updatedAt_timestamp >= ${twentyFourHoursAgo}`];
-
         const savedFilters = profile.filters || {};
 
-        // Parse individual facets explicitly mapped out from InstantSearch state keys
-        if (Array.isArray(savedFilters.category)) {
-          savedFilters.category.forEach(cat => facetFilters.push(`category:${cat}`));
-        }
-        if (Array.isArray(savedFilters.type)) {
-          savedFilters.type.forEach(t => facetFilters.push(`type:${t}`));
-        }
-        if (Array.isArray(savedFilters.storeName)) {
-          savedFilters.storeName.forEach(s => facetFilters.push(`storeName:${s}`));
+        const where = {};
+
+        if (Array.isArray(savedFilters.category) && savedFilters.category.length > 0) {
+          where.category = { in: savedFilters.category };
         }
 
-        // Parse explicit price limits bounds
-        if (savedFilters.priceMin !== undefined) numericFilters.push(`price >= ${savedFilters.priceMin}`);
-        if (savedFilters.priceMax !== undefined) numericFilters.push(`price <= ${savedFilters.priceMax}`);
+        if (Array.isArray(savedFilters.type) && savedFilters.type.length > 0) {
+          where.type = { in: savedFilters.type };
+        }
 
-        // Query your live Algolia production search index
-        const response = await algoliaClient.search({
-          requests: [
-            {
-              indexName: "products",
-              query: profile.query,
-              facetFilters: facetFilters,
-              numericFilters: numericFilters,
-              hitsPerPage: 5
-            }
-          ]
+        if (savedFilters.priceMin !== undefined) {
+          where.price = { ...(where.price || {}), gte: savedFilters.priceMin };
+        }
+
+        if (savedFilters.priceMax !== undefined) {
+          where.price = { ...(where.price || {}), lte: savedFilters.priceMax };
+        }
+
+        if (savedFilters.storeName) {
+          where.store = { name: savedFilters.storeName };
+        }
+
+        const matchedProducts = await prisma.product.findMany({
+          where,
+          include: { store: true },
+          take: 10,
         });
 
-        const latestMatches = response.results[0]?.hits || [];
-        const validPriceDrops = latestMatches.filter(hit => hit.price < hit.mrp);
+        const uniqueMatches = Array.from(new Map(matchedProducts.map(m => [m.id, m])).values());
+        const validPriceDrops = uniqueMatches.filter(hit => hit.price < hit.mrp);
 
-        if (validPriceDrops.length > 0 || latestMatches.length > 0) {
+        if (validPriceDrops.length > 0 || uniqueMatches.length > 0) {
           triggeredAlerts.push({
             email: profile.user.email,
             userId: profile.userId,
             query: profile.query,
-            newMatchesCount: latestMatches.length,
+            newMatchesCount: uniqueMatches.length,
             priceDropsCount: validPriceDrops.length,
-            items: latestMatches.map(m => ({ name: m.name, price: m.price }))
+            items: uniqueMatches.map(m => ({ name: m.name, price: m.price })),
           });
-
-          // 💡 PLACEHOLDER FOR DISPATCH LOGIC:
-          // You can call your Resend provider dispatch method here or update an 
-          // in-app notification dashboard table to populate a client-side Redux alert notification stream.
         }
 
-        // Bump the lastChecked tracking property field forward
         await prisma.savedSearch.update({
           where: { id: profile.id },
           data: { lastChecked: new Date() }

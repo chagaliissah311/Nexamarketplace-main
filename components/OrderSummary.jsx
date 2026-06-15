@@ -61,19 +61,7 @@ const OrderSummary = ({
                 toast.error("Please enter your M-Pesa phone number!");
                 return;
             }
-            const res = await fetch("/api/order", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(orderData)
-            });
-            const text = await res.text();
-            let data = {}
-            try { data = JSON.parse(text) } catch {}
-            if (res.ok) {
-                await onMpesaPay();
-            } else {
-                toast.error(data.error || "Failed to create order");
-            }
+            onMpesaPay(orderData);
             return;
         }
 

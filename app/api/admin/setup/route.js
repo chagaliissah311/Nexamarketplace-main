@@ -1,21 +1,26 @@
 import prisma from "@/lib/prisma";
 import { auth, createClerkClient } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
+import { checkRateLimit } from "@/lib/ratelimit";
 
 export async function POST(request) {
   try {
-    // 🔒 TEMPORARILY DISABLED SECURITY FOR FIRST RUN:
-    // Uncomment these lines after you run the setup fetch command once!
-    /*
     const { userId: executorId } = await auth();
     if (!executorId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    */
 
-    // 2. Parse payload target
     const body = await request.json();
     const { userId: targetUserId } = body;
+    if (!targetUserId) {
+      return NextResponse.json({ error: "userId required in request body" }, { status: 400 });
+    }
+
+    const ip = request.headers.get("x-forwarded-for") || "global";
+    const limit = checkRateLimit(`admin-setup:${ip}`, 3, 3600000);
+    if (!limit.allowed) {
+      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    }
 
     if (!targetUserId) {
       return NextResponse.json({ error: "userId required in request body" }, { status: 400 });

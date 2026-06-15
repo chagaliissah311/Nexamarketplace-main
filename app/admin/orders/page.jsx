@@ -198,12 +198,21 @@ export default function AdminOrdersManagement() {
                                 </div>
                             </div>
 
-                            <button 
-                                onClick={() => setIsModalOpen(false)} 
-                                className="w-full sm:w-auto mt-4 sm:mt-0 px-6 py-2 bg-slate-800 hover:bg-slate-900 text-white font-medium rounded-lg transition-colors text-xs self-end"
-                            >
-                                Close Details
-                            </button>
+                            <div className="flex gap-2 items-center">
+                                <button
+                                    onClick={() => window.open(`/api/order/${selectedOrder.id}/invoice`, "_blank")}
+                                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg transition-colors text-xs"
+                                >
+                                    Download Invoice
+                                </button>
+
+                                <button 
+                                    onClick={() => setIsModalOpen(false)} 
+                                    className="px-6 py-2 bg-slate-800 hover:bg-slate-900 text-white font-medium rounded-lg transition-colors text-xs self-end"
+                                >
+                                    Close Details
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>

@@ -3,9 +3,8 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-
-  
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
 model User {
@@ -63,6 +62,10 @@ model Order {
   userId            String
   storeId           String
   isPaid            Boolean       @default(false)
+  invoiceCode       String?       @unique   // Unique invoice code (e.g., INV-2024-0001)
+  invoiceNumber     Int?          @unique   // Sequential invoice number
+  generatedAt       DateTime?               // When invoice was generated
+
   paymentMethod     PaymentMethod
   checkoutRequestId String?
   mpesaReceipt      String?
@@ -71,6 +74,14 @@ model Order {
   updatedAt         DateTime      @updatedAt
   isCouponUsed      Boolean       @default(false)
   coupon            Json          @default("{}")
+
+  // 🏪 Fields mapped from app/api/order/route.js to prevent checkout crashes
+  deliveryType      String?
+  pickupLocation    String?
+  eventLocation     String?
+  buyerNotes        String?
+  eventDate         DateTime?
+
   store             Store         @relation(fields: [storeId], references: [id])
   user              User          @relation("BuyerRelation", fields: [userId], references: [id])
   orderItems        OrderItem[]
@@ -149,6 +160,7 @@ model SavedSearch {
 }
 
 // ── ENUMS ────────────────────────────────────────────────
+
 enum StoreType {
   GENERAL
   RENTALS

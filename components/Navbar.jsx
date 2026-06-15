@@ -112,7 +112,7 @@ const Navbar = () => {
               )}
             </div>
 
-            {/* Algolia Search Page Link Trigger */}
+            
             <Link 
               href="/search" 
               className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-sm border border-indigo-100/40"

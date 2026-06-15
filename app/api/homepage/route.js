@@ -3,6 +3,7 @@ import { auth, currentUser } from '@clerk/nextjs/server'
 import prisma from '@/lib/prisma'
 import fs from 'fs/promises'
 import path from 'path'
+import { checkRateLimit } from '@/lib/ratelimit'
 
 const DATA_PATH = path.join(process.cwd(), 'app', '(public)', 'data', 'homepage.json')
 
@@ -20,10 +21,15 @@ export async function GET() {
 
 export async function POST(request) {
   try {
-    // 1. Enforce active authentication securely via Clerk tokens
     const { userId } = await auth()
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const ip = request.headers.get("x-forwarded-for") || "global";
+    const limit = checkRateLimit(`homepage:${ip}`, 20, 60000);
+    if (!limit.allowed) {
+      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
 
     // 2. Fetch the active user profile's email directly from Clerk
@@ -53,9 +59,8 @@ export async function POST(request) {
       console.warn("Database user check skipped during initialization:", prismaReadError.message)
     }
     
-    const isAdminByDb = user?.role === 'ADMIN' || user?.role === 'VENDOR'
+    const isAdminByDb = user?.role === 'ADMIN';
 
-    // Gate bypass: If email matches or DB record has permissions, allow the action
     if (!isAdminByEmail && !isAdminByDb) {
       console.warn(`🛑 Forbidden homepage JSON write attempt by Email: ${clerkEmail}, ID: ${userId}`)
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
@@ -130,7 +135,7 @@ export async function POST(request) {
 
   } catch (error) {
     console.error("🚨 CRITICAL HOMEPAGE JSON WRITE FAILURE:", error)
-    return NextResponse.json({ error: "Internal Server Error", details: error.message }, { status: 500 })
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 })
   }
 }
 
@@ -165,7 +170,7 @@ export async function DELETE(request) {
     } catch (prismaReadError) {
       console.warn("Database gate lookups skipped during drop routing:", prismaReadError.message)
     }
-    const isAdminByDb = user?.role === 'ADMIN' || user?.role === 'VENDOR'
+    const isAdminByDb = user?.role === 'ADMIN'
 
     if (!isAdminByEmail && !isAdminByDb) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
@@ -230,7 +235,7 @@ export async function DELETE(request) {
 
   } catch (error) {
     console.error("🚨 HOMEPAGE DELETE ENDPOINT CRASHED:", error)
-    return NextResponse.json({ error: "Internal Server Error", details: error.message }, { status: 500 })
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 })
   }
 }
 

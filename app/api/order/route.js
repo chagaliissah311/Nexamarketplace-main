@@ -36,6 +36,7 @@ export async function POST(request) {
       eventLocation,
       eventDate,
       buyerNotes,
+      checkoutRequestId,
     } = body;
 
     if (!Array.isArray(items) || items.length === 0) {
@@ -75,8 +76,16 @@ export async function POST(request) {
       );
     }
 
+    // Pre-fetch store owners so the guard below compares the correct fields
+    const storeIds = [...new Set(products.map((p) => p.storeId))];
+    const storeOwners = await prisma.store.findMany({
+      where: { id: { in: storeIds } },
+      select: { id: true, userId: true },
+    });
+    const storeOwnerMap = Object.fromEntries(storeOwners.map((s) => [s.id, s.userId]));
+
     const createdOrders = [];
-    const ticketUpdates = []; 
+    const ticketUpdates = [];
 
     for (const item of sanitizedItems) {
       const product = products.find((p) => p.id === item.productId);
@@ -84,8 +93,8 @@ export async function POST(request) {
         return NextResponse.json({ error: "Product not found" }, { status: 404 });
       }
 
-      // 🛡️ OWNER TRANSACTION GUARD: Prevent vendor from buying their own items
-      if (checkingUser?.role === "ADMIN" || product.storeId === userId) {
+      const storeOwnerId = storeOwnerMap[product.storeId];
+      if (checkingUser?.role === "ADMIN" || storeOwnerId === userId) {
         return NextResponse.json(
           { error: "Order Blocked: System detected an administrative account or store owner attempting to checkout inventory. Please use a distinct customer account to test buyer checkout paths." },
           { status: 403 }
@@ -134,6 +143,7 @@ export async function POST(request) {
           storeId: product.storeId,
           total: (Number(product.price) || 0) * item.quantity,
           paymentMethod: allowedPaymentMethods.includes(paymentMethod) ? paymentMethod : "STRIPE",
+          checkoutRequestId: checkoutRequestId || undefined,
           deliveryType,
           pickupLocation,
           eventLocation,

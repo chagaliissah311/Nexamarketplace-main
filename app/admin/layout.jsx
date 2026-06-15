@@ -36,7 +36,7 @@ export default async function AdminRootLayout({ children }) {
         where: { id: userId },
         select: { role: true },
     });
-    const isAdminByDb = dbUser?.role === "ADMIN" || dbUser?.role === "VENDOR";
+    const isAdminByDb = dbUser?.role === "ADMIN";
 
     // 5. HARD LOCK: Drop connection and bounce user to home root if authorization bounds fail
     if (!isAdminByEmail && !isAdminByDb) {
