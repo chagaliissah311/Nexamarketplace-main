@@ -1,11 +1,11 @@
 import prisma from "@/lib/prisma";
-import { getAuth } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
 export async function GET(request) {
     try {
         // FIX: Added critical 'await' to resolve the asynchronous authentication helper
-        const { userId } = await getAuth(request);
+        const { userId } = await auth();
         
         if (!userId) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

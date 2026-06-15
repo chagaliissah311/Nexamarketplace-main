@@ -1,11 +1,11 @@
 import prisma from "@/lib/prisma";
-import { getAuth } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
 export async function GET(request) {
     try {
         // ⚡ FIX: Pass the raw request object directly to avoid Clerk runtime errors
-        const { userId } = await getAuth(request);
+        const { userId } = await auth();
         if (!userId) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
@@ -33,7 +33,7 @@ export async function GET(request) {
 export async function PATCH(request) {
     try {
         // ⚡ FIX: Pass the raw request object directly to avoid Clerk runtime errors
-        const { userId } = await getAuth(request);
+        const { userId } = await auth();
         const { isActive } = await request.json();
         
         if (!userId) {

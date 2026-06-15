@@ -1,5 +1,4 @@
 'use client'
-import Loading from "@/components/Loading"
 import { CircleDollarSignIcon, ShoppingBasketIcon, StarIcon, TagsIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import useSWR from 'swr'
@@ -14,28 +13,25 @@ export default function Dashboard() {
   const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'Ksh'
   const router = useRouter()
 
-  // FIXED: Changed from /api/admin/products to /api/store/products
-  const { data: productsData, error: productsErr } = useSWR("/api/store/products", fetcher, {
+  // Fetching Products (Change path back to /api/admin/products if using the cross-permission endpoint)
+  const { data: productsData, error: productsErr, isValidating: productsLoading } = useSWR("/api/store/products", fetcher, {
     refreshInterval: 10000,
     revalidateOnFocus: true,
     shouldRetryOnError: false,
   })
 
-  const { data: ordersData, error: ordersErr } = useSWR("/api/store/orders", fetcher, {
+  // Fetching Orders
+  const { data: ordersData, error: ordersErr, isValidating: ordersLoading } = useSWR("/api/store/orders", fetcher, {
     refreshInterval: 10000,
     revalidateOnFocus: true,
     shouldRetryOnError: false,
   })
 
-  // True loading guard. Only show full page spinner if BOTH are fetching for the first time.
-  if (!productsData && !ordersData && !productsErr && !ordersErr) {
-    return <Loading />
-  }
-
-  // Safe array allocation guards to decouple datasets completely
+  // Safe data snapshots extraction
   const currentProducts = productsData?.products || []
   const currentOrders = ordersData?.orders || []
 
+  // Mathematical processing
   const totalEarnings = currentOrders
     .filter(o => o.isPaid)
     .reduce((sum, o) => sum + (Number(o.total) || 0), 0)
@@ -58,26 +54,45 @@ export default function Dashboard() {
   const totalScore = allRatings.reduce((sum, r) => sum + (r.rating || 0), 0)
   const averageRating = allRatings.length ? totalScore / allRatings.length : 0
 
+  // Helper values to decouple card states completely
+  const getProductsCardValue = (metric) => {
+    if (productsErr) return 'Error loading'
+    if (!productsData && productsLoading) return 'Loading...'
+    return metric
+  }
+
+  const getOrdersCardValue = (metric) => {
+    if (ordersErr) return 'Error loading'
+    if (!ordersData && ordersLoading) return 'Loading...'
+    return metric
+  }
+
   const cards = [
-    { title: 'Total Products', value: productsErr ? 'Error loading' : currentProducts.length, icon: ShoppingBasketIcon },
-    { title: 'Total Earnings', value: ordersErr ? 'Error loading' : `${currency} ${totalEarnings.toLocaleString()}`, icon: CircleDollarSignIcon },
-    { title: 'Pending Earnings', value: ordersErr ? 'Error loading' : `${currency} ${pendingEarnings.toLocaleString()}`, icon: CircleDollarSignIcon },
-    { title: 'Total Orders', value: ordersErr ? 'Error loading' : currentOrders.length, icon: TagsIcon },
-    { title: 'Average Rating', value: productsErr ? 'N/A' : `${averageRating.toFixed(1)} / 5`, icon: StarIcon },
-    { title: 'Total Ratings', value: productsErr ? 'N/A' : allRatings.length, icon: StarIcon },
+    { title: 'Total Products', value: getProductsCardValue(currentProducts.length), icon: ShoppingBasketIcon },
+    { title: 'Total Earnings', value: getOrdersCardValue(`${currency} ${totalEarnings.toLocaleString()}`), icon: CircleDollarSignIcon },
+    { title: 'Pending Earnings', value: getOrdersCardValue(`${currency} ${pendingEarnings.toLocaleString()}`), icon: CircleDollarSignIcon },
+    { title: 'Total Orders', value: getOrdersCardValue(currentOrders.length), icon: TagsIcon },
+    { title: 'Average Rating', value: productsErr ? 'N/A' : (!productsData ? 'Loading...' : `${averageRating.toFixed(1)} / 5`), icon: StarIcon },
+    { title: 'Total Ratings', value: getProductsCardValue(allRatings.length), icon: StarIcon },
   ]
 
   return (
     <div className="text-slate-500 mb-28">
       <h1 className="text-2xl">Seller <span className="text-slate-800 font-medium">Dashboard</span></h1>
       
-      {/* Visual Indicator if one endpoint failed background hydration syncs */}
+      {/* Dynamic contextual status alerts */}
       {(productsErr || ordersErr) && (
         <p className="text-red-500 text-xs mt-2 bg-red-50 p-2 rounded border border-red-100">
-          ⚠️ Some dashboard metrics failed to synchronize live. Displaying cached data snapshots.
+          ⚠️ {productsErr && ordersErr 
+            ? "Failed to sync dashboard updates with server." 
+            : productsErr 
+              ? "Product data syncing issues detected. Orders remain live." 
+              : "Order parameters failed to sync. Product catalog data remains active."
+          }
         </p>
       )}
 
+      {/* Grid Canvas renders immediately */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 my-10 mt-4">
         {cards.map((card, i) => (
           <div key={i} className="flex items-center justify-between border border-slate-200 p-4 px-6 rounded-lg shadow-sm bg-white">
@@ -90,8 +105,14 @@ export default function Dashboard() {
         ))}
       </div>
 
+      {/* Reviews Sub-section handles its own standalone state scope */}
       <h2 className="text-lg font-medium text-slate-800 mb-4">Total Reviews</h2>
-      {allRatings.length === 0 ? (
+      
+      {productsErr ? (
+        <p className="text-red-400 mt-4">Could not load store reviews at this time.</p>
+      ) : !productsData && productsLoading ? (
+        <p className="text-slate-400 mt-4 animate-pulse">Loading reviews...</p>
+      ) : allRatings.length === 0 ? (
         <p className="text-slate-400 mt-4">No reviews yet</p>
       ) : (
         allRatings.slice(0, 5).map((review, i) => (

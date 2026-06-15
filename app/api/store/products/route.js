@@ -1,5 +1,5 @@
 import prisma from "@/lib/prisma";
-import { getAuth } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
 import imagekit from "@/configs/imageKit";
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/ratelimit";
@@ -24,7 +24,7 @@ async function getStoreForUser(userId) {
 
 export async function GET(request) {
   try {
-    const { userId } = await getAuth(request);
+    const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -55,7 +55,7 @@ export async function POST(request) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
 
-    const { userId } = await getAuth(request);
+    const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -164,7 +164,7 @@ export async function DELETE(request) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
 
-    const { userId } = await getAuth(request);
+    const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -206,7 +206,7 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
 
-    const { userId } = await getAuth(request);
+    const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

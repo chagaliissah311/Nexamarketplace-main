@@ -1,12 +1,12 @@
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
-import { getAuth } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
 import { sanitizeText } from "@/lib/sanitize";
 import { checkRateLimit } from "@/lib/ratelimit";
 
 export async function POST(request) {
   try {
-    const { userId } = await getAuth(request);
+    const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

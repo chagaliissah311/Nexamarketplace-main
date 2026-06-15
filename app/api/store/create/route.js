@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs/server";
 import prisma from "@/lib/prisma";
+import { auth } from "@clerk/nextjs/server";
 import imagekit from "@/configs/imageKit";
+import { NextResponse } from "next/server";
 
 function sanitize(value) {
   if (typeof value !== "string") return "";
@@ -16,6 +16,7 @@ function isValidPhone(phone) {
   return /^(\+254|254|07|01)\d{8,9}$/.test(phone.replace(/\s/g, ""));
 }
 
+// 1. POST HANDLER — Submits Vendor Application and Elevates Privileges Atomically
 export async function POST(request) {
   try {
     const { userId } = await auth();
@@ -71,6 +72,7 @@ export async function POST(request) {
       return NextResponse.json({ error: "Username is already taken" }, { status: 400 });
     }
 
+    // Process Logo Image via ImageKit
     const buffer = Buffer.from(await rawImage.arrayBuffer());
     const response = await imagekit.upload({
       file: buffer,
@@ -83,9 +85,10 @@ export async function POST(request) {
       transformation: [{ quality: "auto" }, { format: "webp" }, { width: "512" }],
     });
 
+    // Ensure the baseline user row exists in the database
     let user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
-      user = await prisma.user.create({
+      await prisma.user.create({
         data: {
           id: userId,
           email: email || "",
@@ -96,34 +99,41 @@ export async function POST(request) {
       });
     }
 
-    await prisma.store.create({
-      data: {
-        userId,
-        name,
-        description,
-        username,
-        email,
-        contact,
-        address,
-        logo: optimisedImage,
-        storeType,
-      },
-    });
+    // ✅ FIXED: Execute Store Creation & Role Elevation inside an Atomic Transaction
+    await prisma.$transaction([
+      prisma.store.create({
+        data: {
+          userId,
+          name,
+          description,
+          username,
+          email,
+          contact,
+          address,
+          logo: optimisedImage,
+          storeType,
+        },
+      }),
+      prisma.user.update({
+        where: { id: userId },
+        data: { role: "VENDOR" }, // Instantly upgrades pre-existing accounts to VENDOR status
+      }),
+    ]);
 
     return NextResponse.json(
       { message: "Application submitted successfully, waiting for approval" },
       { status: 201 }
     );
   } catch (error) {
-    console.error("Error creating store:", error);
+    console.error("🚨 Store Application Submission Error:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
 
+// 2. GET HANDLER — Tracks Onboarding Registration States Dynamically
 export async function GET(request) {
   try {
     const { userId } = await auth();
-
     if (!userId) {
       return NextResponse.json({ status: "not registered" }, { status: 200 });
     }
@@ -148,7 +158,7 @@ export async function GET(request) {
 
     return NextResponse.json({ status: "not registered" }, { status: 200 });
   } catch (error) {
-    console.error("Error checking store status:", error);
+    console.error("🚨 Store Status Fetch Error:", error);
     return NextResponse.json({ error: "Internal Server Error", status: "error" }, { status: 500 });
   }
 }

@@ -1,5 +1,5 @@
 import prisma from "@/lib/prisma";
-import { getAuth } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
 import imagekit from "@/configs/imageKit";
 import { NextResponse } from "next/server";
 
@@ -8,7 +8,7 @@ const mainCategories = ["DRAMA_AND_THEATER", "MUSIC", "DANCE", "FILM_AND_MEDIA",
 
 export async function POST(request) {
     try {
-        const { userId } = await getAuth({ req: request });
+        const { userId } = await auth();
         if (!userId) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }

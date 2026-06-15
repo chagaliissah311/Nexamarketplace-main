@@ -1,10 +1,10 @@
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
-import { getAuth } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
 
 export async function GET(request) {
   try {
-    const { userId } = await getAuth(request);
+    const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ hasPurchased: false }, { status: 200 });
     }
