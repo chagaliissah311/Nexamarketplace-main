@@ -27,7 +27,7 @@ const Footer = () => {
     },
     contact: {
       phone1: "0719802774",
-      phone2: "0792180419",
+      phone2: "0140246624",
       address: "Eldoret, Kenya 30100"
     },
     copyright: "© 2026 Nexamarketplace. All Rights Reserved."
