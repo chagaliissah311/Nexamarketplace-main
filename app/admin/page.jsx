@@ -276,25 +276,26 @@ updated.entertainmentGenres = replaceAlias(prev.entertainmentGenres);
 
   return (
     <div className="text-slate-500">
-      <h1 className="text-2xl">
-        Admin <span className="text-slate-800 font-medium">Dashboard</span>
-      </h1>
-      <Link 
-        href="/admin/newsletter" 
-        className="text-sm mb-4 inline-block bg-slate-800 text-white px-4 py-2 rounded hover:bg-slate-700 transition"
-      >
-        Newsletter Subscribers
-      </Link>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+        <h1 className="text-2xl">
+          Admin <span className="text-slate-800 font-medium">Dashboard</span>
+        </h1>
+        <Link
+          href="/admin/newsletter"
+          className="text-sm mb-4 sm:mb-0 inline-block bg-slate-800 text-white px-4 py-2 rounded hover:bg-slate-700 transition"
+        >
+          Newsletter Subscribers
+        </Link>
+      </div>
 
-
-      <div className="flex flex-wrap gap-5 my-10 mt-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 my-10 mt-4">
         {dashboardCardsData.map((card, index) => (
-          <div key={index} className="flex items-center gap-10 border border-slate-200 p-3 px-6 rounded-lg">
-            <div className="flex flex-col gap-3 text-xs">
+          <div key={index} className="flex items-center gap-4 border border-slate-200 p-4 rounded-lg">
+            <div className="flex flex-col gap-2 text-xs">
               <p>{card.title}</p>
               <b className="text-2xl font-medium text-slate-700">{card.value}</b>
             </div>
-            <card.icon size={50} className="w-11 h-11 p-2.5 text-slate-400 bg-slate-100 rounded-full" />
+            <card.icon size={40} className="w-10 h-10 p-2 text-slate-400 bg-slate-100 rounded-full shrink-0" />
           </div>
         ))}
       </div>

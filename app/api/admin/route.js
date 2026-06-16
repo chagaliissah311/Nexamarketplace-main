@@ -27,7 +27,6 @@ export async function GET(request) {
     
     const isAdminByEmail = adminEmail !== "" && clerkEmail === adminEmail;
 
-    // 3. Look up user role by Clerk ID in your DB
     let user = null;
     try {
       user = await prisma.user.findUnique({
@@ -39,8 +38,7 @@ export async function GET(request) {
     }
     const isAdminByDb = user?.role === "ADMIN";
 
-    // 4. Block access if neither verification layers match
-    if (!isAdminByEmail && !isAdminByDb) {
+    if (!isAdminByDb && !isAdminByEmail) {
       return NextResponse.json({ error: "Forbidden", isAdmin: false }, { status: 403 });
     }
 

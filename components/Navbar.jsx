@@ -1,5 +1,5 @@
 'use client'
-import { Search, ShoppingCart, Package, ChevronDown } from "lucide-react"; 
+import { Search, ShoppingCart, Package, MessageCircle, ChevronDown, Wallet } from "lucide-react"; 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -145,6 +145,20 @@ const Navbar = () => {
                 {cartCount}
               </span>
             </Link>
+
+            {user?.publicMetadata?.role === 'VENDOR' && (
+              <Link href="/store/withdrawals" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
+                <Wallet size={18} />
+                Request Payment
+              </Link>
+            )}
+
+            {user ? (
+              <Link href="/messages" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
+                <MessageCircle size={18} />
+                Messages
+              </Link>
+            ) : null}
 
             {!user ? (
               <button onClick={openSignIn} className="px-8 py-2 bg-indigo-500 hover:bg-indigo-600 transition text-white rounded-full">

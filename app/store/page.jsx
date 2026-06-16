@@ -1,5 +1,5 @@
 'use client'
-import { CircleDollarSignIcon, ShoppingBasketIcon, StarIcon, TagsIcon } from "lucide-react"
+import { CircleDollarSignIcon, ShoppingBasketIcon, StarIcon, TagsIcon, Wallet, MessageCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
 import useSWR from 'swr'
 
@@ -13,25 +13,21 @@ export default function Dashboard() {
   const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'Ksh'
   const router = useRouter()
 
-  // Fetching Products (Change path back to /api/admin/products if using the cross-permission endpoint)
   const { data: productsData, error: productsErr, isValidating: productsLoading } = useSWR("/api/store/products", fetcher, {
     refreshInterval: 10000,
     revalidateOnFocus: true,
     shouldRetryOnError: false,
   })
 
-  // Fetching Orders
   const { data: ordersData, error: ordersErr, isValidating: ordersLoading } = useSWR("/api/store/orders", fetcher, {
     refreshInterval: 10000,
     revalidateOnFocus: true,
     shouldRetryOnError: false,
   })
 
-  // Safe data snapshots extraction
   const currentProducts = productsData?.products || []
   const currentOrders = ordersData?.orders || []
 
-  // Mathematical processing
   const totalEarnings = currentOrders
     .filter(o => o.isPaid)
     .reduce((sum, o) => sum + (Number(o.total) || 0), 0)
@@ -54,7 +50,6 @@ export default function Dashboard() {
   const totalScore = allRatings.reduce((sum, r) => sum + (r.rating || 0), 0)
   const averageRating = allRatings.length ? totalScore / allRatings.length : 0
 
-  // Helper values to decouple card states completely
   const getProductsCardValue = (metric) => {
     if (productsErr) return 'Error loading'
     if (!productsData && productsLoading) return 'Loading...'
@@ -74,40 +69,43 @@ export default function Dashboard() {
     { title: 'Total Orders', value: getOrdersCardValue(currentOrders.length), icon: TagsIcon },
     { title: 'Average Rating', value: productsErr ? 'N/A' : (!productsData ? 'Loading...' : `${averageRating.toFixed(1)} / 5`), icon: StarIcon },
     { title: 'Total Ratings', value: getProductsCardValue(allRatings.length), icon: StarIcon },
+    { title: 'Messages', value: 'Inbox', icon: MessageCircle, href: '/messages' },
+    { title: 'Request Payment', value: 'Withdraw', icon: Wallet, href: '/store/withdrawals' },
   ]
 
   return (
     <div className="text-slate-500 mb-28">
       <h1 className="text-2xl">Seller <span className="text-slate-800 font-medium">Dashboard</span></h1>
-      
-      {/* Dynamic contextual status alerts */}
+
       {(productsErr || ordersErr) && (
         <p className="text-red-500 text-xs mt-2 bg-red-50 p-2 rounded border border-red-100">
-          ⚠️ {productsErr && ordersErr 
-            ? "Failed to sync dashboard updates with server." 
-            : productsErr 
-              ? "Product data syncing issues detected. Orders remain live." 
+          ⚠️ {productsErr && ordersErr
+            ? "Failed to sync dashboard updates with server."
+            : productsErr
+              ? "Product data syncing issues detected. Orders remain live."
               : "Order parameters failed to sync. Product catalog data remains active."
           }
         </p>
       )}
 
-      {/* Grid Canvas renders immediately */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 my-10 mt-4">
-        {cards.map((card, i) => (
-          <div key={i} className="flex items-center justify-between border border-slate-200 p-4 px-6 rounded-lg shadow-sm bg-white">
-            <div className="flex flex-col gap-2 text-xs">
-              <p className="text-slate-400 font-medium uppercase tracking-wider">{card.title}</p>
-              <b className="text-2xl font-semibold text-slate-700">{card.value}</b>
-            </div>
-            <card.icon size={44} className="w-11 h-11 p-2 text-slate-500 bg-slate-50 border border-slate-100 rounded-full" />
-          </div>
-        ))}
+        {cards.map((card, i) => {
+          const CardWrapper = card.href ? 'a' : 'div'
+          const cardProps = card.href ? { href: card.href, onClick: (e) => { e.preventDefault(); router.push(card.href) } } : {}
+          return (
+            <CardWrapper key={i} {...cardProps} className={`flex items-center justify-between border border-slate-200 p-4 px-6 rounded-lg shadow-sm bg-white ${card.href ? 'cursor-pointer hover:border-slate-300 transition-colors' : ''}`}>
+              <div className="flex flex-col gap-2 text-xs">
+                <p className="text-slate-400 font-medium uppercase tracking-wider">{card.title}</p>
+                <b className="text-2xl font-semibold text-slate-700">{card.value}</b>
+              </div>
+              <card.icon size={44} className="w-11 h-11 p-2.5 text-slate-500 bg-slate-50 border border-slate-100 rounded-full" />
+            </CardWrapper>
+          )
+        })}
       </div>
 
-      {/* Reviews Sub-section handles its own standalone state scope */}
       <h2 className="text-lg font-medium text-slate-800 mb-4">Total Reviews</h2>
-      
+
       {productsErr ? (
         <p className="text-red-400 mt-4">Could not load store reviews at this time.</p>
       ) : !productsData && productsLoading ? (
@@ -145,4 +143,3 @@ export default function Dashboard() {
     </div>
   )
 }
-

@@ -76,11 +76,16 @@ export async function PATCH(request) {
     }
 
     let targetStatus = status.toUpperCase();
-    if (targetStatus === "DELIVERED") {
-      targetStatus = "COMPLETED";
-    }
+    const statusAliases = {
+      PENDING: "ORDER_PLACED",
+      PROCESSING: "CONFIRMED",
+      SHIPPED: "VIEWING_SCHEDULED",
+      DELIVERED: "COMPLETED",
+      FAILED: "CANCELLED",
+    };
+    targetStatus = statusAliases[targetStatus] || targetStatus;
 
-    const validStatuses = ["PENDING", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED", "REFUNDED", "FAILED", "VIEWING_SCHEDULED", "VIEWING_COMPLETED", "COMPLETED"];
+    const validStatuses = ["ORDER_PLACED", "CONFIRMED", "COMPLETED", "CANCELLED", "VIEWING_SCHEDULED", "VIEWING_COMPLETED", "DISPUTED", "REFUNDED"];
     if (!validStatuses.includes(targetStatus)) {
       return NextResponse.json({ error: `Invalid status: ${status}` }, { status: 400 });
     }

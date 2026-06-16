@@ -95,12 +95,13 @@ const Footer = () => {
   // Build dynamic link sections from config
 const servicesLinks = (config?.services || ["Modern dance", "Play", "Choral verse", "Film", "Solo verse", "Narative", "Mime", "Cultural creative dance"]).map(text => ({ label: text, href: "/" }));
 
-  const websiteLinks = footer?.links?.services || [
-    { text: "Home", href: "/" },
-    { text: "Privacy Policy", href: "/privacy-policy" },
-    { text: "Become Plus Member", href: "/pricing" },
-    { text: "Create Your Store", href: "/create-store" }
-  ];
+const websiteLinks = ((config?.footer && config.footer.links && config.footer.links.services) || [
+  { label: "Home", href: "/" },
+  { label: "Terms of Service", href: "/terms-of-service" },
+  { label: "Privacy Policy", href: "/privacy-policy" },
+  { label: "About", href: "/about" },
+  { label: "Create Your Store", href: "/create-store" }
+])
 
   const linkSections = [
     {

@@ -4,12 +4,20 @@ import ProductDetails from "@/components/ProductDetails"
 import { useParams } from "next/navigation"
 import { useEffect, useState } from "react"
 import Loading from "@/components/Loading"
+import { useUser } from "@clerk/nextjs"
+import { MessageSquare } from "lucide-react"
+import { useRouter } from "next/navigation"
+import toast from "react-hot-toast"
 
 export default function Product() {
   const { productId } = useParams()
+  const router = useRouter()
+  const { user } = useUser()
+  const currentUserId = user?.id
   const [product, setProduct] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+  const [startingConversation, setStartingConversation] = useState(false)
 
   const fetchProduct = async () => {
     setLoading(true)
@@ -64,6 +72,46 @@ export default function Product() {
     scrollTo(0, 0)
   }, [productId])
 
+  const startConversation = async () => {
+    if (!currentUserId) {
+      router.push("/sign-in")
+      return
+    }
+
+    const vendorId = product?.store?.userId
+    if (!vendorId) {
+      toast.error("Vendor information not available for this product")
+      return
+    }
+    if (currentUserId === vendorId) return
+
+    setStartingConversation(true)
+    try {
+      const res = await fetch("/api/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          buyerId: currentUserId,
+          vendorId,
+          productId: product.id,
+          subject: `Question about ${product.name || "this listing"}`,
+          body: "Hi, I'm interested in this service.",
+        }),
+      })
+      const data = await res.json()
+      if (res.ok) {
+        router.push("/messages")
+      } else {
+        toast.error(data?.error || "Failed to start conversation")
+      }
+    } catch (e) {
+      console.error("Start conversation error:", e)
+      toast.error("Network error")
+    } finally {
+      setStartingConversation(false)
+    }
+  }
+
   if (loading) return <Loading />
 
   if (error) {
@@ -103,6 +151,19 @@ export default function Product() {
         <div className="text-gray-600 text-sm mt-8 mb-5">
           Home / Products / {product?.category?.replace(/_/g, " ")}
         </div>
+
+        {currentUserId && currentUserId !== product?.store?.userId && (
+          <div className="mb-6">
+            <button
+              onClick={startConversation}
+              disabled={startingConversation}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-800 text-white rounded-lg text-sm hover:bg-slate-900 disabled:opacity-50 active:scale-95 transition"
+            >
+              <MessageSquare size={16} />
+              {startingConversation ? "Opening chat..." : "Message Vendor"}
+            </button>
+          </div>
+        )}
 
         <ProductDetails product={product} />
         <ProductDescription product={product} />

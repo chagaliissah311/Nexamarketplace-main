@@ -5,11 +5,15 @@ import {
     HomeIcon, 
     ShieldCheckIcon, 
     StoreIcon, 
-    TicketPercentIcon, 
+    TicketPercentIcon,
     ShoppingBasketIcon,
     Trash2Icon,
     ClipboardListIcon,
-    Building2Icon
+    Building2Icon,
+    WalletIcon,
+    MessageSquareIcon,
+    AlertTriangleIcon,
+    StarIcon
 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
@@ -22,8 +26,10 @@ const AdminSidebar = () => {
     const sidebarLinks = [
         { name: 'Dashboard', href: '/admin', icon: HomeIcon },
         { name: 'Stores', href: '/admin/stores', icon: StoreIcon },
-        { name: 'Approve Store', href: '/admin/approve', icon: ShieldCheckIcon },
+        { name: 'Payouts', href: '/admin/payouts', icon: WalletIcon },
         { name: 'Orders', href: '/admin/orders', icon: ClipboardListIcon },
+        { name: 'Disputes', href: '/admin/disputes', icon: AlertTriangleIcon },
+        { name: 'Reviews', href: '/admin/reviews', icon: StarIcon },
         { name: 'Coupons', href: '/admin/coupons', icon: TicketPercentIcon  },
         { name: 'Add Product', href: '/admin/add-product', icon: ShoppingBasketIcon },
         { name: 'Manage Products', href: '/admin/manage-product', icon: Trash2Icon },

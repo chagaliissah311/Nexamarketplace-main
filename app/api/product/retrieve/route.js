@@ -31,8 +31,11 @@ export async function GET(request) {
     }
 
     if (product.store) {
-      product.store.userId = undefined;
-      product.store.user = undefined;
+      product.store = {
+        ...product.store,
+        userId: product.store.userId,
+        user: undefined,
+      };
     }
 
     return NextResponse.json({ product }, { status: 200 });
