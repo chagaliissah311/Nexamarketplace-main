@@ -5,38 +5,45 @@ import { checkRateLimit } from "@/lib/ratelimit";
 
 export async function POST(request) {
   try {
-    const { userId: executorId } = await auth();
-    if (!executorId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const body = await request.json();
-    const { userId: targetUserId } = body;
-    if (!targetUserId) {
-      return NextResponse.json({ error: "userId required in request body" }, { status: 400 });
-    }
-
+    // 1. Enforce rate limiting immediately to protect against database DOS
     const ip = request.headers.get("x-forwarded-for") || "global";
     const limit = checkRateLimit(`admin-setup:${ip}`, 3, 3600000);
     if (!limit.allowed) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
 
+    // 2. Authenticate the executor
+    const { userId: executorId } = await auth();
+    if (!executorId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    // 3. Authorize the executor (Check if they are an ADMIN)
+    const executorRecord = await prisma.user.findUnique({
+      where: { id: executorId },
+      select: { role: true }
+    });
+
+    if (!executorRecord || executorRecord.role !== "ADMIN") {
+      return NextResponse.json({ error: "Forbidden: Admin privileges required" }, { status: 403 });
+    }
+
+    // 4. Parse and validate request body
+    const body = await request.json();
+    const { userId: targetUserId } = body;
     if (!targetUserId) {
       return NextResponse.json({ error: "userId required in request body" }, { status: 400 });
     }
 
-    // 3. Initialize Clerk Backend SDK client natively
+    // 5. Fetch target user data from Clerk
     const clerk = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
-    
     let email = null;
     let name = null;
     let image = null;
     
     try {
       const clerkUser = await clerk.users.getUser(targetUserId);
-      
-      // Safely pull dynamic attributes from Clerk record
+      // FIXED: Corrected the syntax error from clerkUser.emailAddresses?.?.emailAddress
       email = clerkUser.emailAddresses?.[0]?.emailAddress;
       name = `${clerkUser.firstName || ""} ${clerkUser.lastName || ""}`.trim() || null;
       image = clerkUser.imageUrl || null;
@@ -49,9 +56,9 @@ export async function POST(request) {
       return NextResponse.json({ error: "Target user missing valid email on provider record" }, { status: 400 });
     }
 
+    // 6. Securely update or create the target user as ADMIN
     let result;
     try {
-      // 4. Safely upsert directly into your database instance
       result = await prisma.user.upsert({
         where: { id: targetUserId },
         update: { role: "ADMIN" },

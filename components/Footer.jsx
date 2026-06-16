@@ -108,7 +108,7 @@ const servicesLinks = (config?.services || ["Modern dance", "Play", "Choral vers
       links: servicesLinks
     },
     {
-      title: "WEBSITE?",
+      title: "NAVIGATION",
       links: websiteLinks
     }
   ];

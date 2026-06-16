@@ -1,5 +1,5 @@
 'use client'
-import { Suspense, useEffect, useState } from "react"
+import { Suspense, useEffect, useMemo, useState } from "react"
 import ProductCard from "@/components/ProductCard"
 import { MoveLeftIcon } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -8,15 +8,18 @@ import Loading from "@/components/Loading"
 function ShopContent() {
     const searchParams = useSearchParams()
     const search = searchParams.get('search')
+    const category = searchParams.get('category')
     const router = useRouter()
     
     const [products, setProducts] = useState([])
     const [loading, setLoading] = useState(true)
 
+    const paramsKey = useMemo(() => JSON.stringify({ search, category }), [search, category])
+
     const fetchProducts = async () => {
         setLoading(true)
         try {
-            const url = `/api/products${search ? `?search=${encodeURIComponent(search)}` : ''}`
+            const url = `/api/products${search ? `?search=${encodeURIComponent(search)}` : ''}${category ? `${search ? '&' : '?'}category=${encodeURIComponent(category)}` : ''}`
             const res = await fetch(url)
             const text = await res.text()
             try {
@@ -34,9 +37,10 @@ function ShopContent() {
         }
     }
 
+
     useEffect(() => {
         fetchProducts()
-    }, [search])
+    }, [paramsKey])
 
     if (loading) return <Loading />
 
