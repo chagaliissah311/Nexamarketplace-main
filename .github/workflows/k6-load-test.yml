@@ -1,0 +1,43 @@
+name: k6 Load Test
+
+on:
+  workflow_dispatch:
+  pull_request:
+  schedule:
+    - cron: '0 3 * * 0' # weekly run
+
+env:
+  BASE_URL: ${{ secrets.TEST_BASE_URL }}
+
+jobs:
+  k6:
+    name: k6 baseline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run k6 baseline
+        env:
+          BASE_URL: ${{ env.BASE_URL }}
+        run: |
+          mkdir -p reports
+          docker run --rm -v $GITHUB_WORKSPACE:/src -w /src -e BASE_URL=$BASE_URL loadimpact/k6 run --out json=reports/k6-report.json tests/load/k6/baseline.js
+
+      - name: Upload k6 report
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-report
+          path: reports/k6-report.json
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Check k6 thresholds
+        env:
+          K6_REPORT_PATH: reports/k6-report.json
+          K6_MAX_P95_MS: ${{ secrets.K6_MAX_P95_MS || '500' }}
+          K6_MAX_FAILURE_RATE: ${{ secrets.K6_MAX_FAILURE_RATE || '0.01' }}
+        run: |
+          node scripts/ci/k6-check.js ${{ env.K6_REPORT_PATH }}

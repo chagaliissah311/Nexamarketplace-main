@@ -66,5 +66,14 @@ Icons: Lucide React
 State Management: Redux Toolkit
 
 
+🚀 Reliability & Deployment
+
+- `ARCHITECTURE.md` documents the platform boundaries and reliability roadmap.
+- `.github/workflows/ci.yml` validates PRs and merges with lint, tests, and build.
+- `STATUS.md` provides a short deployment and operations checklist.
+- `.github/workflows/k6-load-test.yml` can run the k6 baseline against a test environment (set `TEST_BASE_URL` in Secrets).
+- `app/api/status/route.js` exposes a public uptime endpoint for external monitoring.
+- `app/api/health/route.js` performs deeper backend readiness checks for admin access.
+- Sentry support is configured in `next.config.mjs` and `lib/sentry.js`.
 
  Getting Started <a name="-getting-started"></a>s
