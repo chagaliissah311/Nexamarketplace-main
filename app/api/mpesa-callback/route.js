@@ -359,7 +359,7 @@ export async function PUT(request) {
     // ✅ SANITIZED ERROR: Don't expose internal details to client
     return NextResponse.json(
       { ResultCode: 1, ResultDesc: "Server Error" }, 
-      { status: 500 }
+      { status: 501 }
     );
   }
 }
