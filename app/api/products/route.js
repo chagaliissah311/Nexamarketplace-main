@@ -31,38 +31,7 @@ const productSelection = {
 
 export async function GET(request) {
   try {
-    // circuit breaker: if DB is under stress, try to serve cache or fail fast
-    const cb = shouldOpenCircuit();
-    if (cb.open) {
-      const { searchParams } = new URL(request.url);
-      const search = searchParams.get("search") || "";
-      const category = searchParams.get("category") || null;
-      const username = searchParams.get("username") || null;
-      const page = parseInt(searchParams.get("page") || "1", 10);
-      const cacheKey = `${CACHE_PREFIX}${username}:${category}:${search}:${page}`;
-      try {
-        const cached = await redis.get(cacheKey);
-        if (cached) {
-          log.warn({ reason: cb.reason, cacheKey }, 'Circuit open: serving stale cache');
-          return NextResponse.json(cached, { status: 200, headers: { 'X-Cache': 'HIT-STALE' } });
-        }
-      } catch (e) {
-        log.warn({ err: e.message }, 'Circuit open and cache read failed');
-      }
-
-      return NextResponse.json({ error: 'Service temporarily unavailable' }, { status: 503 });
-    }
-
-    const ip = request.headers.get("x-forwarded-for") || "global"
-    const limit = await checkRateLimit(`products:${ip}`, 120, 60000)
-    if (!limit.allowed) {
-      const retryAfterSeconds = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000));
-      return NextResponse.json(
-        { error: "Too many requests", retryAfter: limit.resetAt },
-        { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } }
-      )
-    }
-
+    // 1. Extract query params immediately to make keys consistent
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search") || "";
     const category = searchParams.get("category") || null;
@@ -74,9 +43,45 @@ export async function GET(request) {
     const available = searchParams.get("available") === "true";
     const page = parseInt(searchParams.get("page") || "1", 10);
 
+    // 2. Unify cache keys globally across the route
     const cacheKey = `${CACHE_PREFIX}${username}:${storeName}:${category}:${search}:${type}:${priceMin}:${priceMax}:${available}:${page}`;
     const staleCacheKey = `${cacheKey}:stale`;
 
+    // 3. Circuit Breaker check (Fail-fast with accurate cache lookup)
+    const cb = shouldOpenCircuit();
+    if (cb.open) {
+      if (hasRedis) {
+        try {
+          const cached = await redis.get(cacheKey); // Fallback to live cache or stale cache
+          if (cached) {
+            const cachedJson = typeof cached === "string" ? JSON.parse(cached) : cached;
+            log.warn({ reason: cb.reason, cacheKey }, 'Circuit open: serving cache');
+            return NextResponse.json(cachedJson, { status: 200, headers: { 'X-Cache': 'HIT-STALE' } });
+          }
+        } catch (e) {
+          log.warn({ err: e.message }, 'Circuit open and cache read failed');
+        }
+      }
+      return NextResponse.json({ error: 'Service temporarily unavailable' }, { status: 503 });
+    }
+
+    // 4. Global API Rate Limiter
+    const ip = request.headers.get("x-forwarded-for") || "global";
+    const limit = await checkRateLimit(`products:${ip}`, 300, 60000);
+    if (!limit.allowed) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000));
+      return NextResponse.json(
+        { error: "Too many requests", retryAfter: limit.resetAt },
+        { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } }
+      );
+    }
+
+    // 5. Short-circuit category restriction before hitting cache layers or DB queues
+    if (category === "KENYAN_RENTAL_HOUSES") {
+      return NextResponse.json({ products: [], page, pageSize: PAGE_SIZE, total: 0, hasMore: false, totalPages: 0 }, { status: 200 });
+    }
+
+    // 6. Redis primary cache lookup
     if (!hasRedis) {
       log.warn({ cacheKey }, "Redis unavailable; skipping cache lookup");
     } else {
@@ -95,70 +100,53 @@ export async function GET(request) {
       }
     }
 
+    // 7. DB Query Construction
     let where = { isAvailable: true, category: { not: "KENYAN_RENTAL_HOUSES" } };
     const storeFilter = {};
 
-    if (username) {
-      storeFilter.username = username.toLowerCase();
+    if (username) storeFilter.username = username.toLowerCase();
+    if (storeName) storeFilter.name = { contains: storeName, mode: "insensitive" };
+    if (Object.keys(storeFilter).length) where.store = storeFilter;
+    if (search) where.name = { contains: search, mode: "insensitive" };
+    if (type) where.type = type;
+    
+    if (priceMin || priceMax) {
+      where.price = {};
+      if (priceMin) where.price.gte = Number(priceMin);
+      if (priceMax) where.price.lte = Number(priceMax);
     }
 
-    if (storeName) {
-      storeFilter.name = { contains: storeName, mode: "insensitive" };
-    }
-
-    if (Object.keys(storeFilter).length) {
-      where = { ...where, store: storeFilter };
-    }
-
-    if (search) {
-      where = { ...where, name: { contains: search, mode: "insensitive" } };
-    }
-
-    if (type) {
-      where = { ...where, type };
-    }
-
-    if (priceMin) {
-      where = { ...where, price: { ...where.price, gte: Number(priceMin) } };
-    }
-
-    if (priceMax) {
-      where = { ...where, price: { ...where.price, lte: Number(priceMax) } };
-    }
-
-    if (category && category !== "ALL" && category !== "KENYAN_RENTAL_HOUSES") {
-      where = { ...where, category };
-    } else if (category === "KENYAN_RENTAL_HOUSES") {
-      return NextResponse.json({ products: [], page, pageSize: PAGE_SIZE, total: 0, hasMore: false, totalPages: 0 }, { status: 200 });
+    if (category && category !== "ALL") {
+      where.category = category;
     }
 
     const skip = (page - 1) * PAGE_SIZE;
 
-    // Try to acquire a processing slot to avoid DB overload. Configurable via env:
-    // REQUEST_QUEUE_MAX_CONCURRENT (default 100) and REQUEST_QUEUE_TIMEOUT_MS (default 10000)
+    // 8. DB Concurrency Queue Confinement
     const rqKey = 'products';
     const dbPoolLimit = Math.max(1, Number(process.env.DATABASE_POOL_MAX) || 20);
     const requestedConcurrent = Number(process.env.REQUEST_QUEUE_MAX_CONCURRENT) || dbPoolLimit;
     const maxConcurrent = Math.min(requestedConcurrent, dbPoolLimit);
-    const queueTimeoutMs = Number(process.env.REQUEST_QUEUE_TIMEOUT_MS) || 10000;
+    const queueTimeoutMs = Number(process.env.REQUEST_QUEUE_TIMEOUT_MS) || 2000; // Lowered default timeout to prevent long delays
+
     const slot = await acquireSlot(rqKey, { maxConcurrent, timeoutMs: queueTimeoutMs });
     if (!slot.ok) {
-      log.warn({ reason: slot.reason, queueKey: rqKey, maxConcurrent, dbPoolLimit }, 'Request queued timeout or rejected');
-      try {
-        if (hasRedis) {
+      log.warn({ reason: slot.reason, queueKey: rqKey }, 'Request queue full/timeout; dropping back to stale cache');
+      if (hasRedis) {
+        try {
           const stale = await redis.get(staleCacheKey);
           if (stale) {
             const staleJson = typeof stale === 'string' ? JSON.parse(stale) : stale;
-            log.warn({ reason: slot.reason, cacheKey }, 'Queue busy: serving stale cache');
             return NextResponse.json(staleJson, {
               status: 200,
               headers: { 'X-Cache': 'HIT-STALE', 'Cache-Control': 'public, max-age=0, stale-while-revalidate=60' },
             });
           }
+        } catch (cacheError) {
+          log.warn({ err: cacheError.message }, 'Failed to read stale cache after queue timeout');
         }
-      } catch (cacheError) {
-        log.warn({ err: cacheError.message }, 'Failed to read stale cache after queue timeout');
       }
+      
       const retryAfterSeconds = Math.max(1, Math.ceil(queueTimeoutMs / 1000));
       return NextResponse.json(
         { error: 'Server busy, try again', retryAfter: Date.now() + queueTimeoutMs },
@@ -166,29 +154,24 @@ export async function GET(request) {
       );
     }
 
-    // Fetch from DB while holding a processing slot, release slot in finally
-    let productRows = [];
+    // 9. Execute DB Fetch
     try {
       const queryStart = Date.now();
-      productRows = await prisma.product.findMany({
+      const productRows = await prisma.product.findMany({
         where,
         skip,
         take: PAGE_SIZE + 1,
         select: productSelection,
         orderBy: { createdAt: "desc" },
       });
+      
       const queryMs = Date.now() - queryStart;
-      log.info({ page, queryMs, maxConcurrent, filledSlots: maxConcurrent }, "Products DB query completed");
+      log.info({ page, queryMs }, "Products DB query completed");
 
       const hasMore = productRows.length > PAGE_SIZE;
       if (hasMore) productRows.pop();
 
-      const response = {
-        products: productRows,
-        page,
-        pageSize: PAGE_SIZE,
-        hasMore,
-      };
+      const response = { products: productRows, page, pageSize: PAGE_SIZE, hasMore };
 
       if (hasRedis) {
         try {
@@ -205,28 +188,26 @@ export async function GET(request) {
         headers: { "X-Cache": "MISS", "Cache-Control": "public, max-age=300, stale-while-revalidate=60" },
       });
     } catch (dbError) {
-      log.error({ error: { message: dbError.message, stack: dbError.stack } }, "Products DB fetch failed");
-      try {
-        if (hasRedis) {
+      log.error({ error: dbError.message }, "Products DB fetch failed");
+      if (hasRedis) {
+        try {
           const stale = await redis.get(staleCacheKey);
           if (stale) {
-            const staleJson = typeof stale === 'string' ? JSON.parse(stale) : stale;
-            log.warn({ cacheKey }, 'DB error: serving stale cache');
-            return NextResponse.json(staleJson, {
+            return NextResponse.json(typeof stale === 'string' ? JSON.parse(stale) : stale, {
               status: 200,
               headers: { 'X-Cache': 'HIT-STALE', 'Cache-Control': 'public, max-age=0, stale-while-revalidate=60' },
             });
           }
+        } catch (cacheError) {
+          log.warn({ err: cacheError.message }, 'Failed to read stale cache after DB error');
         }
-      } catch (cacheError) {
-        log.warn({ err: cacheError.message }, 'Failed to read stale cache after DB error');
       }
       throw dbError;
     } finally {
       try { await releaseSlot(rqKey); } catch (e) { log.warn({ err: e }, 'Failed to release request slot'); }
     }
   } catch (error) {
-    log.error({ error: { message: error.message, stack: error.stack } }, "Products fetch error");
+    log.error({ error: error.message }, "Products fetch error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

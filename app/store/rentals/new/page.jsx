@@ -237,10 +237,12 @@ export default function NewRentalPage() {
               {images.map((file, i) => (
                 <div key={i} className="relative w-24 h-24 rounded-xl overflow-hidden border border-slate-200">
                   <Image
+                    unoptimized
+                    width={96}
+                    height={96}
                     src={URL.createObjectURL(file)}
                     alt={`Upload ${i + 1}`}
-                    fill
-                    className="object-cover"
+                    className="w-full h-full object-cover"
                   />
                   <button
                     type="button"

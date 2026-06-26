@@ -142,11 +142,12 @@ export default function CreateStore() {
             <label className="mt-10 cursor-pointer">
               Store Logo
               <Image
+                unoptimized
+                width={64}
+                height={64}
                 src={storeInfo.image ? URL.createObjectURL(storeInfo.image) : assets.upload_area}
                 className="rounded-lg mt-2 h-16 w-auto"
                 alt=""
-                width={150}
-                height={100}
               />
               <input
                 type="file"

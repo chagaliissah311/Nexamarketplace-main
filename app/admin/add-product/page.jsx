@@ -115,12 +115,18 @@ export default function AdminAddProduct() {
             })
 
              const res = await fetch("/api/admin/products", {
-                 method: "POST",
-                 body: formData
-             })
+                  method: "POST",
+                  body: formData
+              })
 
-            const data = await res.json()
-            
+            let data = null
+            try {
+                const text = await res.text()
+                data = text ? JSON.parse(text) : null
+            } catch {
+                data = null
+            }
+
             if (res.ok) {
                 toast.success("Product added successfully!")
                 setProductInfo({
@@ -152,13 +158,14 @@ export default function AdminAddProduct() {
                         <label htmlFor={`admin_upload_images_${key}`}>
                             {images[key] ? (
                                 <div className="flex items-center justify-center w-60 h-60 border-2 border-dashed border-slate-300 rounded-lg overflow-hidden">
-                                    <Image 
-                                        width={300} 
-                                        height={300} 
-                                        objectFit="cover"
+                                    <Image
+                                        unoptimized
+                                        width={300}
+                                        height={300}
+                                        style={{ objectFit: "cover" }}
                                         className="object-center"
-                                        src={URL.createObjectURL(images[key])} 
-                                        alt="" 
+                                        src={URL.createObjectURL(images[key])}
+                                        alt=""
                                     />
                                 </div>
                             ) : (

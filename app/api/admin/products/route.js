@@ -5,9 +5,140 @@ import { requireAdmin } from "@/lib/adminAuth";
 import { findProducts } from "@/services/product.service";
 import { invalidateCacheTag } from "@/lib/cache";
 import logger from "@/lib/logger";
+import imagekit from "@/configs/imageKit";
 
 const log = logger.child({ route: "/api/admin/products" });
 const PAGE_SIZE = 50;
+
+export async function POST(request) {
+  try {
+    const admin = await requireAdmin(request);
+    if (!admin.authorized) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const ip = request.headers.get("x-forwarded-for") || "global";
+    const limit = await checkRateLimit(`admin-products:${ip}`, 30, 60000);
+    if (!limit.allowed) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000));
+      return NextResponse.json({ error: "Too many requests" }, { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } });
+    }
+
+    const contentType = request.headers.get("content-type") || "";
+    let formDataBody;
+    let formValues = {};
+    if (contentType.includes("multipart/form-data")) {
+      formDataBody = await request.formData();
+      for (const [key, value] of formDataBody.entries()) {
+        if (!(value instanceof File)) {
+          formValues[key] = value;
+        }
+      }
+    } else {
+      formValues = await request.json();
+    }
+
+    const {
+      name,
+      description,
+      price,
+      category,
+      storeId,
+      mrp,
+      maxCapacity,
+      downloadUrl,
+      type,
+      subCategory,
+      eventDate,
+    } = formValues;
+
+    if (!name || price === undefined) {
+      return NextResponse.json({ error: "Name and price are required" }, { status: 400 });
+    }
+
+    const numericPrice = Number(price);
+    if (Number.isNaN(numericPrice) || numericPrice < 0) {
+      return NextResponse.json({ error: "Invalid price" }, { status: 400 });
+    }
+    const rawAvailable = formValues.isAvailable;
+    const isAvailable = rawAvailable == null ? true : String(rawAvailable).toLowerCase() !== "false";
+
+    let uploadedImages = [];
+    let uploadedVideos = [];
+    if (formDataBody instanceof FormData) {
+      const allEntries = Array.from(formDataBody.entries());
+      const imageFiles = [];
+      const videoFiles = [];
+      for (const [key, value] of allEntries) {
+        if (key.startsWith("images_") && value instanceof File) {
+          imageFiles.push(value);
+        } else if (key.startsWith("videoPreviews_") && value instanceof File) {
+          videoFiles.push(value);
+        }
+      }
+
+      for (const image of imageFiles) {
+        const buffer = Buffer.from(await image.arrayBuffer());
+        const response = await imagekit.upload({
+          file: buffer,
+          fileName: image.name,
+          folder: "products/images"
+        });
+        const optimizedUrl = imagekit.url({
+          path: response.filePath,
+          transformation: [
+            { quality: "auto" },
+            { format: "webp" },
+            { width: "800" }
+          ]
+        });
+        uploadedImages.push(optimizedUrl);
+      }
+
+      for (const video of videoFiles) {
+        const buffer = Buffer.from(await video.arrayBuffer());
+        const response = await imagekit.upload({
+          file: buffer,
+          fileName: video.name,
+          folder: "products/videos"
+        });
+        uploadedVideos.push(response.filePath);
+      }
+    }
+
+    const product = await prisma.product.create({
+      data: {
+        name,
+        description,
+        mrp: mrp !== undefined ? Number(mrp) : numericPrice,
+        price: numericPrice,
+        subCategory: subCategory || "",
+        category,
+        type: type || "DIGITAL_DOWNLOAD",
+        isAvailable,
+        images: uploadedImages,
+        videoPreviews: uploadedVideos,
+        storeId: storeId || null,
+        eventDate: eventDate || null,
+        maxCapacity: maxCapacity !== undefined ? Number(maxCapacity) : null,
+        downloadUrl: downloadUrl || null,
+      },
+    });
+
+    try {
+      await invalidateCacheTag("cache:products:keys");
+      if (product.storeId) {
+        await invalidateCacheTag(`cache:store-products:${product.storeId}:keys`);
+      }
+    } catch (cacheError) {
+      log.warn({ error: cacheError?.message }, "Failed to invalidate caches after product create");
+    }
+
+    log.info({ productId: product.id, storeId: product.storeId }, "Product created");
+    return NextResponse.json({ product }, { status: 201 });
+  } catch (error) {
+    log.error({ error: { message: error.message, stack: error.stack } }, "Products POST error");
+    return NextResponse.json({ error: error?.message || "Internal Server Error" }, { status: 500 });
+  }
+}
 
 export async function GET(request) {
   try {

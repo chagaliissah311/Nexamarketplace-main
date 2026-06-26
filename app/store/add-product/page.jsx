@@ -133,8 +133,14 @@ export default function StoreAddProduct() {
             <div className="flex gap-3 mt-4 flex-wrap">
                 {Object.keys(images).map((key) => (
                     <label key={key} htmlFor={`upload_images_${key}`}>
-                        <Image width={300} height={300} className='h-15 w-auto border border-slate-200 rounded cursor-pointer object-cover' 
-                            src={images[key] ? URL.createObjectURL(images[key]) : assets.upload_area} alt="" />
+                        <Image
+                          unoptimized
+                          width={240}
+                          height={240}
+                          src={images[key] ? URL.createObjectURL(images[key]) : assets.upload_area}
+                          alt=""
+                          className="h-15 w-auto border border-slate-200 rounded cursor-pointer object-cover"
+                        />
                         <input type="file" accept='image/*' id={`upload_images_${key}`} 
                             onChange={e => setImages({ ...images, [key]: e.target.files[0] })} hidden />
                     </label>

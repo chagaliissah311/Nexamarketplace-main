@@ -1,5 +1,5 @@
 'use client'
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import clientLogger from '@/lib/clientLogger'
 import ProductCard from "@/components/ProductCard"
 import { MoveLeftIcon } from "lucide-react"
@@ -11,32 +11,63 @@ function ShopContent() {
     const search = searchParams.get('search')
     const category = searchParams.get('category')
     const router = useRouter()
-    
+
     const [products, setProducts] = useState([])
     const [loading, setLoading] = useState(true)
 
-    const paramsKey = useMemo(() => JSON.stringify({ search, category }), [search, category])
+    const paramsKey = useMemo(() => JSON.stringify({ search, category: category || null }), [search, category])
+
+    const responseCache = useRef({})
+    const inflight = useRef({})
 
     const fetchProducts = useCallback(async () => {
         setLoading(true)
         try {
-            const url = `/api/products${search ? `?search=${encodeURIComponent(search)}` : ''}${category ? `${search ? '&' : '?'}category=${encodeURIComponent(category)}` : ''}`
-            const res = await fetch(url)
-            const text = await res.text()
-            try {
-                const data = JSON.parse(text)
-                setProducts(data.products || [])
-            } catch {
-                clientLogger.error("Invalid JSON response")
-                setProducts([])
+            if (responseCache.current[paramsKey]) {
+                setProducts(responseCache.current[paramsKey])
+                setLoading(false)
+                return
             }
+
+            if (inflight.current[paramsKey]) {
+                return
+            }
+
+            const url = `/api/products${search ? `?search=${encodeURIComponent(search)}` : ''}${category ? `${search ? '&' : '?'}category=${encodeURIComponent(category)}` : ''}`
+
+            inflight.current[paramsKey] = fetch(url, { headers: { 'Cache-Control': 'no-cache' } })
+                .then(async (res) => {
+                    if (res.status === 429) {
+                        inflight.current[paramsKey] = null
+                        return null
+                    }
+                    const text = await res.text()
+                    let data
+                    try {
+                        data = JSON.parse(text)
+                    } catch {
+                        data = null
+                    }
+                    responseCache.current[paramsKey] = data?.products || []
+                    return responseCache.current[paramsKey]
+                })
+                .catch((error) => {
+                    clientLogger.error("Products fetch error:", error)
+                    return null
+                })
+                .finally(() => {
+                    inflight.current[paramsKey] = null
+                    setLoading(false)
+                })
+
+            const result = await inflight.current[paramsKey]
+            if (result) setProducts(result)
         } catch (error) {
             clientLogger.error("Products fetch error:", error)
             setProducts([])
-        } finally {
             setLoading(false)
         }
-    }, [search, category]);
+    }, [search, category, paramsKey])
 
     useEffect(() => {
         fetchProducts()
