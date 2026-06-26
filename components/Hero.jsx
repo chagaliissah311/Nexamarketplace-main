@@ -207,7 +207,7 @@ const Hero = ({ config }) => {
               <div className="absolute top-0 right-0 w-[45%] sm:w-[50%] h-full overflow-hidden">
                 <Image
                   fill
-                  className="object-cover object-top pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)]"
+                  className="object-cover object-center pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)]"
                   src={slide.image}
                   alt={slide.imageAlt || slide.headline || 'Hero slide'}
                   loading="eager"
