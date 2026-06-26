@@ -1,3 +1,0 @@
--- AlterTable
-ALTER TABLE "Product" ADD COLUMN     "ticketsSold" INTEGER NOT NULL DEFAULT 0,
-ALTER COLUMN "storeId" DROP NOT NULL;

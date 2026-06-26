@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server"
 import { auth, currentUser } from "@clerk/nextjs/server"
 import prisma from "@/lib/prisma"
+import logger from '@/lib/logger'
+
+const log = logger.child({ route: '/api/admin/store/dashboard' })
 
 export async function GET() {
   try {
@@ -72,7 +75,7 @@ export async function GET() {
       categoryBreakdown
     })
   } catch (error) {
-    console.error("Store dashboard error:", error)
+    log.error({ err: error }, 'Store dashboard fetch failed')
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 })
   }
 }

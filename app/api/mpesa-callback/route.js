@@ -1,93 +1,206 @@
+//app/api/mpesa-callback/route.js//
+
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { v4 as uuidv4 } from "uuid";
+import logger from "@/lib/logger";
+import { captureException, startSpan } from "@/lib/sentry";
+import crypto from "crypto";
+import { invalidateCacheTag } from '@/lib/cache';
+import { checkRateLimit } from "@/lib/redisRateLimiter";
 
-async function processCallback(callbackData) {
-  const { ResultCode, ResultDesc, MerchantRequestID, CheckoutRequestID } = callbackData;
+const log = logger.child({ route: "/api/mpesa-callback" });
 
-  const normalizedCheckoutId = CheckoutRequestID || MerchantRequestID;
-  const searchCondition = {
-    checkoutRequestId: normalizedCheckoutId,
-  };
-
-  const existingPaid = await prisma.order.findFirst({
-    where: {
-      ...searchCondition,
-      isPaid: true,
-    },
-    select: { id: true },
-  });
-
-  if (existingPaid) {
-    return { alreadyProcessed: true };
+/**
+ * 🔐 Verify M-Pesa callback token
+ * The callback sender must sign the exact raw request body using HMAC-SHA256
+ * with the shared secret stored in MPESA_CALLBACK_SECRET.
+ *
+ * Header: x-mpesa-signature
+ */
+function verifyMpesaToken(requestBody, signature) {
+  const callbackSecret = process.env.MPESA_CALLBACK_SECRET || "";
+  
+  if (!callbackSecret) {
+    log.error({}, "❌ MPESA_CALLBACK_SECRET not configured - callback verification will always fail");
+    return false;
   }
+
+  // Create HMAC-SHA256 signature of the body
+  const bodyString = typeof requestBody === "string" ? requestBody : JSON.stringify(requestBody);
+  const expectedSignature = crypto
+    .createHmac("sha256", callbackSecret)
+    .update(bodyString)
+    .digest("hex");
+
+  const signatureBuffer = Buffer.from((signature || "").trim().toLowerCase(), "utf8");
+  const expectedBuffer = Buffer.from(expectedSignature.toLowerCase(), "utf8");
+
+  if (signatureBuffer.length !== expectedBuffer.length) {
+    log.error(
+      {
+        signatureProvided: signature?.substring(0, 10) + "...",
+        expectedLength: expectedBuffer.length,
+        actualLength: signatureBuffer.length,
+        secretConfigured: !!callbackSecret,
+      },
+      "Signature length mismatch"
+    );
+    return false;
+  }
+
+  const isValid = crypto.timingSafeEqual(signatureBuffer, expectedBuffer);
+
+  if (!isValid) {
+    log.error(
+      {
+        signatureProvided: signature?.substring(0, 10) + "...",
+        expectedSignature: expectedSignature.substring(0, 10) + "...",
+        secretConfigured: !!callbackSecret,
+      },
+      "Signature mismatch"
+    );
+  }
+
+  return isValid;
+}
+
+async function generateUniqueInvoiceCode(year, tx) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const random = uuidv4().slice(0, 8).toUpperCase();
+    const candidate = `INV-${year}-${random}`;
+    const existing = await tx.order.findFirst({
+      where: { invoiceCode: candidate },
+      select: { id: true },
+    });
+    if (!existing) return candidate;
+  }
+  const fallback = `INV-${year}-${uuidv4().slice(0, 12).toUpperCase()}`;
+  return fallback;
+}
+
+async function processCallback(callbackData, resultCode) {
+  const { MerchantRequestID, CheckoutRequestID } = callbackData;
+
+  const checkoutId = CheckoutRequestID || MerchantRequestID;
+  const isSuccess = String(resultCode) === "0";
 
   const items = callbackData.CallbackMetadata?.Item || [];
-  const amount = items.find((i) => i.Name === "Amount")?.Value;
   const receipt = items.find((i) => i.Name === "MpesaReceiptNumber")?.Value;
   const phone = items.find((i) => i.Name === "PhoneNumber")?.Value;
+  const callbackAmount = items.find((i) => i.Name === "Amount")?.Value;
 
-  const pendingOrders = await prisma.order.findMany({
-    where: searchCondition,
-    include: { orderItems: true },
-  });
+  const now = new Date();
+  const year = now.getFullYear();
 
-  const updates = [];
-  const ticketUpdates = [];
-  let invoiceCode = null;
-  let invoiceNumber = null;
+  await prisma.$transaction(
+    async (tx) => {
+      const matchedOrders = await tx.order.findMany({
+        where: { checkoutRequestId: checkoutId },
+        include: { orderItems: true },
+        orderBy: { createdAt: "asc" },
+      });
 
-  for (const order of pendingOrders) {
-    if (!invoiceCode) {
-      const year = new Date().getFullYear();
-      let attempts = 0;
-      do {
-        const random = uuidv4().slice(0, 8).toUpperCase();
-        invoiceCode = `INV-${year}-${random}`;
-        const exists = await prisma.order.findFirst({
-          where: { invoiceCode },
-        });
-        if (!exists) break;
-        attempts++;
-      } while (attempts < 3);
-
-      if (!invoiceCode) {
-        invoiceCode = `INV-${year}-${uuidv4().slice(0, 12).toUpperCase()}`;
+      if (matchedOrders.length === 0) {
+        return { alreadyProcessed: false, handled: false };
       }
 
-      invoiceNumber = await prisma.order.count() + 1;
-    }
+      if (matchedOrders[0].mpesaCallbackProcessedAt) {
+        log.warn({ checkoutId, event: "idempotency_skip" }, "Duplicate callback received — already processed");
+        return { alreadyProcessed: true, handled: false };
+      }
 
-    updates.push(
-      prisma.order.update({
-        where: { id: order.id },
-        data: {
-          status: "CONFIRMED",
-          isPaid: true,
-          paymentMethod: "MPESA",
-          mpesaReceipt: receipt ? String(receipt) : undefined,
-          mpesaPhone: phone ? String(phone) : undefined,
-          invoiceCode,
-          invoiceNumber,
-          generatedAt: new Date(),
-        },
-      })
-    );
+      if (isSuccess) {
+        // 🔍 AMOUNT VERIFICATION: Check if callback amount matches order total
+        const expectedAmount = matchedOrders[0].total;
+        const amountMismatch = callbackAmount && String(callbackAmount) !== String(expectedAmount);
 
-    for (const item of order.orderItems) {
-      ticketUpdates.push(
-        prisma.product.update({
-          where: { id: item.productId },
-          data: { ticketsSold: { increment: item.quantity } },
-        })
-      );
-    }
-  }
+        if (amountMismatch) {
+          log.error({
+            checkoutId,
+            expected: expectedAmount,
+            received: callbackAmount,
+            diff: Math.abs(expectedAmount - callbackAmount)
+          }, "🚨 Amount mismatch in MPESA callback - possible fraud attempt");
 
-  const transactionItems = [...updates, ...ticketUpdates];
+          // Flag order for review instead of auto-confirming
+          await tx.order.updateMany({
+            where: { checkoutRequestId: checkoutId },
+            data: {
+              status: "REQUIRES_REVIEW",
+              mpesaAmountMismatch: callbackAmount ? Number(callbackAmount) : null,
+              mpesaReceipt: receipt ? String(receipt) : undefined,
+              mpesaPhone: phone ? String(phone) : undefined,
+              mpesaCallbackProcessedAt: now,
+              generatedAt: now,
+            },
+          });
 
-  if (transactionItems.length > 0) {
-    await prisma.$transaction(transactionItems);
+          // Alert support team
+          log.warn({
+            checkoutId,
+            orderId: matchedOrders[0].id,
+            expected: expectedAmount,
+            received: callbackAmount
+          }, "⚠️ FRAUD DETECTION: Payment amount mismatch - order requires manual review");
+
+          return { alreadyProcessed: false, handled: true, flaggedForReview: true };
+        }
+
+        const invoiceCode = await generateUniqueInvoiceCode(year, tx);
+
+        const counter = await tx.$queryRaw`
+          INSERT INTO invoice_counters ("id", "last_number", "updated_at")
+          VALUES (1, 1, NOW())
+          ON CONFLICT ("id") DO UPDATE SET "last_number" = invoice_counters."last_number" + 1, "updated_at" = NOW()
+          RETURNING "last_number" AS "invoiceNumber"
+        `;
+        const row = Array.isArray(counter) ? counter[0] : counter;
+        const invoiceNumber = row?.invoiceNumber ?? row?.last_number ?? matchedOrders.length;
+
+        await tx.order.updateMany({
+          where: { checkoutRequestId: checkoutId },
+          data: {
+            status: "CONFIRMED",
+            isPaid: true,
+            paymentMethod: "MPESA",
+            mpesaReceipt: receipt ? String(receipt) : undefined,
+            mpesaPhone: phone ? String(phone) : undefined,
+            invoiceCode,
+            invoiceNumber,
+            generatedAt: now,
+            mpesaCallbackProcessedAt: now,
+          },
+        });
+
+        for (const order of matchedOrders) {
+          for (const item of order.orderItems) {
+            await tx.product.update({
+              where: { id: item.productId },
+              data: { ticketsSold: { increment: item.quantity } },
+            });
+          }
+        }
+      } else {
+        await tx.order.updateMany({
+          where: { checkoutRequestId: checkoutId },
+          data: {
+            status: "CANCELLED",
+            mpesaCallbackProcessedAt: now,
+          },
+        });
+      }
+
+      return { alreadyProcessed: false, handled: true };
+    },
+    { isolationLevel: "Serializable" }
+  );
+
+  // Invalidate product caches after transactional updates (ticketsSold / status changes)
+  try {
+    await invalidateCacheTag('cache:products:keys');
+  } catch (e) {
+    log.warn({ err: e.message }, 'Failed to invalidate product caches after mpesa callback');
   }
 
   return { alreadyProcessed: false };
@@ -95,7 +208,54 @@ async function processCallback(callbackData) {
 
 export async function POST(request) {
   try {
-    const body = await request.json();
+    // 🔐 0. RATE LIMITING: Prevent DDoS and brute force attacks
+    const clientIp = request.headers.get("x-forwarded-for") || 
+                     request.headers.get("x-real-ip") || 
+                     "unknown";
+    
+    const rl = await checkRateLimit(`mpesa_callback:${clientIp}`, 100, 60 * 1000);
+    if (!rl.allowed) {
+      log.warn({ clientIp, retryAfter: rl.resetAt }, "Rate limit exceeded on MPESA callback");
+      return NextResponse.json(
+        { ResultCode: 1, ResultDesc: "Too many requests" },
+        { status: 429, headers: { "Retry-After": String(Math.ceil((rl.resetAt - Date.now()) / 1000)) } }
+      );
+    }
+
+    // 🔐 1. Verify M-Pesa callback token from request header
+    const signature = request.headers.get("x-mpesa-signature");
+    if (!signature) {
+      log.warn({}, "M-Pesa callback missing signature header");
+      return NextResponse.json(
+        { ResultCode: 1, ResultDesc: "Missing signature" },
+        { status: 401 }
+      );
+    }
+
+    const rawBody = await request.text();
+    log.info({ bodyLength: rawBody.length, signaturePresent: !!signature }, "M-Pesa callback received");
+    
+    // Verify the callback is authentically from M-Pesa
+    if (!verifyMpesaToken(rawBody, signature)) {
+      log.error({ signature: signature?.substring(0, 10) + "..." }, "M-Pesa callback signature verification failed - possible spoofing attempt");
+      return NextResponse.json(
+        { ResultCode: 1, ResultDesc: "Invalid signature" },
+        { status: 401 }
+      );
+    }
+
+    // 2. Parse verified body
+    let body;
+    try {
+      body = JSON.parse(rawBody);
+    } catch (error) {
+      log.error({ parseError: "Invalid JSON" }, "M-Pesa callback has invalid JSON");
+      return NextResponse.json(
+        { ResultCode: 1, ResultDesc: "Malformed JSON" },
+        { status: 400 }
+      );
+    }
+
     const callbackData = body?.Body?.stkCallback;
 
     if (!callbackData) {
@@ -105,30 +265,77 @@ export async function POST(request) {
       );
     }
 
-    const { ResultCode } = callbackData;
-
-    if (String(ResultCode) === "0") {
-      await processCallback(callbackData);
-    } else {
-      const searchCondition = {
-        checkoutRequestId: callbackData.CheckoutRequestID || callbackData.MerchantRequestID,
-      };
-      await prisma.order.updateMany({
-        where: searchCondition,
-        data: { status: "CANCELLED" },
-      });
+    const resultCode = callbackData.ResultCode;
+    if (resultCode === undefined || resultCode === null) {
+      return NextResponse.json(
+        { ResultCode: 1, ResultDesc: "Missing ResultCode" },
+        { status: 400 }
+      );
     }
+
+    await processCallback(callbackData, String(resultCode));
 
     return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });
   } catch (error) {
-    console.error("🚨 M-Pesa callback processing error:", error);
-    return NextResponse.json({ ResultCode: 1, ResultDesc: "Server Error" }, { status: 500 });
+    log.error({ errorType: error?.name, message: error?.message }, 'M-Pesa callback processing failed');
+    // ✅ SANITIZED ERROR: Don't expose internal details to client
+    return NextResponse.json(
+      { ResultCode: 1, ResultDesc: "Server Error" }, 
+      { status: 500 }
+    );
   }
 }
 
 export async function PUT(request) {
   try {
-    const body = await request.json();
+    // 🔐 0. RATE LIMITING: Prevent DDoS and brute force attacks
+    const clientIp = request.headers.get("x-forwarded-for") || 
+                     request.headers.get("x-real-ip") || 
+                     "unknown";
+    
+    const rl = await checkRateLimit(`mpesa_callback:${clientIp}`, 100, 60 * 1000);
+    if (!rl.allowed) {
+      log.warn({ clientIp, retryAfter: rl.resetAt }, "Rate limit exceeded on MPESA callback (PUT)");
+      return NextResponse.json(
+        { ResultCode: 1, ResultDesc: "Too many requests" },
+        { status: 429, headers: { "Retry-After": String(Math.ceil((rl.resetAt - Date.now()) / 1000)) } }
+      );
+    }
+
+    // 🔐 1. Verify M-Pesa callback token from request header
+    const signature = request.headers.get("x-mpesa-signature");
+    if (!signature) {
+      log.warn({}, "M-Pesa PUT callback missing signature header");
+      return NextResponse.json(
+        { ResultCode: 1, ResultDesc: "Missing signature" },
+        { status: 401 }
+      );
+    }
+
+    const rawBody = await request.text();
+    log.info({ bodyLength: rawBody.length, signaturePresent: !!signature }, "M-Pesa PUT callback received");
+    
+    // Verify the callback is authentically from M-Pesa
+    if (!verifyMpesaToken(rawBody, signature)) {
+      log.error({ signature: signature?.substring(0, 10) + "..." }, "M-Pesa PUT callback signature verification failed - possible spoofing attempt");
+      return NextResponse.json(
+        { ResultCode: 1, ResultDesc: "Invalid signature" },
+        { status: 401 }
+      );
+    }
+
+    // 2. Parse verified body
+    let body;
+    try {
+      body = JSON.parse(rawBody);
+    } catch (error) {
+      log.error({ parseError: "Invalid JSON" }, "M-Pesa PUT callback has invalid JSON");
+      return NextResponse.json(
+        { ResultCode: 1, ResultDesc: "Malformed JSON" },
+        { status: 400 }
+      );
+    }
+
     const callbackData = body?.Body?.stkCallback;
 
     if (!callbackData) {
@@ -144,33 +351,15 @@ export async function PUT(request) {
       return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });
     }
 
-    const searchCondition = {
-      checkoutRequestId: CheckoutRequestID || MerchantRequestID,
-    };
-
-    const existing = await prisma.order.findFirst({
-      where: searchCondition,
-      select: { id: true },
-    });
-
-    if (!existing) {
-      return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });
-    }
-
-    const { ResultCode } = callbackData;
-
-    if (String(ResultCode) === "0") {
-      await processCallback(callbackData);
-    } else {
-      await prisma.order.updateMany({
-        where: searchCondition,
-        data: { status: "CANCELLED" },
-      });
-    }
+    await processCallback(callbackData, callbackData.ResultCode);
 
     return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });
   } catch (error) {
-    console.error("🚨 M-Pesa PUT idempotency handler error:", error);
-    return NextResponse.json({ ResultCode: 1, ResultDesc: "Server Error" }, { status: 500 });
+    log.error({ errorType: error?.name, message: error?.message }, 'M-Pesa PUT idempotency handler failed');
+    // ✅ SANITIZED ERROR: Don't expose internal details to client
+    return NextResponse.json(
+      { ResultCode: 1, ResultDesc: "Server Error" }, 
+      { status: 500 }
+    );
   }
 }

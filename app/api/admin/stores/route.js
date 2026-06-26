@@ -1,6 +1,9 @@
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
+import logger from "@/lib/logger";
+
+const log = logger.child({ route: "/api/admin/stores" });
 
 export async function GET(request) {
     const authResult = await requireAdmin(request);
@@ -15,7 +18,7 @@ export async function GET(request) {
 
         return NextResponse.json({ stores: stores || [] }, { status: 200 });
     } catch (error) {
-        console.error("Stores fetch error:", error);
+        log.error({ err: error }, 'Stores fetch failed');
         return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }

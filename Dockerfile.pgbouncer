@@ -1,0 +1,7 @@
+FROM debian:bookworm-slim
+RUN apt-get update -qq && apt-get install -y -qq pgbouncer && rm -rf /var/lib/apt/lists/*
+COPY pgbouncer-wrapper.sh /usr/local/bin/pgbouncer-wrapper.sh
+COPY userlist.txt /etc/pgbouncer/userlist.txt
+RUN chmod +x /usr/local/bin/pgbouncer-wrapper.sh
+EXPOSE 6432
+CMD ["/usr/local/bin/pgbouncer-wrapper.sh"]

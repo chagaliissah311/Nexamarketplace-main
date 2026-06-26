@@ -1,5 +1,8 @@
 import { inngest } from './client'
 import prisma from '../lib/prisma'
+import logger from '../lib/logger'
+
+const log = logger.child({ area: 'inngest' });
 
 export const syncUserCreation = inngest.createFunction(
     { 
@@ -9,7 +12,7 @@ export const syncUserCreation = inngest.createFunction(
     async ({ event }) => { 
         const { data } = event;
         
-        console.log("Inngest Triggered: sync-user-create received data:", JSON.stringify(data, null, 2));
+        log.info({ event: 'sync-user-create', data }, 'Inngest trigger received');
 
         if (!data || !data.id) {
             throw new Error("Aborting: Missing user ID in webhook payload data context.");
@@ -18,7 +21,7 @@ export const syncUserCreation = inngest.createFunction(
         const fullName = [data.first_name, data.last_name].filter(Boolean).join(" ");
 
         try {
-            console.log(`Prisma: Writing user record to Neon for ID: ${data.id}...`);
+            log.info({ userId: data.id }, 'Writing user record to database');
             
             const newUser = await prisma.user.create({
                 data: {
@@ -29,11 +32,11 @@ export const syncUserCreation = inngest.createFunction(
                 }
             });
             
-            console.log("Database write successful:", newUser);
+            log.info({ user: newUser }, 'Database write successful');
             return { success: true, user: newUser };
         } catch (error) {
-            console.error("PRISMA COLD CRASH:", error);
-            throw new Error(`Prisma Insert Failed: ${error.message}`);
+            log.error({ err: error }, 'Prisma insert failed');
+            throw new Error(`Prisma Insert Failed`);
         }
     }
 );
@@ -58,8 +61,8 @@ export const syncUserUpdation = inngest.createFunction(
             });
             return { success: true };
         } catch (error) {
-            console.error("PRISMA UPDATE CRASH:", error);
-            throw new Error(`Prisma Update Failed: ${error.message}`);
+            log.error({ err: error }, 'Prisma update failed');
+            throw new Error('Prisma Update Failed');
         }
     }
 );
@@ -73,13 +76,13 @@ export const syncUserDeletion = inngest.createFunction(
         const { data } = event;
         
         try {
-            await prisma.user.delete({
-                where: { id: data.id }
-            });
-            return { success: true };
+          await prisma.user.delete({
+            where: { id: data.id }
+          });
+          return { success: true };
         } catch (error) {
-            console.error("PRISMA DELETION CRASH:", error);
-            throw new Error(`Prisma Deletion Failed: ${error.message}`);
+          log.error({ err: error }, 'Prisma deletion failed');
+          throw new Error('Prisma Deletion Failed');
         }
     }
 );

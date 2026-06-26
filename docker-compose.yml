@@ -1,0 +1,39 @@
+version: '3.9'
+services:
+  app:
+    build: .
+    ports:
+      - '3000:3000'
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: 'postgresql://postgres:postgres@db:5432/nexamarketplace?schema=public'
+      NEXT_PUBLIC_BASE_URL: 'http://localhost:3000'
+      REDIS_URL: 'redis://redis:6379'
+      UPSTASH_REDIS_REST_URL: ''
+      UPSTASH_REDIS_REST_TOKEN: ''
+      MPESA_CALLBACK_SECRET: 'replace-with-secure-secret'
+      NEXTAUTH_URL: 'http://localhost:3000'
+    depends_on:
+      - db
+      - redis
+  db:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: nexamarketplace
+    ports:
+      - '5432:5432'
+    volumes:
+      - db-data:/var/lib/postgresql/data
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+volumes:
+  db-data:
+  redis-data:

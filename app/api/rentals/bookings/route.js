@@ -1,7 +1,10 @@
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { checkRateLimit } from "@/lib/ratelimit";
+import { checkRateLimit } from "@/lib/redisRateLimiter";
+import logger from '@/lib/logger'
+
+const log = logger.child({ route: '/api/rentals/bookings' })
 
 export async function GET(request) {
   try {
@@ -26,7 +29,7 @@ export async function GET(request) {
 
     return NextResponse.json({ slots }, { status: 200 });
   } catch (error) {
-    console.error("Booking slots fetch error:", error);
+    log.error({ err: error }, 'Booking slots fetch failed');
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
@@ -39,7 +42,7 @@ export async function POST(request) {
     }
 
     const ip = request.headers.get("x-forwarded-for") || "global";
-    const limit = checkRateLimit(`booking:${ip}`, 10, 60000);
+    const limit = await checkRateLimit(`booking:${ip}`, 10, 60000);
     if (!limit.allowed) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
@@ -71,42 +74,50 @@ export async function POST(request) {
       return NextResponse.json({ error: "Product not found or not available for rental" }, { status: 404 });
     }
 
-    const conflict = await prisma.bookingSlot.findFirst({
-      where: {
-        productId,
-        status: { in: ["PENDING", "CONFIRMED"] },
-        OR: [
-          { startDate: { lt: end }, endDate: { gt: start } },
-          { startDate: { gte: start, lt: end } },
-          { endDate: { gt: start, lte: end } },
-        ],
-      },
-    });
+    const slot = await prisma.$transaction(
+      async (tx) => {
+        const conflict = await tx.bookingSlot.findFirst({
+          where: {
+            productId,
+            status: { in: ["PENDING", "CONFIRMED"] },
+            OR: [
+              { startDate: { lt: end }, endDate: { gt: start } },
+              { startDate: { gte: start, lt: end } },
+              { endDate: { gt: start, lte: end } },
+            ],
+          },
+        });
 
-    if (conflict) {
-      return NextResponse.json(
-        { error: "Time slot already booked", conflictingSlot: conflict },
-        { status: 409 }
-      );
-    }
+        if (conflict) {
+          throw new Error("CONFLICT");
+        }
 
-    const slot = await prisma.bookingSlot.create({
-      data: {
-        productId,
-        buyerId: userId,
-        startDate: start,
-        endDate: end,
-        note: note || null,
-        status: "PENDING",
+        return tx.bookingSlot.create({
+          data: {
+            productId,
+            buyerId: userId,
+            startDate: start,
+            endDate: end,
+            note: note || null,
+            status: "PENDING",
+          },
+          include: {
+            product: { select: { name: true, images: true, location: true } },
+          },
+        });
       },
-      include: {
-        product: { select: { name: true, images: true, location: true } },
-      },
-    });
+      { isolationLevel: "Serializable" }
+    );
 
     return NextResponse.json({ slot }, { status: 201 });
   } catch (error) {
-    console.error("Booking creation error:", error);
+    if (error.message === "CONFLICT") {
+      return NextResponse.json(
+        { error: "Time slot already booked" },
+        { status: 409 }
+      );
+    }
+    log.error({ err: error }, 'Booking creation failed');
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

@@ -1,25 +1,17 @@
 import prisma from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
-import imagekit from "@/configs/imageKit";
 import { NextResponse } from "next/server";
-import { checkRateLimit } from "@/lib/ratelimit";
+import { checkRateLimit } from "@/lib/redisRateLimiter";
+import redis from "@/lib/redisClient";
+import { invalidateCacheTag, addCacheKey } from "@/lib/cache";
+import logger from "@/lib/logger";
 
-const entertainmentTypes = ["DIGITAL_DOWNLOAD", "LIVE_STREAM_EVENT", "IN_PERSON_SESSION", "SUBSCRIPTION"];
-const mainCategories = [
-  "DRAMA_AND_THEATER",
-  "KENYAN_RENTAL_HOUSES",
-  "MUSIC",
-  "DANCE",
-  "FILM_AND_MEDIA",
-  "LIVE_ENTERTAINMENT",
-  "COACHING_AND_MASTERCLASSES",
-];
+const log = logger.child({ route: "/api/store/products" });
+const CACHE_TTL = 15;
+const PAGE_SIZE = 20;
 
 async function getStoreForUser(userId) {
-  const store = await prisma.store.findFirst({
-    where: { userId, status: "approved" },
-  });
-  return store;
+  return prisma.store.findFirst({ where: { userId, status: "approved" } });
 }
 
 export async function GET(request) {
@@ -31,181 +23,68 @@ export async function GET(request) {
 
     const store = await getStoreForUser(userId);
     if (!store) {
-      return NextResponse.json({ products: [] }, { status: 200 });
+      return NextResponse.json({ products: [], nextCursor: null, hasMore: false }, { status: 200 });
     }
 
-    const products = await prisma.product.findMany({
+    const ip = request.headers.get("x-forwarded-for") || "global";
+    const limit = await checkRateLimit(`store-products:${userId}:${ip}`, 60, 60000);
+    if (!limit.allowed) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000));
+      return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const cursor = searchParams.get("cursor");
+    const take = Math.min(parseInt(searchParams.get("limit") || String(PAGE_SIZE), 10), 100);
+
+    const cacheKey = `cache:store-products:${store.id}:${cursor || "first"}:${take}`;
+
+    try {
+      const cached = await redis.get(cacheKey);
+      if (cached) {
+        const cachedJson = typeof cached === "string" ? JSON.parse(cached) : cached;
+        log.info({ storeId: store.id, event: "cache_hit" });
+        return NextResponse.json(cachedJson, {
+          headers: { "X-Cache": "HIT", "Cache-Control": `private, max-age=${CACHE_TTL}` },
+        });
+      }
+    } catch {}
+
+    const rows = await prisma.product.findMany({
       where: { storeId: store.id },
+      take: take + 1,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       orderBy: { createdAt: "desc" },
       include: { rating: true },
     });
 
-    return NextResponse.json({ products }, { status: 200 });
-  } catch (error) {
-    console.error("Product list error:", error);
-    return NextResponse.json({ error: "Failed to load products" }, { status: 500 });
-  }
-}
+    const hasMore = rows.length > take;
+    if (hasMore) rows.pop();
+    const nextCursor = hasMore ? rows[take - 1].id : null;
 
-export async function POST(request) {
-  try {
-    const ip = request.headers.get("x-forwarded-for") || "global";
-    const limit = checkRateLimit(`store-products:${ip}`, 20, 60000);
-    if (!limit.allowed) {
-      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    const response = { products: rows, nextCursor, hasMore, pageSize: take };
+
+    try {
+      await redis.setex(cacheKey, CACHE_TTL, JSON.stringify(response));
+      try { await addCacheKey(`cache:store-products:${store.id}:keys`, cacheKey); } catch {}
+    } catch (redisError) {
+      logger.warn({ error: redisError.message }, "Redis cache write failed for store products");
     }
 
-    const { userId } = await auth();
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const formData = await request.formData();
-
-    const name = formData.get("name");
-    const description = formData.get("description");
-    const mrp = parseFloat(formData.get("mrp") || "0");
-    const price = parseFloat(formData.get("price") || "0");
-    const category = formData.get("category");
-    const subCategory = formData.get("subCategory");
-    const type = formData.get("type") || "DIGITAL_DOWNLOAD";
-    const isAvailable = formData.get("isAvailable") === "true" || formData.get("isAvailable") === "on";
-    const eventDate = formData.get("eventDate");
-    const maxCapacity = formData.get("maxCapacity") ? parseInt(formData.get("maxCapacity")) : null;
-    const downloadUrl = formData.get("downloadUrl") || null;
-
-    const imageFiles = [];
-    const videoPreviewFiles = [];
-
-    for (const [key, value] of formData.entries()) {
-      if (key.startsWith("images_") && value && typeof value === "object" && "arrayBuffer" in value) {
-        imageFiles.push(value);
-      }
-      if (key.startsWith("videoPreviews_") && value && typeof value === "object" && "arrayBuffer" in value) {
-        videoPreviewFiles.push(value);
-      }
-    }
-
-    if (!name || !description || !category || price <= 0) {
-      return NextResponse.json({ error: "Missing or invalid required fields" }, { status: 400 });
-    }
-
-    if (!mainCategories.includes(category)) {
-      return NextResponse.json({ error: "Invalid category" }, { status: 400 });
-    }
-
-    if (!entertainmentTypes.includes(type)) {
-      return NextResponse.json({ error: "Invalid entertainment type" }, { status: 400 });
-    }
-
-    const uploadedImages = [];
-    for (const image of imageFiles) {
-      const buffer = Buffer.from(await image.arrayBuffer());
-      const response = await imagekit.upload({
-        file: buffer,
-        fileName: image.name,
-        folder: "products/images",
-      });
-      const optimizedUrl = imagekit.url({
-        path: response.filePath,
-        transformation: [{ quality: "auto" }, { format: "webp" }, { width: "800" }],
-      });
-      uploadedImages.push(optimizedUrl);
-    }
-
-    const uploadedVideos = [];
-    for (const video of videoPreviewFiles) {
-      const buffer = Buffer.from(await video.arrayBuffer());
-      const response = await imagekit.upload({
-        file: buffer,
-        fileName: video.name,
-        folder: "products/videos",
-      });
-      uploadedVideos.push(response.filePath);
-    }
-
-    const store = await getStoreForUser(userId);
-    if (!store) {
-      return NextResponse.json({ error: "No approved store found. Please create a store and wait for approval." }, { status: 403 });
-    }
-
-    const product = await prisma.product.create({
-      data: {
-        name,
-        description,
-        mrp: mrp || price,
-        price,
-        images: uploadedImages.length > 0 ? uploadedImages : [],
-        videoPreviewUrl: uploadedVideos[0] || null,
-        videoPreviews: uploadedVideos,
-        category,
-        subCategory: subCategory || "",
-        type,
-        isAvailable,
-        eventDate: eventDate ? new Date(eventDate) : null,
-        maxCapacity,
-        downloadUrl,
-        storeId: store.id,
+    return NextResponse.json(response, {
+      headers: {
+        "X-Cache": "MISS",
+        "Cache-Control": `private, max-age=${CACHE_TTL}, stale-while-revalidate=60`,
       },
     });
-
-    return NextResponse.json({ message: "Product created successfully", product }, { status: 201 });
   } catch (error) {
-    console.error("Store product creation error:", error);
-    return NextResponse.json({ error: "Failed to create product" }, { status: 500 });
-  }
-}
-
-export async function DELETE(request) {
-  try {
-    const ip = request.headers.get("x-forwarded-for") || "global";
-    const limit = checkRateLimit(`store-products:${ip}`, 20, 60000);
-    if (!limit.allowed) {
-      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
-    }
-
-    const { userId } = await auth();
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const store = await getStoreForUser(userId);
-    if (!store) {
-      return NextResponse.json({ error: "Store not found" }, { status: 404 });
-    }
-
-    const body = await request.json();
-    const { productId } = body;
-
-    if (!productId) {
-      return NextResponse.json({ error: "Product ID required" }, { status: 400 });
-    }
-
-    const product = await prisma.product.findFirst({
-      where: { id: productId, storeId: store.id },
-    });
-
-    if (!product) {
-      return NextResponse.json({ error: "Product not found" }, { status: 404 });
-    }
-
-    await prisma.product.delete({ where: { id: productId } });
-
-    return NextResponse.json({ message: "Product deleted" }, { status: 200 });
-  } catch (error) {
-    console.error("Product delete error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    log.error({ error: { message: error.message, stack: error.stack } }, "Store products fetch error");
+    return NextResponse.json({ error: "Failed to load products" }, { status: 500 });
   }
 }
 
 export async function PATCH(request) {
   try {
-    const ip = request.headers.get("x-forwarded-for") || "global";
-    const limit = checkRateLimit(`store-products:${ip}`, 30, 60000);
-    if (!limit.allowed) {
-      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
-    }
-
     const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -213,25 +92,74 @@ export async function PATCH(request) {
 
     const store = await getStoreForUser(userId);
     if (!store) {
-      return NextResponse.json({ error: "Store not found" }, { status: 404 });
+      return NextResponse.json({ error: "Store not found or not approved" }, { status: 403 });
     }
 
-    const { productId, isAvailable, name, description, price } = await request.json();
+    const body = await request.json();
+    const { productId, isAvailable } = body || {};
+    if (!productId || typeof isAvailable !== "boolean") {
+      return NextResponse.json({ error: "Missing or invalid product update data" }, { status: 400 });
+    }
 
-    const updateData = {};
-    if (isAvailable !== undefined) updateData.isAvailable = isAvailable;
-    if (name !== undefined) updateData.name = name;
-    if (description !== undefined) updateData.description = description;
-    if (price !== undefined) updateData.price = price;
+    const existingProduct = await prisma.product.findFirst({ where: { id: productId, storeId: store.id } });
+    if (!existingProduct) {
+      return NextResponse.json({ error: "Product not found" }, { status: 404 });
+    }
 
     const updatedProduct = await prisma.product.update({
       where: { id: productId },
-      data: updateData,
+      data: { isAvailable },
     });
 
-    return NextResponse.json({ message: "Product updated", product: updatedProduct }, { status: 200 });
+    try {
+      await invalidateCacheTag("cache:products:keys");
+      await invalidateCacheTag(`cache:store-products:${store.id}:keys`);
+    } catch (cacheError) {
+      log.warn({ error: cacheError?.message }, "Failed to invalidate caches after store product update");
+    }
+
+    return NextResponse.json({ product: updatedProduct }, { status: 200 });
   } catch (error) {
-    console.error("Product update error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    log.error({ error: { message: error.message, stack: error.stack } }, "Store products PATCH error");
+    return NextResponse.json({ error: "Failed to update product" }, { status: 500 });
+  }
+}
+
+export async function DELETE(request) {
+  try {
+    const { userId } = await auth();
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const store = await getStoreForUser(userId);
+    if (!store) {
+      return NextResponse.json({ error: "Store not found or not approved" }, { status: 403 });
+    }
+
+    const body = await request.json();
+    const { productId } = body || {};
+    if (!productId) {
+      return NextResponse.json({ error: "Missing productId" }, { status: 400 });
+    }
+
+    const existingProduct = await prisma.product.findFirst({ where: { id: productId, storeId: store.id } });
+    if (!existingProduct) {
+      return NextResponse.json({ error: "Product not found" }, { status: 404 });
+    }
+
+    await prisma.product.delete({ where: { id: productId } });
+
+    try {
+      await invalidateCacheTag("cache:products:keys");
+      await invalidateCacheTag(`cache:store-products:${store.id}:keys`);
+    } catch (cacheError) {
+      log.warn({ error: cacheError?.message }, "Failed to invalidate caches after store product delete");
+    }
+
+    return NextResponse.json({ message: "Product deleted" }, { status: 200 });
+  } catch (error) {
+    log.error({ error: { message: error.message, stack: error.stack } }, "Store products DELETE error");
+    return NextResponse.json({ error: "Failed to delete product" }, { status: 500 });
   }
 }

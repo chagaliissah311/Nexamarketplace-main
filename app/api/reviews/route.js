@@ -1,8 +1,11 @@
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { checkRateLimit } from "@/lib/ratelimit";
+import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { sanitizeText } from "@/lib/sanitize";
+import logger from "@/lib/logger";
+
+const log = logger.child({ route: "/api/reviews" });
 
 export async function GET(request) {
   try {
@@ -35,7 +38,7 @@ export async function GET(request) {
       },
     });
   } catch (error) {
-    console.error("Reviews fetch error:", error);
+    log.error({ err: error }, "Reviews fetch failed");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
@@ -48,7 +51,7 @@ export async function POST(request) {
     }
 
     const ip = request.headers.get("x-forwarded-for") || "global";
-    const limit = checkRateLimit(`review:${ip}`, 5, 60000);
+    const limit = await checkRateLimit(`review:${ip}`, 5, 60000);
     if (!limit.allowed) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
@@ -102,7 +105,7 @@ export async function POST(request) {
 
     return NextResponse.json({ review }, { status: 201 });
   } catch (error) {
-    console.error("Review creation error:", error);
+    log.error({ err: error, body }, "Review creation failed");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
@@ -146,7 +149,7 @@ export async function PATCH(request) {
 
     return NextResponse.json({ review: updated }, { status: 200 });
   } catch (error) {
-    console.error("Review update error:", error);
+    log.error({ err: error, body }, "Review update failed");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
@@ -188,7 +191,7 @@ export async function DELETE(request) {
 
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error) {
-    console.error("Review deletion error:", error);
+    log.error({ err: error, reviewId }, "Review deletion failed");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

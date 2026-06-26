@@ -1,6 +1,9 @@
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
+import logger from '@/lib/logger'
+
+const log = logger.child({ route: '/api/user/purchase' })
 
 export async function GET(request) {
   try {
@@ -19,7 +22,10 @@ export async function GET(request) {
     const purchasedItem = await prisma.orderItem.findFirst({
       where: {
         productId,
-        order: { userId },
+        order: {
+          userId,
+          status: { in: ["CONFIRMED", "COMPLETED"] },
+        },
       },
       include: {
         order: { select: { userId: true } },
@@ -28,7 +34,7 @@ export async function GET(request) {
 
     return NextResponse.json({ hasPurchased: Boolean(purchasedItem) }, { status: 200 });
   } catch (error) {
-    console.error("Purchase verify error:", error);
+    log.error({ err: error }, 'Purchase verify error');
     return NextResponse.json({ hasPurchased: false }, { status: 200 });
   }
 }

@@ -1,11 +1,3 @@
-async function getHomepageConfig() {
-  const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL || ''}/api/homepage`, {
-    next: { revalidate: 60 }
-  })
-  if (!res.ok) return null
-  return res.json()
-}
-
 import BestSelling from "@/components/BestSelling";
 import Hero from "@/components/Hero";
 import Newsletter from "@/components/Newsletter";
@@ -13,12 +5,17 @@ import OurSpecs from "@/components/OurSpec";
 import EntertainmentGenres from "@/components/EntertainmentGenres";
 
 export default async function Home() {
-  const config = await getHomepageConfig()
+  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
+  const res = await fetch(`${baseUrl}/api/homepage`, {
+    next: { revalidate: 60 },
+  });
+  const config = res.ok ? await res.json() : null;
+
   return (
     <div>
       <Hero config={config} />
       <EntertainmentGenres />
-      <BestSelling />
+      <BestSelling config={config} />
       <OurSpecs />
       <Newsletter />
     </div>

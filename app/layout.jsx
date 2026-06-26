@@ -3,6 +3,9 @@ import { Toaster } from "react-hot-toast";
 import StoreProvider from "./StoreProvider";
 import "./globals.css";
 import { ClerkProvider } from "@clerk/nextjs";
+import { initSentry } from "@/lib/sentry";
+
+initSentry();
 
 const outfit = Outfit({ subsets: ["latin"], weight: ["400", "500", "600"] });
 

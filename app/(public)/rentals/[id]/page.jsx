@@ -27,7 +27,7 @@ export default function RentalBookingPage() {
         const found = (data.rentals || []).find((r) => r.id === rentalId)
         setRental(found || null)
       } catch (err) {
-        console.error("Failed to load rental:", err)
+        clientLogger.error("Failed to load rental:", err)
       }
     }
     load()

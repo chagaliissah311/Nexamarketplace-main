@@ -4,6 +4,9 @@ import { ArrowLeft } from 'lucide-react'
 import prisma from '@/lib/prisma'
 import { assets } from '@/assets/assets'
 
+// ISR: revalidate this product page every 60 seconds
+export const revalidate = 60
+
 const staticBanners = {
   "1": {
     name: "Nexa | Talent you'll love. Rates you'll trust.",

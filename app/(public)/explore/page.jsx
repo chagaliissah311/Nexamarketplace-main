@@ -1,5 +1,6 @@
 'use client'
-import { Suspense, useEffect, useMemo, useState } from "react"
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
+import clientLogger from '@/lib/clientLogger'
 import ProductCard from "@/components/ProductCard"
 import { MoveLeftIcon } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -16,7 +17,7 @@ function ShopContent() {
 
     const paramsKey = useMemo(() => JSON.stringify({ search, category }), [search, category])
 
-    const fetchProducts = async () => {
+    const fetchProducts = useCallback(async () => {
         setLoading(true)
         try {
             const url = `/api/products${search ? `?search=${encodeURIComponent(search)}` : ''}${category ? `${search ? '&' : '?'}category=${encodeURIComponent(category)}` : ''}`
@@ -26,21 +27,20 @@ function ShopContent() {
                 const data = JSON.parse(text)
                 setProducts(data.products || [])
             } catch {
-                console.error("Invalid JSON response")
+                clientLogger.error("Invalid JSON response")
                 setProducts([])
             }
         } catch (error) {
-            console.error("Products fetch error:", error)
+            clientLogger.error("Products fetch error:", error)
             setProducts([])
         } finally {
             setLoading(false)
         }
-    }
-
+    }, [search, category]);
 
     useEffect(() => {
         fetchProducts()
-    }, [paramsKey])
+    }, [fetchProducts])
 
     if (loading) return <Loading />
 

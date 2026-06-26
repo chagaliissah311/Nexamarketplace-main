@@ -1,6 +1,9 @@
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
+import logger from '@/lib/logger'
+
+const log = logger.child({ route: '/api/store/profile' })
 
 export async function GET() {
   try {
@@ -35,7 +38,7 @@ export async function GET() {
 
     return NextResponse.json({ store }, { status: 200 });
   } catch (error) {
-    console.error("Store profile fetch error:", error);
+    log.error({ err: error }, 'Store profile fetch failed');
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
@@ -126,7 +129,7 @@ export async function PATCH(request) {
 
     return NextResponse.json({ store: updated }, { status: 200 });
   } catch (error) {
-    console.error("Store profile update error:", error);
+    log.error({ err: error }, 'Store profile update failed');
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
@@ -142,7 +145,7 @@ async function uploadToImageKit(file, folder) {
     });
     return response.filePath;
   } catch (error) {
-    console.error("ImageKit upload error:", error);
+    log.error({ err: error }, 'ImageKit upload failed');
     throw new Error("Failed to upload image");
   }
 }

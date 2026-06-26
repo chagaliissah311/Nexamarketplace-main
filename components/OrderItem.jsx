@@ -66,11 +66,11 @@ const OrderItem = ({ order }) => {
                                     
                                     {/* Ratings Engine Section */}
                                     <div className="mt-2">
-                                        {ratings?.find(rating => order.id === rating.orderId && item.product?.id === rating.productId) ? (
-                                            <Rating value={ratings.find(rating => order.id === rating.orderId && item.product?.id === rating.productId).rating} />
+                                        {ratings?.find(rating => order.id === rating.orderId && (item.product?.id || item.productId) === rating.productId) ? (
+                                            <Rating value={ratings.find(rating => order.id === rating.orderId && (item.product?.id || item.productId) === rating.productId).rating} />
                                         ) : (
                                             <button 
-                                                onClick={() => setRatingModal({ orderId: order.id, productId: item.product?.id })} 
+                                                onClick={() => setRatingModal({ orderId: order.id, productId: item.product?.id || item.productId })} 
                                                 className={`text-xs font-semibold text-green-600 bg-green-50 px-2 py-1 rounded hover:bg-green-100 transition ${
                                                     (order.status === "COMPLETED" || order.status === "DELIVERED") ? "inline-block" : 'hidden'
                                                 }`}

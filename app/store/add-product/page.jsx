@@ -3,6 +3,7 @@ import { assets, categories } from "@/assets/assets"
 import Image from "next/image"
 import { useState, useEffect } from "react"
 import { toast } from "react-hot-toast"
+import clientLogger from '@/lib/clientLogger'
 
 export default function StoreAddProduct() {
     const entertainmentTypes = ["DIGITAL_DOWNLOAD", "LIVE_STREAM_EVENT", "IN_PERSON_SESSION", "SUBSCRIPTION"];
@@ -42,7 +43,7 @@ export default function StoreAddProduct() {
                     }
                 }
             } catch (err) {
-                console.error("Error reading store type boundary context:", err)
+                clientLogger.error("Error reading store type boundary context:", err)
             }
         }
         fetchStoreProfile()
@@ -89,7 +90,7 @@ export default function StoreAddProduct() {
                 if (file) formData.append(`videoPreviews_${key}`, file)
             })
 
-             const res = await fetch("/api/store/products", {
+             const res = await fetch("/api/store/product", {
                  method: "POST",
                  body: formData
              })
@@ -110,6 +111,7 @@ export default function StoreAddProduct() {
                 toast.error(data.error || "Failed to add product")
             }
         } catch (error) {
+            clientLogger.error("Error submitting store product form:", error)
             toast.error("Something went wrong")
         } finally {
             setLoading(false)

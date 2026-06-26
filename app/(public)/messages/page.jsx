@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import clientLogger from '@/lib/clientLogger'
 import { Search, Send, ChevronLeft } from "lucide-react"
 import Loading from "@/components/Loading"
 import { format } from "date-fns"
@@ -25,7 +26,7 @@ export default function Messages() {
       const data = await res.json()
       setConversations(data.conversations || [])
     } catch {
-      console.error("Failed to load conversations")
+      clientLogger.error("Failed to load conversations")
     } finally {
       setLoading(false)
     }
@@ -44,7 +45,7 @@ export default function Messages() {
       }
       setMessages(data.conversation.messages || [])
     } catch (err) {
-      console.error("Failed to load messages:", err)
+      clientLogger.error("Failed to load messages:", err)
       setMessages(previousMessages)
       setLoadError("Network error while loading messages")
     }
@@ -79,7 +80,7 @@ export default function Messages() {
         setText("")
       }
     } catch {
-      console.error("Failed to send message")
+      clientLogger.error("Failed to send message")
     } finally {
       setSending(false)
     }

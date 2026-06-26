@@ -1,7 +1,12 @@
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { checkRateLimit } from "@/lib/ratelimit";
+import { checkRateLimit } from "@/lib/redisRateLimiter";
+import logger from "@/lib/logger";
+
+const log = logger.child({ route: "/api/favorites" });
+const PAGE_SIZE = 24;
+const CACHE_TTL = 30;
 
 export async function GET(request) {
   try {
@@ -10,8 +15,22 @@ export async function GET(request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const favorites = await prisma.favorite.findMany({
+    const ip = request.headers.get("x-forwarded-for") || "global";
+    const limit = await checkRateLimit(`favorites:${userId}:${ip}`, 60, 60000);
+    if (!limit.allowed) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000));
+      return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const cursor = searchParams.get("cursor");
+    const take = Math.min(parseInt(searchParams.get("limit") || String(PAGE_SIZE), 10), 100);
+
+    const rows = await prisma.favorite.findMany({
       where: { userId },
+      take: take + 1,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      orderBy: { id: "desc" },
       include: {
         product: {
           include: {
@@ -20,12 +39,19 @@ export async function GET(request) {
           },
         },
       },
-      orderBy: { id: { _fs: "DESC" } },
     });
 
-    return NextResponse.json({ favorites }, { status: 200 });
+    const hasMore = rows.length > take;
+    if (hasMore) rows.pop();
+    const nextCursor = hasMore ? rows[take - 1].id : null;
+
+    log.info({ userId, count: rows.length, hasMore }, "Favorites fetched");
+
+    return NextResponse.json({ favorites: rows, nextCursor, hasMore, pageSize: take }, {
+      headers: { "Cache-Control": `private, max-age=${CACHE_TTL}` },
+    });
   } catch (error) {
-    console.error("Favorites fetch error:", error);
+    log.error({ error: { message: error.message, stack: error.stack } }, "Favorites fetch error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
@@ -38,9 +64,10 @@ export async function POST(request) {
     }
 
     const ip = request.headers.get("x-forwarded-for") || "global";
-    const limit = checkRateLimit(`favorite:${ip}`, 60, 60000);
+    const limit = await checkRateLimit(`favorite-toggle:${userId}:${ip}`, 30, 60000);
     if (!limit.allowed) {
-      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+      const retryAfterSeconds = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000));
+      return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } });
     }
 
     const body = await request.json();
@@ -50,10 +77,7 @@ export async function POST(request) {
       return NextResponse.json({ error: "productId is required" }, { status: 400 });
     }
 
-    const product = await prisma.product.findUnique({
-      where: { id: productId },
-    });
-
+    const product = await prisma.product.findUnique({ where: { id: productId } });
     if (!product) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
@@ -63,19 +87,14 @@ export async function POST(request) {
     });
 
     if (existing) {
-      await prisma.favorite.delete({
-        where: { id: existing.id },
-      });
+      await prisma.favorite.delete({ where: { id: existing.id } });
       return NextResponse.json({ favorited: false }, { status: 200 });
     }
 
-    const favorite = await prisma.favorite.create({
-      data: { userId, productId },
-    });
-
+    const favorite = await prisma.favorite.create({ data: { userId, productId } });
     return NextResponse.json({ favorited: true, favorite }, { status: 201 });
   } catch (error) {
-    console.error("Favorite toggle error:", error);
+    log.error({ error: { message: error.message, stack: error.stack } }, "Favorite toggle error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
 'use client'
+import Image from "next/image"
 import { CircleDollarSignIcon, ShoppingBasketIcon, StarIcon, TagsIcon, Wallet, MessageCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
 import useSWR from 'swr'
@@ -117,7 +118,7 @@ export default function Dashboard() {
           <div key={i} className="flex max-sm:flex-col gap-5 sm:items-center justify-between py-6 border-b border-slate-200 text-sm text-slate-600 max-w-4xl">
             <div>
               <div className="flex gap-3">
-                <img src={review.user?.image || "/placeholder.png"} alt="" className="w-10 aspect-square rounded-full bg-slate-100 object-cover" />
+                <Image src={review.user?.image || "/placeholder.png"} alt={review.user?.name || "User avatar"} width={40} height={40} className="w-10 aspect-square rounded-full bg-slate-100 object-cover" />
                 <div>
                   <p className="font-medium">{review.user?.name || "Anonymous"}</p>
                   <p className="font-light text-slate-500">{review.createdAt ? new Date(review.createdAt).toDateString() : "N/A"}</p>

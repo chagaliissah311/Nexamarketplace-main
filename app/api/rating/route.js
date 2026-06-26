@@ -2,7 +2,10 @@ import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { sanitizeText } from "@/lib/sanitize";
-import { checkRateLimit } from "@/lib/ratelimit";
+import { checkRateLimit } from "@/lib/redisRateLimiter";
+import logger from "@/lib/logger";
+
+const log = logger.child({ route: '/api/rating' })
 
 export async function POST(request) {
   try {
@@ -12,7 +15,7 @@ export async function POST(request) {
     }
 
     const clientIp = request.headers.get("x-forwarded-for") || "unknown";
-    const rateLimit = checkRateLimit(`rating:${clientIp}`, 10, 60000);
+    const rateLimit = await checkRateLimit(`rating:${clientIp}`, 10, 60000);
     if (!rateLimit.allowed) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
@@ -20,11 +23,11 @@ export async function POST(request) {
     const body = await request.json();
     const { productId, rating, review, orderId } = body;
 
-    if (!productId || typeof rating !== 'number') {
+    if (!productId || typeof rating !== 'number' || !Number.isInteger(rating)) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
-    if (rating < 1 || rating > 5 || !Number.isInteger(rating)) {
+    if (rating < 1 || rating > 5) {
       return NextResponse.json({ error: "Rating must be between 1 and 5" }, { status: 400 });
     }
 
@@ -87,7 +90,7 @@ export async function POST(request) {
 
     return NextResponse.json({ rating: newRating }, { status: 201 });
   } catch (error) {
-    console.error("Rating error:", error);
+    log.error({ err: error }, 'Rating handler failed');
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

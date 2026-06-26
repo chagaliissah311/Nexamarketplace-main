@@ -1,0 +1,44 @@
+services:
+  k6:
+    image: loadimpact/k6:latest
+    entrypoint: ["k6"]
+    command: ["run", "/scripts/k6/docker-load.js"]
+    environment:
+      BASE_URL: http://app:3000
+    depends_on:
+      - app
+    volumes:
+      - .:/scripts:ro
+    networks:
+      - appnet
+  app:
+    build:
+      context: ../../..
+      dockerfile: Dockerfile
+    ports:
+      - '3000:3000'
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: 'postgresql://postgres:postgres@db:5432/nexamarketplace?schema=public'
+      NEXT_PUBLIC_BASE_URL: 'http://app:3000'
+      REDIS_URL: 'redis://redis:6379'
+      MPESA_CALLBACK_SECRET: 'replace-with-secure-secret'
+    depends_on:
+      - db
+      - redis
+    networks:
+      - appnet
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: nexamarketplace
+    networks:
+      - appnet
+  redis:
+    image: redis:7-alpine
+    networks:
+      - appnet
+networks:
+  appnet:

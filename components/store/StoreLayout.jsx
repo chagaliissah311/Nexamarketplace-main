@@ -1,5 +1,6 @@
 'use client'
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
+import clientLogger from '@/lib/clientLogger'
 import Loading from "../Loading"
 import Link from "next/link"
 import { ArrowRightIcon } from "lucide-react"
@@ -15,7 +16,7 @@ const StoreLayout = ({ children }) => {
     const [storeInfo, setStoreInfo] = useState(null)
     const [error, setError] = useState(null)
 
-    const fetchIsSeller = async () => {
+    const fetchIsSeller = useCallback(async () => {
         if (!isLoaded || !userId) {
             setLoading(false)
             return
@@ -28,7 +29,7 @@ const StoreLayout = ({ children }) => {
             try {
                 data = JSON.parse(text)
             } catch {
-                console.error("Invalid JSON from /api/store/create")
+                clientLogger.error("Invalid JSON from /api/store/create")
             }
             
             if (data.status === "approved") {
@@ -43,11 +44,11 @@ const StoreLayout = ({ children }) => {
                             // ⚡ The DB payload now passes store structure fields down: e.g. storeData.store.storeType
                             setStoreInfo(storeData.store || data)
                         } catch {
-                            console.error("Invalid JSON from /api/store")
+                            clientLogger.error("Invalid JSON from /api/store")
                         }
                     }
                 } catch {
-                    console.error("Failed to fetch store info")
+                    clientLogger.error("Failed to fetch store info")
                 }
             } else if (data.status === "pending") {
                 setError("Your store application is pending approval")
@@ -59,11 +60,11 @@ const StoreLayout = ({ children }) => {
         } finally {
             setLoading(false)
         }
-    }
+    }, [isLoaded, userId])
 
     useEffect(() => {
         fetchIsSeller()
-    }, [isLoaded, userId])
+    }, [fetchIsSeller])
 
     if (!isLoaded || loading) {
         return <Loading />

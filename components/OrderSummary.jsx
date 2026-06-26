@@ -3,7 +3,6 @@ import React from 'react'
 import AddressModal from './AddressModal';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
-import { useRouter } from 'next/navigation';
 
 const OrderSummary = ({ 
     totalPrice, 
@@ -13,11 +12,11 @@ const OrderSummary = ({
     mpesaPhone,
     setMpesaPhone,
     isProcessing,
-    onMpesaPay
+    onMpesaPay,
+    onCreateOrder
 }) => {
 
     const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'kshs';
-    const router = useRouter();
     const addressList = useSelector(state => state.address.list);
 
     const [selectedAddress, setSelectedAddress] = React.useState(null);
@@ -65,29 +64,7 @@ const OrderSummary = ({
             return;
         }
 
-        setIsProcessing(true);
-        try {
-            const res = await fetch("/api/order", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(orderData)
-            });
-            const text = await res.text();
-            let data = {}
-            try { data = JSON.parse(text) } catch {}
-
-            if (res.ok) {
-                toast.success("Order created successfully!");
-                router.push('/orders');
-            } else {
-                toast.error(data.error || "Failed to create order");
-            }
-        } catch (error) {
-            console.error("Order creation error:", error);
-            toast.error("A server communication error occurred.");
-        } finally {
-            setIsProcessing(false);
-        }
+        await onCreateOrder(undefined, orderData);
     };
 
     return (

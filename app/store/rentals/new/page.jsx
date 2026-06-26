@@ -1,5 +1,6 @@
 'use client'
 import { useState } from "react"
+import clientLogger from '@/lib/clientLogger'
 import { useRouter } from "next/navigation"
 import Image from "next/image"
 import Link from "next/link"
@@ -105,7 +106,7 @@ export default function NewRentalPage() {
         toast.error(error.error || "Failed to list rental")
       }
     } catch (err) {
-      console.error("Rental creation error:", err)
+      clientLogger.error("Rental creation error:", err)
       toast.error("Something went wrong")
     } finally {
       setLoading(false)

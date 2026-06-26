@@ -2,6 +2,7 @@
 import StoreInfo from "@/components/admin/StoreInfo"
 import Loading from "@/components/Loading"
 import { useEffect, useState } from "react"
+import clientLogger from '@/lib/clientLogger'
 import toast from "react-hot-toast"
 
 export default function AdminStores() {
@@ -18,11 +19,11 @@ export default function AdminStores() {
                 const data = JSON.parse(text)
                 setStores(data.stores || [])
             } catch {
-                console.error("Invalid JSON response")
+                clientLogger.error("Invalid JSON response")
                 setStores([])
             }
         } catch (error) {
-            console.error("Stores fetch error:", error)
+            clientLogger.error("Stores fetch error:", error)
         } finally {
             setLoading(false)
         }

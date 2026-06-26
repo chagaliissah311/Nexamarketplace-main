@@ -1,32 +1,33 @@
 import prisma from "./lib/prisma.js";
+import logger from "./lib/logger.js";
 
 async function check() {
   try {
-    console.log("Checking database state...");
+    logger.info("Checking database state...");
     
     try {
       const userCount = await prisma.user.count();
-      console.log(`Users: ${userCount}`);
+      logger.info({ users: userCount }, "User count");
     } catch (e) {
-      console.log("Users table error:", e.message);
+      logger.warn({ err: e }, "Users table check failed");
     }
     
     try {
       const storeCount = await prisma.store.count();
-      console.log(`Stores: ${storeCount}`);
+      logger.info({ stores: storeCount }, "Store count");
     } catch (e) {
-      console.log("Stores table error:", e.message);
+      logger.warn({ err: e }, "Stores table check failed");
     }
     
     try {
       const productCount = await prisma.product.count();
-      console.log(`Products: ${productCount}`);
+      logger.info({ products: productCount }, "Product count");
     } catch (e) {
-      console.log("Products table error:", e.message);
+      logger.warn({ err: e }, "Products table check failed");
     }
     
   } catch (error) {
-    console.error("Error:", error);
+    logger.error({ err: error }, "State check failed");
   } finally {
     await prisma.$disconnect();
   }

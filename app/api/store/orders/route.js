@@ -1,6 +1,10 @@
 import prisma from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server"; // FIXED: Swapped getAuth to standard async auth()
 import { NextResponse } from "next/server";
+import logger from '@/lib/logger'
+import { invalidateCacheTag } from '@/lib/cache';
+
+const log = logger.child({ route: '/api/store/orders' })
 
 // 1. GET HANDLER — Fetches all orders belonging to a vendor's specific store
 export async function GET(request) {
@@ -33,7 +37,7 @@ export async function GET(request) {
 
         return NextResponse.json({ orders }, { status: 200 });
     } catch (error) {
-        console.error("Store orders fetch error:", error);
+        log.error({ err: error }, 'Store orders fetch failed');
         return NextResponse.json({ orders: [] }, { status: 500 });
     }
 }
@@ -140,10 +144,17 @@ export async function PATCH(request) {
             return updatedOrder;
         });
 
+        try {
+          await invalidateCacheTag('cache:products:keys');
+          await invalidateCacheTag(`cache:store-products:${store.id}:keys`);
+        } catch (e) {
+          log.warn({ err: e.message }, 'Failed to invalidate product caches after order update');
+        }
+
         return NextResponse.json({ message: "Order updated successfully", order: result }, { status: 200 });
 
     } catch (error) {
-        console.error("Order update transaction failure exception:", error);
+        log.error({ err: error }, 'Order update transaction failed');
 
         if (error.message === "ORDER_NOT_FOUND") {
             return NextResponse.json({ error: "Order record not found" }, { status: 404 });

@@ -1,96 +1,55 @@
-import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
-import { checkRateLimit } from "@/lib/ratelimit";
+import { auth } from "@clerk/nextjs/server";
+import { checkRateLimit } from "@/lib/redisRateLimiter";
+import { findUserWithdrawals, createWithdrawal } from "@/services/withdrawal.service";
+import logger from "@/lib/logger";
+
+const log = logger.child({ route: "/api/withdrawals" });
+const CACHE_TTL = 15;
 
 export async function POST(request) {
   try {
     const ip = request.headers.get("x-forwarded-for") || "global";
-    const limit = checkRateLimit(`withdrawal:${ip}`, 5, 60000);
+    const limit = await checkRateLimit(`withdrawal:${ip}`, 5, 60000);
     if (!limit.allowed) {
-      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+      const retryAfterSeconds = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000));
+      return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } });
     }
 
-    const body = await request.json();
-    const { amount, phoneNumber, note } = body;
+    const { userId } = await auth();
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    if (!amount || amount <= 0) {
-      return NextResponse.json({ error: "Valid amount is required" }, { status: 400 });
-    }
+    const { amount, phoneNumber, note } = await request.json();
 
-    if (!phoneNumber || !/^254\d{4,14}$/.test(String(phoneNumber).replace(/[\s-]/g, ''))) {
+    if (!amount || amount <= 0) return NextResponse.json({ error: "Valid amount is required" }, { status: 400 });
+    if (!phoneNumber || !/^254\d{4,14}$/.test(String(phoneNumber).replace(/[\s-]/g, ""))) {
       return NextResponse.json({ error: "Valid Safaricom phone number is required" }, { status: 400 });
     }
 
-    const auth = (await import("@clerk/nextjs/server")).auth;
-    const { userId } = await auth();
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const vendor = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { role: true },
-    });
-
-    if (!vendor || vendor.role !== "VENDOR") {
-      return NextResponse.json({ error: "Vendor account required" }, { status: 403 });
-    }
-
-    const balance = await prisma.vendorBalance.findUnique({
-      where: { userId },
-    });
-
-    if (!balance) {
-      return NextResponse.json({ error: "No vendor account found" }, { status: 404 });
-    }
-
-    if (amount > balance.balance) {
-      return NextResponse.json({ error: "Insufficient balance", available: balance.balance }, { status: 400 });
-    }
-
-    const withdrawal = await prisma.withdrawalRequest.create({
-      data: {
-        userId,
-        amount,
-        phoneNumber: String(phoneNumber).replace(/[\s-]/g, ''),
-        note,
-        status: "PENDING",
-      },
-    });
-
-    await prisma.vendorBalance.update({
-      where: { userId },
-      data: { balance: { decrement: amount }, heldAmount: { increment: amount } },
-    });
-
+    const withdrawal = await createWithdrawal(userId, amount, phoneNumber, note);
+    log.info({ userId, withdrawalId: withdrawal.id, amount }, "Withdrawal created");
     return NextResponse.json({ withdrawal }, { status: 201 });
   } catch (error) {
-    console.error("Withdrawal creation error:", error);
+    if (error.message === "Insufficient balance") return NextResponse.json({ error: error.message, available: null }, { status: 400 });
+    log.error({ error: { message: error.message, stack: error.stack } }, "Withdrawal POST error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
 
 export async function GET(request) {
   try {
-    const auth = (await import("@clerk/nextjs/server")).auth;
     const { userId } = await auth();
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const withdrawals = await prisma.withdrawalRequest.findMany({
-      where: { userId },
-      orderBy: { createdAt: "desc" },
-      include: {
-        user: {
-          select: { id: true, name: true, email: true },
-        },
-      },
-    });
+    const ip = request.headers.get("x-forwarded-for") || "global";
+    const limit = await checkRateLimit(`withdrawals-list:${userId}:${ip}`, 30, 60000);
+    if (!limit.allowed) return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429 });
 
-    return NextResponse.json({ withdrawals }, { status: 200 });
+    const withdrawals = await findUserWithdrawals(userId);
+    log.info({ userId, count: withdrawals.length }, "Withdrawals fetched");
+    return NextResponse.json({ withdrawals }, { headers: { "Cache-Control": `private, max-age=${CACHE_TTL}` } });
   } catch (error) {
-    console.error("Withdrawal fetch error:", error);
+    log.error({ error: { message: error.message, stack: error.stack } }, "Withdrawals GET error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

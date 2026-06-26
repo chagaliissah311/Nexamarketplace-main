@@ -1,5 +1,7 @@
 'use client'
+import Image from "next/image"
 import { useEffect, useState } from "react"
+import clientLogger from '@/lib/clientLogger'
 import Loading from "@/components/Loading"
 
 // Helper component to prevent Next.js Hydration Mismatch Errors
@@ -33,11 +35,11 @@ export default function StoreOrders() {
                 const data = JSON.parse(text)
                 setOrders(data.orders || [])
             } catch {
-                console.error("Invalid JSON response")
+                clientLogger.error("Invalid JSON response")
                 setOrders([])
             }
         } catch (error) {
-            console.error("Orders fetch error:", error)
+            clientLogger.error("Orders fetch error:", error)
         } finally {
             setLoading(false)
         }
@@ -52,15 +54,11 @@ export default function StoreOrders() {
                 body: JSON.stringify({ orderId, status })
             })
             if (res.ok) {
-                // Sync the main list table state
-                setOrders(orders.map(o => o.id === orderId ? { ...o, status } : o))
-                // Sync the active open modal view state
-                if (selectedOrder?.id === orderId) {
-                    setSelectedOrder({ ...selectedOrder, status })
-                }
+                setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status } : o))
+                setSelectedOrder(prev => prev?.id === orderId ? { ...prev, status } : prev)
             }
         } catch (error) {
-            console.error("Order update error:", error)
+            clientLogger.error("Order update error:", error)
         } finally {
             setUpdatingStatus(false)
         }
@@ -168,9 +166,11 @@ export default function StoreOrders() {
                                 {selectedOrder?.orderItems?.map((item, i) => (
                                     <div key={i} className="flex flex-col gap-2 border border-slate-100 shadow-xs rounded p-3 bg-white">
                                         <div className="flex items-center gap-4">
-                                            <img
+                                            <Image
                                                 src={item?.product?.images?.[0] || "/placeholder-media.png"}
                                                 alt={item?.product?.name || "Asset"}
+                                                width={56}
+                                                height={56}
                                                 className="w-14 h-14 object-cover rounded bg-slate-100"
                                             />
                                             <div className="flex-1">

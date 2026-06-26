@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import { toast } from "react-hot-toast"
 import Image from "next/image"
 import Loading from "@/components/Loading"
+import clientLogger from '@/lib/clientLogger'
 
 export default function AdminManageProducts() {
   const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'kshs'
@@ -25,7 +26,7 @@ export default function AdminManageProducts() {
           // If error response is not JSON, use the text or status
           errorMessage = `${res.status} ${res.statusText}`
         }
-        console.error("Products fetch error:", errorMessage)
+        clientLogger.error("Products fetch error:", errorMessage)
         setProducts([])
       } else {
         const text = await res.text()
@@ -33,12 +34,12 @@ export default function AdminManageProducts() {
           const data = JSON.parse(text)
           setProducts(data.products || [])
         } catch {
-          console.error("Invalid JSON response")
+          clientLogger.error("Invalid JSON response")
           setProducts([])
         }
       }
     } catch (error) {
-      console.error("Products fetch error:", error)
+      clientLogger.error("Products fetch error:", error)
       setProducts([])
     } finally {
       setLoading(false)
@@ -67,7 +68,7 @@ export default function AdminManageProducts() {
           // If error response is not JSON, use the text or status
           errorMessage = `${res.status} ${res.statusText}`
         }
-        console.error("Toggle availability error:", errorMessage)
+        clientLogger.error("Toggle availability error:", errorMessage)
         toast.error(errorMessage)
         return
       }
@@ -76,7 +77,7 @@ export default function AdminManageProducts() {
         p.id === productId ? { ...p, isAvailable: !p.isAvailable } : p
       ))
     } catch (error) {
-      console.error("Toggle availability error:", error)
+      clientLogger.error("Toggle availability error:", error)
       toast.error("Network error: Failed to update product availability")
     }
   }

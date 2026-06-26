@@ -5,7 +5,8 @@ import PageTitle from "@/components/PageTitle";
 import { deleteItemFromCart, clearCart } from "@/lib/features/cart/cartSlice";
 import { Trash2Icon } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import clientLogger from '@/lib/clientLogger'
 import { useDispatch, useSelector } from "react-redux";
 import toast from "react-hot-toast";
 
@@ -27,73 +28,73 @@ export default function Cart() {
   const [mpesaPhone, setMpesaPhone] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
 
-   const createCartArray = async () => {
-    if (Object.keys(cartItems).length === 0) {
-      setCartArray([]);
-      setTotalPrice(0);
-      return;
-    }
+   const createCartArray = useCallback(async () => {
+     if (Object.keys(cartItems).length === 0) {
+       setCartArray([]);
+       setTotalPrice(0);
+       return;
+     }
 
-    setLoading(true);
-    const tempCartArray = [];
-    // 1. ✅ Initialize a local number accumulator variable
-    let calculatedTotal = 0; 
+     setLoading(true);
+     const productIds = Object.keys(cartItems);
 
-    try {
-      for (const [productId, quantity] of Object.entries(cartItems)) {
-        try {
-          const res = await fetch(`/api/product/retrieve?id=${encodeURIComponent(productId)}`);
-          if (!res.ok) {
-            console.error(`Failed to fetch product ${productId}: ${res.status}`);
-            continue;
-          }
+     try {
+       const res = await fetch("/api/product/bulk", {
+         method: "POST",
+         headers: { "Content-Type": "application/json" },
+         body: JSON.stringify({ productIds }),
+       });
 
-          const text = await res.text();
-          let data = {};
-          try {
-            data = JSON.parse(text);
-          } catch (e) {
-            console.error(`Failed to parse product ${productId} JSON:`, e, "Raw:", text);
-            toast.error("Invalid product data received.");
-            continue;
-          }
+       if (!res.ok) {
+         throw new Error(`Bulk fetch failed: ${res.status}`);
+       }
 
-          if (res.ok && data.product) {
-            const product = data.product;
-            tempCartArray.push({
-              ...product,
-              quantity: quantity,
-            });
-            
-            // 2. ✅ Add to the local tracking variable instead of updating the state loop
-            calculatedTotal += product.price * quantity;
-          }
-        } catch (error) {
-          console.error(`Error fetching product ${productId}:`, error);
-          continue;
-        }
-      }
-    } finally {
-      setLoading(false);
-    }
+       const data = await res.json();
+       const productsById = data.products || {};
 
-    // 3. ✅ Commit both final states exactly once, avoiding compounding loop errors
-    setTotalPrice(Math.round(calculatedTotal));
-    setCartArray(tempCartArray);
-  };
+       const tempCartArray = [];
+       let calculatedTotal = 0;
+
+       for (const [productId, quantity] of Object.entries(cartItems)) {
+         const product = productsById[productId];
+         if (!product) continue;
+
+         tempCartArray.push({
+           ...product,
+           quantity,
+         });
+         calculatedTotal += product.price * quantity;
+       }
+
+       setTotalPrice(Math.round(calculatedTotal));
+       setCartArray(tempCartArray);
+      } catch (error) {
+       clientLogger.error("Error fetching cart products:", error);
+       toast.error("Failed to load cart items.");
+     } finally {
+       setLoading(false);
+     }
+   }, [cartItems]);
 
 
   const handleDeleteItemFromCart = (productId) => {
     dispatch(deleteItemFromCart({ productId }));
   };
 
-  const handleCreateOrder = async (checkoutRequestId, orderDataOverrides = {}) => {
+  const handleCreateOrder = async (checkoutRequestId, orderDataOverrides = {}, options = {}) => {
+    const {
+      redirectOnSuccess = true,
+      clearCartOnSuccess = true,
+      successMessage = "Order created successfully!",
+      manageProcessing = true,
+    } = options;
+
     if (!mpesaPhone && paymentMethod === "MPESA") {
       toast.error("Please enter your M-Pesa phone number.");
-      return;
+      return null;
     }
 
-    setIsProcessing(true);
+    if (manageProcessing) setIsProcessing(true);
     try {
       const orderItems = cartArray.map((item) => ({
         productId: item.id,
@@ -118,23 +119,26 @@ export default function Cart() {
       try {
         data = JSON.parse(text);
       } catch (err) {
-        console.error("Failed to parse API response:", err, "Raw text:", text);
+        clientLogger.error("Failed to parse API response:", err, "Raw text:", text);
         toast.error("Server returned invalid data. Please try again later.");
         return;
       }
 
       if (res.ok) {
-        toast.success("Order created successfully!");
-        dispatch(clearCart());
-        router.push("/orders");
+        if (successMessage) toast.success(successMessage);
+        if (clearCartOnSuccess) dispatch(clearCart());
+        if (redirectOnSuccess) router.push("/orders");
+        return data;
       } else {
         toast.error(data.error || "Failed to create order");
+        return null;
       }
     } catch (error) {
-      console.error("Order creation error:", error);
+      clientLogger.error("Order creation error:", error);
       toast.error("A server communication error occurred.");
+      return null;
     } finally {
-      setIsProcessing(false);
+      if (manageProcessing) setIsProcessing(false);
     }
   };
 
@@ -146,12 +150,25 @@ export default function Cart() {
 
     setIsProcessing(true);
     try {
+      const orderData = await handleCreateOrder(undefined, { ...orderDataOverrides, paymentMethod: "MPESA" }, {
+        redirectOnSuccess: false,
+        clearCartOnSuccess: false,
+        successMessage: "",
+        manageProcessing: false,
+      });
+
+      const orders = orderData?.orders || [];
+      if (orders.length === 0) {
+        return;
+      }
+
       const res = await fetch("/api/stkpush", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           phone: mpesaPhone,
           amount: Math.round(totalPrice),
+          orderIds: orders.map((order) => order.id),
         }),
       });
 
@@ -159,19 +176,20 @@ export default function Cart() {
       try {
         result = await res.json();
       } catch (err) {
-        console.error("Failed to parse STK response:", err);
+        clientLogger.error("Failed to parse STK response:", err);
         toast.error("Invalid STK response from server.");
         return;
       }
 
       if (result.success) {
         toast.success("Prompt sent! Check your phone to enter your M-Pesa PIN.");
-        await handleCreateOrder(result.data?.CheckoutRequestID, orderDataOverrides);
+        dispatch(clearCart());
+        router.push("/orders");
       } else {
-        toast.error("STK Push initialization failed. Check your API logs.");
+        toast.error(result.error || "STK Push initialization failed. Check your API logs.");
       }
     } catch (error) {
-      console.error("M-Pesa error:", error);
+      clientLogger.error("M-Pesa error:", error);
       toast.error("A server communication error occurred.");
     } finally {
       setIsProcessing(false);
@@ -180,7 +198,7 @@ export default function Cart() {
 
   useEffect(() => {
     createCartArray();
-  }, [cartItems]);
+  }, [cartItems, createCartArray]);
 
   if (loading && cartArray.length === 0) {
     return (
@@ -254,6 +272,7 @@ export default function Cart() {
             setMpesaPhone={setMpesaPhone}
             isProcessing={isProcessing}
             onMpesaPay={handleMpesaCheckout}
+            onCreateOrder={handleCreateOrder}
           />
         </div>
       </div>
@@ -264,4 +283,3 @@ export default function Cart() {
     </div>
   );
 }
-

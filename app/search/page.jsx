@@ -21,6 +21,7 @@ const API_BASE = process.env.NEXT_PUBLIC_BASE_URL || "";
 
 export default function SearchPage() {
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -35,14 +36,20 @@ export default function SearchPage() {
 
   const buildQuery = useCallback(() => {
     const params = new URLSearchParams();
-    if (query) params.set("search", query);
+    if (debouncedQuery) params.set("search", debouncedQuery);
     if (category) params.set("category", category);
+    if (type) params.set("type", type);
     if (onlyAvailable) params.set("available", "true");
-    if (priceMin) params.set("priceMin", priceMin);
-    if (priceMax) params.set("priceMax", priceMax);
+    if (priceMin !== "") params.set("priceMin", priceMin);
+    if (priceMax !== "") params.set("priceMax", priceMax);
     if (storeName) params.set("storeName", storeName);
     return params.toString();
-  }, [query, category, onlyAvailable, priceMin, priceMax, storeName]);
+  }, [debouncedQuery, category, type, onlyAvailable, priceMin, priceMax, storeName]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(query), 300);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   useEffect(() => {
     let cancelled = false;
@@ -54,26 +61,13 @@ export default function SearchPage() {
         const qs = buildQuery();
         const res = await fetch(`${API_BASE}/api/products${qs ? `?${qs}` : ""}`, {
           signal: controller.signal,
-          next: { revalidate: 30 },
         });
         if (!res.ok) throw new Error("Failed to fetch");
         const data = await res.json();
         if (!cancelled) {
-          let results = data.products || [];
-          if (type) {
-            results = results.filter(p => p.type === type);
-          }
-          if (storeName) {
-            results = results.filter(p => (p.store?.name || "").toLowerCase() === storeName.toLowerCase());
-          }
-          if (priceMin) {
-            results = results.filter(p => p.price >= Number(priceMin));
-          }
-          if (priceMax) {
-            results = results.filter(p => p.price <= Number(priceMax));
-          }
+          const results = data.products || [];
           setProducts(results);
-          setTotalHits(results.length);
+          setTotalHits(data.total ?? results.length);
         }
       } catch (e) {
         if (!cancelled) setProducts([]);
@@ -84,7 +78,7 @@ export default function SearchPage() {
 
     fetchProducts();
     return () => { cancelled = true; controller.abort(); };
-  }, [buildQuery, type, storeName, priceMin, priceMax]);
+  }, [buildQuery]);
 
   const resetFilters = () => {
     setCategory(null);

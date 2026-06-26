@@ -2,6 +2,9 @@ import { Webhook } from 'svix';
 import { headers } from 'next/headers';
 import { WebhookEvent } from '@clerk/nextjs/server';
 import prisma from '@/lib/prisma';
+import logger from '@/lib/logger';
+
+const log = logger.child({ route: '/api/webhooks/clerk' });
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +39,7 @@ export async function POST(req: Request) {
       'svix-signature': svix_signature,
     }) as WebhookEvent;
   } catch (err) {
-    console.error('Error verifying webhook:', err);
+    log.warn({ err }, 'Error verifying webhook signature');
     return new Response('Invalid signature', { status: 400 });
   }
 
@@ -46,10 +49,10 @@ export async function POST(req: Request) {
   const name = [data?.first_name, data?.last_name].filter(Boolean).join(' ').trim() || 'User';
   const image = data?.image_url || data?.profile_image_url || '';
 
-  console.log(`Received webhook event: ${event.type} for user ${userId}`);
+  log.info({ event: event.type, userId }, 'Received webhook');
 
   if (!userId) {
-    console.error('Webhook payload missing user ID', data);
+    log.warn({ data }, 'Webhook payload missing user ID');
     return new Response('Missing user ID', { status: 400 });
   }
 
@@ -82,8 +85,8 @@ export async function POST(req: Request) {
   } catch (error) {
     const msg = error?.message || String(error);
     const code = error?.code || 'unknown';
-    console.error('Prisma webhook error:', code, msg);
-    return new Response(JSON.stringify({ error: 'Database error', code, message: msg }), {
+    log.error({ code, message: msg, err: error }, 'Prisma webhook error');
+    return new Response(JSON.stringify({ error: 'Database error' }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     });

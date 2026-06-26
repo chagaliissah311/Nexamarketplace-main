@@ -1,163 +1,185 @@
 import { NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
-import { auth } from "@clerk/nextjs/server"; 
+import { auth } from "@clerk/nextjs/server";
+import { checkRateLimit } from "@/lib/redisRateLimiter";
+import { findRentalsForStore, createRental, updateRentalAvailability } from "@/services/rental.service";
 import imagekit from "@/configs/imageKit";
-import { checkRateLimit } from "@/lib/ratelimit";
+import prisma from "@/lib/prisma";
+import logger from "@/lib/logger";
 
-// Clean up input strings to protect against basic hidden character injections
-function sanitize(value) {
-  if (typeof value !== "string") return "";
-  return value.replace(/[\u0000-\u001F\u007F]/g, "").trim();
-}
+const log = logger.child({ route: "/api/store/rentals" });
 
-// Fetch the vendor's store based on their verified Clerk ID
-async function getStoreForUser(userId) {
-  return prisma.store.findFirst({ where: { userId } });
-}
-
-// 1. GET HANDLER — Fetches a vendor's specific rental units
 export async function GET(request) {
   try {
-    const ip = request.headers.get("x-forwarded-for") || "global";
-    const limit = checkRateLimit(`store-rentals:${ip}`, 60, 60000);
-    if (!limit.allowed) {
-      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
-    }
-
     const { userId } = await auth();
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized. Please log in again." }, { status: 401 });
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const ip = request.headers.get("x-forwarded-for") || "global";
+    const limit = await checkRateLimit(`store-rentals:${userId}:${ip}`, 60, 60000);
+    if (!limit.allowed) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000));
+      return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } });
     }
 
-    const store = await getStoreForUser(userId);
-    if (!store) {
-      return NextResponse.json({ rentals: [] }, { status: 200 });
-    }
+    const store = await prisma.store.findFirst({ where: { userId } });
+    if (!store) return NextResponse.json({ rentals: [] }, { status: 200 });
 
-    const rentals = await prisma.product.findMany({
-      where: { storeId: store.id, category: "KENYAN_RENTAL_HOUSES" },
-      orderBy: { createdAt: "desc" },
-    });
-
-    return NextResponse.json({ rentals }, { status: 200 });
+    const rentals = await findRentalsForStore(store.id);
+    log.info({ userId, storeId: store.id, count: rentals.length }, "Rentals fetched");
+    return NextResponse.json({ rentals });
   } catch (error) {
-    console.error("🚨 GET rentals error:", error);
+    log.error({ error: { message: error.message, stack: error.stack } }, "Store rentals error");
     return NextResponse.json({ error: "Failed to load rentals" }, { status: 500 });
   }
 }
 
-// 2. POST HANDLER — Validates and pushes new rental files/metadata to ImageKit and database
+const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+const MAX_FILES = 5;
+
+function validateCsrfToken(request) {
+  const headerToken = request.headers.get('x-csrf-token');
+  const formToken = request.headers.get('x-csrf-token-form');
+  const csrfToken = headerToken || formToken;
+  const csrfSecret = process.env.CSRF_SECRET || '';
+
+  if (csrfToken && csrfSecret && csrfToken === csrfSecret) return true;
+
+  const origin = request.headers.get('origin') || '';
+  const referer = request.headers.get('referer') || '';
+  const requestOrigin = new URL(request.url).origin;
+  if (origin && origin === requestOrigin) return true;
+  if (referer && referer.startsWith(requestOrigin)) return true;
+  return false;
+}
+
 export async function POST(request) {
   try {
-    const ip = request.headers.get("x-forwarded-for") || "global";
-    const limit = checkRateLimit(`store-rentals:${ip}`, 10, 60000);
-    if (!limit.allowed) {
-      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
-    }
-
+    const requestId = crypto?.randomUUID?.() || Date.now().toString();
     const { userId } = await auth();
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized. Valid landlord session required." }, { status: 401 });
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    // CSRF protection (defense-in-depth; proxy middleware also validates)
+    if (!validateCsrfToken(request)) {
+      logger.warn({ route: '/api/store/rentals', requestId, userId }, 'CSRF token validation failed');
+      return NextResponse.json({ error: 'CSRF token validation failed' }, { status: 403 });
     }
 
-    const store = await getStoreForUser(userId);
-    if (!store) {
-      return NextResponse.json({ error: "Active store manager profile not found." }, { status: 404 });
+    const ip = request.headers.get("x-forwarded-for") || "global";
+    const limit = await checkRateLimit(`store-rentals-create:${userId}:${ip}`, 10, 60000);
+    if (!limit.allowed) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000));
+      return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } });
     }
 
     const formData = await request.formData();
 
-    const name = sanitize(formData.get("name"));
-    const description = sanitize(formData.get("description"));
-    const location = sanitize(formData.get("location")) || "Eldoret";
-    const price = parseFloat(formData.get("price") || "0");
+    const name = String(formData.get("name") || "").trim();
+    const description = String(formData.get("description") || "").trim();
+    const location = String(formData.get("location") || "").trim();
+    const price = parseFloat(formData.get("price") || 0);
+    const bedrooms = formData.get("bedrooms") ? Number(formData.get("bedrooms")) : null;
+    const bathrooms = formData.get("bathrooms") ? Number(formData.get("bathrooms")) : null;
+    const viewingFee = formData.get("viewingFee") ? parseFloat(formData.get("viewingFee")) : undefined;
+    const isAvailable = formData.get("isAvailable") !== "false";
 
-    const bedrooms = formData.get("bedrooms") ? parseInt(formData.get("bedrooms")) : null;
-    const bathrooms = formData.get("bathrooms") ? parseInt(formData.get("bathrooms")) : null;
-    const viewingFee = formData.get("viewingFee") ? parseFloat(formData.get("viewingFee")) : 200.0;
-
-    if (!name || !description || price <= 0) {
-      return NextResponse.json({ error: "Missing required property entry elements." }, { status: 400 });
+    if (!name || !description || !price || !location) {
+      logger.warn({ userId, requestId, name, price, location }, 'Validation failed for rental creation');
+      return NextResponse.json({ error: "Missing required fields: name, description, price, location" }, { status: 400 });
     }
 
     const imageFiles = [];
     for (const [key, value] of formData.entries()) {
-      if (key.startsWith("images") && value && typeof value === "object" && "arrayBuffer" in value) {
+      if (key.startsWith("images") && value && typeof value === "object" && typeof value.arrayBuffer === "function") {
         imageFiles.push(value);
       }
     }
 
-    const uploadedImages = [];
-    for (const image of imageFiles) {
-      const buffer = Buffer.from(await image.arrayBuffer());
-      const response = await imagekit.upload({
-        file: buffer,
-        fileName: `rental-${Date.now()}-${image.name}`,
-        folder: "products/rentals",
-      });
-
-      const optimizedUrl = imagekit.url({
-        path: response.filePath,
-        transformation: [{ quality: "auto" }, { format: "webp" }, { width: "1000" }],
-      });
-      uploadedImages.push(optimizedUrl);
+    if (imageFiles.length > MAX_FILES) {
+      return NextResponse.json({ error: `Too many files (max ${MAX_FILES})` }, { status: 400 });
     }
 
-    const newRental = await prisma.product.create({
-      data: {
-        name,
-        description,
-        price,
-        mrp: price,
-        category: "KENYAN_RENTAL_HOUSES",
-        subCategory: "Rental Listing",
-        type: "IN_PERSON_SESSION",
-        isAvailable: true,
-        images: uploadedImages,
-        storeId: store.id,
-        location,
-        bedrooms,
-        bathrooms,
-        viewingFee,
-      },
-    });
+    const uploadedUrls = [];
+    for (const image of imageFiles) {
+      if (image.size > MAX_FILE_SIZE) {
+        logger.warn({ userId, requestId, name: image.name, size: image.size }, 'Upload rejected - file too large');
+        return NextResponse.json({ error: `File too large: ${image.name}` }, { status: 400 });
+      }
+      try {
+        const buffer = Buffer.from(await image.arrayBuffer());
+        const response = await imagekit.upload({
+          file: buffer,
+          fileName: image.name || `rental-${Date.now()}`,
+          folder: "rentals/images",
+        });
+        if (response && response.url) uploadedUrls.push(response.url);
+      } catch (uploadErr) {
+        logger.error({ userId, requestId, err: uploadErr, file: image.name }, 'ImageKit upload failed');
+        return NextResponse.json({ error: `Failed to upload image: ${image.name}` }, { status: 502 });
+      }
+    }
 
-    return NextResponse.json({ message: "Rental property listed successfully", rental: newRental }, { status: 201 });
+    const rental = await createRental(userId, {
+      name,
+      description,
+      price,
+      location,
+      bedrooms,
+      bathrooms,
+      viewingFee,
+      images: uploadedUrls,
+      isAvailable,
+    });
+    logger.info({ userId, rentalId: rental.id, requestId }, "Rental created");
+    return NextResponse.json({ rental }, { status: 201 });
   } catch (error) {
-    console.error("🚨 POST rental creation error:", error);
-    return NextResponse.json({ error: "Failed to create rental listing" }, { status: 500 });
+    logger.error({ err: { message: error.message, stack: error.stack } }, 'Create rental error');
+    if (error.message && error.message.includes('Active store manager')) {
+      return NextResponse.json({ error: error.message }, { status: 403 });
+    }
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
 
-// 3. PATCH HANDLER — Modifies vacancy availability statuses safely 
 export async function PATCH(request) {
   try {
-    const ip = request.headers.get("x-forwarded-for") || "global";
-    const limit = checkRateLimit(`store-rentals:${ip}`, 30, 60000);
-    if (!limit.allowed) {
-      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
-    }
-
+    const requestId = crypto?.randomUUID?.() || Date.now().toString();
     const { userId } = await auth();
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    if (!validateCsrfToken(request)) {
+      logger.warn({ route: '/api/store/rentals', requestId, userId }, 'CSRF token validation failed');
+      return NextResponse.json({ error: 'CSRF token validation failed' }, { status: 403 });
     }
 
-    const store = await getStoreForUser(userId);
+    const ip = request.headers.get("x-forwarded-for") || "global";
+    const limit = await checkRateLimit(`store-rentals-patch:${userId}:${ip}`, 20, 60000);
+    if (!limit.allowed) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000));
+      return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } });
+    }
+
+    const body = await request.json();
+    const { rentalId, isAvailable } = body || {};
+    if (!rentalId || typeof isAvailable === "undefined") {
+      logger.warn({ userId, requestId, rentalId }, 'Invalid PATCH payload');
+      return NextResponse.json({ error: "rentalId and isAvailable are required" }, { status: 400 });
+    }
+
+    const store = await prisma.store.findFirst({ where: { userId } });
     if (!store) {
+      logger.warn({ userId, requestId }, 'Store not found for user');
       return NextResponse.json({ error: "Store not found" }, { status: 404 });
     }
 
-    const { rentalId, isAvailable } = await request.json();
+    const ok = await updateRentalAvailability(rentalId, store.id, isAvailable);
+    if (!ok) {
+      logger.warn({ userId, requestId, rentalId }, 'Update failed - not found or not authorized');
+      return NextResponse.json({ error: "Not found or not authorized" }, { status: 404 });
+    }
 
-    await prisma.product.updateMany({
-      where: { id: rentalId, storeId: store.id },
-      data: { isAvailable: Boolean(isAvailable) },
-    });
-
-    return NextResponse.json({ success: true }, { status: 200 });
+    logger.info({ userId, requestId, rentalId, isAvailable }, 'Rental availability updated');
+    return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("PATCH rental error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    logger.error({ err: { message: error.message, stack: error.stack } }, 'Update rental error');
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

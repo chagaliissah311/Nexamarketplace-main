@@ -4,6 +4,7 @@ import StoreInfo from "@/components/admin/StoreInfo"
 import Loading from "@/components/Loading"
 import { useEffect, useState } from "react"
 import toast from "react-hot-toast"
+import clientLogger from '@/lib/clientLogger'
 
 export default function AdminApprove() {
 
@@ -19,11 +20,11 @@ export default function AdminApprove() {
                 const data = JSON.parse(text)
                 setStores(data.stores || [])
             } catch {
-                console.error("Invalid JSON response")
+                clientLogger.error("Invalid JSON response")
                 setStores([])
             }
         } catch (error) {
-            console.error("Pending stores fetch error:", error)
+            clientLogger.error("Pending stores fetch error:", error)
         } finally {
             setLoading(false)
         }

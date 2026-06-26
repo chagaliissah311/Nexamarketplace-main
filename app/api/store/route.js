@@ -1,6 +1,9 @@
 import prisma from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
+import logger from '@/lib/logger'
+
+const log = logger.child({ route: '/api/store' })
 
 export async function GET(request) {
     try {
@@ -25,7 +28,7 @@ export async function GET(request) {
 
         return NextResponse.json({ store }, { status: 200 });
     } catch (error) {
-        console.error("Store fetch error:", error);
+        log.error({ err: error }, 'Store fetch failed');
         return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }
@@ -47,7 +50,7 @@ export async function PATCH(request) {
 
         return NextResponse.json({ message: "Store updated" }, { status: 200 });
     } catch (error) {
-        console.error("Store update error:", error);
+        log.error({ err: error }, 'Store update failed');
         return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }

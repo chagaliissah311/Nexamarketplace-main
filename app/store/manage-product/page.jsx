@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from "react"
+import clientLogger from '@/lib/clientLogger'
 import { toast } from "react-hot-toast"
 import Image from "next/image"
 import Loading from "@/components/Loading"
@@ -20,11 +21,11 @@ export default function StoreManageProducts() {
                 const data = JSON.parse(text)
                 setProducts(data.products || [])
             } catch {
-                console.error("Invalid JSON response")
+                clientLogger.error("Invalid JSON response")
                 setProducts([])
             }
         } catch (error) {
-            console.error("Products fetch error:", error)
+            clientLogger.error("Products fetch error:", error)
         } finally {
             setLoading(false)
         }

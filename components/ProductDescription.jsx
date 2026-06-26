@@ -6,6 +6,7 @@ import { useEffect, useState } from "react"
 import { useUser } from "@clerk/nextjs"
 import toast from "react-hot-toast"
 import { sanitizeText } from "@/lib/sanitize"
+import clientLogger from '@/lib/clientLogger'
 
 const ProductDescription = ({ product }) => {
 
@@ -32,13 +33,13 @@ const ProductDescription = ({ product }) => {
           try {
             data = JSON.parse(text)
           } catch {
-            console.error("Invalid JSON from /api/user/purchase")
+            clientLogger.error("Invalid JSON from /api/user/purchase")
             setHasPurchased(false)
             return
           }
           setHasPurchased(Boolean(data.hasPurchased))
         } catch (error) {
-          console.error("Purchase check failed:", error)
+          clientLogger.error("Purchase check failed:", error)
           setHasPurchased(false)
         } finally {
           setCheckingPurchase(false)

@@ -1,6 +1,9 @@
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
+import logger from "@/lib/logger";
+
+const log = logger.child({ route: "/api/admin/store" });
 
 export async function PATCH(request) {
     try {
@@ -35,7 +38,7 @@ export async function PATCH(request) {
 
         return NextResponse.json({ message: "Store updated", store: updatedStore }, { status: 200 });
     } catch (error) {
-        console.error("Admin store approval error:", error);
+        log.error({ err: error, storeId }, 'Admin store approval failed');
         return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }

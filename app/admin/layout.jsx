@@ -1,7 +1,8 @@
 import AdminLayout from "@/components/admin/AdminLayout";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
-import prisma from "@/lib/prisma";
+import clientLogger from '@/lib/clientLogger'
+import { isUserAdmin } from "@/services/admin.service";
 
 export const metadata = {
     title: "Nexamarketplace. - Admin",
@@ -21,7 +22,7 @@ export default async function AdminRootLayout({ children }) {
         const clerkUser = await currentUser();
         clerkEmail = clerkUser?.emailAddresses?.[0]?.emailAddress?.toLowerCase() || "";
     } catch (err) {
-        console.error("Server layout auth guard extraction failed:", err);
+        clientLogger.error("Server layout auth guard extraction failed:", err);
     }
 
     // 3. Admin email check (no fallback - ADMIN_EMAIL required)
@@ -31,16 +32,12 @@ export default async function AdminRootLayout({ children }) {
     }
     const isAdminByEmail = clerkEmail === adminEmail && clerkEmail !== "";
 
-    // 4. Verify user administrative role directly inside the PostgreSQL instance
-    const dbUser = await prisma.user.findUnique({
-        where: { id: userId },
-        select: { role: true },
-    });
-    const isAdminByDb = dbUser?.role === "ADMIN";
+    // 4. Verify user administrative role
+    const isAdminByDb = await isUserAdmin(userId);
 
     // 5. HARD LOCK: Drop connection and bounce user to home root if authorization bounds fail
     if (!isAdminByEmail && !isAdminByDb) {
-        console.warn(`🛑 Blocked unauthorized layout access from User ID: ${userId}, Email: ${clerkEmail}`);
+        clientLogger.warn(`🛑 Blocked unauthorized layout access from User ID: ${userId}, Email: ${clerkEmail}`);
         redirect("/");
     }
 

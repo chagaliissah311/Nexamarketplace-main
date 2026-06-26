@@ -6,6 +6,7 @@ import Loading from "@/components/Loading";
 import { MapPin, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
+import clientLogger from '@/lib/clientLogger'
 
 export default function RentalsPage() {
   const [rentals, setRentals] = useState([]);
@@ -44,7 +45,7 @@ export default function RentalsPage() {
         setLoading(false); 
       })
       .catch(err => {
-        console.error("Failed to load public rentals:", err);
+        clientLogger.error("Failed to load public rentals:", err);
         setLoading(false);
       });
   }, []);

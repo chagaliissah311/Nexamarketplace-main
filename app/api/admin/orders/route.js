@@ -1,104 +1,59 @@
-import prisma from "@/lib/prisma";
-import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
-import { checkRateLimit } from "@/lib/ratelimit";
+import { auth } from "@clerk/nextjs/server";
+import { checkRateLimit } from "@/lib/redisRateLimiter";
+import { requireAdmin } from "@/lib/adminAuth";
+import { findAdminOrders, updateOrderStatus } from "@/services/adminOrder.service";
+import logger from "@/lib/logger";
 
-// --- GET METHOD: FETCH ALL FILTERED ORDERS WITH DEEP RELATIONS ---
+const log = logger.child({ route: "/api/admin/orders" });
+const CACHE_TTL = 15;
+
 export async function GET(request) {
   try {
-    const { userId } = await auth();
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized", orders: [] }, { status: 401 });
+    const admin = await requireAdmin(request);
+    if (!admin.authorized) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const ip = request.headers.get("x-forwarded-for") || "global";
+    const limit = await checkRateLimit(`admin-orders:${ip}`, 60, 60000);
+    if (!limit.allowed) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000));
+      return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } });
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { role: true },
-    });
+    const { searchParams } = new URL(request.url);
+    const cursor = searchParams.get("cursor");
+    const take = Math.min(parseInt(searchParams.get("limit") || "50", 10), 100);
 
-    if (user?.role !== "ADMIN") {
-      return NextResponse.json({ error: "Forbidden", orders: [] }, { status: 403 });
-    }
+    const result = await findAdminOrders({ cursor, take });
 
-    const queryOptions = {
-      orderBy: { createdAt: "desc" },
-      where: {},
-      include: {
-        user: {
-          select: { name: true, email: true },
-        },
-        orderItems: {
-          include: {
-            product: {
-              select: { name: true, images: true, category: true, type: true, storeId: true },
-            },
-          },
-        },
-      },
-    };
-
-    const orders = await prisma.order.findMany(queryOptions);
-    return NextResponse.json({ orders }, { status: 200 });
+    log.info({ adminId: admin.userId, count: result.orders.length, hasMore: result.hasMore });
+    return NextResponse.json(result, { headers: { "Cache-Control": `private, max-age=${CACHE_TTL}` } });
   } catch (error) {
-    console.error("🚨 Orders API System Error Collapse:", error);
-    return NextResponse.json({ error: "Internal Server Error", orders: [] }, { status: 500 });
+    log.error({ error: { message: error.message, stack: error.stack } }, "Admin orders error");
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
 
-// --- PATCH METHOD: LIVE STATUS TRACKING ---
 export async function PATCH(request) {
   try {
-    const { userId } = await auth();
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const admin = await requireAdmin(request);
+    if (!admin.authorized) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const ip = request.headers.get("x-forwarded-for") || "global";
-    const limit = checkRateLimit(`admin-orders:${ip}`, 30, 60000);
+    const limit = await checkRateLimit(`admin-orders-update:${ip}`, 30, 60000);
     if (!limit.allowed) {
-      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
-    }
-
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { role: true },
-    });
-
-    if (user?.role !== "ADMIN") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      const retryAfterSeconds = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000));
+      return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } });
     }
 
     const body = await request.json();
     const { orderId, status } = body;
 
-    if (!orderId || !status) {
-      return NextResponse.json({ error: "Missing required fields: orderId, status" }, { status: 400 });
-    }
-
-    let targetStatus = status.toUpperCase();
-    const statusAliases = {
-      PENDING: "ORDER_PLACED",
-      PROCESSING: "CONFIRMED",
-      SHIPPED: "VIEWING_SCHEDULED",
-      DELIVERED: "COMPLETED",
-      FAILED: "CANCELLED",
-    };
-    targetStatus = statusAliases[targetStatus] || targetStatus;
-
-    const validStatuses = ["ORDER_PLACED", "CONFIRMED", "COMPLETED", "CANCELLED", "VIEWING_SCHEDULED", "VIEWING_COMPLETED", "DISPUTED", "REFUNDED"];
-    if (!validStatuses.includes(targetStatus)) {
-      return NextResponse.json({ error: `Invalid status: ${status}` }, { status: 400 });
-    }
-
-    const updatedOrder = await prisma.order.update({
-      where: { id: orderId },
-      data: { status: targetStatus },
-    });
-
-    console.log(`🚀 Order Status Updated: ID ${orderId} changed to ${targetStatus}`);
-    return NextResponse.json({ success: true, order: updatedOrder }, { status: 200 });
+    const updated = await updateOrderStatus(orderId, status);
+    log.info({ adminId: admin.userId, orderId, newStatus: status }, "Order status updated");
+    return NextResponse.json({ success: true, order: updated }, { status: 200 });
   } catch (error) {
-    console.error("🚨 Orders API PATCH Error Collapse:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    log.error({ error: { message: error.message, stack: error.stack } }, "Admin orders PATCH error");
+    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
   }
 }

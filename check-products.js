@@ -1,12 +1,13 @@
 import prisma from "./lib/prisma.js";
+import logger from "./lib/logger.js";
 
 async function check() {
   try {
-    console.log("Checking products...");
+    logger.info("Checking products...");
     
     // Check all products
     const allProducts = await prisma.product.findMany();
-    console.log(`Total products: ${allProducts.length}`);
+    logger.info({ count: allProducts.length }, "Total products");
     
     // Check IN_PERSON_SESSION products
     const inPersonProducts = await prisma.product.findMany({
@@ -14,19 +15,17 @@ async function check() {
         type: "IN_PERSON_SESSION"
       }
     });
-    console.log(`IN_PERSON_SESSION products: ${inPersonProducts.length}`);
+    logger.info({ count: inPersonProducts.length }, "IN_PERSON_SESSION products");
     
     if (allProducts.length > 0) {
-      console.log("\nFirst product:");
-      console.log(JSON.stringify(allProducts[0], null, 2));
+      logger.info({ first: allProducts[0] }, "First product");
     }
     
     if (inPersonProducts.length > 0) {
-      console.log("\nFirst IN_PERSON_SESSION product:");
-      console.log(JSON.stringify(inPersonProducts[0], null, 2));
+      logger.info({ first: inPersonProducts[0] }, "First IN_PERSON_SESSION product");
     }
   } catch (error) {
-    console.error("Error:", error);
+    logger.error({ err: error }, "Product check failed");
   } finally {
     await prisma.$disconnect();
   }

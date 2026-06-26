@@ -5,6 +5,7 @@ import Image from 'next/image'
 import Loading from "@/components/Loading"
 import OrdersAreaChart from "@/components/OrdersAreaChart"
 import TicketSalesTracker from "@/components/admin/TicketSalesTracker"
+import clientLogger from '@/lib/clientLogger'
 import { CircleDollarSignIcon,  ShoppingBasketIcon, StoreIcon, TagsIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 
@@ -23,19 +24,25 @@ export default function AdminDashboard() {
     stores: 0,
     allOrders: [],
   })
+  const [healthData, setHealthData] = useState(null)
+  const [metricsData, setMetricsData] = useState(null)
+  const [healthError, setHealthError] = useState('')
 
   // Homepage config state
   const [homepage, setHomepage] = useState(null)
   const [imageFiles, setImageFiles] = useState({})
   const [saveMsg, setSaveMsg] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
 
   // Hero text and featured product form state
   const [heroTitleInput, setHeroTitleInput] = useState('')
-const [activeProduct, setActiveProduct] = useState(null);
+  const [featuredProductIdInput, setFeaturedProductIdInput] = useState('')
+  const [activeProduct, setActiveProduct] = useState(null)
   const [productNameInput, setProductNameInput] = useState('')
   const [productPriceInput, setProductPriceInput] = useState('')
   const [productDescriptionInput, setProductDescriptionInput] = useState('')
   const [uploadedImageUrl, setUploadedImageUrl] = useState('')
+  const [productImageAltInput, setProductImageAltInput] = useState('')
 
   useEffect(() => {
     const loadDashboard = async () => {
@@ -67,21 +74,79 @@ const [activeProduct, setActiveProduct] = useState(null);
   useEffect(() => {
     if (!isAdmin) return
     fetch("/api/admin/products")
-      .then(res => res.json())
-      .then(data => setProducts(data.products || []))
-      .catch(err => console.error("Error fetching admin products list:", err))
+      .then(async (res) => {
+        const contentType = res.headers.get("content-type") || "";
+        const text = await res.text()
+        if (!res.ok || !contentType.includes("application/json")) {
+          clientLogger.error("Admin products endpoint returned non-JSON:", res.status, text.slice(0, 200))
+          setProducts([])
+          return null
+        }
+        try {
+          return JSON.parse(text)
+        } catch {
+          clientLogger.error("Failed to parse admin products JSON")
+          setProducts([])
+          return null
+        }
+      })
+      .then((data) => {
+        if (data) setProducts(data.products || [])
+      })
+      .catch((err) => clientLogger.error("Error fetching admin products list:", err))
+  }, [isAdmin])
+
+  useEffect(() => {
+    if (!isAdmin) return
+    const controller = new AbortController()
+
+    const loadAdminHealth = async () => {
+      try {
+        const res = await fetch('/api/admin-health', { signal: controller.signal, cache: 'no-store' })
+        if (!res.ok) {
+          setHealthError(`Admin health returned ${res.status}`)
+          return
+        }
+
+        const data = await res.json()
+        setHealthData(data)
+        setMetricsData(data.pool || null)
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          clientLogger.error('Error fetching admin-health:', err)
+          setHealthError('Failed to load admin health details')
+        }
+      }
+    }
+
+    loadAdminHealth()
+    return () => controller.abort()
   }, [isAdmin])
 
   // Fetch homepage config
   useEffect(() => {
     if (!isAdmin) return
-    fetch('/api/homepage')
+    const controller = new AbortController()
+    fetch('/api/homepage', { signal: controller.signal, next: { revalidate: 300 } })
       .then(r => {
         if (!r.ok) throw new Error('Failed to load')
         return r.json()
       })
-      .then(data => setHomepage(data))
-      .catch(err => console.error("Error fetching homepage config:", err))
+      .then(data => {
+        setHomepage(data)
+        setHeroTitleInput(data.heroText || '')
+        setFeaturedProductIdInput(data.featuredProductId || '')
+        setActiveProduct(data.featuredProductId ? { id: data.featuredProductId } : null)
+        setProductNameInput(data.productFormPayload?.name || '')
+        setProductPriceInput(data.productFormPayload?.price ? String(data.productFormPayload.price) : '')
+        setProductDescriptionInput(data.productFormPayload?.description || '')
+        setUploadedImageUrl(data.productFormPayload?.imageUrl || '')
+        setProductImageAltInput(data.productFormPayload?.imageAlt || '')
+      })
+      .catch(err => {
+        if (err.name !== 'AbortError') clientLogger.error("Error fetching homepage config:", err)
+      })
+    return () => controller.abort()
   }, [isAdmin])
 
   const handleChange = (section, id, field, value) => {
@@ -136,7 +201,7 @@ const [activeProduct, setActiveProduct] = useState(null);
 
       if (!createRes.ok) {
   const errText = await createRes.text();
-  console.warn('Skipping featured product DB create:', createRes.status, errText);
+  clientLogger.warn('Skipping featured product DB create:', createRes.status, errText);
   return;
 }
 
@@ -184,10 +249,10 @@ updated.entertainmentGenres = replaceAlias(prev.entertainmentGenres);
 
       if (!res.ok) {
         const errText = await res.text();
-        console.error('Failed to update product:', res.status, errText);
+        clientLogger.error('Failed to update product:', res.status, errText);
       }
     } catch (err) {
-      console.error('Error updating product:', err);
+      clientLogger.error('Error updating product:', err);
     }
   }
 
@@ -210,8 +275,10 @@ updated.entertainmentGenres = replaceAlias(prev.entertainmentGenres);
 }
 
 
+const handleSaveAllChanges = async () => {
+  if (isSaving) return;
 
-  const handleSaveAllChanges = async () => {
+  setIsSaving(true);
   setSaveMsg('Saving homepage configurations...');
   
   try {
@@ -219,22 +286,23 @@ updated.entertainmentGenres = replaceAlias(prev.entertainmentGenres);
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        ...homepage,
         heroText: heroTitleInput,
-        featuredProductId: activeProduct?.id || null, 
+        featuredProductId: featuredProductIdInput || activeProduct?.id || null,
         productFormPayload: {
           name: productNameInput,
           price: parseFloat(productPriceInput || "0"),
           description: productDescriptionInput,
-          imageUrl: uploadedImageUrl
-        },
-        ...homepage
+          imageUrl: uploadedImageUrl,
+          imageAlt: productImageAltInput
+        }
       })
     });
 
     if (!homepageRes.ok) {
       const errText = await homepageRes.text();
-      console.error('Homepage save failed:', homepageRes.status, errText);
-      setSaveMsg('Failed to save homepage settings.');
+      clientLogger.error('Homepage save failed:', homepageRes.status, errText);
+      setSaveMsg(homepageRes.status === 429 ? 'Too many save attempts. Please wait a moment and try again.' : `Failed to save: ${errText}`);
       return;
     }
 
@@ -249,8 +317,10 @@ updated.entertainmentGenres = replaceAlias(prev.entertainmentGenres);
     }
 
   } catch (err) {
-    console.error('General submission execution error:', err);
+    clientLogger.error('General submission execution error:', err);
     setSaveMsg('An unexpected save breakdown occurred.');
+  } finally {
+    setIsSaving(false);
   }
 };
 
@@ -266,6 +336,15 @@ updated.entertainmentGenres = replaceAlias(prev.entertainmentGenres);
     {title: "Platform Revenue", value: currency + " " + dashboardData.platformRevenue, icon: CircleDollarSignIcon },
     { title: "Total Orders", value: dashboardData.orders, icon: TagsIcon },
     { title: "Total Stores", value: dashboardData.stores, icon: StoreIcon },
+  ]
+  const healthSummaryCards = [
+    { title: 'Service Status', value: healthData?.status || 'unknown' },
+    { title: 'DB Status', value: healthData?.checks?.database || 'unknown' },
+    { title: 'Schema Status', value: healthData?.checks?.schema || 'unknown' },
+    { title: 'DB Pool Total', value: metricsData?.nexa_db_pool_total ?? 'n/a' },
+    { title: 'DB Pool Idle', value: metricsData?.nexa_db_pool_idle ?? 'n/a' },
+    { title: 'Redis Ping (ms)', value: healthData?.redis?.pingMs ?? 'n/a' },
+    { title: 'Redis Memory', value: healthData?.redis?.info?.used_memory ?? 'n/a' },
   ]
 
   // Helper to ensure section exists
@@ -300,43 +379,59 @@ updated.entertainmentGenres = replaceAlias(prev.entertainmentGenres);
         ))}
       </div>
 
+      <div className="mt-6 p-4 border border-slate-200 rounded-lg bg-slate-50">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">Monitoring snapshot</h2>
+            <p className="text-sm text-slate-600">Admin-only health summary for database and service metrics.</p>
+          </div>
+          {healthError ? (
+            <span className="text-sm text-red-600">{healthError}</span>
+          ) : null}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+          {healthSummaryCards.map((card, index) => (
+            <div key={index} className="rounded-lg bg-white p-4 border border-slate-200 shadow-sm">
+              <p className="text-xs uppercase tracking-[0.2em] text-slate-500">{card.title}</p>
+              <p className="mt-3 text-2xl font-semibold text-slate-800">{card.value}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
       <OrdersAreaChart allOrders={dashboardData.allOrders} />
 
-      {products.length > 0 && (
-        <div className="mt-10 overflow-x-auto border border-slate-200 rounded-lg">
-          <table className="w-full text-left text-sm border-collapse">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 font-medium">
-                <th className="p-3">Product Name</th>
-                <th className="p-3">Category</th>
-                <th className="p-3">Price</th>
-                <th className="p-3">Store</th>
-                <th className="p-3">Created At</th>
-                <th className="p-3">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {products.slice(0, 10).map(p => (
-                <tr key={p.id} className="hover:bg-slate-50/50 transition">
-                  <td className="p-3 font-medium text-slate-700">{p.name}</td>
-                  <td className="p-3">{p.category?.replace(/_/g, ' ')}</td>
-                  <td className="p-3">kshs {p.price?.toLocaleString()}</td>
-                  <td className="p-3">{p.store?.name || "Direct"}</td>
-                  <td className="p-3">{p.createdAt ? new Date(p.createdAt).toLocaleDateString() : 'N/A'}</td>
-                  <td className="p-3">
-                    <span className={`px-2 py-0.5 rounded text-xs font-medium ${p.isAvailable ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-slate-100 text-slate-600'}`}>
-                      {p.isAvailable ? "Active" : "Hidden"}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <TicketSalesTracker events={products.filter((p) => p.type === "IN_PERSON_SESSION")} />
 
-      <div className="mt-10">
-        <TicketSalesTracker />
+      <div className="mt-10 overflow-x-auto border border-slate-200 rounded-lg">
+        <table className="w-full text-left text-sm border-collapse">
+          <thead>
+            <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 font-medium">
+              <th className="p-3">Product Name</th>
+              <th className="p-3">Category</th>
+              <th className="p-3">Price</th>
+              <th className="p-3">Store</th>
+              <th className="p-3">Created At</th>
+              <th className="p-3">Status</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200">
+            {products.slice(0, 10).map(p => (
+              <tr key={p.id} className="hover:bg-slate-50/50 transition">
+                <td className="p-3 font-medium text-slate-700">{p.name}</td>
+                <td className="p-3">{p.category?.replace(/_/g, ' ')}</td>
+                <td className="p-3">kshs {p.price?.toLocaleString()}</td>
+                <td className="p-3">{p.store?.name || "Direct"}</td>
+                <td className="p-3">{p.createdAt ? new Date(p.createdAt).toLocaleDateString() : 'N/A'}</td>
+                <td className="p-3">
+                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${p.isAvailable ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-slate-100 text-slate-600'}`}>
+                    {p.isAvailable ? "Active" : "Hidden"}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
 
 {/* ======================== HOMEPAGE EDITOR ======================== */}
@@ -346,8 +441,13 @@ updated.entertainmentGenres = replaceAlias(prev.entertainmentGenres);
             <h1 className='text-2xl font-bold text-slate-900'>Homepage Editor</h1>
             <p className='text-sm text-slate-500 mt-1'>Edit all homepage content below. Changes go live on save.</p>
           </div>
-          <button onClick={handleSaveAllChanges} className='bg-black text-white px-6 py-2 rounded hover:bg-slate-800 transition'>
-            {saveMsg || 'Save All Changes'}
+          <button
+            onClick={handleSaveAllChanges}
+            disabled={isSaving}
+            aria-busy={isSaving}
+            className='bg-black text-white px-6 py-2 rounded hover:bg-slate-800 transition disabled:cursor-not-allowed disabled:bg-slate-500'
+          >
+            {isSaving ? 'Saving...' : saveMsg || 'Save All Changes'}
           </button>
         </div>
 
@@ -355,11 +455,23 @@ updated.entertainmentGenres = replaceAlias(prev.entertainmentGenres);
         <section className='mb-10'>
           <h2 className='text-xl font-semibold text-slate-900 mb-4'>Hero Text & Featured Product</h2>
           <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
-            <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={heroTitleInput} onChange={e => setHeroTitleInput(e.target.value)} placeholder='Hero Title Text' />
-            <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={productNameInput} onChange={e => setProductNameInput(e.target.value)} placeholder='Featured Product Name' />
-            <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={productPriceInput} onChange={e => setProductPriceInput(e.target.value)} placeholder='Product Price' />
-            <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={uploadedImageUrl} onChange={e => setUploadedImageUrl(e.target.value)} placeholder='Image URL' />
-            <textarea className='border border-slate-300 p-2 rounded bg-white text-slate-900 col-span-1 sm:col-span-2 min-h-[80px]' value={productDescriptionInput} onChange={e => setProductDescriptionInput(e.target.value)} placeholder='Product Description...' />
+            <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={heroTitleInput} onChange={e => setHeroTitleInput(e.target.value)} placeholder='Hero Text' />
+            <select className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={featuredProductIdInput} onChange={e => {
+              const selectedId = e.target.value
+              setFeaturedProductIdInput(selectedId)
+              setActiveProduct(selectedId ? { id: selectedId } : null)
+            }}>
+              <option value=''>Select featured product</option>
+              {products.map(product => (
+                <option key={product.id} value={product.id}>{product.name || product.id}</option>
+              ))}
+            </select>
+            <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={featuredProductIdInput} onChange={e => setFeaturedProductIdInput(e.target.value)} placeholder='Or enter featured product ID' />
+            <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={productNameInput} onChange={e => setProductNameInput(e.target.value)} placeholder='Product Card Name' />
+            <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={productPriceInput} onChange={e => setProductPriceInput(e.target.value)} placeholder='Product Card Price' />
+            <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={uploadedImageUrl} onChange={e => setUploadedImageUrl(e.target.value)} placeholder='Product Card Image URL' />
+            <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={productImageAltInput} onChange={e => setProductImageAltInput(e.target.value)} placeholder='Product Image Alt Text' />
+            <textarea className='border border-slate-300 p-2 rounded bg-white text-slate-900 col-span-1 sm:col-span-2 min-h-[80px]' value={productDescriptionInput} onChange={e => setProductDescriptionInput(e.target.value)} placeholder='Product Card Description...' />
           </div>
         </section>
 
@@ -383,14 +495,60 @@ updated.entertainmentGenres = replaceAlias(prev.entertainmentGenres);
               <div className='mt-4'>
                 <label className='block text-sm font-medium text-slate-700 mb-1'>Slide Image</label>
                 <input type='file' accept='image/*' onChange={e => handleHeroImageUpload(slide.id, e.target.files[0])} className='block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200' />
+                <input className='border border-slate-300 p-2 rounded bg-white text-slate-900 mt-3' value={slide.imageAlt || ''} onChange={e => handleChange('heroSlides', slide.id, 'imageAlt', e.target.value)} placeholder='Slide image alt text' />
+                <input className='border border-slate-300 p-2 rounded bg-white text-slate-900 mt-3' value={slide.imageCaption || ''} onChange={e => handleChange('heroSlides', slide.id, 'imageCaption', e.target.value)} placeholder='Slide image caption (optional)' />
                 {slide.image && (
                   <div className='mt-3'>
                     <Image src={slide.image} alt={slide.headline} width={160} height={100} className='rounded shadow-sm object-cover' />
                   </div>
                 )}
               </div>
+              <div className='mt-4 flex gap-2'>
+                <button
+                  type='button'
+                  onClick={() => {
+                    const confirmed = confirm('Delete this hero slide?')
+                    if (!confirmed) return
+                    setHomepage(prev => ({
+                      ...prev,
+                      heroSlides: prev.heroSlides.filter(s => s.id !== slide.id)
+                    }))
+                  }}
+                  className='text-red-600 hover:text-red-800 text-sm font-medium px-4 py-2 border border-red-200 rounded hover:bg-red-50 transition'
+                >
+                  Delete Slide
+                </button>
+              </div>
             </div>
           ))}
+          <button
+            type='button'
+            className='text-sm text-blue-600 hover:underline'
+            onClick={() => {
+              const newId = Math.max(...(homepage.heroSlides?.map(s => s.id) || [0]), 0) + 1
+              setHomepage(prev => ({
+                ...prev,
+                heroSlides: [...(prev.heroSlides || []), {
+                  id: newId,
+                  tag: 'NEW',
+                  tagText: '',
+                  headline: '',
+                  price: '',
+                  image: '',
+                  imageAlt: '',
+                  imageCaption: '',
+                  bgColor: 'bg-slate-200',
+                  tagBg: 'bg-slate-300',
+                  tagTextColor: 'text-slate-600',
+                  tagBadge: 'bg-slate-600',
+                  gradientFrom: 'from-slate-600',
+                  gradientTo: 'to-slate-400'
+                }]
+              }))
+            }}
+          >
+            + Add Hero Slide
+          </button>
         </section>
 
         {/* Categories */}
@@ -402,6 +560,94 @@ updated.entertainmentGenres = replaceAlias(prev.entertainmentGenres);
             onChange={e => handleCategoriesChange(e.target.value)}
             placeholder='Comma-separated categories (e.g. DRAMA_AND_THEATER, MUSIC, DANCE)'
           />
+        </section>
+
+        {/* Services */}
+        <section className='mb-10'>
+          <h2 className='text-xl font-semibold text-slate-900 mb-4'>Footer Services</h2>
+          <textarea
+            className='w-full border border-slate-300 rounded-xl p-4 bg-white text-slate-900 min-h-[100px]'
+            value={homepage.services ? homepage.services.join(', ') : ''}
+            onChange={e => {
+              const services = e.target.value.split(',').map(s => s.trim()).filter(Boolean)
+              setHomepage(prev => ({ ...prev, services }))
+            }}
+            placeholder='Comma-separated services (e.g. Modern dance, Play, Choral verse)'
+          />
+        </section>
+
+        {/* Social Media Links */}
+        <section className='mb-10'>
+          <h2 className='text-xl font-semibold text-slate-900 mb-4'>Social Media Links</h2>
+          {(homepage.footer?.socialLinks || []).map((social, idx) => (
+            <div key={idx} className='grid grid-cols-1 sm:grid-cols-2 gap-4 mb-3'>
+              <input
+                className='border border-slate-300 p-2 rounded bg-white text-slate-900'
+                value={social.label || ''}
+                onChange={e => {
+                  const updated = [...(homepage.footer?.socialLinks || [])]
+                  updated[idx] = { ...updated[idx], label: e.target.value }
+                  setHomepage(prev => ({
+                    ...prev,
+                    footer: {
+                      ...(prev.footer || {}),
+                      socialLinks: updated
+                    }
+                  }))
+                }}
+                placeholder='Platform (e.g. Facebook)'
+              />
+              <input
+                className='border border-slate-300 p-2 rounded bg-white text-slate-900'
+                value={social.link || ''}
+                onChange={e => {
+                  const updated = [...(homepage.footer?.socialLinks || [])]
+                  updated[idx] = { ...updated[idx], link: e.target.value }
+                  setHomepage(prev => ({
+                    ...prev,
+                    footer: {
+                      ...(prev.footer || {}),
+                      socialLinks: updated
+                    }
+                  }))
+                }}
+                placeholder='URL (e.g. https://facebook.com/...)'
+              />
+              <button
+                type='button'
+                onClick={() => {
+                  const updated = [...(homepage.footer?.socialLinks || [])]
+                  updated.splice(idx, 1)
+                  setHomepage(prev => ({
+                    ...prev,
+                    footer: {
+                      ...(prev.footer || {}),
+                      socialLinks: updated
+                    }
+                  }))
+                }}
+                className='text-red-600 hover:text-red-800 text-sm font-medium px-4 py-2 border border-red-200 rounded hover:bg-red-50 transition col-span-1 sm:col-span-2'
+              >
+                Remove Link
+              </button>
+            </div>
+          ))}
+          <button
+            type='button'
+            className='text-sm text-blue-600 hover:underline'
+            onClick={() => {
+              const current = homepage.footer?.socialLinks || []
+              setHomepage(prev => ({
+                ...prev,
+                footer: {
+                  ...(prev.footer || {}),
+                  socialLinks: [...current, { label: 'New Platform', link: '' }]
+                }
+              }))
+            }}
+          >
+            + Add Social Link
+          </button>
         </section>
 
         {/* Stats */}
@@ -438,6 +684,11 @@ updated.entertainmentGenres = replaceAlias(prev.entertainmentGenres);
                       updated[idx] = { ...updated[idx], description: e.target.value }
                       setHomepage(prev => ({ ...prev, featuredProducts: updated }))
                     }} placeholder='Product description...' />
+                    <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={prod.imageAlt || ''} onChange={e => {
+                      const updated = [...homepage.featuredProducts]
+                      updated[idx] = { ...updated[idx], imageAlt: e.target.value }
+                      setHomepage(prev => ({ ...prev, featuredProducts: updated }))
+                    }} placeholder='Product image alt text' />
                     <select className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={prod.category || ''} onChange={e => {
                       const updated = [...homepage.featuredProducts]
                       updated[idx] = { ...updated[idx], category: e.target.value }
@@ -500,6 +751,7 @@ updated.entertainmentGenres = replaceAlias(prev.entertainmentGenres);
       name: '',
       price: '',
       description: '',
+      imageAlt: '',
       category: '',
       images: []
     }]
@@ -582,6 +834,7 @@ updated.entertainmentGenres = replaceAlias(prev.entertainmentGenres);
           <h2 className='text-xl font-semibold text-slate-900 mb-4'>Newsletter</h2>
           <div className='grid grid-cols-1 gap-4'>
             <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={homepage.newsletter?.title || ''} onChange={e => setHomepage(prev => ({ ...prev, newsletter: { ...(prev.newsletter || {}), title: e.target.value } }))} placeholder='Newsletter Title' />
+            <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={homepage.newsletter?.subtitle || homepage.newsletter?.description || ''} onChange={e => setHomepage(prev => ({ ...prev, newsletter: { ...(prev.newsletter || {}), subtitle: e.target.value } }))} placeholder='Newsletter Subtitle' />
             <textarea className='w-full border border-slate-300 rounded-xl p-4 bg-white text-slate-900 min-h-[80px]' value={homepage.newsletter?.description || ''} onChange={e => setHomepage(prev => ({ ...prev, newsletter: { ...(prev.newsletter || {}), description: e.target.value } }))} placeholder='Newsletter Description' />
             <input className='border border-slate-300 p-2 rounded bg-white text-slate-900' value={homepage.newsletter?.buttonText || ''} onChange={e => setHomepage(prev => ({ ...prev, newsletter: { ...(prev.newsletter || {}), buttonText: e.target.value } }))} placeholder='Button Text' />
           </div>
@@ -653,6 +906,94 @@ updated.entertainmentGenres = replaceAlias(prev.entertainmentGenres);
     + Add Footer Link
   </button>
 </section>
+
+        {/* Footer Details */}
+        <section className='mb-10'>
+          <h2 className='text-xl font-semibold text-slate-900 mb-4'>Footer Details</h2>
+          <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
+            <input
+              className='border border-slate-300 p-2 rounded bg-white text-slate-900'
+              value={homepage.footer?.brandName || ''}
+              onChange={e => setHomepage(prev => ({
+                ...prev,
+                footer: {
+                  ...(prev.footer || {}),
+                  brandName: e.target.value
+                }
+              }))}
+              placeholder='Footer Brand Name'
+            />
+            <input
+              className='border border-slate-300 p-2 rounded bg-white text-slate-900'
+              value={homepage.footer?.copyright || ''}
+              onChange={e => setHomepage(prev => ({
+                ...prev,
+                footer: {
+                  ...(prev.footer || {}),
+                  copyright: e.target.value
+                }
+              }))}
+              placeholder='Copyright Text'
+            />
+            <textarea
+              className='col-span-1 sm:col-span-2 border border-slate-300 rounded-xl p-4 bg-white text-slate-900 min-h-[100px]'
+              value={homepage.footer?.description || ''}
+              onChange={e => setHomepage(prev => ({
+                ...prev,
+                footer: {
+                  ...(prev.footer || {}),
+                  description: e.target.value
+                }
+              }))}
+              placeholder='Footer Description'
+            />
+            <input
+              className='border border-slate-300 p-2 rounded bg-white text-slate-900'
+              value={homepage.footer?.contact?.phone1 || ''}
+              onChange={e => setHomepage(prev => ({
+                ...prev,
+                footer: {
+                  ...(prev.footer || {}),
+                  contact: {
+                    ...(prev.footer?.contact || {}),
+                    phone1: e.target.value
+                  }
+                }
+              }))}
+              placeholder='Contact Phone 1'
+            />
+            <input
+              className='border border-slate-300 p-2 rounded bg-white text-slate-900'
+              value={homepage.footer?.contact?.phone2 || ''}
+              onChange={e => setHomepage(prev => ({
+                ...prev,
+                footer: {
+                  ...(prev.footer || {}),
+                  contact: {
+                    ...(prev.footer?.contact || {}),
+                    phone2: e.target.value
+                  }
+                }
+              }))}
+              placeholder='Contact Phone 2'
+            />
+            <input
+              className='border border-slate-300 p-2 rounded bg-white text-slate-900 col-span-1 sm:col-span-2'
+              value={homepage.footer?.contact?.address || ''}
+              onChange={e => setHomepage(prev => ({
+                ...prev,
+                footer: {
+                  ...(prev.footer || {}),
+                  contact: {
+                    ...(prev.footer?.contact || {}),
+                    address: e.target.value
+                  }
+                }
+              }))}
+              placeholder='Contact Address'
+            />
+          </div>
+        </section>
       </div>
     </div>
   )

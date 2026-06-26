@@ -1,10 +1,9 @@
 'use client'
 import { StarIcon } from 'lucide-react'
 import Image from 'next/image'
-import Link from 'next/link'
 import React from 'react'
 
-const ProductCard = ({ product }) => {
+const ProductCard = ({ product, interactive = true, showPrice = true, onClick }) => {
 
     const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'kshs'
 
@@ -13,16 +12,36 @@ const ProductCard = ({ product }) => {
         ? Math.round(product.rating.reduce((acc, curr) => acc + curr.rating, 0) / product.rating.length)
         : 0
 
-    return (
-        <Link href={`/product/${product.id}`} className='group max-xl:mx-auto block w-full sm:w-60'>
+    const resolveImageSource = (image) => {
+        if (!image) return ''
+        if (typeof image === 'string') return image
+        if (typeof image === 'object') return image.src || image.default || ''
+        return ''
+    }
+
+    const imageSrc = resolveImageSource(product.images?.[0])
+    const imageAlt = product.imageAlt || product.name || 'Product image'
+
+    const content = (
+        <>
             <div className='bg-[#F5F5F5] w-full aspect-square sm:h-64 rounded-lg overflow-hidden relative'>
-                <Image 
-                    width={500} 
-                    height={500} 
-                    className='w-full h-full object-cover object-center group-hover:scale-110 transition duration-300' 
-                    src={product.images?.[0] || "/placeholder.png"} 
-                    alt={product.name} 
-                />
+                {imageSrc ? (
+                    <Image 
+                        width={500} 
+                        height={500} 
+                        className='w-full h-full object-cover object-center transition duration-300' 
+                        src={imageSrc} 
+                        alt={imageAlt}
+                        loading="lazy"
+                        onError={(e) => {
+                            e.target.src = '/placeholder.png'
+                        }}
+                    />
+                ) : (
+                    <div className='w-full h-full flex items-center justify-center bg-slate-200'>
+                        <span className='text-slate-400 text-sm'>No image available</span>
+                    </div>
+                )}
             </div>
             <div className='flex justify-between gap-3 text-sm text-slate-800 pt-3 max-w-60'>
                 <div>
@@ -33,9 +52,27 @@ const ProductCard = ({ product }) => {
                             ))}
                     </div>
                 </div>
-                <p className='font-bold'>{currency}{product.price}</p>
+                {showPrice ? <p className='font-bold'>{currency}{product.price}</p> : <div className='text-sm text-slate-500 italic'>Info</div>}
             </div>
-        </Link>
+        </>
+    )
+
+    if (!interactive) {
+        return (
+            <button
+                type='button'
+                onClick={onClick}
+                className='group max-xl:mx-auto block w-full sm:w-60 text-left'
+            >
+                {content}
+            </button>
+        )
+    }
+
+    return (
+        <a href={`/product/${product.id}`} className='group max-xl:mx-auto block w-full sm:w-60'>
+            {content}
+        </a>
     )
 }
 

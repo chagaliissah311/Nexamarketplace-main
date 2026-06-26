@@ -1,30 +1,34 @@
-import prisma from "@/lib/prisma";
-import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
+import { auth } from "@clerk/nextjs/server";
+import { checkRateLimit } from "@/lib/redisRateLimiter";
+import { findOrdersForUser } from "@/services/order.service";
+import logger from "@/lib/logger";
+
+const log = logger.child({ route: "/api/user/orders" });
+const CACHE_TTL = 30;
 
 export async function GET(request) {
-    try {
-        // FIX: Added critical 'await' to resolve the asynchronous authentication helper
-        const { userId } = await auth();
-        
-        if (!userId) {
-            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-        }
+  try {
+    const { userId } = await auth();
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-        const orders = await prisma.order.findMany({
-            where: { userId: userId },
-            include: {
-                orderItems: {
-                    include: { product: true }
-                },
-                store: true
-            },
-            orderBy: { createdAt: "desc" }
-        });
-
-        return NextResponse.json({ orders }, { status: 200 });
-    } catch (error) {
-        console.error("User orders fetch error:", error);
-        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    const ip = request.headers.get("x-forwarded-for") || "global";
+    const limit = await checkRateLimit(`user-orders:${userId}:${ip}`, 60, 60000);
+    if (!limit.allowed) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000));
+      return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } });
     }
+
+    const { searchParams } = new URL(request.url);
+    const cursor = searchParams.get("cursor");
+    const take = Math.min(parseInt(searchParams.get("limit") || "20", 10), 100);
+
+    const result = await findOrdersForUser(userId, { cursor, take });
+
+    log.info({ userId, count: result.orders.length, hasMore: result.hasMore });
+    return NextResponse.json(result, { headers: { "Cache-Control": `private, max-age=${CACHE_TTL}` } });
+  } catch (error) {
+    log.error({ error: { message: error.message, stack: error.stack } }, "User orders error");
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+  }
 }

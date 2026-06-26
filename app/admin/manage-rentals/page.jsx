@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import { toast } from "react-hot-toast"
 import Image from "next/image"
 import Loading from "@/components/Loading"
+import clientLogger from '@/lib/clientLogger'
 
 export default function AdminManageRentals() {
   const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'kshs'
@@ -23,7 +24,7 @@ export default function AdminManageRentals() {
         } catch {
           errorMessage = `${res.status} ${res.statusText}`
         }
-        console.error("Rentals fetch error:", errorMessage)
+        clientLogger.error("Rentals fetch error:", errorMessage)
         setRentals([])
       } else {
         const text = await res.text()
@@ -31,12 +32,12 @@ export default function AdminManageRentals() {
           const data = JSON.parse(text)
           setRentals(data.products || [])
         } catch {
-          console.error("Invalid JSON response")
+          clientLogger.error("Invalid JSON response")
           setRentals([])
         }
       }
     } catch (error) {
-      console.error("Rentals fetch error:", error)
+      clientLogger.error("Rentals fetch error:", error)
       setRentals([])
     } finally {
       setLoading(false)
@@ -63,7 +64,7 @@ export default function AdminManageRentals() {
         } catch {
           errorMessage = `${res.status} ${res.statusText}`
         }
-        console.error("Toggle availability error:", errorMessage)
+        clientLogger.error("Toggle availability error:", errorMessage)
         toast.error(errorMessage)
         return
       }
@@ -72,7 +73,7 @@ export default function AdminManageRentals() {
         p.id === productId ? { ...p, isAvailable: !p.isAvailable } : p
       ))
     } catch (error) {
-      console.error("Toggle availability error:", error)
+      clientLogger.error("Toggle availability error:", error)
       toast.error("Network error: Failed to update rental availability")
     }
   }

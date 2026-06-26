@@ -1,6 +1,7 @@
 "use client"
 import { assets } from "@/assets/assets"
 import { useEffect, useState } from "react"
+import clientLogger from '@/lib/clientLogger'
 import Image from "next/image"
 import toast from "react-hot-toast"
 import Loading from "@/components/Loading"
@@ -45,7 +46,7 @@ export default function CreateStore() {
         )
       }
     } catch (error) {
-      console.error("Status check error:", error)
+      clientLogger.error("Status check error:", error)
     } finally {
       if (!isPolling) setLoading(false)
     }

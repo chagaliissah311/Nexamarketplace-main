@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import prisma from "@/lib/prisma";
+import logger from '@/lib/logger'
+
+const log = logger.child({ route: '/api/user/saved-searches' })
 
 export async function POST(request) {
   try {
@@ -26,7 +29,7 @@ export async function POST(request) {
 
     return NextResponse.json({ message: "Search alert registered successfully", savedSearch }, { status: 201 });
   } catch (error) {
-    console.error("🚨 Saved searches tracking failure:", error);
+    log.error({ err: error }, 'Saved searches tracking failure');
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

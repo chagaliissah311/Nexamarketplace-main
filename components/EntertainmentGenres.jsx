@@ -2,12 +2,14 @@
 import { useState, useEffect } from 'react'
 import Title from './Title'
 import ProductCard from './ProductCard'
+import InfoModal from './InfoModal'
 import { useSelector } from 'react-redux'
 import Link from 'next/link'
 
 const EntertainmentGenres = () => {
   const [config, setConfig] = useState(null)
   const [useFallback, setUseFallback] = useState(false)
+  const [selectedProduct, setSelectedProduct] = useState(null)
   const products = useSelector(state => state.product.list)
   const displayQuantity = 5
 
@@ -50,9 +52,18 @@ const EntertainmentGenres = () => {
 
       <div className='mt-12 grid grid-cols-2 sm:flex flex-wrap gap-6 justify-between'>
         {displayProducts.map((product, index) => (
-          <ProductCard key={product.id || index} product={product} />
+          <ProductCard
+            key={product.id || index}
+            product={product}
+            interactive={false}
+            showPrice={false}
+            onClick={() => setSelectedProduct(product)}
+          />
         ))}
       </div>
+      {selectedProduct && (
+        <InfoModal product={selectedProduct} onClose={() => setSelectedProduct(null)} />
+      )}
     </div>
   )
 }

@@ -2,11 +2,15 @@
   "name": "nexamarketplace",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev --turbopack",
     "dev:all": "concurrently \"npm run dev\" \"inngest dev\"",
     "load:run": "k6 run tests/load/k6/baseline.js",
     "load:baseline": "k6 run --env BASE_URL=http://localhost:3000 tests/load/k6/baseline.js",
+    "load:baseline:docker": "docker run --rm -v \"%cd%\":/src -w /src -e BASE_URL=http://localhost:3000 loadimpact/k6 run tests/load/k6/baseline.js",
+    "load:stress": "k6 run --env BASE_URL=http://localhost:3000 tests/load/k6/stress.js",
+    "load:stress:docker": "docker run --rm -v \"%cd%\":/src -w /src -e BASE_URL=http://localhost:3000 loadimpact/k6 run tests/load/k6/stress.js",
     "monitor:db": "node --experimental-specifier-resolution=node scripts/db-metrics.js",
     "build": "prisma generate && next build",
     "start": "next start",
@@ -48,6 +52,7 @@
     "react-is": "^19.2.6",
     "react-redux": "^9.2.0",
     "recharts": "^3.1.2",
+    "redis": "^6.0.0",
     "svix": "^1.94.0",
     "swr": "^2.4.1",
     "uuid": "^10.0.0"

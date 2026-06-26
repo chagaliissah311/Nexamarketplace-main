@@ -2,6 +2,9 @@ import prisma from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
 import imagekit from "@/configs/imageKit";
 import { NextResponse } from "next/server";
+import logger from '@/lib/logger'
+
+const log = logger.child({ route: '/api/store/create' })
 
 function sanitize(value) {
   if (typeof value !== "string") return "";
@@ -125,7 +128,7 @@ export async function POST(request) {
       { status: 201 }
     );
   } catch (error) {
-    console.error("🚨 Store Application Submission Error:", error);
+    log.error({ err: error }, 'Store application submission failed');
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
@@ -158,7 +161,7 @@ export async function GET(request) {
 
     return NextResponse.json({ status: "not registered" }, { status: 200 });
   } catch (error) {
-    console.error("🚨 Store Status Fetch Error:", error);
+    log.error({ err: error }, 'Store status fetch failed');
     return NextResponse.json({ error: "Internal Server Error", status: "error" }, { status: 500 });
   }
 }

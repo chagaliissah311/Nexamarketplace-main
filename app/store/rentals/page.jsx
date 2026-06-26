@@ -1,4 +1,5 @@
 'use client'
+import Image from "next/image"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Plus } from "lucide-react"
@@ -37,11 +38,11 @@ export default function StoreRentals() {
                 // Fix 1: Using nullish coalescing to safely fallback without stripping empty arrays
                 setRentals(data.rentals ?? data ?? [])
             } catch {
-                console.error("Invalid JSON response")
+                    clientLogger.error("Invalid JSON response")
                 setRentals([])
             }
         } catch (error) {
-            console.error("Rentals fetch error:", error)
+                clientLogger.error("Rentals fetch error:", error)
             toast.error("Failed to load rental properties")
         } finally {
             setLoading(false)
@@ -72,7 +73,7 @@ export default function StoreRentals() {
                 toast.error("Could not update unit availability status")
             }
         } catch (error) {
-            console.error("Rental status update error:", error)
+                clientLogger.error("Rental status update error:", error)
             // Fix 2: Toast added for reliable, explicit user feedback during catch operations
             toast.error("Failed to update availability")
         } finally {
@@ -184,9 +185,11 @@ export default function StoreRentals() {
                         </h2>
 
                         <div className="mb-4 flex flex-col sm:flex-row gap-4 bg-slate-50 p-4 rounded-lg items-center">
-                            <img
+                            <Image
                                 src={selectedRental?.images?.[0] || "/placeholder-media.png"}
                                 alt={selectedRental?.name || "Rental Asset"}
+                                width={96}
+                                height={96}
                                 className="w-24 h-24 object-cover rounded shadow border bg-white"
                             />
                             <div className="flex-1 text-center sm:text-left">

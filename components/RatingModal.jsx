@@ -11,11 +11,14 @@ const RatingModal = ({ ratingModal, setRatingModal }) => {
     const [review, setReview] = useState('');
 
     const handleSubmit = async () => {
-        if (rating < 0 || rating > 5) {
+        if (rating < 1 || rating > 5) {
             return toast('Please select a rating');
         }
+        if (!ratingModal?.productId) {
+            return toast('Missing product to rate');
+        }
         if (review.length < 5) {
-            return toast('write a short review');
+            return toast('Write a short review');
         }
 
         try {

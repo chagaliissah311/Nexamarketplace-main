@@ -1,5 +1,8 @@
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import logger from '@/lib/logger'
+
+const log = logger.child({ route: '/api/product/retrieve' })
 
 export async function GET(request) {
   try {
@@ -40,7 +43,7 @@ export async function GET(request) {
 
     return NextResponse.json({ product }, { status: 200 });
   } catch (error) {
-    console.error("Product fetch error:", error);
+    log.error({ err: error }, 'Product fetch failed');
     return NextResponse.json({ product: null }, { status: 500 });
   }
 }

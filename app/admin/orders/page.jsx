@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from "react"
+import clientLogger from '@/lib/clientLogger'
 import Loading from "@/components/Loading"
 
 function ClientDate({ dateString }) {
@@ -15,19 +16,29 @@ export default function AdminOrdersManagement() {
     const [selectedOrder, setSelectedOrder] = useState(null)
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [updatingStatus, setUpdatingStatus] = useState(false)
+    const [nextCursor, setNextCursor] = useState(null)
+    const [hasMore, setHasMore] = useState(false)
 
-    const fetchAllOrders = async () => {
+    const fetchAllOrders = async (cursor = null) => {
         setLoading(true)
         try {
-            // Hit your main admin orders endpoint
-            const res = await fetch("/api/admin/orders")
+            const url = cursor ? `/api/admin/orders?cursor=${cursor}&limit=50` : `/api/admin/orders?limit=50`
+            const res = await fetch(url)
             const data = await res.json()
-            setOrders(data.orders || [])
+            const newOrders = data.orders || []
+            setOrders(prev => cursor ? [...prev, ...newOrders] : newOrders)
+            setNextCursor(data.nextCursor || null)
+            setHasMore(Boolean(data.nextCursor))
         } catch (error) {
-            console.error("Failed to load global admin orders:", error)
+            clientLogger.error("Failed to load global admin orders:", error)
         } finally {
             setLoading(false)
         }
+    }
+
+    const loadMore = async () => {
+        if (!nextCursor || loading) return
+        await fetchAllOrders(nextCursor)
     }
 
     const handleUpdateStatus = async (orderId, status) => {
@@ -39,13 +50,11 @@ export default function AdminOrdersManagement() {
                 body: JSON.stringify({ orderId, status })
             })
             if (res.ok) {
-                setOrders(orders.map(o => o.id === orderId ? { ...o, status } : o))
-                if (selectedOrder?.id === orderId) {
-                    setSelectedOrder({ ...selectedOrder, status })
-                }
+                setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status } : o))
+                setSelectedOrder(prev => prev?.id === orderId ? { ...prev, status } : prev)
             }
         } catch (error) {
-            console.error("Failed to alter order status:", error)
+            clientLogger.error("Failed to alter order status:", error)
         } finally {
             setUpdatingStatus(false)
         }

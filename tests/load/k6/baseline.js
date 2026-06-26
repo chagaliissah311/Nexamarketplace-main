@@ -11,7 +11,7 @@ export const options = {
 
 const BASE = __ENV.BASE_URL || 'http://localhost:3000';
 
-export default function () {
+export default function baseline() {
   const res = http.get(`${BASE}/api/status`);
   check(res, {
     'status is 200': (r) => r.status === 200,

@@ -7,34 +7,34 @@ datasource db {
 }
 
 model User {
-  id            String        @id @default(cuid())
-  name          String
-  email         String        @unique
-  image         String?
-  role          Role          @default(BUYER)
-  cart          Json          @default("{}")
-  buyerOrders   Order[]       @relation("BuyerRelation")
-  ratings       Rating[]
-  store         Store?        @relation("StoreUser")
-  savedSearches SavedSearch[]
-  vendorBalance VendorBalance?
-  withdrawals   WithdrawalRequest[]
-  payouts       PayoutTransaction[]
-  buyerConversations   Conversation[] @relation("Buyer")
-  vendorConversations  Conversation[] @relation("Vendor")
-  messagesSent Message[] @relation("Sender")
-  disputesOpened Dispute[]    @relation("OpenedBy")
-  favorites     Favorite[]
-  reviews       Review[]
-  notifications Notification[]
+  id                  String              @id @default(cuid())
+  name                String
+  email               String              @unique
+  image               String?
+  role                Role                @default(BUYER)
+  cart                Json                @default("{}")
+  buyerOrders         Order[]             @relation("BuyerRelation")
+  ratings             Rating[]
+  store               Store?              @relation("StoreUser")
+  savedSearches       SavedSearch[]
+  vendorBalance       VendorBalance?
+  withdrawals         WithdrawalRequest[]
+  payouts             PayoutTransaction[]
+  buyerConversations  Conversation[]      @relation("Buyer")
+  vendorConversations Conversation[]      @relation("Vendor")
+  messagesSent        Message[]           @relation("Sender")
+  disputesOpened      Dispute[]           @relation("OpenedBy")
+  favorites           Favorite[]
+  reviews             Review[]
+  notifications       Notification[]
 }
 
 model Product {
   id              String            @id @default(cuid())
   name            String
   description     String
-  mrp             Float
-  price           Float
+  mrp             Decimal           @db.Decimal(10, 2)
+  price           Decimal           @db.Decimal(10, 2)
   images          String[]
   videoPreviewUrl String?
   videoPreviews   String[]          @default([])
@@ -55,7 +55,7 @@ model Product {
   location        String?           @default("Eldoret")
   bedrooms        Int?
   bathrooms       Int?
-  viewingFee      Float?            @default(200.0)
+  viewingFee      Decimal?          @default(200.00) @db.Decimal(10, 2)
 
   orderItems      OrderItem[]
   store           Store?            @relation(fields: [storeId], references: [id], onDelete: Cascade)
@@ -63,44 +63,62 @@ model Product {
   reviews         Review[]
   bookingSlots    BookingSlot[]
   favorites       Favorite[]
+
+  @@index([storeId])
+  @@index([category])
+  @@index([isAvailable])
+  @@index([type])
+  @@index([category, isAvailable])
+  @@index([storeId, isAvailable])
 }
 
 model Order {
-  id                String        @id @default(cuid())
-  total             Float
-  platformFee       Float         @default(0.0) 
-  status            OrderStatus   @default(ORDER_PLACED)
-  userId            String
-  storeId           String
-  isPaid            Boolean       @default(false)
-  invoiceCode       String?       @unique
-  invoiceNumber     Int?          @unique
-  generatedAt       DateTime?
-  paymentMethod     PaymentMethod
-  checkoutRequestId String?
-  mpesaReceipt      String?
-  mpesaPhone        String?
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
-  isCouponUsed      Boolean       @default(false)
-  coupon            Json          @default("{}")
-  deliveryType      String?
-  pickupLocation    String?
-  eventLocation     String?
-  buyerNotes        String?
-  eventDate         DateTime?
-  dispute           Dispute?
+  id                        String        @id @default(cuid())
+  total                     Decimal       @db.Decimal(10, 2)
+  platformFee               Decimal       @default(0.00) @db.Decimal(10, 2)
+  status                    OrderStatus   @default(ORDER_PLACED)
+  userId                    String
+  storeId                   String
+  isPaid                    Boolean       @default(false)
+  invoiceCode               String?       @unique
+  invoiceNumber             Int?          @unique
+  generatedAt               DateTime?
+  mpesaCallbackProcessedAt  DateTime?
+  paymentMethod             PaymentMethod
+  checkoutRequestId         String?
+  mpesaReceipt              String?
+  mpesaPhone                String?
+  paymentInitiatedAt        DateTime?     // When payment was initiated (for TTL tracking)
+  paymentExpiresAt          DateTime?     // When payment expires if not completed (15 min TTL)
+  mpesaAmountMismatch       Decimal?      @db.Decimal(10, 2)  // Amount mismatch fraud detection
+  createdAt                 DateTime      @default(now())
+  updatedAt                 DateTime      @updatedAt
+  isCouponUsed              Boolean       @default(false)
+  coupon                    Json          @default("{}")
+  deliveryType              String?
+  pickupLocation            String?
+  eventLocation             String?
+  buyerNotes                String?
+  eventDate                 DateTime?
+  dispute                   Dispute?
 
-  store             Store         @relation(fields: [storeId], references: [id])
-  user              User          @relation("BuyerRelation", fields: [userId], references: [id])
-  orderItems        OrderItem[]
+  store                     Store         @relation(fields: [storeId], references: [id])
+  user                      User          @relation("BuyerRelation", fields: [userId], references: [id])
+  orderItems                OrderItem[]
+
+  @@index([userId])
+  @@index([storeId])
+  @@index([status])
+  @@index([checkoutRequestId])
+  @@index([isPaid])
+  @@index([paymentExpiresAt])  // Index for TTL cleanup queries
 }
 
 model OrderItem {
   orderId   String
   productId String
   quantity  Int
-  price     Float
+  price     Decimal @db.Decimal(10, 2)
   accessKey String?
   order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product   Product @relation(fields: [productId], references: [id])
@@ -143,7 +161,7 @@ model Review {
 model Coupon {
   code        String   @id
   description String
-  discount    Float
+  discount    Decimal  @db.Decimal(10, 2)
   forNewUser  Boolean
   forMember   Boolean  @default(false)
   isPublic    Boolean
@@ -158,8 +176,10 @@ model Store {
   username    String    @unique
   description String
   status      String    @default("pending")
-  isActive    Boolean  @default(false)
+  isActive    Boolean   @default(false)
   storeType   StoreType @default(GENERAL) 
+
+  @@index([name])
   logo        String
   email       String
   contact     String
@@ -188,18 +208,18 @@ model SavedSearch {
 model VendorBalance {
   id         String    @id @default(cuid())
   userId     String    @unique
-  balance    Float     @default(0.0)
-  heldAmount Float     @default(0.0)
+  balance    Decimal   @default(0.00) @db.Decimal(10, 2)
+  heldAmount Decimal   @default(0.00) @db.Decimal(10, 2)
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
-  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model WithdrawalRequest {
   id           String           @id @default(cuid())
   userId       String
-  amount       Float
+  amount       Decimal          @db.Decimal(10, 2)
   status       WithdrawalStatus @default(PENDING)
   phoneNumber  String
   receipt      String?
@@ -215,17 +235,17 @@ model WithdrawalRequest {
 model PayoutTransaction {
   id                String    @id @default(cuid())
   userId            String
-  withdrawalId      String   @unique
-  amount            Float
-  fee               Float    @default(0.0)
-  netAmount         Float
+  withdrawalId      String    @unique
+  amount            Decimal   @db.Decimal(10, 2)
+  fee               Decimal   @default(0.00) @db.Decimal(10, 2)
+  netAmount         Decimal   @db.Decimal(10, 2)
   mpesaReceipt      String?
   status            PayoutStatus @default(PENDING)
   failureReason     String?
-  createdAt         DateTime @default(now())
+  createdAt         DateTime  @default(now())
   completedAt       DateTime?
 
-  user        User             @relation(fields: [userId], references: [id])
+  user        User              @relation(fields: [userId], references: [id])
   withdrawal  WithdrawalRequest @relation(fields: [withdrawalId], references: [id])
 }
 
@@ -243,6 +263,9 @@ model Conversation {
   vendor   User     @relation("Vendor", fields: [vendorId], references: [id])
   store    Store?   @relation("VendorStore", fields: [storeId], references: [id])
   messages Message[]
+
+  @@index([buyerId])
+  @@index([vendorId])
 }
 
 model Message {
@@ -256,6 +279,9 @@ model Message {
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender       User         @relation("Sender", fields: [senderId], references: [id])
+
+  @@index([conversationId])
+  @@index([senderId])
 }
 
 model Dispute {
@@ -284,6 +310,14 @@ model BookingSlot {
   createdAt  DateTime     @default(now())
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model InvoiceCounter {
+  id         Int              @id
+  lastNumber Int              @default(0) @map("last_number")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+
+  @@map("invoice_counters")
 }
 
 model Notification {
@@ -343,6 +377,9 @@ enum OrderStatus {
   VIEWING_COMPLETED
   DISPUTED
   REFUNDED
+  DELIVERED
+  REQUIRES_REVIEW  // Amount mismatch or fraud detected
+  EXPIRED          // Payment TTL exceeded
 }
 
 enum PaymentMethod {

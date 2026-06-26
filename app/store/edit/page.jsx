@@ -1,4 +1,5 @@
 'use client'
+import Image from "next/image"
 import { useEffect, useState } from "react"
 import toast from "react-hot-toast"
 import Loading from "@/components/Loading"
@@ -193,7 +194,7 @@ export default function StoreEdit() {
             <label className="block text-xs text-gray-500 mb-2">Logo</label>
             <div className="flex items-center gap-4">
               {form.logo && (
-                <img src={form.logo} alt="Logo" className="w-16 h-16 object-cover rounded border border-slate-200" />
+                <Image src={form.logo} alt="Logo" width={64} height={64} className="w-16 h-16 object-cover rounded border border-slate-200" />
               )}
               <label className="px-3 py-2 bg-slate-100 text-slate-700 rounded text-xs cursor-pointer hover:bg-slate-200 flex items-center gap-2">
                 <UploadIcon size={14} />
@@ -211,7 +212,7 @@ export default function StoreEdit() {
           <div>
             <label className="block text-xs text-gray-500 mb-2">Banner Image</label>
             {form.bannerImage && (
-              <img src={form.bannerImage} alt="Banner" className="w-full max-h-48 object-cover rounded border border-slate-200 mb-2" />
+              <Image src={form.bannerImage} alt="Banner" width={1200} height={320} className="w-full max-h-48 object-cover rounded border border-slate-200 mb-2" />
             )}
             <label className="px-3 py-2 bg-slate-100 text-slate-700 rounded text-xs cursor-pointer hover:bg-slate-200 flex items-center gap-2 inline-flex">
               <UploadIcon size={14} />
@@ -230,7 +231,7 @@ export default function StoreEdit() {
             {form.gallery?.length > 0 && (
               <div className="grid grid-cols-4 gap-2 mb-2">
                 {form.gallery.map((url, i) => (
-                  <img key={i} src={url} alt={`Gallery ${i}`} className="w-full h-20 object-cover rounded border border-slate-200" />
+                  <Image key={i} src={url} alt={`Gallery ${i}`} width={160} height={80} className="w-full h-20 object-cover rounded border border-slate-200" />
                 ))}
               </div>
             )}

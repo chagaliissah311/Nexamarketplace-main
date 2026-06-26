@@ -1,98 +1,59 @@
 import { NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
+import { checkRateLimit } from "@/lib/redisRateLimiter";
+import { createViewingBooking, attachCheckoutRequestId, cancelOrder } from "@/services/rental-booking.service";
+import logger from "@/lib/logger";
+
+const log = logger.child({ route: "/api/store/rentals/book" });
 
 export async function POST(request) {
   try {
     const { userId } = await auth();
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const ip = request.headers.get("x-forwarded-for") || "global";
+    const limit = await checkRateLimit(`rental-book:${userId}:${ip}`, 10, 60000);
+    if (!limit.allowed) return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429 });
 
     const body = await request.json();
     const { rentalId, phone } = body;
 
-    if (!rentalId || !phone) {
-      return NextResponse.json({ error: "rentalId and phone are required" }, { status: 400 });
-    }
+    if (!rentalId || !phone) return NextResponse.json({ error: "rentalId and phone are required" }, { status: 400 });
 
-    const rental = await prisma.product.findUnique({
-      where: { id: rentalId },
-      select: {
-        id: true,
-        name: true,
-        storeId: true,
-        viewingFee: true,
-        isAvailable: true,
-        category: true,
-      },
-    });
+    const { order, viewingFee } = await createViewingBooking(userId, rentalId, phone);
 
-    if (!rental || rental.category !== "KENYAN_RENTAL_HOUSES") {
-      return NextResponse.json({ error: "Rental not found" }, { status: 404 });
-    }
-
-    if (!rental.isAvailable) {
-      return NextResponse.json({ error: "This rental is not available for viewing" }, { status: 400 });
-    }
-
-    const store = await prisma.store.findUnique({
-      where: { id: rental.storeId },
-      select: { id: true, userId: true },
-    });
-
-    if (!store || store.userId === userId) {
-      return NextResponse.json({ error: "You cannot book your own property" }, { status: 403 });
-    }
-
-    const viewingFee = Number(rental.viewingFee || 200);
-
-    const order = await prisma.order.create({
-      data: {
-        userId,
-        storeId: rental.storeId,
-        total: viewingFee,
-        status: "VIEWING_SCHEDULED",
-        paymentMethod: "MPESA",
-        orderItems: {
-          create: {
-            productId: rental.id,
-            quantity: 1,
-            price: viewingFee,
-          },
-        },
-      },
-      include: { orderItems: true },
-    });
-
-    const stkRes = await fetch("/api/stkpush", {
+    const stkUrl = new URL("/api/stkpush", request.url);
+    const stkRes = await fetch(stkUrl.toString(), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ amount: viewingFee, phone }),
+      headers: {
+        "Content-Type": "application/json",
+        // Internal service secret to authenticate server-to-server calls
+        "x-service-secret": process.env.INTERNAL_SERVICE_SECRET || "",
+        // Forward the authenticated user id so the STK endpoint can validate orders
+        "x-user-id": userId,
+      },
+      body: JSON.stringify({ amount: viewingFee, phone, orderId: order.id }),
     });
 
     const stkData = await stkRes.json();
 
     if (!stkRes.ok || !stkData.success) {
-      await prisma.order.update({
-        where: { id: order.id },
-        data: { status: "CANCELLED" },
-      });
+      await cancelOrder(order.id);
+      log.warn({ userId, rentalId, stkError: stkData.error }, "STK push failed, booking cancelled");
       return NextResponse.json({ error: stkData.error || "Payment initiation failed" }, { status: 400 });
     }
 
-    await prisma.order.update({
-      where: { id: order.id },
-      data: { checkoutRequestId: stkData.data?.CheckoutRequestID || null },
-    });
+    if (stkData.data?.CheckoutRequestID) {
+      await attachCheckoutRequestId(order.id, stkData.data.CheckoutRequestID);
+    }
 
-    return NextResponse.json({
-      message: "Viewing booking created",
-      order,
-      stk: stkData,
-    });
+    log.info({ userId, rentalId, orderId: order.id }, "Viewing booking created");
+    return NextResponse.json({ message: "Viewing booking created", order, stk: stkData });
   } catch (error) {
-    console.error("Rental booking error:", error);
+    if (error.message === "Rental not found") return NextResponse.json({ error: error.message }, { status: 404 });
+    if (error.message.includes("not available")) return NextResponse.json({ error: error.message }, { status: 400 });
+    if (error.message.includes("your own property")) return NextResponse.json({ error: error.message }, { status: 403 });
+    log.error({ error: { message: error.message, stack: error.stack } }, "Rental booking error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

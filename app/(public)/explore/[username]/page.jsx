@@ -1,10 +1,11 @@
 'use client'
 import ProductCard from "@/components/ProductCard"
 import { useParams } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { MailIcon, MapPinIcon } from "lucide-react"
 import Loading from "@/components/Loading"
 import Image from "next/image"
+import clientLogger from '@/lib/clientLogger'
 
 export default function StoreShop() {
 
@@ -13,7 +14,7 @@ export default function StoreShop() {
     const [storeInfo, setStoreInfo] = useState(null)
     const [loading, setLoading] = useState(true)
 
-    const fetchStoreData = async () => {
+    const fetchStoreData = useCallback(async () => {
         setLoading(true)
         try {
             const res = await fetch(`/api/products?username=${encodeURIComponent(username)}`)
@@ -26,19 +27,19 @@ export default function StoreShop() {
                     setStoreInfo(storeData)
                 }
             } catch {
-                console.error("Invalid JSON response")
+                clientLogger.error("Invalid JSON response")
                 setProducts([])
             }
         } catch (error) {
-            console.error("Store fetch error:", error)
+            clientLogger.error("Store fetch error:", error)
         } finally {
             setLoading(false)
         }
-    }
+    }, [username]);
 
     useEffect(() => {
         fetchStoreData()
-    }, [username])
+    }, [fetchStoreData])
 
     return !loading ? (
         <div className="min-h-[70vh] mx-6">

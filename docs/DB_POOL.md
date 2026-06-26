@@ -48,3 +48,21 @@ Further reading
 
 - Neon/Postgres connection pooling guides
 - Prisma docs on connection handling
+
+PgBouncer deployment notes
+
+- Use PgBouncer in "transaction" pooling mode when you have many short-lived connections from multiple app instances. This prevents the DB from being overwhelmed by many concurrent client connections.
+- Recommended PgBouncer settings (starting point):
+	- `pool_mode = transaction`
+	- `max_client_conn = 10000` (depends on expected concurrency)
+	- `default_pool_size = 100` (tune per host capacity)
+	- Tune `reserve_pool_size` and `reserve_pool_timeout` for spikes
+- When using PgBouncer, set `DATABASE_POOL_MAX` in your app to a conservative value (e.g., 10-20) because PgBouncer will multiplex client connections.
+- Be aware of prepared statement behavior: disable server-side prepared statements in your DB driver when using transaction pooling or use statement emulation if required.
+
+Provider specifics
+
+- For Supabase: Supabase recommends using a connection pooler or using serverless pooling. Check Supabase docs for recommended `pgbouncer` configuration.
+- For Neon: Neon provides serverless connection pooling built-in — prefer provider-specific guidance.
+- For AWS RDS: ensure `max_connections` is sized for your instance class and plan pool sizing across replicas and app instances accordingly.
+

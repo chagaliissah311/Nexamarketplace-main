@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import OrderItem from "@/components/OrderItem";
 import Loading from "@/components/Loading";
 import { ShoppingBagIcon, CalendarDaysIcon, CheckCircle2Icon, LayersIcon, DownloadIcon } from "lucide-react";
+import clientLogger from '@/lib/clientLogger'
 
 export default function Orders() {
     const [orders, setOrders] = useState([]);
@@ -19,10 +20,10 @@ export default function Orders() {
                 const data = JSON.parse(text)
                 setOrders(data.orders || [])
             } catch {
-                console.error("Invalid JSON response")
+                clientLogger.error("Invalid JSON response")
             }
         } catch (error) {
-            console.error("Orders fetch error:", error)
+            clientLogger.error("Orders fetch error:", error)
         } finally {
             setLoading(false)
         }
@@ -192,7 +193,7 @@ export default function Orders() {
                 </div>
             ) : (
                 <div className="min-h-[60vh] flex flex-col items-center justify-center text-slate-400 gap-2">
-                    <h1 className="text-xl sm:text-2xl font-medium text-slate-600">You haven't ordered any items yet</h1>
+                    <h1 className="text-xl sm:text-2xl font-medium text-slate-600">You haven&apos;t ordered any items yet</h1>
                     <p className="text-sm text-slate-400">Your custom booked studio slots, media downloads, and rental viewings will show up right here.</p>
                 </div>
             )}

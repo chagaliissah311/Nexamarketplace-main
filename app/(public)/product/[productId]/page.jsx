@@ -2,11 +2,12 @@
 import ProductDescription from "@/components/ProductDescription"
 import ProductDetails from "@/components/ProductDetails"
 import { useParams } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import Loading from "@/components/Loading"
 import { useUser } from "@clerk/nextjs"
 import { MessageSquare } from "lucide-react"
 import { useRouter } from "next/navigation"
+import clientLogger from '@/lib/clientLogger'
 import toast from "react-hot-toast"
 
 export default function Product() {
@@ -19,7 +20,7 @@ export default function Product() {
   const [error, setError] = useState("")
   const [startingConversation, setStartingConversation] = useState(false)
 
-  const fetchProduct = async () => {
+  const fetchProduct = useCallback(async () => {
     setLoading(true)
     setError("")
     const trimmedId = typeof productId === "string" ? productId.trim() : ""
@@ -54,23 +55,23 @@ export default function Product() {
 
         setProduct(data.product)
       } catch (parseError) {
-        console.error("Invalid JSON response", parseError, text.slice(0, 200))
+        clientLogger.error("Invalid JSON response", parseError, text.slice(0, 200))
         setError("Invalid server response")
       }
     } catch (err) {
-      console.error("Product fetch error:", err)
+      clientLogger.error("Product fetch error:", err)
       setError("Failed to load product details")
     } finally {
       setLoading(false)
     }
-  }
+  }, [productId])
 
   useEffect(() => {
     if (productId) {
       fetchProduct()
     }
     scrollTo(0, 0)
-  }, [productId])
+  }, [productId, fetchProduct])
 
   const startConversation = async () => {
     if (!currentUserId) {
@@ -105,7 +106,7 @@ export default function Product() {
         toast.error(data?.error || "Failed to start conversation")
       }
     } catch (e) {
-      console.error("Start conversation error:", e)
+      clientLogger.error("Start conversation error:", e)
       toast.error("Network error")
     } finally {
       setStartingConversation(false)

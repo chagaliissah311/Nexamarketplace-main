@@ -3,6 +3,7 @@ import { assets, categories } from "@/assets/assets"
 import Image from "next/image"
 import { useEffect, useState } from "react"
 import { toast } from "react-hot-toast"
+import clientLogger from '@/lib/clientLogger'
 
 export default function AdminAddProduct() {
     const entertainmentTypes = ["DIGITAL_DOWNLOAD", "LIVE_STREAM_EVENT", "IN_PERSON_SESSION", "SUBSCRIPTION"];
@@ -36,7 +37,7 @@ export default function AdminAddProduct() {
                     setStores(data.stores || [])
                 }
             } catch (error) {
-                console.error("Failed to fetch stores:", error)
+                clientLogger.error("Failed to fetch stores:", error)
             }
         }
         fetchStores()
@@ -133,7 +134,7 @@ export default function AdminAddProduct() {
                 toast.error(data.error || "Failed to add product")
             }
         } catch (error) {
-            console.error("Form submission error:", error)
+            clientLogger.error("Form submission error:", error)
             toast.error("Something went wrong")
         } finally {
             setLoading(false)
@@ -162,9 +163,11 @@ export default function AdminAddProduct() {
                                 </div>
                             ) : (
                                 <div className="flex items-center justify-center w-60 h-60 border-2 border-dashed border-slate-300 rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer">
-                                    <img 
+                                    <Image 
                                         src={assets.upload_area} 
                                         alt="Upload area" 
+                                        width={160}
+                                        height={160}
                                         className="h-40 w-auto opacity-70"
                                     />
                                     <div className="mt-2 text-xs text-slate-500">Click to upload</div>
