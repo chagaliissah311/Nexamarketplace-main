@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const windows = new Map();
 
 vi.mock('../../lib/redisClient.js', () => ({
+  hasRedis: true,
   redis: {
     incr: vi.fn(async (key) => {
       const current = windows.get(key) || { count: 0, expiresAt: Date.now() + 60000 };
@@ -42,11 +43,32 @@ describe('checkRateLimit', () => {
   });
 
   it('blocks requests past the limit', async () => {
+    const originalNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
     const key = 'unit-test-ratelimit-block';
 
-    await expect(checkRateLimit(key, 3, 60000)).resolves.toMatchObject({ allowed: true });
-    await expect(checkRateLimit(key, 3, 60000)).resolves.toMatchObject({ allowed: true });
-    await expect(checkRateLimit(key, 3, 60000)).resolves.toMatchObject({ allowed: true });
-    await expect(checkRateLimit(key, 3, 60000)).resolves.toMatchObject({ allowed: false });
+    try {
+      await expect(checkRateLimit(key, 3, 60000)).resolves.toMatchObject({ allowed: true });
+      await expect(checkRateLimit(key, 3, 60000)).resolves.toMatchObject({ allowed: true });
+      await expect(checkRateLimit(key, 3, 60000)).resolves.toMatchObject({ allowed: true });
+      await expect(checkRateLimit(key, 3, 60000)).resolves.toMatchObject({ allowed: false });
+    } finally {
+      process.env.NODE_ENV = originalNodeEnv;
+    }
+  });
+
+  it('bypasses rate limiting during local development', async () => {
+    const originalNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'development';
+
+    try {
+      const first = await checkRateLimit('unit-test-ratelimit-dev', 1, 60000);
+      const second = await checkRateLimit('unit-test-ratelimit-dev', 1, 60000);
+
+      expect(first.allowed).toBe(true);
+      expect(second.allowed).toBe(true);
+    } finally {
+      process.env.NODE_ENV = originalNodeEnv;
+    }
   });
 });

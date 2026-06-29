@@ -19,7 +19,6 @@ const productSelection = {
   price: true,
   mrp: true,
   images: true,
-  imageAlt: true,
   category: true,
   type: true,
   description: true,

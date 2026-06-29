@@ -24,6 +24,10 @@
 .DS_Store
 *.pem
 
+# load testing artifacts
+k6.exe
+k6.zip
+
 # debug
 npm-debug.log*
 yarn-debug.log*

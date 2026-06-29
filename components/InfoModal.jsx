@@ -15,7 +15,8 @@ export default function InfoModal({ product, onClose }) {
             src={product.images?.[0] || '/placeholder.png'}
             alt={product.name || 'Homepage product info'}
             fill
-            className='object-cover'
+            sizes="(max-width: 768px) 100vw, 60vw"
+            className='absolute inset-0 h-full w-full object-cover object-center'
           />
         </div>
         <div className='p-6 sm:p-8'>

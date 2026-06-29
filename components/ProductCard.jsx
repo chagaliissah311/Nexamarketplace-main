@@ -29,7 +29,8 @@ const ProductCard = ({ product, interactive = true, showPrice = true, onClick })
                     <Image 
                         width={500} 
                         height={500} 
-                        className='w-full h-full object-cover object-center transition duration-300' 
+                        sizes="(max-width: 768px) 100vw, 25vw"
+                        className='absolute inset-0 h-full w-full object-cover object-center transition duration-300' 
                         src={imageSrc} 
                         alt={imageAlt}
                         loading="lazy"

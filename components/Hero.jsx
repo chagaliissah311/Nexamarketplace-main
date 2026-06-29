@@ -207,10 +207,12 @@ const Hero = ({ config }) => {
               <div className="absolute top-0 right-0 w-[45%] sm:w-[50%] h-full overflow-hidden">
                 <Image
                   fill
-                  className="object-cover object-center pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)]"
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  className="absolute inset-0 h-full w-full object-cover object-center pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)]"
                   src={slide.image}
                   alt={slide.imageAlt || slide.headline || 'Hero slide'}
                   loading="eager"
+                  priority
                 />
               </div>
 
@@ -262,7 +264,14 @@ const Hero = ({ config }) => {
 
         <div className="flex flex-col md:flex-row xl:flex-col gap-5 w-full xl:max-w-sm text-sm text-slate-600">
           <div className="relative overflow-hidden flex-1 flex items-stretch justify-between w-full bg-orange-200 rounded-3xl p-6 px-8 group h-56">
-            <Image src={assets.IMG_1065_jpg} alt="Best products" fill className="object-cover" priority />
+            <Image
+              src={assets.IMG_1065_jpg}
+              alt="Best products"
+              fill
+              sizes="(max-width: 768px) 100vw, 33vw"
+              className="absolute inset-0 h-full w-full object-cover object-center"
+              priority
+            />
             <div className="absolute inset-0 bg-black/20 mix-blend-multiply pointer-events-none" />
             <div className="relative z-10 flex flex-col justify-between h-full w-full">
               <div>
@@ -277,7 +286,14 @@ const Hero = ({ config }) => {
           </div>
 
           <div className="relative overflow-hidden flex-1 flex items-stretch justify-between w-full bg-blue-200 rounded-3xl p-6 px-8 group h-56">
-            <Image src={assets.IMG_1115_jpg} alt="20% discounts" fill className="object-cover" priority />
+            <Image
+              src={assets.IMG_1115_jpg}
+              alt="20% discounts"
+              fill
+              sizes="(max-width: 768px) 100vw, 33vw"
+              className="absolute inset-0 h-full w-full object-cover object-center"
+              priority
+            />
             <div className="absolute inset-0 bg-black/20 mix-blend-multiply pointer-events-none" />
             <div className="relative z-10 flex flex-col justify-between h-full w-full">
               <div>
