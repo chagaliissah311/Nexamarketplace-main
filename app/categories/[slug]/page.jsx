@@ -1,9 +1,11 @@
 import ProductCard from '@/components/ProductCard'
 import { notFound } from 'next/navigation'
 
+export const dynamic = 'force-dynamic'
+
 async function getProductsByCategory(slug) {
   const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL || ''}/api/products`, {
-    next: { revalidate: 60 }
+    cache: 'no-store'
   })
   if (!res.ok) return []
   const data = await res.json()
@@ -16,23 +18,7 @@ async function getProductsByCategory(slug) {
 }
 
 export async function generateStaticParams() {
-  const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL || ''}/api/products`, {
-    next: { revalidate: 3600 }
-  })
-  const data = await res.json()
-  const products = Array.isArray(data.products) ? data.products : Array.isArray(data) ? data : []
-  const categories = [
-    ...new Set(
-      products
-        .map(p =>
-          p.category
-            ? p.category.toLowerCase().replace(/[^a-z0-9]+/g, '-')
-            : null
-        )
-        .filter(Boolean)
-    )
-  ]
-  return categories.map(slug => ({ slug }))
+  return []
 }
 
 export async function generateMetadata({ params }) {

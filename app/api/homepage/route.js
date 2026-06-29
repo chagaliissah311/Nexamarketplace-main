@@ -7,6 +7,7 @@ import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { upsertFeaturedProducts, findUserStore, deleteHomepageItem } from "@/services/homepage.service";
 import redis from "@/lib/redisClient";
 import logger from "@/lib/logger";
+import { clearHomepageConfigCache, getHomepageConfig } from "@/services/homepageConfig";
 
 const log = logger.child({ route: "/api/homepage" });
 const DATA_PATH = path.join(process.cwd(), "app", "(public)", "data", "homepage.json");
@@ -52,18 +53,17 @@ export async function GET() {
       if (cached) {
         log.info({ event: "cache_hit" }, "Homepage config served from Redis");
         return NextResponse.json(JSON.parse(cached), {
-          headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" },
+          headers: { "Cache-Control": "public, max-age=300, stale-while-revalidate=1800" },
         });
       }
     } catch {}
 
-    const data = await fs.readFile(DATA_PATH, "utf8");
-    const parsed = JSON.parse(data);
+    const parsed = await getHomepageConfig();
     try {
-      await redis.setex(cacheKey, 60, JSON.stringify(parsed));
+      await redis.setex(cacheKey, 300, JSON.stringify(parsed));
     } catch {}
     return NextResponse.json(parsed, {
-      headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" },
+      headers: { "Cache-Control": "public, max-age=300, stale-while-revalidate=1800" },
     });
   } catch (err) {
     log.error({ error: { message: err.message, stack: err.stack } }, "Failed to read homepage.json");
@@ -128,6 +128,7 @@ export async function POST(request) {
     log.info("Homepage configurations saved successfully");
 
     try {
+      clearHomepageConfigCache();
       await redis.del("cache:homepage:config");
       try {
         const { invalidateCacheTag } = await import('@/lib/cache');
@@ -203,6 +204,7 @@ export async function DELETE(request) {
     log.info({ type, productId: targetId }, "Dropped product from homepage config");
 
     try {
+      clearHomepageConfigCache();
       await redis.del("cache:homepage:config");
     } catch {}
 

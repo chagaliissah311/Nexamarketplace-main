@@ -1,15 +1,25 @@
+import dynamic from 'next/dynamic';
 import BestSelling from "@/components/BestSelling";
 import Hero from "@/components/Hero";
-import Newsletter from "@/components/Newsletter";
-import OurSpecs from "@/components/OurSpec";
-import EntertainmentGenres from "@/components/EntertainmentGenres";
+import { getHomepageConfig } from "@/services/homepageConfig";
+
+const EntertainmentGenres = dynamic(() => import('@/components/EntertainmentGenres'), {
+  loading: () => <div className="h-40" />,
+  ssr: true,
+});
+
+const OurSpecs = dynamic(() => import('@/components/OurSpec'), {
+  loading: () => <div className="h-40" />,
+  ssr: true,
+});
+
+const Newsletter = dynamic(() => import('@/components/Newsletter'), {
+  loading: () => <div className="h-40" />,
+  ssr: true,
+});
 
 export default async function Home() {
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
-  const res = await fetch(`${baseUrl}/api/homepage`, {
-    next: { revalidate: 60 },
-  });
-  const config = res.ok ? await res.json() : null;
+  const config = await getHomepageConfig();
 
   return (
     <div>

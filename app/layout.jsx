@@ -1,13 +1,8 @@
-import { Outfit } from "next/font/google";
-import { Toaster } from "react-hot-toast";
-import StoreProvider from "./StoreProvider";
 import "./globals.css";
-import { ClerkProvider } from "@clerk/nextjs";
 import { initSentry } from "@/lib/sentry";
+import { ClerkProvider } from "@clerk/nextjs";
 
 initSentry();
-
-const outfit = Outfit({ subsets: ["latin"], weight: ["400", "500", "600"] });
 
 export const metadata = {
     title: "Nexamarketplace. - service one click away",
@@ -16,15 +11,10 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
     return (
-        <ClerkProvider>
         <html lang="en">
-            <body className={`${outfit.className} antialiased`}>
-                <StoreProvider>
-                    <Toaster />
-                    {children}
-                </StoreProvider>
+            <body className="antialiased">
+                <ClerkProvider>{children}</ClerkProvider>
             </body>
         </html>
-        </ClerkProvider>
     );
 }
