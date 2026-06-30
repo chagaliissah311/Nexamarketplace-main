@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev --turbopack",
+    "dev": "next dev",
     "dev:all": "concurrently \"npm run dev\" \"inngest dev\"",
     "load:run": "k6 run tests/load/k6/baseline.js",
     "load:baseline": "k6 run --env BASE_URL=http://localhost:3000 tests/load/k6/baseline.js",

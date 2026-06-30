@@ -13,6 +13,10 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      DIRECT_URL: ${{ secrets.DIRECT_URL }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # PRISMA_SKIP_POSTINSTALL removed so `prisma generate` runs during `npm ci`
 
     steps:
       - uses: actions/checkout@v4
@@ -23,10 +27,6 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-  env:
-  DIRECT_URL: "postgresql://placeholder:placeholder@localhost:5432/placeholder"
-  DATABASE_URL: "postgresql://placeholder:placeholder@localhost:5432/placeholder"
-  PRISMA_SKIP_POSTINSTALL: "1"
 
       - name: Run lint
         run: npm run lint
