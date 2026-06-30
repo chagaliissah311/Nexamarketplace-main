@@ -8,6 +8,8 @@ on:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    outputs:
+      docker-pushed: ${{ steps.docker-status.outputs.enabled }}
     steps:
       - uses: actions/checkout@v4
 
@@ -36,13 +38,27 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DIRECT_URL: ${{ secrets.DIRECT_URL }}
 
+      - name: Check Docker Hub credentials
+        id: docker-status
+        shell: bash
+        run: |
+          if [[ -n "${{ secrets.DOCKERHUB_USERNAME }}" && -n "${{ secrets.DOCKERHUB_TOKEN }}" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Docker Hub credentials detected."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Docker Hub credentials not configured. Skipping image push."
+          fi
+
       - name: Log in to Docker Hub
+        if: steps.docker-status.outputs.enabled == 'true'
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Build and push Docker image
+        if: steps.docker-status.outputs.enabled == 'true'
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -51,6 +67,7 @@ jobs:
 
   deploy:
     needs: build-and-push
+    if: needs.build-and-push.outputs.docker-pushed == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Deploy via SSH
