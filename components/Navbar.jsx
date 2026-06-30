@@ -7,7 +7,7 @@ import { useSelector } from "react-redux";
 import { useUser, useClerk, UserButton } from "@clerk/nextjs";
 
 const Navbar = () => {
-  const { user } = useUser();
+  const { isLoaded, user } = useUser();
   const { openSignIn } = useClerk();
   const router = useRouter();
 
@@ -161,7 +161,14 @@ const Navbar = () => {
             ) : null}
 
             {!user ? (
-              <button onClick={openSignIn} className="px-8 py-2 bg-indigo-500 hover:bg-indigo-600 transition text-white rounded-full">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isLoaded) return;
+                  openSignIn({ redirectUrl: window.location.href });
+                }}
+                className="px-8 py-2 bg-indigo-500 hover:bg-indigo-600 transition text-white rounded-full"
+              >
                 Login
               </button>
             ) : (
