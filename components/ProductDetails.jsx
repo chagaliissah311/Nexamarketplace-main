@@ -3,10 +3,11 @@
 import { addToCart } from "@/lib/features/cart/cartSlice";
 import { StarIcon, TagIcon, EarthIcon, CreditCardIcon, UserIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Counter from "./Counter";
 import { useDispatch, useSelector } from "react-redux";
+import { toast } from "react-hot-toast";
 
 const ProductDetails = ({ product }) => {
 
@@ -19,15 +20,59 @@ const ProductDetails = ({ product }) => {
     const router = useRouter()
 
     const [mainImage, setMainImage] = useState(product.images?.[0] || "/placeholder.png");
+    const [selectedDate, setSelectedDate] = useState(null);
+    const [bookingDateLoading, setBookingDateLoading] = useState(false);
 
     const addToCartHandler = () => {
         dispatch(addToCart({ productId }))
     }
 
-    const averageRating = product.rating && product.rating.length > 0 
-        ? product.rating.reduce((acc, item) => acc + item.rating, 0) / product.rating.length 
+    const averageRating = product.rating && product.rating.length > 0
+        ? product.rating.reduce((acc, item) => acc + item.rating, 0) / product.rating.length
         : 0
-    
+
+    const availability = product.availability || [];
+    const isRentalProduct = product.category === "KENYAN_RENTAL_HOUSES";
+
+    useEffect(() => {
+        if (availability.length && !selectedDate) {
+            setSelectedDate(availability.find((day) => day.isAvailable) || availability[0]);
+        }
+    }, [availability, selectedDate]);
+
+    const handleBookSelectedDate = async () => {
+        if (!selectedDate || !selectedDate.isAvailable) return;
+
+        setBookingDateLoading(true);
+        try {
+            const startDate = selectedDate.date;
+            const endDate = new Date(new Date(startDate).getTime() + 24 * 60 * 60 * 1000).toISOString();
+            const res = await fetch("/api/rentals/bookings", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ productId, startDate, endDate, note: `Requested availability for ${selectedDate.label}` }),
+            });
+            const data = await res.json();
+
+            if (!res.ok) {
+                toast.error(data?.error || "Unable to book this date");
+                return;
+            }
+
+            toast.success("Booking request submitted");
+        } catch (error) {
+            toast.error("Unable to book this date right now");
+        } finally {
+            setBookingDateLoading(false);
+        }
+    };
+
+    const statusStyles = {
+        AVAILABLE: "bg-green-50 text-green-700 border-green-200",
+        BUSY: "bg-amber-50 text-amber-700 border-amber-200",
+        BOOKED: "bg-slate-100 text-slate-700 border-slate-200",
+    };
+
     return (
         <div className="flex max-lg:flex-col gap-12">
             <div className="flex max-sm:flex-col-reverse gap-3">
@@ -71,6 +116,39 @@ const ProductDetails = ({ product }) => {
                         {!cart[productId] ? 'Add to Cart' : 'View Cart'}
                     </button>
                 </div>
+                {isRentalProduct && (
+                    <div className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                        <div className="flex items-center justify-between gap-2">
+                            <div>
+                                <h2 className="text-base font-semibold text-slate-800">Availability calendar</h2>
+                                <p className="text-sm text-slate-500">Pick an open day to request a booking.</p>
+                            </div>
+                            <span className="text-sm text-slate-500">{selectedDate?.label || "Select a date"}</span>
+                        </div>
+                        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                            {availability.map((day) => (
+                                <button
+                                    key={day.date}
+                                    onClick={() => setSelectedDate(day)}
+                                    className={`rounded-lg border px-3 py-2 text-left text-sm transition ${selectedDate?.date === day.date ? "border-slate-800 bg-white shadow-sm" : "border-slate-200 bg-white/70"} ${statusStyles[day.status] || "bg-white text-slate-700"}`}
+                                >
+                                    <div className="font-medium">{day.label}</div>
+                                    <div className="text-xs uppercase tracking-wide">{day.status.toLowerCase()}</div>
+                                </button>
+                            ))}
+                        </div>
+                        <div className="mt-4 flex flex-wrap items-center gap-3">
+                            <button
+                                onClick={handleBookSelectedDate}
+                                disabled={!selectedDate || !selectedDate.isAvailable || bookingDateLoading}
+                                className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {bookingDateLoading ? "Submitting..." : `Request booking for ${selectedDate?.label || "selected date"}`}
+                            </button>
+                            <p className="text-sm text-slate-500">Green means open, amber means the vendor marked it busy, and blue means already booked.</p>
+                        </div>
+                    </div>
+                )}
                 <hr className="border-gray-300 my-5" />
                 <div className="flex flex-col gap-4 text-slate-500">
                     <p className="flex gap-3"> <EarthIcon className="text-slate-400" /> Free shipping worldwide </p>

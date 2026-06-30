@@ -1,6 +1,7 @@
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import logger from '@/lib/logger'
+import { buildAvailabilityCalendar } from '@/lib/availability'
 
 const log = logger.child({ route: '/api/product/retrieve' })
 
@@ -17,6 +18,9 @@ export async function GET(request) {
       where: { id: productId },
       include: {
         store: true,
+        bookingSlots: {
+          orderBy: { startDate: 'asc' },
+        },
         rating: {
           select: {
             id: true,
@@ -41,7 +45,14 @@ export async function GET(request) {
       };
     }
 
-    return NextResponse.json({ product }, { status: 200 });
+    const availability = buildAvailabilityCalendar({
+      availabilityBlocks: (product.bookingSlots || []).filter((slot) => slot.note === 'availability:busy').map((slot) => ({ date: slot.startDate, isBusy: true, note: slot.note })),
+      bookingSlots: product.bookingSlots || [],
+      startDate: new Date(),
+      days: 14,
+    });
+
+    return NextResponse.json({ product: { ...product, availability } }, { status: 200 });
   } catch (error) {
     log.error({ err: error }, 'Product fetch failed');
     return NextResponse.json({ product: null }, { status: 500 });

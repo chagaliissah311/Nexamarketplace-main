@@ -79,11 +79,20 @@ export async function POST(request) {
         const conflict = await tx.bookingSlot.findFirst({
           where: {
             productId,
-            status: { in: ["PENDING", "CONFIRMED"] },
             OR: [
-              { startDate: { lt: end }, endDate: { gt: start } },
-              { startDate: { gte: start, lt: end } },
-              { endDate: { gt: start, lte: end } },
+              {
+                note: "availability:busy",
+                startDate: { lt: end },
+                endDate: { gt: start },
+              },
+              {
+                status: { in: ["PENDING", "CONFIRMED"] },
+                OR: [
+                  { startDate: { lt: end }, endDate: { gt: start } },
+                  { startDate: { gte: start, lt: end } },
+                  { endDate: { gt: start, lte: end } },
+                ],
+              },
             ],
           },
         });

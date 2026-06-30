@@ -11,6 +11,9 @@ export default function StoreManageProducts() {
 
     const [loading, setLoading] = useState(true)
     const [products, setProducts] = useState([])
+    const [selectedProductId, setSelectedProductId] = useState(null)
+    const [availabilityDays, setAvailabilityDays] = useState([])
+    const [availabilityLoading, setAvailabilityLoading] = useState(false)
 
     const fetchProducts = async () => {
         setLoading(true)
@@ -28,6 +31,42 @@ export default function StoreManageProducts() {
             clientLogger.error("Products fetch error:", error)
         } finally {
             setLoading(false)
+        }
+    }
+
+    const fetchAvailability = async (productId) => {
+        if (!productId) return
+        setAvailabilityLoading(true)
+        try {
+            const res = await fetch(`/api/store/availability?productId=${encodeURIComponent(productId)}&days=14`)
+            const data = await res.json()
+            if (res.ok) {
+                setSelectedProductId(productId)
+                setAvailabilityDays(data.availabilityDays || [])
+            }
+        } catch (error) {
+            clientLogger.error("Availability fetch error:", error)
+        } finally {
+            setAvailabilityLoading(false)
+        }
+    }
+
+    const toggleAvailability = async (productId, date) => {
+        try {
+            const res = await fetch("/api/store/availability", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ productId, date, isBusy: !availabilityDays.find((day) => day.date === date)?.isBusy })
+            })
+            const data = await res.json()
+            if (res.ok) {
+                setAvailabilityDays((days) => days.map((day) => day.date === date ? { ...day, isBusy: !day.isBusy, status: !day.isBusy ? "BUSY" : "AVAILABLE", note: !day.isBusy ? "Vendor marked this date as busy" : "Open for booking" } : day))
+                toast.success(data.removed ? "Date opened for bookings" : "Date marked as busy")
+            } else {
+                toast.error(data?.error || "Unable to update availability")
+            }
+        } catch (error) {
+            toast.error("Availability update failed")
         }
     }
 
@@ -103,12 +142,40 @@ export default function StoreManageProducts() {
                                 </label>
                             </td>
                             <td className="px-4 py-3">
-                                <button onClick={() => deleteProduct(product.id)} className="text-red-600 hover:bg-red-50 px-2 py-1 rounded text-xs">Delete</button>
+                                <div className="flex flex-wrap gap-2">
+                                    <button onClick={() => fetchAvailability(product.id)} className="text-slate-700 hover:bg-slate-100 px-2 py-1 rounded text-xs">
+                                        {availabilityLoading && selectedProductId === product.id ? "Loading..." : "Availability"}
+                                    </button>
+                                    <button onClick={() => deleteProduct(product.id)} className="text-red-600 hover:bg-red-50 px-2 py-1 rounded text-xs">Delete</button>
+                                </div>
                             </td>
                         </tr>
                     ))}
                 </tbody>
             </table>
+            {selectedProductId && (
+                <div className="mt-6 max-w-4xl rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <h2 className="text-base font-semibold text-slate-800">Availability planner</h2>
+                            <p className="text-sm text-slate-500">Tap any day to toggle it between open and busy.</p>
+                        </div>
+                        <button onClick={() => setSelectedProductId(null)} className="text-sm text-slate-500 hover:text-slate-800">Close</button>
+                    </div>
+                    <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                        {availabilityDays.map((day) => (
+                            <button
+                                key={day.date}
+                                onClick={() => toggleAvailability(selectedProductId, day.date)}
+                                className={`rounded-lg border px-3 py-2 text-left text-sm ${day.isBusy ? "border-amber-200 bg-amber-50 text-amber-700" : "border-green-200 bg-green-50 text-green-700"}`}
+                            >
+                                <div className="font-medium">{day.label}</div>
+                                <div className="text-xs uppercase tracking-wide">{day.isBusy ? "Busy" : "Open"}</div>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
         </>
     )
 }
