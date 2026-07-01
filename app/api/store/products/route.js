@@ -55,14 +55,29 @@ export async function GET(request) {
       take: take + 1,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       orderBy: { createdAt: "desc" },
-      include: { rating: true },
+      include: {
+        rating: true,
+        bookingSlots: {
+          where: {
+            note: { not: "availability:busy" },
+            status: { in: ["PENDING", "CONFIRMED"] },
+            endDate: { gt: new Date() },
+          },
+          select: { id: true },
+        },
+      },
     });
 
     const hasMore = rows.length > take;
     if (hasMore) rows.pop();
     const nextCursor = hasMore ? rows[take - 1].id : null;
 
-    const response = { products: rows, nextCursor, hasMore, pageSize: take };
+    const products = rows.map(({ bookingSlots, ...product }) => ({
+      ...product,
+      bookedCount: bookingSlots?.length || 0,
+    }));
+
+    const response = { products, nextCursor, hasMore, pageSize: take };
 
     try {
       await redis.setex(cacheKey, CACHE_TTL, JSON.stringify(response));

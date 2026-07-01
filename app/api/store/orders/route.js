@@ -1,8 +1,9 @@
 import prisma from "@/lib/prisma";
-import { auth } from "@clerk/nextjs/server"; // FIXED: Swapped getAuth to standard async auth()
+import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import logger from '@/lib/logger'
 import { invalidateCacheTag } from '@/lib/cache';
+import { notifyRentalBookingDecided } from '@/services/notification.service';
 
 const log = logger.child({ route: '/api/store/orders' })
 
@@ -62,17 +63,13 @@ export async function PATCH(request) {
         }
 
         // Map status input cleanly against your OrderStatus Prisma Enum
-        const validStatuses = ["ORDER_PLACED", "CONFIRMED", "COMPLETED", "CANCELLED", "VIEWING_SCHEDULED", "VIEWING_COMPLETED"];
+        const validStatuses = ["ORDER_PLACED", "BOOKING_REQUESTED", "CONFIRMED", "COMPLETED", "CANCELLED", "VIEWING_SCHEDULED", "VIEWING_COMPLETED"];
         if (!validStatuses.includes(status)) {
             return NextResponse.json({ error: "Invalid status parameter" }, { status: 400 });
         }
 
-        // ==========================================================
-        // FIXED RACE CONDITION (PRISMA TRANSACTION WORKFLOW)
-        // ==========================================================
+        let priorStatus = null;
         const result = await prisma.$transaction(async (tx) => {
-            
-            // 1. Fetch the order inside the transaction, locking the target rows
             const currentOrder = await tx.order.findFirst({
                 where: { id: orderId, storeId: store.id },
                 include: {
@@ -86,29 +83,28 @@ export async function PATCH(request) {
                 throw new Error("ORDER_NOT_FOUND");
             }
 
-            // Detect real structural changes to prevent double-incrementing or double-decrementing inventory bounds
-            const isCancelling = status === "CANCELLED" && currentOrder.status !== "CANCELLED";
+            priorStatus = currentOrder.status;
+            const isApprovalRequest = status === "VIEWING_SCHEDULED" && currentOrder.status === "BOOKING_REQUESTED";
+            const isRejectionRequest = status === "CANCELLED" && currentOrder.status === "BOOKING_REQUESTED";
+            const isCancelling = status === "CANCELLED" && currentOrder.status !== "CANCELLED" && !isRejectionRequest;
             const isRestoring = currentOrder.status === "CANCELLED" && status !== "CANCELLED";
+
+            if (isApprovalRequest) {
+                if (!currentOrder.mpesaPhone) {
+                    throw new Error("MISSING_PHONE_FOR_STK");
+                }
+            }
 
             if (isCancelling || isRestoring) {
                 for (const item of currentOrder.orderItems) {
                     const product = item.product;
-
-                    // Only perform ticket restoration if the product type tracks maximum capacity limitations
                     if (product && product.type === "IN_PERSON_SESSION") {
-                        
                         if (isCancelling) {
-                            // Order cancelled: Return allocated spaces/tickets back into the pool
                             await tx.product.update({
                                 where: { id: product.id },
-                                data: {
-                                    ticketsSold: {
-                                        decrement: item.quantity
-                                    }
-                                }
+                                data: { ticketsSold: { decrement: item.quantity } }
                             });
                         } else if (isRestoring) {
-                            // Order restored: Check if there's enough capacity left to support re-booking
                             const updatedProductState = await tx.product.findUnique({
                                 where: { id: product.id },
                                 select: { ticketsSold: true, maxCapacity: true }
@@ -121,28 +117,73 @@ export async function PATCH(request) {
                                 throw new Error("CAPACITY_EXCEEDED");
                             }
 
-                            // Sufficient capacity available: Deduct tickets from inventory
                             await tx.product.update({
                                 where: { id: product.id },
-                                data: {
-                                    ticketsSold: {
-                                        increment: item.quantity
-                                    }
-                                }
+                                data: { ticketsSold: { increment: item.quantity } }
                             });
                         }
                     }
                 }
             }
 
-            // 2. Update the Order record safely within the same isolated environment thread
-            const updatedOrder = await tx.order.update({
-                where: { id: orderId },
-                data: { status }
-            });
+            let updatedOrder;
+
+            if (isApprovalRequest) {
+                updatedOrder = await tx.order.update({
+                    where: { id: orderId },
+                    data: { status: "VIEWING_SCHEDULED" }
+                });
+                await tx.bookingSlot.updateMany({
+                    where: { orderId: orderId, status: "PENDING" },
+                    data: { status: "CONFIRMED" }
+                });
+            } else if (isRejectionRequest) {
+                updatedOrder = await tx.order.update({
+                    where: { id: orderId },
+                    data: { status: "CANCELLED" }
+                });
+                await tx.bookingSlot.updateMany({
+                    where: { orderId: orderId, status: "PENDING" },
+                    data: { status: "CANCELLED" }
+                });
+            } else {
+                updatedOrder = await tx.order.update({
+                    where: { id: orderId },
+                    data: { status }
+                });
+            }
 
             return updatedOrder;
         });
+
+        if (status === "VIEWING_SCHEDULED" && priorStatus === "BOOKING_REQUESTED") {
+            try {
+              const orderRecord = await prisma.order.findUnique({ where: { id: orderId } });
+              if (orderRecord) {
+                const stkUrl = new URL("/api/stkpush", request.url);
+                const stkRes = await fetch(stkUrl.toString(), {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    "x-service-secret": process.env.INTERNAL_SERVICE_SECRET || "",
+                    "x-user-id": orderRecord.userId,
+                  },
+                  body: JSON.stringify({ amount: Number(orderRecord.total), phone: orderRecord.mpesaPhone, orderId: orderRecord.id }),
+                });
+                if (!stkRes.ok) {
+                  log.warn({ orderId, status, stkStatus: stkRes.status }, "STK push after approval failed");
+                }
+              }
+            } catch (pushError) {
+              log.error({ orderId, err: pushError }, 'Failed to initiate STK push after approval');
+            }
+            const orderRecord = await prisma.order.findUnique({ where: { id: orderId } });
+            await notifyRentalBookingDecided(orderId, orderRecord?.userId || userId, store.id, userId, true);
+        }
+        if (status === "CANCELLED" && priorStatus === "BOOKING_REQUESTED") {
+            const orderRecord = await prisma.order.findUnique({ where: { id: orderId } });
+            await notifyRentalBookingDecided(orderId, orderRecord?.userId || userId, store.id, userId, false);
+        }
 
         try {
           await invalidateCacheTag('cache:products:keys');

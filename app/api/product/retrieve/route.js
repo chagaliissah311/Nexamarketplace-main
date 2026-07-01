@@ -9,6 +9,9 @@ export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const productId = searchParams.get("id");
+    const startDateParam = searchParams.get("startDate");
+    const days = Math.min(Math.max(Number(searchParams.get("days") || 14), 7), 60);
+    const startDate = startDateParam ? new Date(startDateParam) : new Date();
 
     if (!productId) {
       return NextResponse.json({ product: null }, { status: 200 });
@@ -48,8 +51,8 @@ export async function GET(request) {
     const availability = buildAvailabilityCalendar({
       availabilityBlocks: (product.bookingSlots || []).filter((slot) => slot.note === 'availability:busy').map((slot) => ({ date: slot.startDate, isBusy: true, note: slot.note })),
       bookingSlots: product.bookingSlots || [],
-      startDate: new Date(),
-      days: 14,
+      startDate,
+      days,
     });
 
     return NextResponse.json({ product: { ...product, availability } }, { status: 200 });

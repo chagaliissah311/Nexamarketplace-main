@@ -53,14 +53,16 @@ export default function StoreManageProducts() {
 
     const toggleAvailability = async (productId, date) => {
         try {
-            const res = await fetch("/api/store/availability", {
+            const currentDay = availabilityDays.find((day) => day.date === date)
+    const currentBusy = currentDay?.isBusy ?? currentDay?.status === "BUSY"
+    const res = await fetch("/api/store/availability", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ productId, date, isBusy: !availabilityDays.find((day) => day.date === date)?.isBusy })
+                body: JSON.stringify({ productId, date, isBusy: !currentBusy })
             })
             const data = await res.json()
             if (res.ok) {
-                setAvailabilityDays((days) => days.map((day) => day.date === date ? { ...day, isBusy: !day.isBusy, status: !day.isBusy ? "BUSY" : "AVAILABLE", note: !day.isBusy ? "Vendor marked this date as busy" : "Open for booking" } : day))
+                await fetchAvailability(productId)
                 toast.success(data.removed ? "Date opened for bookings" : "Date marked as busy")
             } else {
                 toast.error(data?.error || "Unable to update availability")
@@ -135,11 +137,18 @@ export default function StoreManageProducts() {
                             <td className="px-4 py-3 hidden md:table-cell">{currency} {(product.mrp || product.price).toLocaleString()}</td>
                             <td className="px-4 py-3">{currency} {product.price.toLocaleString()}</td>
                             <td className="px-4 py-3">
-                                <label className="relative inline-flex items-center cursor-pointer text-gray-900 gap-3">
-                                    <input type="checkbox" className="sr-only peer" onChange={() => toast.promise(toggleStock(product.id), { loading: "Updating..." })} checked={product.isAvailable !== false} />
-                                    <div className="w-9 h-5 bg-slate-300 rounded-full peer peer-checked:bg-green-600 transition-colors duration-200"></div>
-                                    <span className="dot absolute left-1 top-1 w-3 h-3 bg-white rounded-full transition-transform duration-200 ease-in-out peer-checked:translate-x-4"></span>
-                                </label>
+                                <div className="flex flex-col gap-1">
+                                    <label className="relative inline-flex items-center cursor-pointer text-gray-900 gap-3">
+                                        <input type="checkbox" className="sr-only peer" onChange={() => toast.promise(toggleStock(product.id), { loading: "Updating..." })} checked={product.isAvailable !== false} />
+                                        <div className="w-9 h-5 bg-slate-300 rounded-full peer peer-checked:bg-green-600 transition-colors duration-200"></div>
+                                        <span className="dot absolute left-1 top-1 w-3 h-3 bg-white rounded-full transition-transform duration-200 ease-in-out peer-checked:translate-x-4"></span>
+                                    </label>
+                                    {product.bookedCount > 0 && (
+                                        <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-700">
+                                            Booked {product.bookedCount}
+                                        </span>
+                                    )}
+                                </div>
                             </td>
                             <td className="px-4 py-3">
                                 <div className="flex flex-wrap gap-2">
@@ -162,15 +171,36 @@ export default function StoreManageProducts() {
                         </div>
                         <button onClick={() => setSelectedProductId(null)} className="text-sm text-slate-500 hover:text-slate-800">Close</button>
                     </div>
+                    <div className="mt-4 grid gap-2 md:grid-cols-[auto_auto_auto] items-center text-xs text-slate-500">
+                        <div className="inline-flex items-center gap-2 rounded-full border border-green-200 bg-green-50 px-3 py-1 text-green-700">
+                            <span className="h-2.5 w-2.5 rounded-full bg-green-600"></span>
+                            Open
+                        </div>
+                        <div className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-amber-700">
+                            <span className="h-2.5 w-2.5 rounded-full bg-amber-600"></span>
+                            Busy
+                        </div>
+                        <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-slate-700">
+                            <span className="h-2.5 w-2.5 rounded-full bg-slate-500"></span>
+                            Booked
+                        </div>
+                    </div>
                     <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                         {availabilityDays.map((day) => (
                             <button
                                 key={day.date}
-                                onClick={() => toggleAvailability(selectedProductId, day.date)}
-                                className={`rounded-lg border px-3 py-2 text-left text-sm ${day.isBusy ? "border-amber-200 bg-amber-50 text-amber-700" : "border-green-200 bg-green-50 text-green-700"}`}
+                                onClick={() => {
+                                    if (day.isBooked) {
+                                        toast.error("Booked dates cannot be changed here. Use Orders to manage reservations.")
+                                        return
+                                    }
+                                    toggleAvailability(selectedProductId, day.date)
+                                }}
+                                disabled={day.isBooked}
+                                className={`rounded-lg border px-3 py-2 text-left text-sm transition ${day.isBooked ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-500" : day.isBusy ? "border-amber-200 bg-amber-50 text-amber-700" : "border-green-200 bg-green-50 text-green-700"}`}
                             >
                                 <div className="font-medium">{day.label}</div>
-                                <div className="text-xs uppercase tracking-wide">{day.isBusy ? "Busy" : "Open"}</div>
+                                <div className="text-xs uppercase tracking-wide">{day.isBooked ? "Booked" : day.isBusy ? "Busy" : "Open"}</div>
                             </button>
                         ))}
                     </div>

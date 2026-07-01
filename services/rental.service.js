@@ -4,7 +4,7 @@ export async function findVendorStore(userId) {
   return prisma.store.findFirst({ where: { userId } });
 }
 
-export async function createRental(userId, { name, description, price, location, bedrooms, bathrooms, viewingFee, images }) {
+export async function createRental(userId, { name, description, price, location, bedrooms, bathrooms, viewingFee, images, isAvailable = true }) {
   const store = await findVendorStore(userId);
   if (!store) throw new Error("Active store manager profile not found.");
 
@@ -17,7 +17,7 @@ export async function createRental(userId, { name, description, price, location,
       category: "KENYAN_RENTAL_HOUSES",
       subCategory: "Rental Listing",
       type: "IN_PERSON_SESSION",
-      isAvailable: true,
+      isAvailable: Boolean(isAvailable),
       images,
       storeId: store.id,
       location: location || "Eldoret",

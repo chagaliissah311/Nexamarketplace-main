@@ -334,6 +334,10 @@ function SidebarFilters({
   priceMin, priceMax, onlyAvailable,
   setCategory, setType, setStoreName, setPriceMin, setPriceMax, setOnlyAvailable
 }) {
+  const safePriceMin = priceMin ?? "";
+  const safePriceMax = priceMax ?? "";
+  const safeStoreName = storeName ?? "";
+
   return (
     <div className="space-y-6">
       
@@ -385,7 +389,7 @@ function SidebarFilters({
           <input
             type="number"
             placeholder="Min"
-            value={priceMin}
+            value={safePriceMin}
             onChange={e => setPriceMin(e.target.value)}
             className="w-full bg-slate-50 border border-slate-200 font-bold rounded-xl text-xs p-2.5 outline-none focus:border-indigo-600 focus:bg-white transition text-center"
           />
@@ -393,7 +397,7 @@ function SidebarFilters({
           <input
             type="number"
             placeholder="Max"
-            value={priceMax}
+            value={safePriceMax}
             onChange={e => setPriceMax(e.target.value)}
             className="w-full bg-slate-50 border border-slate-200 font-bold rounded-xl text-xs p-2.5 outline-none focus:border-indigo-600 focus:bg-white transition text-center"
           />
@@ -407,7 +411,7 @@ function SidebarFilters({
         <input
           type="text"
           placeholder="Filter by vendor..."
-          value={storeName}
+          value={safeStoreName}
           onChange={e => setStoreName(e.target.value)}
           className="w-full bg-slate-50 border border-slate-200 font-bold rounded-xl text-xs p-2.5 outline-none focus:border-indigo-600 focus:bg-white transition"
         />

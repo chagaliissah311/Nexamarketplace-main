@@ -112,7 +112,8 @@ async function processCallback(callbackData, resultCode) {
 
       if (isSuccess) {
         // 🔍 AMOUNT VERIFICATION: Check if callback amount matches order total
-        const expectedAmount = matchedOrders[0].total;
+        const targetOrder = matchedOrders[0];
+        const expectedAmount = targetOrder.total;
         const amountMismatch = callbackAmount && String(callbackAmount) !== String(expectedAmount);
 
         if (amountMismatch) {
@@ -147,6 +148,20 @@ async function processCallback(callbackData, resultCode) {
           return { alreadyProcessed: false, handled: true, flaggedForReview: true };
         }
 
+        if (['CANCELLED', 'EXPIRED', 'REQUIRES_REVIEW'].includes(targetOrder.status)) {
+          log.warn({ checkoutId, orderId: targetOrder.id, status: targetOrder.status }, "M-Pesa callback received for order that should not be auto-confirmed");
+          await tx.order.updateMany({
+            where: { checkoutRequestId: checkoutId },
+            data: {
+              mpesaReceipt: receipt ? String(receipt) : undefined,
+              mpesaPhone: phone ? String(phone) : undefined,
+              mpesaCallbackProcessedAt: now,
+              generatedAt: now,
+            },
+          });
+          return { alreadyProcessed: false, handled: true };
+        }
+
         const invoiceCode = await generateUniqueInvoiceCode(year, tx);
 
         const counter = await tx.$queryRaw`
@@ -158,10 +173,14 @@ async function processCallback(callbackData, resultCode) {
         const row = Array.isArray(counter) ? counter[0] : counter;
         const invoiceNumber = row?.invoiceNumber ?? row?.last_number ?? matchedOrders.length;
 
+        if (targetOrder.status !== "VIEWING_SCHEDULED") {
+          log.warn({ checkoutId, orderId: targetOrder.id, status: targetOrder.status }, "M-Pesa callback received for order not in VIEWING_SCHEDULED state; recording payment metadata only");
+        }
+
         await tx.order.updateMany({
           where: { checkoutRequestId: checkoutId },
           data: {
-            status: "CONFIRMED",
+            status: targetOrder.status === "VIEWING_SCHEDULED" ? "CONFIRMED" : targetOrder.status,
             isPaid: true,
             paymentMethod: "MPESA",
             mpesaReceipt: receipt ? String(receipt) : undefined,
@@ -359,7 +378,7 @@ export async function PUT(request) {
     // ✅ SANITIZED ERROR: Don't expose internal details to client
     return NextResponse.json(
       { ResultCode: 1, ResultDesc: "Server Error" }, 
-      { status: 501 }
+      { status: 500 }
     );
   }
 }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Loading from "@/components/Loading";
-import { MapPin, Loader2 } from "lucide-react";
+import { MapPin, Loader2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import clientLogger from '@/lib/clientLogger'
@@ -11,43 +11,67 @@ import clientLogger from '@/lib/clientLogger'
 export default function RentalsPage() {
   const [rentals, setRentals] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [booking, setBooking] = useState({ loading: false, error: "", phone: "" });
+  const [booking, setBooking] = useState({ loading: false, error: "", phone: "", preferredDate: "", notes: "" });
+  const [bookingHouseId, setBookingHouseId] = useState(null);
 
-  const handleBookViewing = async (house) => {
-    const phone = prompt("Enter M-Pesa phone number (2547...):");
-    if (!phone) return;
+  const openBooking = (house) => setBookingHouseId(house.id);
+  const closeBooking = () => setBookingHouseId(null);
 
-    setBooking({ loading: true, error: "", phone });
+  const startBooking = async () => {
+    if (!booking.phone) return setBooking((p) => ({ ...p, error: "Phone number required" }));
+    const house = rentals.find((h) => h.id === bookingHouseId);
+    setBooking((p) => ({ ...p, loading: true, error: "" }));
     try {
       const res = await fetch("/api/store/rentals/book", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rentalId: house.id, phone }),
+        body: JSON.stringify({ rentalId: house.id, phone: booking.phone, preferredDate: booking.preferredDate || undefined, notes: booking.notes || undefined }),
       });
       const data = await res.json();
       if (res.ok) {
-        alert("Viewing booked! Complete payment on your phone.");
+        // If booking created, try to trigger STK push so buyer gets MPESA prompt immediately.
+        if (data?.order && Number(data.order.total) > 0) {
+          try {
+            const stkRes = await fetch('/api/stkpush', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ amount: data.order.total, phone: booking.phone, orderId: data.order.id }),
+            });
+            const stkData = await stkRes.json();
+            if (stkRes.ok && stkData?.success) {
+              alert('Viewing booked! Complete payment on your phone.');
+            } else {
+              console.warn('STK push failed', stkData);
+              alert(data.requiresApproval ? "Booking request sent! Awaiting landlord confirmation." : "Viewing booked — STK push failed. Please try again later.");
+            }
+          } catch (e) {
+            console.warn('STK request error', e);
+            alert(data.requiresApproval ? "Booking request sent! Awaiting landlord confirmation." : "Viewing booked — STK push failed. Please try again later.");
+          }
+        } else {
+          alert(data.requiresApproval ? "Booking request sent! Awaiting landlord confirmation." : "Viewing booked! No payment required.");
+        }
+        closeBooking();
+        setBooking({ loading: false, error: "", phone: "", preferredDate: "", notes: "" });
       } else {
-        setBooking({ loading: false, error: data.error || "Booking failed", phone });
+        setBooking((p) => ({ ...p, loading: false, error: data.error || "Booking failed" }));
       }
     } catch (err) {
-      setBooking({ loading: false, error: "Network error", phone });
-    } finally {
-      setBooking((prev) => ({ ...prev, loading: false }));
+      setBooking((p) => ({ ...p, loading: false, error: "Network error" }));
     }
   };
 
   useEffect(() => {
     fetch("/api/rentals")
-      .then(res => res.json())
-      .then(data => { 
-        setRentals(data.rentals || data || []); 
-        setLoading(false); 
-      })
-      .catch(err => {
-        clientLogger.error("Failed to load public rentals:", err);
-        setLoading(false);
-      });
+    .then(res => res.json())
+    .then(data => {
+      setRentals(data.rentals || data || []);
+      setLoading(false);
+    })
+    .catch(err => {
+      clientLogger.error("Failed to load public rentals:", err);
+      setLoading(false);
+    });
   }, []);
 
   if (loading) return <Loading />;
@@ -85,13 +109,13 @@ export default function RentalsPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => handleBookViewing(house)}
-                      disabled={booking.loading}
-                      className="px-4 py-2 bg-green-600 text-white text-xs font-bold rounded-xl hover:bg-green-700 transition disabled:opacity-50"
-                    >
-                      {booking.loading ? "Processing..." : "Book Viewing"}
-                    </button>
+                  <button
+                    onClick={() => openBooking(house)}
+                    disabled={booking.loading}
+                    className="px-4 py-2 bg-green-600 text-white text-xs font-bold rounded-xl hover:bg-green-700 transition disabled:opacity-50"
+                  >
+                    {booking.loading ? "Processing..." : "Book Viewing"}
+                  </button>
                     <Link href={`/rentals/${house.id}`} className="px-4 py-2 bg-slate-900 text-white text-xs font-bold rounded-xl hover:bg-slate-800 transition">
                       View House
                     </Link>
@@ -103,8 +127,36 @@ export default function RentalsPage() {
               </div>
             </div>
           ))}
-        </div>
       </div>
+
+      {bookingHouseId && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={closeBooking}>
+          <div className="bg-white rounded-2xl p-6 max-w-md w-full space-y-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-slate-800">Book a Viewing</h3>
+              <button onClick={closeBooking} className="text-slate-400 hover:text-slate-600"><X size={20} /></button>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">M-Pesa Phone Number <span className="text-red-500">*</span></label>
+              <input type="tel" value={booking.phone} onChange={(e) => setBooking((p) => ({ ...p, phone: e.target.value }))} placeholder="2547..." className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400" />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Preferred Viewing Date <span className="text-slate-400">(optional)</span></label>
+              <input type="date" value={booking.preferredDate} onChange={(e) => setBooking((p) => ({ ...p, preferredDate: e.target.value }))} min={new Date().toISOString().split("T")[0]} className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400" />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Notes for Landlord <span className="text-slate-400">(optional)</span></label>
+              <textarea value={booking.notes} onChange={(e) => setBooking((p) => ({ ...p, notes: e.target.value }))} rows={2} placeholder="Preferred time, questions, etc." className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400 resize-none" />
+            </div>
+            {booking.error && <p className="text-red-600 text-xs">{booking.error}</p>}
+            <div className="flex gap-3">
+              <button onClick={startBooking} disabled={booking.loading} className="flex-1 bg-green-600 text-white text-sm font-bold py-2.5 rounded-xl hover:bg-green-700 disabled:opacity-50 transition">{booking.loading ? "Submitting..." : "Submit Booking Request"}</button>
+              <button onClick={closeBooking} disabled={booking.loading} className="px-4 py-2.5 border border-slate-200 text-slate-600 text-sm font-bold rounded-xl hover:bg-slate-50 transition">Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+  </div>
   );
 }

@@ -1,0 +1,212 @@
+﻿{
+  "@algolia/autocomplete-js": {
+    "current": "1.19.8",
+    "wanted": "1.19.9",
+    "latest": "1.19.9",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\@algolia\\autocomplete-js"
+  },
+  "@clerk/nextjs": {
+    "current": "7.5.2",
+    "wanted": "7.5.11",
+    "latest": "7.5.11",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\@clerk\\nextjs"
+  },
+  "@imagekit/nodejs": {
+    "current": "7.6.2",
+    "wanted": "7.9.0",
+    "latest": "7.9.0",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\@imagekit\\nodejs"
+  },
+  "@sentry/nextjs": {
+    "current": "10.58.0",
+    "wanted": "10.62.0",
+    "latest": "10.62.0",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\@sentry\\nextjs"
+  },
+  "@tailwindcss/postcss": {
+    "current": "4.3.0",
+    "wanted": "4.3.2",
+    "latest": "4.3.2",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\@tailwindcss\\postcss"
+  },
+  "@types/react": {
+    "current": "19.2.15",
+    "wanted": "19.2.15",
+    "latest": "19.2.17",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\@types\\react"
+  },
+  "algoliasearch": {
+    "current": "5.54.0",
+    "wanted": "5.55.1",
+    "latest": "5.55.1",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\algoliasearch"
+  },
+  "date-fns": {
+    "current": "4.2.1",
+    "wanted": "4.4.0",
+    "latest": "4.4.0",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\date-fns"
+  },
+  "eslint": {
+    "current": "9.39.4",
+    "wanted": "9.39.4",
+    "latest": "10.6.0",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\eslint"
+  },
+  "eslint-config-next": {
+    "current": "16.2.6",
+    "wanted": "16.2.9",
+    "latest": "16.2.9",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\eslint-config-next"
+  },
+  "framer-motion": {
+    "current": "12.40.0",
+    "wanted": "12.42.2",
+    "latest": "12.42.2",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\framer-motion"
+  },
+  "inngest": {
+    "current": "4.4.0",
+    "wanted": "4.11.0",
+    "latest": "4.11.0",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\inngest"
+  },
+  "inngest-cli": {
+    "current": "1.24.0",
+    "wanted": "1.34.0",
+    "latest": "1.34.0",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\inngest-cli"
+  },
+  "instantsearch.js": {
+    "current": "4.101.1",
+    "wanted": "4.104.0",
+    "latest": "4.104.0",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\instantsearch.js"
+  },
+  "isomorphic-dompurify": {
+    "current": "3.15.0",
+    "wanted": "3.18.0",
+    "latest": "3.18.0",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\isomorphic-dompurify"
+  },
+  "jsdom": {
+    "current": "24.1.3",
+    "wanted": "24.1.3",
+    "latest": "29.1.1",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\jsdom"
+  },
+  "lucide-react": {
+    "current": "0.525.0",
+    "wanted": "0.525.0",
+    "latest": "1.22.0",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\lucide-react"
+  },
+  "next": {
+    "current": "16.2.6",
+    "wanted": "16.2.9",
+    "latest": "16.2.9",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\next"
+  },
+  "pg": {
+    "current": "8.21.0",
+    "wanted": "8.22.0",
+    "latest": "8.22.0",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\pg"
+  },
+  "react": {
+    "current": "19.2.6",
+    "wanted": "19.2.7",
+    "latest": "19.2.7",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\react"
+  },
+  "react-dom": {
+    "current": "19.2.6",
+    "wanted": "19.2.7",
+    "latest": "19.2.7",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\react-dom"
+  },
+  "react-instantsearch": {
+    "current": "7.35.1",
+    "wanted": "7.38.0",
+    "latest": "7.38.0",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\react-instantsearch"
+  },
+  "react-is": {
+    "current": "19.2.6",
+    "wanted": "19.2.7",
+    "latest": "19.2.7",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\react-is"
+  },
+  "recharts": {
+    "current": "3.8.1",
+    "wanted": "3.9.1",
+    "latest": "3.9.1",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\recharts"
+  },
+  "redis": {
+    "current": "6.0.0",
+    "wanted": "6.0.1",
+    "latest": "6.0.1",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\redis"
+  },
+  "svix": {
+    "current": "1.94.0",
+    "wanted": "1.96.1",
+    "latest": "1.96.1",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\svix"
+  },
+  "swr": {
+    "current": "2.4.1",
+    "wanted": "2.4.2",
+    "latest": "2.4.2",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\swr"
+  },
+  "tailwindcss": {
+    "current": "4.3.0",
+    "wanted": "4.3.2",
+    "latest": "4.3.2",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\tailwindcss"
+  },
+  "uuid": {
+    "current": "10.0.0",
+    "wanted": "10.0.0",
+    "latest": "14.0.1",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\uuid"
+  },
+  "vitest": {
+    "current": "2.1.9",
+    "wanted": "2.1.9",
+    "latest": "4.1.9",
+    "dependent": "Nexamarketplace-main",
+    "location": "C:\\Users\\MICROAPLE\\Desktop\\Nexamarketplace-main\\node_modules\\vitest"
+  }
+}

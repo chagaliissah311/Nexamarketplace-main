@@ -219,10 +219,10 @@ export default function StoreOrders() {
                             <div className="flex gap-1.5">
                                 <button 
                                     disabled={updatingStatus || selectedOrder?.status === 'CONFIRMED'}
-                                    onClick={() => updateOrderStatus(selectedOrder.id, 'CONFIRMED')}
+                                    onClick={() => updateOrderStatus(selectedOrder.id, selectedOrder?.status === 'BOOKING_REQUESTED' ? 'VIEWING_SCHEDULED' : 'CONFIRMED')}
                                     className="px-3 py-1.5 bg-yellow-50 hover:bg-yellow-100 text-yellow-700 disabled:opacity-50 font-medium rounded text-xs transition-colors"
                                 >
-                                    Confirm
+                                    {selectedOrder?.status === 'BOOKING_REQUESTED' ? 'Approve Request' : 'Confirm'}
                                 </button>
                                 <button 
                                     disabled={updatingStatus || selectedOrder?.status === 'COMPLETED'}
@@ -242,10 +242,10 @@ export default function StoreOrders() {
                                 )}
                                 <button 
                                     disabled={updatingStatus || selectedOrder?.status === 'CANCELLED'}
-                                    onClick={() => updateOrderStatus(selectedOrder.id, 'CANCELLED')}
+                                    onClick={() => updateOrderStatus(selectedOrder.id, selectedOrder?.status === 'BOOKING_REQUESTED' ? 'CANCELLED' : 'CANCELLED')}
                                     className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 disabled:opacity-50 font-medium rounded text-xs transition-colors"
                                 >
-                                    Cancel
+                                    {selectedOrder?.status === 'BOOKING_REQUESTED' ? 'Reject Request' : 'Cancel'}
                                 </button>
                             </div>
 

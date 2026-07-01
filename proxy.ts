@@ -43,13 +43,10 @@ function validateCsrfToken(req: any) {
   return false;
 }
 
-function buildCsp(nonce: string) {
-  // In development, use permissive CSP for easier debugging
-  // In production, use strict CSP with nonces
+function buildCsp() {
   const isDev = process.env.NODE_ENV === 'development';
-  
+
   if (isDev) {
-    // Development: Allow eval, inline styles, and external scripts
     return [
       "default-src 'self'",
       "script-src 'self' 'unsafe-eval' 'unsafe-inline' https:",
@@ -60,25 +57,32 @@ function buildCsp(nonce: string) {
       "connect-src 'self' https: wss:",
       "frame-src 'self' https:"
     ].join('; ');
-  } else {
-    // Production: Strict nonce-based CSP
-    return [
-      "default-src 'self'",
-      `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://clerk.accounts.dev https://*.clerk.accounts.dev https://*.clerk.com https://*.clerkusercontent.com`,
-      "worker-src 'self' blob:",
-      `style-src 'self' 'nonce-${nonce}' https://fonts.googleapis.com`,
-      "img-src 'self' data: https: blob:",
-      "font-src 'self' data: https:",
-      "connect-src 'self' https://clerk.accounts.dev https://*.clerk.accounts.dev https://*.clerk.com https://*.clerkusercontent.com https://*.vercel.com",
-      "frame-src 'self' https://clerk.accounts.dev https://*.clerk.accounts.dev https://*.clerk.com"
-    ].join('; ');
   }
+
+  return [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://clerk.accounts.dev https://*.clerk.accounts.dev https://*.clerk.com https://*.clerkusercontent.com https://*.vercel.com https://*.vercel.app",
+    "worker-src 'self' blob:",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.googleapis.com",
+    "img-src 'self' data: https: blob:",
+    "font-src 'self' data: https:",
+    "connect-src 'self' https://clerk.accounts.dev https://*.clerk.accounts.dev https://*.clerk.com https://*.clerkusercontent.com https://clerk-telemetry.com https://*.clerk-telemetry.com https://*.vercel.com https://*.vercel.app wss:",
+    "frame-src 'self' https://clerk.accounts.dev https://*.clerk.accounts.dev https://*.clerk.com",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self' https://*.clerk.accounts.dev"
+  ].join('; ');
 }
 
 export default clerkMiddleware(async (auth, req) => {
   const { userId } = await auth()
-  const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
-  const csp = buildCsp(nonce)
+  // Log incoming requests for easier debugging of 404s (e.g., /rentals)
+  try {
+    logger.info({ path: req.nextUrl?.pathname, method: req.method, userId }, 'proxy: incoming request')
+  } catch (e) {
+    // ignore logging errors
+  }
+  const csp = buildCsp()
   const requestId = crypto.randomUUID();
 
   // Enforce request body size limits to prevent large payload attacks
@@ -110,7 +114,6 @@ export default clerkMiddleware(async (auth, req) => {
   const response = NextResponse.next()
 
   response.headers.set('Content-Security-Policy', csp)
-  response.headers.set('X-Nonce', nonce)
   response.headers.set('X-Request-Id', requestId)
 
   if (isApiRoute(req)) {

@@ -1,6 +1,7 @@
 'use client'
 import { Search, ShoppingCart, Package, MessageCircle, ChevronDown, Wallet } from "lucide-react"; 
 import Link from "next/link";
+import NotificationsBell from './NotificationsBell'
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useSelector } from "react-redux";
@@ -154,10 +155,13 @@ const Navbar = () => {
             )}
 
             {user ? (
-              <Link href="/messages" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
-                <MessageCircle size={18} />
-                Messages
-              </Link>
+              <>
+                <NotificationsBell />
+                <Link href="/messages" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
+                  <MessageCircle size={18} />
+                  Messages
+                </Link>
+              </>
             ) : null}
 
             {!user ? (

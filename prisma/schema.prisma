@@ -3,12 +3,11 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"  
+  provider = "postgresql"
 }
 
 model User {
-  id String @id @default(cuid())
-  @@map("User")
+  id                  String              @id @default(cuid())
   name                String
   email               String              @unique
   image               String?
@@ -31,8 +30,7 @@ model User {
 }
 
 model Product {
-  id String @id @default(cuid())
-  @@map("Product")
+  id              String            @id @default(cuid())
   name            String
   description     String
   mrp             Decimal           @db.Decimal(10, 2)
@@ -75,8 +73,7 @@ model Product {
 }
 
 model Order {
-  id String @id @default(cuid())
-  @@map("Order")
+  id                        String        @id @default(cuid())
   total                     Decimal       @db.Decimal(10, 2)
   platformFee               Decimal       @default(0.00) @db.Decimal(10, 2)
   status                    OrderStatus   @default(ORDER_PLACED)
@@ -108,6 +105,7 @@ model Order {
   store                     Store         @relation(fields: [storeId], references: [id])
   user                      User          @relation("BuyerRelation", fields: [userId], references: [id])
   orderItems                OrderItem[]
+  bookingSlots              BookingSlot[]
 
   @@index([userId])
   @@index([storeId])
@@ -118,21 +116,19 @@ model Order {
 }
 
 model OrderItem {
-  orderId String
+  orderId   String
   productId String
-  quantity Int
-  price Decimal @db.Decimal(10, 2)
+  quantity  Int
+  price     Decimal @db.Decimal(10, 2)
   accessKey String?
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product Product @relation(fields: [productId], references: [id])
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id])
 
   @@id([orderId, productId])
-  @@map("OrderItem")
 }
 
 model Rating {
-  id String @id @default(cuid())
-  @@map("Rating")
+  id        String   @id @default(cuid())
   rating    Int
   review    String
   userId    String
@@ -147,8 +143,7 @@ model Rating {
 }
 
 model Review {
-  id String @id @default(cuid())
-  @@map("Review")
+  id        String   @id @default(cuid())
   userId    String
   productId String
   orderId   String   @unique
@@ -165,9 +160,8 @@ model Review {
 }
 
 model Coupon {
-  code String @id
+  code        String   @id
   description String
-  @@map("Coupon")
   discount    Decimal  @db.Decimal(10, 2)
   forNewUser  Boolean
   forMember   Boolean  @default(false)
@@ -177,8 +171,7 @@ model Coupon {
 }
 
 model Store {
-  id String @id @default(cuid())
-  @@map("Store")
+  id          String    @id @default(cuid())
   userId      String    @unique
   name        String
   username    String    @unique
@@ -204,8 +197,7 @@ model Store {
 }
 
 model SavedSearch {
-  id String @id @default(cuid())
-  @@map("SavedSearch")
+  id          String   @id @default(cuid())
   userId      String
   query       String
   filters     Json
@@ -215,9 +207,8 @@ model SavedSearch {
 }
 
 model VendorBalance {
-  id String @id @default(cuid())
-  userId String @unique
-  @@map("VendorBalance")
+  id         String    @id @default(cuid())
+  userId     String    @unique
   balance    Decimal   @default(0.00) @db.Decimal(10, 2)
   heldAmount Decimal   @default(0.00) @db.Decimal(10, 2)
   createdAt  DateTime  @default(now())
@@ -227,8 +218,7 @@ model VendorBalance {
 }
 
 model WithdrawalRequest {
-  id String @id @default(cuid())
-  @@map("WithdrawalRequest")
+  id           String           @id @default(cuid())
   userId       String
   amount       Decimal          @db.Decimal(10, 2)
   status       WithdrawalStatus @default(PENDING)
@@ -244,8 +234,7 @@ model WithdrawalRequest {
 }
 
 model PayoutTransaction {
-  id String @id @default(cuid())
-  @@map("PayoutTransaction")
+  id                String    @id @default(cuid())
   userId            String
   withdrawalId      String    @unique
   amount            Decimal   @db.Decimal(10, 2)
@@ -262,8 +251,7 @@ model PayoutTransaction {
 }
 
 model Conversation {
-  id String @id @default(cuid())
-  @@map("Conversation")
+  id        String    @id @default(cuid())
   buyerId   String
   vendorId  String
   productId String?
@@ -282,9 +270,8 @@ model Conversation {
 }
 
 model Message {
-  id String @id @default(cuid())
+  id            String    @id @default(cuid())
   conversationId String
-  @@map("Message")
   senderId      String
   body          String
   attachmentUrl String?
@@ -299,8 +286,7 @@ model Message {
 }
 
 model Dispute {
-  id String @id @default(cuid())
-  @@map("Dispute")
+  id          String       @id @default(cuid())
   orderId     String       @unique
   openedBy    String
   reason      String
@@ -315,29 +301,32 @@ model Dispute {
 }
 
 model BookingSlot {
-  id String @id @default(cuid())
-  @@map("BookingSlot")
+  id         String        @id @default(cuid())
   productId  String
+  orderId    String?       // Optional relation for rental viewing request orders
   startDate  DateTime
   endDate    DateTime
   status     BookingStatus @default(PENDING)
   buyerId    String?
   note       String?
-  createdAt  DateTime     @default(now())
+  createdAt  DateTime      @default(now())
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  order   Order?   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
 }
 
 model InvoiceCounter {
-  id Int @id
+  id         Int              @id
+  lastNumber Int              @default(0) @map("last_number")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+
   @@map("invoice_counters")
-  lastNumber Int @default(0) @map("last_number")
-  updatedAt DateTime @updatedAt @map("updated_at")
 }
 
 model Notification {
-  id String @id @default(cuid())
-  @@map("Notification")
+  id        String   @id @default(cuid())
   userId    String
   type      String
   title     String
@@ -349,8 +338,7 @@ model Notification {
 }
 
 model Favorite {
-  id String @id @default(cuid())
-  @@map("Favorite")
+  id        String @id @default(cuid())
   userId    String
   productId String
 
@@ -387,6 +375,7 @@ enum EntertainmentType {
 
 enum OrderStatus {
   ORDER_PLACED
+  BOOKING_REQUESTED
   CONFIRMED
   COMPLETED
   CANCELLED

@@ -6,6 +6,7 @@ import Link from "next/link"
 import Loading from "@/components/Loading"
 import Image from "next/image"
 import RatingModal from "@/components/RatingModal"
+import clientLogger from '@/lib/clientLogger'
 
 export default function RentalBookingPage() {
   const params = useParams()
@@ -17,15 +18,20 @@ export default function RentalBookingPage() {
   const [selectedImage, setSelectedImage] = useState(0)
   const [ratingModal, setRatingModal] = useState(null)
   const [lastOrderId, setLastOrderId] = useState(null)
+  const [preferredDate, setPreferredDate] = useState("")
+  const [notes, setNotes] = useState("")
+  const [requiresApproval, setRequiresApproval] = useState(false)
 
   useEffect(() => {
     if (!rentalId) return
     const load = async () => {
       try {
-        const res = await fetch(`/api/rentals`)
+        const res = await fetch(`/api/product/retrieve?id=${encodeURIComponent(rentalId)}`)
         const data = await res.json()
-        const found = (data.rentals || []).find((r) => r.id === rentalId)
-        setRental(found || null)
+        if (!res.ok) {
+          throw new Error(data.error || `Failed to fetch rental (${res.status})`)
+        }
+        setRental(data.product || null)
       } catch (err) {
         clientLogger.error("Failed to load rental:", err)
       }
@@ -38,17 +44,18 @@ export default function RentalBookingPage() {
     setBookingStatus("loading")
     setError("")
 
-    try {
-      const res = await fetch("/api/store/rentals/book", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rentalId, phone: phoneNumber }),
-      })
+  try {
+  const res = await fetch("/api/store/rentals/book", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rentalId, phone: phoneNumber, preferredDate: preferredDate || undefined, notes: notes || undefined }),
+  })
       const data = await res.json()
-      if (res.ok) {
-        setLastOrderId(data.order?.id || null)
-        setBookingStatus("success")
-      } else {
+  if (res.ok) {
+  setLastOrderId(data.order?.id || null)
+  setRequiresApproval(!!data.requiresApproval)
+  setBookingStatus("success")
+  } else {
         setError(data.error || "Booking failed")
         setBookingStatus("error")
       }
@@ -68,7 +75,10 @@ export default function RentalBookingPage() {
         </div>
         <h2 className="text-2xl font-bold text-slate-800 mb-2">Viewing Request Sent!</h2>
         <p className="text-sm text-slate-500 mb-6">
-          An M-Pesa STK push has been sent to your phone. Once payment is confirmed, your slot will lock in.
+          {requiresApproval
+            ? "Your request has been submitted. The landlord will review and approve it before payment can proceed."
+            : "An M-Pesa STK push has been sent to your phone. Once payment is confirmed, your slot will lock in."
+          }
         </p>
 
         <div className="bg-slate-50 rounded-xl p-4 text-left space-y-3 mb-6 border border-slate-100 text-sm">
@@ -212,6 +222,34 @@ export default function RentalBookingPage() {
               </div>
             )}
 
+            {rental.availability && rental.availability.length > 0 && (
+              <div className="mb-6 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">Availability</h3>
+                    <p className="text-xs text-slate-500">Busy dates are vendor blocked. Open days can be selected before you request a viewing.</p>
+                  </div>
+                  <span className="text-xs text-slate-500">Next 14 days</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                  {rental.availability.slice(0, 14).map((day) => (
+                    <button
+                      key={day.date}
+                      type="button"
+                      disabled={!day.isAvailable}
+                      onClick={() => setPreferredDate(day.date)}
+                      className={`rounded-xl border px-3 py-2 text-left text-xs transition ${day.isAvailable ? "border-green-200 bg-green-50 text-green-700 hover:bg-green-100" : day.isBusy ? "border-amber-200 bg-amber-50 text-amber-700" : "border-slate-200 bg-slate-100 text-slate-500"}`}
+                    >
+                      <div className="font-semibold">{day.label}</div>
+                      <div className="mt-1 text-[10px] uppercase tracking-wide">
+                        {day.status === "AVAILABLE" ? "Open" : day.status === "BUSY" ? "Busy" : "Booked"}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="border-t border-slate-100 pt-6">
               <button
                 onClick={() => setRatingModal({ productId: rental.id })}
@@ -226,22 +264,60 @@ export default function RentalBookingPage() {
                 Pay the viewing fee of <strong className="text-slate-800">Ksh {rental.viewingFee || 200}</strong> to schedule your visit.
               </p>
 
-              <form onSubmit={handleBookViewing} className="space-y-4 max-w-md">
-                <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
-                    M-Pesa Phone Number <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="tel"
-                    value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(e.target.value)}
-                    placeholder="2547..."
-                    required
-                    className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400"
-                  />
-                </div>
+<form onSubmit={handleBookViewing} className="space-y-4 max-w-md">
+  <div>
+    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+      M-Pesa Phone Number <span className="text-red-500">*</span>
+    </label>
+    <input
+      type="tel"
+      value={phoneNumber}
+      onChange={(e) => setPhoneNumber(e.target.value)}
+      placeholder="2547..."
+      required
+      className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400"
+    />
+  </div>
 
-                {error && <p className="text-red-600 text-xs">{error}</p>}
+  <div>
+    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+      Preferred Viewing Date <span className="text-slate-400">(optional)</span>
+    </label>
+    <input
+      type="date"
+      value={preferredDate}
+      onChange={(e) => setPreferredDate(e.target.value)}
+      min={new Date().toISOString().split("T")[0]}
+      className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400"
+    />
+  </div>
+
+  <div>
+    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+      Notes for Landlord <span className="text-slate-400">(optional)</span>
+    </label>
+    <textarea
+      value={notes}
+      onChange={(e) => setNotes(e.target.value)}
+      rows={3}
+      placeholder="Preferred time, specific questions, etc."
+      className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400 resize-none"
+    />
+  </div>
+
+  {error && <p className="text-red-600 text-xs">{error}</p>}
+
+  {bookingStatus === "success" && !requiresApproval && (
+    <div className="bg-green-50 border border-green-200 text-green-700 rounded-xl p-3 text-xs">
+      M-Pesa STK push sent. Complete payment on your phone to confirm the booking.
+    </div>
+  )}
+
+  {bookingStatus === "success" && requiresApproval && (
+    <div className="bg-blue-50 border border-blue-200 text-blue-700 rounded-xl p-3 text-xs">
+      Booking request submitted! Awaiting landlord confirmation. You&apos;ll be notified when it&apos;s ready for payment.
+    </div>
+  )}
 
                 <button
                   type="submit"

@@ -83,6 +83,19 @@ export async function POST(request) {
       },
     });
 
+    const existingBooking = await prisma.bookingSlot.findFirst({
+      where: {
+        productId,
+        note: { not: "availability:busy" },
+        startDate: { lte: normalizedDate },
+        endDate: { gt: normalizedDate },
+      },
+    });
+
+    if (existingBooking && isBusy) {
+      return NextResponse.json({ error: "Cannot mark a booked date as busy" }, { status: 409 });
+    }
+
     if (!isBusy) {
       if (marker) {
         await prisma.bookingSlot.delete({ where: { id: marker.id } });

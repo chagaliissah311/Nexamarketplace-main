@@ -31,7 +31,16 @@ async function ensureAuthenticatedUser(userId) {
 
 export async function GET(request) {
   try {
-    const { userId } = await auth();
+    // Allow internal service calls for local testing using a service secret
+    let userId;
+    const serviceSecret = request.headers.get('x-service-secret');
+    const forwardedUserId = request.headers.get('x-user-id');
+    if (serviceSecret && process.env.INTERNAL_SERVICE_SECRET && serviceSecret === process.env.INTERNAL_SERVICE_SECRET) {
+      userId = forwardedUserId;
+    } else {
+      const authRes = await auth();
+      userId = authRes.userId;
+    }
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     await ensureAuthenticatedUser(userId);
@@ -54,7 +63,17 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const { userId } = await auth();
+    log.info({ path: request.nextUrl?.pathname, method: request.method }, 'Messages POST received')
+    // Allow internal service calls for local testing using a service secret
+    let userId;
+    const serviceSecret = request.headers.get('x-service-secret');
+    const forwardedUserId = request.headers.get('x-user-id');
+    if (serviceSecret && process.env.INTERNAL_SERVICE_SECRET && serviceSecret === process.env.INTERNAL_SERVICE_SECRET) {
+      userId = forwardedUserId;
+    } else {
+      const authRes = await auth();
+      userId = authRes.userId;
+    }
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     await ensureAuthenticatedUser(userId);
@@ -66,7 +85,14 @@ export async function POST(request) {
       return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } });
     }
 
-    const body = await request.json();
+    let body
+    try {
+      body = await request.json();
+      log.info({ userId, body: { vendorId: body.vendorId, buyerId: body.buyerId, productId: body.productId } }, 'Incoming message payload')
+    } catch (e) {
+      log.warn({ err: e }, 'Failed to parse JSON body for message POST')
+      return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
+    }
     const { vendorId, buyerId, productId, subject, body: messageBody, storeId } = body;
 
     if (!messageBody || !messageBody.trim()) {

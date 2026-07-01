@@ -16,9 +16,10 @@ const OrderItem = ({ order }) => {
         const normalized = status?.toUpperCase() || 'PENDING';
         if (normalized === 'COMPLETED' || normalized === 'DELIVERED') return 'Delivered';
         if (normalized === 'CONFIRMED') return 'Confirmed';
+        if (normalized === 'BOOKING_REQUESTED') return 'Viewing request pending';
         if (normalized === 'CANCELLED') return 'Cancelled';
-        if (normalized === 'VIEWING_SCHEDULED') return 'Viewing Scheduled';
-        if (normalized === 'VIEWING_COMPLETED') return 'Viewing Completed';
+        if (normalized === 'VIEWING_SCHEDULED') return 'Viewing scheduled';
+        if (normalized === 'VIEWING_COMPLETED') return 'Viewing completed';
         return normalized.split('_').join(' ').toLowerCase();
     };
 
@@ -26,6 +27,7 @@ const OrderItem = ({ order }) => {
         const normalized = status?.toUpperCase() || 'PENDING';
         if (normalized === 'COMPLETED' || normalized === 'DELIVERED') return 'text-green-500 bg-green-100';
         if (normalized === 'CONFIRMED') return 'text-yellow-500 bg-yellow-100';
+        if (normalized === 'BOOKING_REQUESTED') return 'text-indigo-500 bg-indigo-100';
         if (normalized === 'CANCELLED') return 'text-red-500 bg-red-100';
         if (normalized === 'VIEWING_SCHEDULED') return 'text-blue-500 bg-blue-100';
         if (normalized === 'VIEWING_COMPLETED') return 'text-purple-500 bg-purple-100';

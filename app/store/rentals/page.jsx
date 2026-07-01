@@ -5,6 +5,7 @@ import Link from "next/link"
 import { Plus } from "lucide-react"
 import Loading from "@/components/Loading"
 import { toast } from "react-hot-toast"
+import clientLogger from '@/lib/clientLogger'
 
 // Helper component to prevent Next.js Hydration Mismatch Errors
 function ClientDate({ dateString }) {

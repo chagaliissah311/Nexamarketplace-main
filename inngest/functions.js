@@ -87,6 +87,34 @@ export const syncUserDeletion = inngest.createFunction(
     }
 );
 
+export const onRentalBookingDecided = inngest.createFunction(
+  { id: "rental-booking-decided", triggers: [{ event: "rental/booking.decided" }] },
+  async ({ event }) => {
+    const { orderId, approved } = event.data;
+    if (!orderId || typeof approved !== "boolean") return { success: false, error: "Missing required fields" };
+
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: { user: true, orderItems: { include: { product: true } } },
+    });
+    if (!order || !["ORDER_PLACED", "CANCELLED"].includes(order.status)) return { success: true, skipped: true };
+
+    if (approved) {
+      await prisma.bookingSlot.updateMany({
+        where: { orderId: order.id, status: "PENDING" },
+        data: { status: "CONFIRMED" },
+      });
+    } else {
+      await prisma.bookingSlot.updateMany({
+        where: { orderId: order.id, status: "PENDING" },
+        data: { status: "CANCELLED" },
+      });
+    }
+
+    return { success: true, status: approved ? "slot_confirmed" : "slot_cancelled" };
+  }
+);
+
 // ✅ FIXED: Combined configurations into the 1st argument so the handler function is exactly the 2nd argument.
 export const nightlyPriceAlertsEngine = inngest.createFunction(
   { 

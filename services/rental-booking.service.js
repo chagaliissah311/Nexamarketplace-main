@@ -14,7 +14,7 @@ export async function findStore(storeId) {
   });
 }
 
-export async function createViewingBooking(userId, rentalId, phone) {
+export async function createViewingRequest(userId, rentalId, phone, preferredDate, notes) {
   const rental = await findRental(rentalId);
   if (!rental || rental.category !== "KENYAN_RENTAL_HOUSES") throw new Error("Rental not found");
   if (!rental.isAvailable) throw new Error("This rental is not available for viewing");
@@ -23,23 +23,36 @@ export async function createViewingBooking(userId, rentalId, phone) {
   if (!store || store.userId === userId) throw new Error("You cannot book your own property");
 
   const viewingFee = Number(rental.viewingFee || 200);
+  const startDate = preferredDate ? new Date(preferredDate) : new Date();
+  const endDate = new Date(startDate.getTime() + 60 * 60 * 1000);
 
-  // ⏱️ PAYMENT TTL: 15 minutes for MPESA payments
-  const now = new Date();
-  const paymentExpiresAt = new Date(now.getTime() + 15 * 60 * 1000);
+  const order = await prisma.$transaction(async (tx) => {
+    const createdOrder = await tx.order.create({
+      data: {
+        userId,
+        storeId: rental.storeId,
+        total: viewingFee,
+        status: "BOOKING_REQUESTED",
+        paymentMethod: "MPESA",
+        mpesaPhone: phone,
+        orderItems: { create: { productId: rental.id, quantity: 1, price: viewingFee } },
+      },
+      include: { orderItems: true },
+    });
 
-  const order = await prisma.order.create({
-    data: {
-      userId,
-      storeId: rental.storeId,
-      total: viewingFee,
-      status: "VIEWING_SCHEDULED",
-      paymentMethod: "MPESA",
-      paymentInitiatedAt: now,
-      paymentExpiresAt,
-      orderItems: { create: { productId: rental.id, quantity: 1, price: viewingFee } },
-    },
-    include: { orderItems: true },
+    await tx.bookingSlot.create({
+      data: {
+        productId: rental.id,
+        orderId: createdOrder.id,
+        buyerId: userId,
+        startDate,
+        endDate,
+        status: "PENDING",
+        note: notes || `Viewing request for ${rental.name}`,
+      },
+    });
+
+    return createdOrder;
   });
 
   return { order, viewingFee };

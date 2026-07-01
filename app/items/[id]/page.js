@@ -18,7 +18,9 @@ const staticBanners = {
     supportingImages: [
       assets?.theatre_img, 
       assets?.service_img1,
-      assets?.service_img2
+      assets?.service_img2,
+      assets?.vocal_img1,
+      assets?.vocal_img2
     ]
   },
   "2": {

@@ -3,7 +3,7 @@
 import { addToCart } from "@/lib/features/cart/cartSlice";
 import { StarIcon, TagIcon, EarthIcon, CreditCardIcon, UserIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Counter from "./Counter";
 import { useDispatch, useSelector } from "react-redux";
@@ -13,6 +13,7 @@ const ProductDetails = ({ product }) => {
 
     const productId = product.id;
     const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'kshs';
+    const calendarDays = 14;
 
     const cart = useSelector(state => state.cart.cartItems);
     const dispatch = useDispatch();
@@ -22,6 +23,9 @@ const ProductDetails = ({ product }) => {
     const [mainImage, setMainImage] = useState(product.images?.[0] || "/placeholder.png");
     const [selectedDate, setSelectedDate] = useState(null);
     const [bookingDateLoading, setBookingDateLoading] = useState(false);
+    const [calendarStartDate, setCalendarStartDate] = useState(new Date().toISOString());
+    const [availabilityLoading, setAvailabilityLoading] = useState(false);
+    const [availability, setAvailability] = useState(product.availability || []);
 
     const addToCartHandler = () => {
         dispatch(addToCart({ productId }))
@@ -31,14 +35,38 @@ const ProductDetails = ({ product }) => {
         ? product.rating.reduce((acc, item) => acc + item.rating, 0) / product.rating.length
         : 0
 
-    const availability = product.availability || [];
+    const dynamicAvailability = useMemo(() => availability || product.availability || [], [availability, product.availability]);
     const isRentalProduct = product.category === "KENYAN_RENTAL_HOUSES";
+    const hasAvailability = dynamicAvailability.length > 0;
 
     useEffect(() => {
-        if (availability.length && !selectedDate) {
-            setSelectedDate(availability.find((day) => day.isAvailable) || availability[0]);
+        setAvailability(product.availability || []);
+    }, [product.availability]);
+
+    useEffect(() => {
+        if (dynamicAvailability.length && !selectedDate) {
+            setSelectedDate(dynamicAvailability.find((day) => day.isAvailable) || dynamicAvailability[0]);
         }
-    }, [availability, selectedDate]);
+    }, [dynamicAvailability, selectedDate]);
+
+    useEffect(() => {
+        const fetchAvailability = async () => {
+            setAvailabilityLoading(true);
+            try {
+                const res = await fetch(`/api/product/retrieve?id=${encodeURIComponent(productId)}&startDate=${encodeURIComponent(calendarStartDate)}&days=${calendarDays}`);
+                const data = await res.json();
+                if (res.ok && data.product?.availability) {
+                    setAvailability(data.product.availability);
+                }
+            } catch (err) {
+                console.error("Failed to fetch availability:", err);
+            } finally {
+                setAvailabilityLoading(false);
+            }
+        };
+
+        fetchAvailability();
+    }, [calendarStartDate, productId]);
 
     const handleBookSelectedDate = async () => {
         if (!selectedDate || !selectedDate.isAvailable) return;
@@ -116,14 +144,49 @@ const ProductDetails = ({ product }) => {
                         {!cart[productId] ? 'Add to Cart' : 'View Cart'}
                     </button>
                 </div>
-                {isRentalProduct && (
+                {hasAvailability && (
                     <div className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-4">
                         <div className="flex items-center justify-between gap-2">
                             <div>
                                 <h2 className="text-base font-semibold text-slate-800">Availability calendar</h2>
-                                <p className="text-sm text-slate-500">Pick an open day to request a booking.</p>
+                                <p className="text-sm text-slate-500">Pick an open day to request a booking or see vendor busy dates.</p>
                             </div>
                             <span className="text-sm text-slate-500">{selectedDate?.label || "Select a date"}</span>
+                        </div>
+                        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setCalendarStartDate(new Date(new Date(calendarStartDate).getTime() - calendarDays * 86400000).toISOString())}
+                                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 hover:bg-slate-50"
+                                >
+                                    Previous
+                                </button>
+                                <span className="text-sm font-semibold text-slate-700">
+                                    {new Date(calendarStartDate).toLocaleDateString("en", { month: "long", year: "numeric" })}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => setCalendarStartDate(new Date(new Date(calendarStartDate).getTime() + calendarDays * 86400000).toISOString())}
+                                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 hover:bg-slate-50"
+                                >
+                                    Next
+                                </button>
+                            </div>
+                            <div className="grid gap-2 md:grid-cols-[auto_auto_auto] items-center text-xs text-slate-500">
+                                <div className="inline-flex items-center gap-2 rounded-full border border-green-200 bg-green-50 px-3 py-1 text-green-700">
+                                    <span className="h-2.5 w-2.5 rounded-full bg-green-600"></span>
+                                    Open
+                                </div>
+                                <div className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-amber-700">
+                                    <span className="h-2.5 w-2.5 rounded-full bg-amber-600"></span>
+                                    Busy
+                                </div>
+                                <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-slate-700">
+                                    <span className="h-2.5 w-2.5 rounded-full bg-slate-500"></span>
+                                    Booked
+                                </div>
+                            </div>
                         </div>
                         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
                             {availability.map((day) => (
@@ -137,16 +200,20 @@ const ProductDetails = ({ product }) => {
                                 </button>
                             ))}
                         </div>
-                        <div className="mt-4 flex flex-wrap items-center gap-3">
-                            <button
-                                onClick={handleBookSelectedDate}
-                                disabled={!selectedDate || !selectedDate.isAvailable || bookingDateLoading}
-                                className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                                {bookingDateLoading ? "Submitting..." : `Request booking for ${selectedDate?.label || "selected date"}`}
-                            </button>
-                            <p className="text-sm text-slate-500">Green means open, amber means the vendor marked it busy, and blue means already booked.</p>
-                        </div>
+                        {isRentalProduct ? (
+                            <div className="mt-4 flex flex-wrap items-center gap-3">
+                                <button
+                                    onClick={handleBookSelectedDate}
+                                    disabled={!selectedDate || !selectedDate.isAvailable || bookingDateLoading}
+                                    className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    {bookingDateLoading ? "Submitting..." : `Request booking for ${selectedDate?.label || "selected date"}`}
+                                </button>
+                                <p className="text-sm text-slate-500">Green means open, amber means vendor blocked, and blue means already booked.</p>
+                            </div>
+                        ) : (
+                            <div className="mt-4 text-sm text-slate-500">This product is currently blocked on the days shown in amber. You can see vendor busy dates before purchase.</div>
+                        )}
                     </div>
                 )}
                 <hr className="border-gray-300 my-5" />

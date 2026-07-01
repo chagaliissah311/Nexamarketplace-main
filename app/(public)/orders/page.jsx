@@ -42,14 +42,14 @@ export default function Orders() {
     // Helper to identify if an entire order contains a rental viewing item
     const isViewingOrder = (order) => {
         return order.items?.some(item => 
-            ['VIEWING_SCHEDULED', 'VIEWING_COMPLETED'].includes(item.status) || item.isViewing
-        ) || ['VIEWING_SCHEDULED', 'VIEWING_COMPLETED'].includes(order.status);
+            ['BOOKING_REQUESTED', 'VIEWING_SCHEDULED', 'VIEWING_COMPLETED'].includes(item.status) || item.isViewing
+        ) || ['BOOKING_REQUESTED', 'VIEWING_SCHEDULED', 'VIEWING_COMPLETED'].includes(order.status);
     };
 
     // --- DISTINCT SUMMARY METRICS CALCULATION ---
     const totalOrdersCount = orders.length;
     const activeViewingsCount = orders.filter(o => 
-        o.status === 'VIEWING_SCHEDULED' || o.items?.some(i => i.status === 'VIEWING_SCHEDULED')
+        ['BOOKING_REQUESTED', 'VIEWING_SCHEDULED'].includes(o.status) || o.items?.some(i => ['BOOKING_REQUESTED', 'VIEWING_SCHEDULED'].includes(i.status))
     ).length;
     const completedViewingsCount = orders.filter(o => 
         o.status === 'VIEWING_COMPLETED' || o.items?.some(i => i.status === 'VIEWING_COMPLETED')
@@ -151,16 +151,23 @@ export default function Orders() {
                                     {/* ✅ FIXED STATUS BADGES TO SUPPORT RENTAL STATUS VALUES */}
                                     <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase ${
                                         order.status === 'COMPLETED' || order.status === 'DELIVERED' ? 'bg-green-100 text-green-700' :
+                                        order.status === 'BOOKING_REQUESTED' ? 'bg-indigo-100 text-indigo-700 border border-indigo-200' :
                                         order.status === 'VIEWING_SCHEDULED' ? 'bg-amber-100 text-amber-800 border border-amber-200' :
                                         order.status === 'VIEWING_COMPLETED' ? 'bg-indigo-100 text-indigo-700' :
                                         order.status === 'CANCELLED' ? 'bg-red-100 text-red-700' :
                                         'bg-slate-100 text-slate-700'
                                     }`}>
-                                        {order.status === 'VIEWING_SCHEDULED' ? 'Scheduled' : 
+                                        {order.status === 'BOOKING_REQUESTED' ? 'Pending approval' :
+                                         order.status === 'VIEWING_SCHEDULED' ? 'Scheduled' : 
                                          order.status === 'VIEWING_COMPLETED' ? 'Completed' : 
                                          order.status === 'COMPLETED' || order.status === 'DELIVERED' ? 'Delivered' : 
                                          (order.status?.toLowerCase() || 'pending')}
                                     </span>
+                                    {order.status === 'BOOKING_REQUESTED' && (
+                                        <p className="mt-2 text-[11px] text-indigo-600/80 max-w-[180px]">
+                                            Waiting for landlord approval before payment is finalized.
+                                        </p>
+                                    )}
                                 </div>
                             </div>
                         ))}
