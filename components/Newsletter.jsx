@@ -11,8 +11,20 @@ const Newsletter = () => {
 
   useEffect(() => {
     fetch('/api/homepage')
-      .then(r => r.ok ? r.json() : Promise.reject())
-      .then(data => setConfig(data))
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        const text = await r.text()
+        if (!text) return null
+        try {
+          return JSON.parse(text)
+        } catch {
+          return null
+        }
+      })
+      .then((data) => {
+        setConfig(data)
+        if (!data) setUseFallback(true)
+      })
       .catch(() => setUseFallback(true))
   }, [])
 

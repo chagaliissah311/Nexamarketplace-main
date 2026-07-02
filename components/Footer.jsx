@@ -71,7 +71,15 @@ async function fetchFooterConfig() {
   try {
     const res = await fetch('/api/homepage', { next: { revalidate: 300 } })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    return await res.json()
+
+    const text = await res.text()
+    if (!text) return null
+
+    try {
+      return JSON.parse(text)
+    } catch {
+      return null
+    }
   } catch (err) {
     log.warn({ error: err.message }, 'Failed to load footer config')
     return null

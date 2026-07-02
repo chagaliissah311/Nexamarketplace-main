@@ -174,7 +174,12 @@ export default function Cart() {
 
       let result = {};
       try {
-        result = await res.json();
+        const text = await res.text();
+        if (!text) {
+          result = { success: false, error: "No response from payment service." };
+        } else {
+          result = JSON.parse(text);
+        }
       } catch (err) {
         clientLogger.error("Failed to parse STK response:", err);
         toast.error("Invalid STK response from server.");

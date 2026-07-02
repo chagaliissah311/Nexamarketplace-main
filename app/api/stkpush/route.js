@@ -197,11 +197,19 @@ export async function POST(request) {
       const truncatedBody = rawStkText.slice(0, 200);
       const message = `Expected JSON from Safaricom STK push; status=${responseStatus}; content-type=${responseContentType}; body=${truncatedBody}`;
       log.error({ parseError: parseError.message, responseContentType, rawStkText }, 'Failed to parse Safaricom STK push response');
-      const err = new Error(message);
-      err.rawBody = rawStkText;
-      err.responseStatus = responseStatus;
-      err.responseContentType = responseContentType;
-      throw err;
+
+      const response = NextResponse.json(
+        {
+          success: false,
+          error: 'Payment provider returned an invalid response. Please try again.',
+          rawBody: truncatedBody,
+          responseStatus,
+          responseContentType,
+        },
+        { status: 502 }
+      );
+      response.headers.set('x-stk-error', message);
+      return response;
     }
 
     if (data.ResponseCode === "0") {
@@ -225,9 +233,14 @@ export async function POST(request) {
   } catch (error) {
     log.error({ err: error }, 'STK Push failed');
     const isDev = process.env.NODE_ENV !== 'production';
+    const safeHeaderValue = (value) =>
+      String(value ?? '')
+        .replace(/[^\x20-\x7E]/g, '')
+        .slice(0, 200);
+
     const responseBody = {
       success: false,
-      error: isDev && error?.message ? error.message : 'Payment processing failed',
+      error: isDev && error?.message ? safeHeaderValue(error.message) : 'Payment processing failed',
     };
     if (isDev) {
       responseBody.rawBody = error?.rawBody || undefined;
@@ -239,16 +252,16 @@ export async function POST(request) {
     const response = NextResponse.json(responseBody, { status: 500 });
     response.headers.set('x-node-env', process.env.NODE_ENV || 'undefined');
     if (error?.message) {
-      response.headers.set('x-stk-error', error.message);
+      response.headers.set('x-stk-error', safeHeaderValue(error.message));
     }
     if (error?.rawBody) {
-      response.headers.set('x-stk-raw-body', String(error.rawBody).slice(0, 200));
+      response.headers.set('x-stk-raw-body', safeHeaderValue(error.rawBody));
     }
     if (error?.responseStatus) {
       response.headers.set('x-stk-response-status', String(error.responseStatus));
     }
     if (error?.responseContentType) {
-      response.headers.set('x-stk-response-content-type', error.responseContentType);
+      response.headers.set('x-stk-response-content-type', safeHeaderValue(error.responseContentType));
     }
     return response;
   }
