@@ -192,7 +192,7 @@ const Hero = ({ config }) => {
                 ) : null}
 
                 <div className="text-slate-800 text-sm font-medium mt-4 sm:mt-8">
-                  <p>Kiongozi wa vijanaa</p>
+                  <p>LEADERSHIP WITH MEANING</p>
                   <p className="text-3xl">Tuko Kadi #TUTAM</p>
                 </div>
 
