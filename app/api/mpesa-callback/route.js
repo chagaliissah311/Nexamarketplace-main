@@ -191,14 +191,21 @@ async function processCallback(callbackData, resultCode) {
         const row = Array.isArray(counter) ? counter[0] : counter;
         const invoiceNumber = row?.invoiceNumber ?? row?.last_number ?? matchedOrders.length;
 
+        let nextStatus = targetOrder.status;
+        if (targetOrder.status === 'BOOKING_REQUESTED') {
+          nextStatus = 'VIEWING_SCHEDULED';
+        } else if (targetOrder.status === 'VIEWING_SCHEDULED') {
+          nextStatus = 'CONFIRMED';
+        }
+
         if (targetOrder.status !== "VIEWING_SCHEDULED") {
-          log.warn({ checkoutId, orderId: targetOrder.id, status: targetOrder.status }, "M-Pesa callback received for order not in VIEWING_SCHEDULED state; recording payment metadata only");
+          log.warn({ checkoutId, orderId: targetOrder.id, status: targetOrder.status, nextStatus }, "M-Pesa callback received for order not in VIEWING_SCHEDULED state; transitioning accordingly");
         }
 
         await tx.order.updateMany({
           where: { id: { in: matchedOrders.map((order) => order.id) } },
           data: {
-            status: targetOrder.status === "VIEWING_SCHEDULED" ? "CONFIRMED" : targetOrder.status,
+            status: nextStatus,
             isPaid: true,
             paymentMethod: "MPESA",
             mpesaReceipt: receipt ? String(receipt) : undefined,
@@ -259,26 +266,30 @@ export async function POST(request) {
       );
     }
 
-    // 🔐 1. Verify M-Pesa callback token from request header
+    // 🔐 1. Safaricom Daraja callbacks do not include x-mpesa-signature by default.
+    // Signature verification is only enforced when MPESA_CALLBACK_SECRET is configured.
     const signature = request.headers.get("x-mpesa-signature");
-    if (!signature) {
-      log.warn({}, "M-Pesa callback missing signature header");
-      return NextResponse.json(
-        { ResultCode: 1, ResultDesc: "Missing signature" },
-        { status: 401 }
-      );
-    }
-
     const rawBody = await request.text();
     log.info({ bodyLength: rawBody.length, signaturePresent: !!signature }, "M-Pesa callback received");
-    
-    // Verify the callback is authentically from M-Pesa
-    if (!verifyMpesaToken(rawBody, signature)) {
-      log.error({ signature: signature?.substring(0, 10) + "..." }, "M-Pesa callback signature verification failed - possible spoofing attempt");
-      return NextResponse.json(
-        { ResultCode: 1, ResultDesc: "Invalid signature" },
-        { status: 401 }
-      );
+
+    const hasConfiguredSecret = process.env.MPESA_CALLBACK_SECRET && process.env.MPESA_CALLBACK_SECRET !== 'replace_with_strong_random_32_char_value_using_openssl_rand';
+    if (hasConfiguredSecret) {
+      if (!signature) {
+        log.warn({}, "M-Pesa callback missing signature header");
+        return NextResponse.json(
+          { ResultCode: 1, ResultDesc: "Missing signature" },
+          { status: 401 }
+        );
+      }
+      if (!verifyMpesaToken(rawBody, signature)) {
+        log.error({ signature: signature?.substring(0, 10) + "..." }, "M-Pesa callback signature verification failed - possible spoofing attempt");
+        return NextResponse.json(
+          { ResultCode: 1, ResultDesc: "Invalid signature" },
+          { status: 401 }
+        );
+      }
+    } else {
+      log.warn({}, "MPESA_CALLBACK_SECRET not configured - callback signature verification skipped");
     }
 
     // 2. Parse verified body
@@ -339,26 +350,30 @@ export async function PUT(request) {
       );
     }
 
-    // 🔐 1. Verify M-Pesa callback token from request header
+    // 🔐 1. Safaricom Daraja callbacks do not include x-mpesa-signature by default.
+    // Signature verification is only enforced when MPESA_CALLBACK_SECRET is configured.
     const signature = request.headers.get("x-mpesa-signature");
-    if (!signature) {
-      log.warn({}, "M-Pesa PUT callback missing signature header");
-      return NextResponse.json(
-        { ResultCode: 1, ResultDesc: "Missing signature" },
-        { status: 401 }
-      );
-    }
-
     const rawBody = await request.text();
     log.info({ bodyLength: rawBody.length, signaturePresent: !!signature }, "M-Pesa PUT callback received");
-    
-    // Verify the callback is authentically from M-Pesa
-    if (!verifyMpesaToken(rawBody, signature)) {
-      log.error({ signature: signature?.substring(0, 10) + "..." }, "M-Pesa PUT callback signature verification failed - possible spoofing attempt");
-      return NextResponse.json(
-        { ResultCode: 1, ResultDesc: "Invalid signature" },
-        { status: 401 }
-      );
+
+    const hasConfiguredSecret = process.env.MPESA_CALLBACK_SECRET && process.env.MPESA_CALLBACK_SECRET !== 'replace_with_strong_random_32_char_value_using_openssl_rand';
+    if (hasConfiguredSecret) {
+      if (!signature) {
+        log.warn({}, "M-Pesa PUT callback missing signature header");
+        return NextResponse.json(
+          { ResultCode: 1, ResultDesc: "Missing signature" },
+          { status: 401 }
+        );
+      }
+      if (!verifyMpesaToken(rawBody, signature)) {
+        log.error({ signature: signature?.substring(0, 10) + "..." }, "M-Pesa PUT callback signature verification failed - possible spoofing attempt");
+        return NextResponse.json(
+          { ResultCode: 1, ResultDesc: "Invalid signature" },
+          { status: 401 }
+        );
+      }
+    } else {
+      log.warn({}, "MPESA_CALLBACK_SECRET not configured - PUT callback signature verification skipped");
     }
 
     // 2. Parse verified body

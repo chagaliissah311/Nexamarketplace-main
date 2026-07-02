@@ -30,7 +30,7 @@ export async function POST(request) {
     const autoApprove = process.env.AUTO_APPROVE_VIEWINGS === 'true';
     if (autoApprove && viewingFee > 0) {
       try {
-        const internalUrl = process.env.INTERNAL_ORIGIN || `http://localhost:${process.env.PORT || 3000}`;
+        const internalUrl = process.env.INTERNAL_ORIGIN || process.env.NEXT_PUBLIC_BASE_URL || `http://localhost:${process.env.PORT || 3000}`;
         const res = await fetch(`${internalUrl}/api/stkpush`, {
           method: 'POST',
           headers: {

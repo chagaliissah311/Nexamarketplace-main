@@ -100,12 +100,9 @@ export async function placeOrder(userId, { items, paymentMethod, deliveryType, p
         }
       }
 
-      // 📅 Handle Rental Booking Validation
-      if (product.type === "RENTAL") {
-        if (!eventDate) {
-          throw new Error(`Rental item "${product.name}" requires an event/booking date.`);
-        }
-        requiresApproval = true;
+      // 📅 Handle Rental Booking Validation: rentals must use the dedicated booking flow
+      if (product.category === "KENYAN_RENTAL_HOUSES") {
+        throw new Error(`Product "${product.name}" must be booked through the rental viewing flow.`);
       }
 
       storeTotal += (Number(product.price) || 0) * item.quantity;
