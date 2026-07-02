@@ -1,7 +1,7 @@
 // app/layout.jsx
 import "./globals.css"; 
 import { initSentry } from "@/lib/sentry"; 
-import { ClerkProvider } from '@clerk/nextjs'; // 💎 FIXED IMPORT HERE
+import { ClerkProvider } from '@clerk/nextjs'; // ✅ Fixed import path
 
 initSentry(); 
 
@@ -15,18 +15,9 @@ export const metadata = {
 }; 
 
 export default function RootLayout({ children }) {
-  if (!hasClerkConfig) {
-    return (
-      <html lang="en">
-        <body className="antialiased">
-          <div>{children}</div>
-        </body>
-      </html>
-    );
-  }
-
+  // 🔧 Always wrap content in ClerkProvider even when config is missing
   return (
-    <ClerkProvider publishableKey={publishableKey}>
+    <ClerkProvider publishableKey={publishableKey || 'dummy-key'}>
       <html lang="en">
         <body className="antialiased">
           <div>{children}</div>
