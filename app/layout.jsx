@@ -1,28 +1,37 @@
-import "./globals.css";
-import { initSentry } from "@/lib/sentry";
-import { ClerkProvider } from "@clerk/nextjs";
+// app/layout.jsx
+import "./globals.css"; 
+import { initSentry } from "@/lib/sentry"; 
+import { ClerkProvider } from '@clerk/nextjs'; // 💎 FIXED IMPORT HERE
 
-initSentry();
+initSentry(); 
 
-const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-const secretKey = process.env.CLERK_SECRET_KEY;
-const hasClerkConfig = Boolean(publishableKey && secretKey);
+const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY; 
+const secretKey = process.env.CLERK_SECRET_KEY; 
+const hasClerkConfig = Boolean(publishableKey && secretKey); 
 
-export const metadata = {
-    title: "Nexamarketplace. - service one click away",
-    description: "Nexamarketplace. - service one click away. Discover a world of entertainment at your fingertips. Explore our marketplace for concerts, singing, drama, events, and more. Find the best deals and exclusive offers from top vendors. Join us today and experience the ultimate entertainment shopping destination.",
-};
+export const metadata = { 
+  title: "Nexamarketplace. - service one click away", 
+  description: "Nexamarketplace. - service one click away. Discover a world of entertainment at your fingertips. Explore our marketplace for concerts, singing, drama, events, and more. Find the best deals and exclusive offers from top vendors. Join us today and experience the ultimate entertainment shopping destination.", 
+}; 
 
 export default function RootLayout({ children }) {
-    const body = <body className="antialiased">{children}</body>;
-
-    if (!hasClerkConfig) {
-        return <html lang="en">{body}</html>;
-    }
-
+  if (!hasClerkConfig) {
     return (
-        <ClerkProvider publishableKey={publishableKey}>
-            <html lang="en">{body}</html>
-        </ClerkProvider>
+      <html lang="en">
+        <body className="antialiased">
+          <div>{children}</div>
+        </body>
+      </html>
     );
+  }
+
+  return (
+    <ClerkProvider publishableKey={publishableKey}>
+      <html lang="en">
+        <body className="antialiased">
+          <div>{children}</div>
+        </body>
+      </html>
+    </ClerkProvider>
+  );
 }
