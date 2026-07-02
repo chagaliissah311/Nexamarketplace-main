@@ -8,6 +8,7 @@ import { captureException, startSpan } from "@/lib/sentry";
 import crypto from "crypto";
 import { invalidateCacheTag } from '@/lib/cache';
 import { checkRateLimit } from "@/lib/redisRateLimiter";
+import { selectCallbackOrderCandidates } from "@/lib/mpesaCallbackMatching";
 
 const log = logger.child({ route: "/api/mpesa-callback" });
 
@@ -95,11 +96,28 @@ async function processCallback(callbackData, resultCode) {
 
   await prisma.$transaction(
     async (tx) => {
-      const matchedOrders = await tx.order.findMany({
+      let matchedOrders = await tx.order.findMany({
         where: { checkoutRequestId: checkoutId },
         include: { orderItems: true },
         orderBy: { createdAt: "asc" },
       });
+
+      if (matchedOrders.length === 0) {
+        const recentUnpaidOrders = await tx.order.findMany({
+          where: {
+            paymentMethod: "MPESA",
+            isPaid: false,
+            status: { not: "CANCELLED" },
+            createdAt: {
+              gte: new Date(Date.now() - 15 * 60 * 1000),
+            },
+          },
+          include: { orderItems: true },
+          orderBy: { createdAt: "desc" },
+        });
+
+        matchedOrders = selectCallbackOrderCandidates(recentUnpaidOrders, checkoutId, callbackAmount, now);
+      }
 
       if (matchedOrders.length === 0) {
         return { alreadyProcessed: false, handled: false };
@@ -126,7 +144,7 @@ async function processCallback(callbackData, resultCode) {
 
           // Flag order for review instead of auto-confirming
           await tx.order.updateMany({
-            where: { checkoutRequestId: checkoutId },
+            where: { id: { in: matchedOrders.map((order) => order.id) } },
             data: {
               status: "REQUIRES_REVIEW",
               mpesaAmountMismatch: callbackAmount ? Number(callbackAmount) : null,
@@ -151,7 +169,7 @@ async function processCallback(callbackData, resultCode) {
         if (['CANCELLED', 'EXPIRED', 'REQUIRES_REVIEW'].includes(targetOrder.status)) {
           log.warn({ checkoutId, orderId: targetOrder.id, status: targetOrder.status }, "M-Pesa callback received for order that should not be auto-confirmed");
           await tx.order.updateMany({
-            where: { checkoutRequestId: checkoutId },
+            where: { id: { in: matchedOrders.map((order) => order.id) } },
             data: {
               mpesaReceipt: receipt ? String(receipt) : undefined,
               mpesaPhone: phone ? String(phone) : undefined,
@@ -178,7 +196,7 @@ async function processCallback(callbackData, resultCode) {
         }
 
         await tx.order.updateMany({
-          where: { checkoutRequestId: checkoutId },
+          where: { id: { in: matchedOrders.map((order) => order.id) } },
           data: {
             status: targetOrder.status === "VIEWING_SCHEDULED" ? "CONFIRMED" : targetOrder.status,
             isPaid: true,
@@ -202,7 +220,7 @@ async function processCallback(callbackData, resultCode) {
         }
       } else {
         await tx.order.updateMany({
-          where: { checkoutRequestId: checkoutId },
+          where: { id: { in: matchedOrders.map((order) => order.id) } },
           data: {
             status: "CANCELLED",
             mpesaCallbackProcessedAt: now,
