@@ -65,7 +65,7 @@ const Hero = ({ config }) => {
         tag: "NEW",
         tagText: "Support the 2027 vision",
         headline: "Leadership that delivers.",
-        image: assets.gavanor_img,
+        image: assets.Dj_Sutai_img,
         bgColor: "bg-blue-200",
         tagBg: "bg-blue-300",
         tagTextColor: "text-blue-600",
@@ -192,8 +192,8 @@ const Hero = ({ config }) => {
                 ) : null}
 
                 <div className="text-slate-800 text-sm font-medium mt-4 sm:mt-8">
-                  <p>LEADERSHIP WITH MEANING</p>
-                  <p className="text-3xl">Tuko Kadi #TUTAM</p>
+                  <p>NEXA; A HOME OF TALENT AND GROWTH</p>
+                  <p className="text-3xl">START YOUR JOURNEY TODAY</p>
                 </div>
 
                 <Link

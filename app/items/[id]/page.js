@@ -31,7 +31,10 @@ const staticBanners = {
     displayImage: assets?.gavanor_img || "/placeholder.png",
     supportingImages: [
       assets?.service_img3,
-      assets?.service_img4
+      assets?.service_img4,
+      assets?.vocal_img3,
+      assets?.vocal_img1,
+
     ]
   },
   "3": {
