@@ -16,7 +16,7 @@ describe('getHomepageConfig', () => {
     clearHomepageConfigCache();
   });
 
-  it('caches homepage config across repeated reads', async () => {
+  it('reads homepage config fresh on each call', async () => {
     readFile.mockResolvedValue(JSON.stringify({ heroSlides: [{ image: '/hero.png' }] }));
 
     const first = await getHomepageConfig();
@@ -24,6 +24,6 @@ describe('getHomepageConfig', () => {
 
     expect(first).toEqual({ heroSlides: [{ image: '/hero.png' }] });
     expect(second).toEqual({ heroSlides: [{ image: '/hero.png' }] });
-    expect(readFile).toHaveBeenCalledTimes(1);
+    expect(readFile).toHaveBeenCalledTimes(2);
   });
 });
