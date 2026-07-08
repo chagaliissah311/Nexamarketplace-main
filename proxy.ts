@@ -2,6 +2,30 @@ import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
 import logger from './lib/logger'
 
+const ALLOWED_ORIGINS = [
+  process.env.NEXT_PUBLIC_SITE_URL || 'https://nexamarketplace-main.vercel.app',
+  'http://localhost:3000',
+  'http://localhost:3001',
+]
+
+function getHostname(origin: string): string {
+  try { return new URL(origin).hostname } catch { return origin.replace(/^https?:\/\//, '').split(':')[0] }
+}
+
+function setCorsHeaders(res: NextResponse, origin: string | null) {
+  if (!origin) return
+  const allowed = ALLOWED_ORIGINS.some((o) => {
+    const host = getHostname(o)
+    return origin === o || getHostname(origin) === host || getHostname(origin).endsWith(`.${host}`)
+  })
+  if (allowed) {
+    res.headers.set('Access-Control-Allow-Origin', origin)
+    res.headers.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS')
+    res.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-CSRF-Token, X-Requested-With')
+    res.headers.set('Access-Control-Allow-Credentials', 'true')
+  }
+}
+
 const isProtectedPage = createRouteMatcher([
   '/admin(.*)',
   '/store(.*)',
@@ -16,7 +40,7 @@ const isApiRoute = createRouteMatcher([
   '/api/rating(.*)',
 ])
 
-const CSRF_PROTECTED_METHODS = ['POST', 'PATCH', 'PUT', 'DELETE'];
+const CSRF_PROTECTED_METHODS = ['POST', 'PATCH', 'PUT', 'DELETE']
 
 export const config = {
   matcher: ["/((?!.*\\.[a-zA-Z0-9]+$).*)", "/api/:path*"],
@@ -76,6 +100,15 @@ function buildCsp() {
 
 export default clerkMiddleware(async (auth, req) => {
   const { userId } = await auth()
+
+  // Handle CORS preflight
+  if (req.method === 'OPTIONS') {
+    const origin = req.headers.get('origin')
+    const res = NextResponse.next()
+    setCorsHeaders(res, origin)
+    return new Response(null, { status: 204, headers: Object.fromEntries(res.headers.entries()) })
+  }
+
   // Log incoming requests for easier debugging of 404s (e.g., /rentals)
   try {
     logger.info({ path: req.nextUrl?.pathname, method: req.method, userId }, 'proxy: incoming request')
@@ -90,8 +123,10 @@ export default clerkMiddleware(async (auth, req) => {
     const MAX_BODY_BYTES = Number(process.env.MAX_BODY_BYTES) || 50 * 1024 * 1024; // 50MB default
     const contentLength = req.headers.get('content-length');
     if (contentLength && Number(contentLength) > MAX_BODY_BYTES) {
-      logger.warn({ path: req.nextUrl.pathname, contentLength, requestId }, 'Payload too large');
-      return NextResponse.json({ error: 'Payload too large' }, { status: 413 });
+    logger.warn({ path: req.nextUrl.pathname, contentLength, requestId }, 'Payload too large');
+    const res = NextResponse.json({ error: 'Payload too large' }, { status: 413 });
+    setCorsHeaders(res, req.headers.get('origin'));
+    return res;
     }
   } catch (e) {
     // If header parsing fails, continue but log warning
@@ -103,11 +138,13 @@ export default clerkMiddleware(async (auth, req) => {
     const shouldSkipCsrf = !userId || publicSafeEndpoints.some(e => req.nextUrl.pathname.includes(e));
 
     if (!shouldSkipCsrf && !validateCsrfToken(req)) {
-      logger.warn({ method: req.method, path: req.nextUrl.pathname, requestId }, '🚨 CSRF violation attempt');
-      return NextResponse.json(
-        { error: 'CSRF token validation failed' },
-        { status: 403 }
-      );
+    logger.warn({ method: req.method, path: req.nextUrl.pathname, requestId }, '🚨 CSRF violation attempt');
+    const res = NextResponse.json(
+      { error: 'CSRF token validation failed' },
+      { status: 403 }
+    );
+    setCorsHeaders(res, req.headers.get('origin'));
+    return res;
     }
   }
 
@@ -127,10 +164,15 @@ export default clerkMiddleware(async (auth, req) => {
       const windowMs = 60 * 1000;
       const { checkRateLimit } = await import('./lib/redisRateLimiter');
       const rl = await checkRateLimit(`global:${ip}`, maxRequests, windowMs);
-      if (!rl.allowed) {
-        logger.warn({ path: req.nextUrl.pathname, ip, requestId, rl }, 'Rate limited');
-        return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
-      }
+  if (!rl.allowed) {
+    logger.warn({ path: req.nextUrl.pathname, ip, requestId, rl }, 'Rate limited');
+    const res = NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    setCorsHeaders(res, req.headers.get('origin'));
+    if (res.headers.get('Access-Control-Allow-Origin')) {
+      res.headers.set('Vary', 'Origin');
+    }
+    return res;
+  }
     } catch (e) {
       // If rate limiter module fails to import or Redis unavailable, fail-closed by default handled inside limiter
       logger.warn({ err: e, requestId }, 'Rate limiter check failed');
@@ -141,6 +183,22 @@ export default clerkMiddleware(async (auth, req) => {
 
   if (isProtectedPage(req) && !userId) {
     return NextResponse.redirect(new URL('/', req.url))
+  }
+
+  if (req.nextUrl.pathname.startsWith('/api')) {
+    setCorsHeaders(response, req.headers.get('origin'))
+  }
+
+  if (userId && req.nextUrl.pathname.startsWith('/api')) {
+    try {
+      const { authSeller } = await import('./middlewares/authSeller')
+      const storeId = await authSeller(userId)
+      if (storeId) {
+        response.headers.set('X-Store-Id', storeId)
+      }
+    } catch (e) {
+      // ignore optional middleware errors
+    }
   }
 
   return response
