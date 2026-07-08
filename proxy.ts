@@ -189,17 +189,5 @@ export default clerkMiddleware(async (auth, req) => {
     setCorsHeaders(response, req.headers.get('origin'))
   }
 
-  if (userId && req.nextUrl.pathname.startsWith('/api')) {
-    try {
-      const { authSeller } = await import('./middlewares/authSeller')
-      const storeId = await authSeller(userId)
-      if (storeId) {
-        response.headers.set('X-Store-Id', storeId)
-      }
-    } catch (e) {
-      // ignore optional middleware errors
-    }
-  }
-
   return response
 })
