@@ -5,9 +5,7 @@ import logger from '@/lib/logger'
 
 const log = logger.child({ route: '/api/store' })
 
-// ⚡ FIX: Force dynamic to prevent caching issues on Vercel
 export const dynamic = 'force-dynamic';
-export const maxDuration = 30; // Optional: extend if needed (Pro plan)
 
 export async function GET(request) {
     try {
@@ -29,66 +27,6 @@ export async function GET(request) {
     } catch (error) {
         log.error({ err: error }, 'Store fetch failed');
         return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
-    }
-}
-
-// ⚡ FIX: Added missing POST handler for store creation
-export async function POST(request) {
-    try {
-        const { userId } = await auth();
-        if (!userId) {
-            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-        }
-
-        const body = await request.json();
-        
-        // Validate required fields
-        if (!body.name || !body.slug) {
-            return NextResponse.json(
-                { error: "Name and slug are required" }, 
-                { status: 400 }
-            );
-        }
-
-        // Check if store already exists for this user
-        const existing = await prisma.store.findFirst({
-            where: { userId: userId }
-        });
-
-        if (existing) {
-            return NextResponse.json(
-                { error: "Store already exists for this user" }, 
-                { status: 409 }
-            );
-        }
-
-        const store = await prisma.store.create({
-            data: {
-                userId: userId,
-                name: body.name,
-                slug: body.slug,
-                status: "pending", // or "approved" depending on your flow
-                isActive: true,
-                // add other fields as needed
-            }
-        });
-
-        return NextResponse.json({ store }, { status: 201 });
-    } catch (error) {
-        log.error({ err: error }, 'Store creation failed');
-        
-        // Handle specific Prisma errors
-        if (error.code === 'P2002') {
-            return NextResponse.json(
-                { error: "Store with this slug already exists" }, 
-                { status: 409 }
-            );
-        }
-        
-        return NextResponse.json(
-            { error: "Internal Server Error" }, 
-            { status: 500 }
-        );
     }
 }
 

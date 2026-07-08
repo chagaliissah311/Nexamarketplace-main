@@ -32,29 +32,29 @@ const StoreLayout = ({ children }) => {
                 clientLogger.error("Invalid JSON from /api/store/create")
             }
             
-            if (data.status === "approved") {
-                setIsSeller(true)
-                try {
-                    const storeRes = await fetch("/api/store")
-                    if (storeRes.ok) {
-                        const storeText = await storeRes.text()
-                        let storeData = {}
-                        try {
-                            storeData = JSON.parse(storeText)
-                            // ⚡ The DB payload now passes store structure fields down: e.g. storeData.store.storeType
-                            setStoreInfo(storeData.store || data)
-                        } catch {
-                            clientLogger.error("Invalid JSON from /api/store")
-                        }
-                    }
-                } catch {
-                    clientLogger.error("Failed to fetch store info")
-                }
-            } else if (data.status === "pending") {
-                setError("Your store application is pending approval")
-            } else {
-                setError("You are not authorized to access this page")
-            }
+	if (data.status === "approved") {
+		setIsSeller(true)
+		try {
+			const storeRes = await fetch("/api/store");
+			if (storeRes.ok) {
+				const storeText = await storeRes.text();
+				let storeData = {};
+				try {
+					storeData = JSON.parse(storeText);
+					setStoreInfo(storeData.store || data);
+				} catch {
+					clientLogger.error("Invalid JSON from /api/store");
+				}
+			}
+		} catch {
+			clientLogger.error("Failed to fetch store info");
+		}
+	} else if (data.status === "pending") {
+		setIsSeller(true);
+		setError("Your store application is pending approval");
+	} else {
+		setError("You are not authorized to access this page");
+	}
         } catch (err) {
             setError("Failed to verify seller status")
         } finally {
