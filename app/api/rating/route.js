@@ -35,45 +35,27 @@ export async function POST(request) {
 
     const sanitizedReview = sanitizeText(typeof review === 'string' ? review : '');
 
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    if (!orderId) {
+      return NextResponse.json({ error: "Order ID is required to submit a rating" }, { status: 400 });
     }
 
-    if (orderId) {
-      const existing = await prisma.rating.findUnique({
-        where: {
-          userId_productId_orderId: { userId, productId, orderId },
-        },
-      });
+    const existing = await prisma.rating.findUnique({
+      where: {
+        userId_productId_orderId: { userId, productId, orderId },
+      },
+    });
 
-      if (existing) {
-        return NextResponse.json({ error: "You already reviewed this order" }, { status: 409 });
-      }
+    if (existing) {
+      return NextResponse.json({ error: "You already reviewed this order" }, { status: 409 });
     }
 
     const purchasedOrderItem = await prisma.orderItem.findFirst({
-      where: {
-        productId,
-        order: { userId },
-      },
+      where: { productId, order: { userId, id: orderId } },
       include: { order: true },
     });
 
     if (!purchasedOrderItem) {
       return NextResponse.json({ error: "You can only review products you have purchased" }, { status: 403 });
-    }
-
-    const finalOrderId = orderId || purchasedOrderItem.orderId;
-
-    const existingRating = await prisma.rating.findUnique({
-      where: {
-        userId_productId_orderId: { userId, productId, orderId: finalOrderId },
-      },
-    });
-
-    if (existingRating) {
-      return NextResponse.json({ error: "You already reviewed this product" }, { status: 409 });
     }
 
     const newRating = await prisma.rating.create({
@@ -82,7 +64,7 @@ export async function POST(request) {
         review: sanitizedReview,
         userId,
         productId,
-        orderId: finalOrderId,
+        orderId,
       },
       include: {
         user: { select: { id: true, name: true, image: true } },
@@ -93,6 +75,7 @@ export async function POST(request) {
     return NextResponse.json({ rating: newRating }, { status: 201 });
   } catch (error) {
     log.error({ err: error }, 'Rating handler failed');
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    const message = error?.message || "Internal Server Error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

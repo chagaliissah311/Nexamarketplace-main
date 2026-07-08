@@ -14,40 +14,9 @@ const ProductDescription = ({ product }) => {
     const [selectedRating, setSelectedRating] = useState(0)
     const [reviewText, setReviewText] = useState('')
     const [submitting, setSubmitting] = useState(false)
-    const [hasPurchased, setHasPurchased] = useState(false)
-    const [checkingPurchase, setCheckingPurchase] = useState(true)
-    const { user, isLoaded } = useUser()
-
-    useEffect(() => {
-      if (!isLoaded) return;
-      if (!user) {
-        setCheckingPurchase(false)
-        return
-      }
-
-      const checkPurchase = async () => {
-        try {
-          const res = await fetch(`/api/user/purchase?productId=${product.id}`)
-          const text = await res.text()
-          let data = {}
-          try {
-            data = JSON.parse(text)
-          } catch {
-            clientLogger.error("Invalid JSON from /api/user/purchase")
-            setHasPurchased(false)
-            return
-          }
-          setHasPurchased(Boolean(data.hasPurchased))
-        } catch (error) {
-          clientLogger.error("Purchase check failed:", error)
-          setHasPurchased(false)
-        } finally {
-          setCheckingPurchase(false)
-        }
-      }
-
-      checkPurchase()
-    }, [isLoaded, user, product.id])
+  const [hasPurchased, setHasPurchased] = useState(false)
+  const [checkingPurchase, setCheckingPurchase] = useState(false)
+  const { user, isLoaded } = useUser()
 
     const handleReviewSubmit = async (e) => {
       e.preventDefault()
