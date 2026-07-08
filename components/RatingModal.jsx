@@ -10,10 +10,39 @@ const RatingModal = ({ ratingModal, setRatingModal }) => {
     const [rating, setRating] = useState(0);
     const [review, setReview] = useState('');
 
-    const handleSubmit = async () => {
-        if (rating < 1 || rating > 5) {
-            return toast('Please select a rating');
-        }
+const handleSubmit = async () => {
+	if (rating < 1 || rating > 5) {
+		throw new Error('Please select a rating')
+	}
+	if (!ratingModal?.productId) {
+		throw new Error('Missing product to rate')
+	}
+	if (review.length < 5) {
+		throw new Error('Write a short review')
+	}
+
+	const res = await fetch('/api/rating', {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			orderId: ratingModal.orderId,
+			productId: ratingModal.productId,
+			rating,
+			review,
+		}),
+	})
+
+	const data = await res.json()
+	if (!res.ok) {
+		throw new Error(data.error || 'Failed to submit rating')
+	}
+
+	setRatingModal(null)
+	setRating(0)
+	setReview('')
+	window.dispatchEvent(new CustomEvent('ratingSubmitted'))
+	return data
+}
         if (!ratingModal?.productId) {
             return toast('Missing product to rate');
         }
@@ -72,7 +101,7 @@ const RatingModal = ({ ratingModal, setRatingModal }) => {
                     value={review}
                     onChange={(e) => setReview(e.target.value)}
                 ></textarea>
-                <button onClick={e => toast.promise(handleSubmit(), { loading: 'Submitting...' })} className='w-full bg-green-500 text-white py-2 rounded-md hover:bg-green-600 transition'>
+                <button type="button" onClick={(e) => { e.preventDefault(); toast.promise(handleSubmit(), { loading: 'Submitting...' }) }} className='w-full bg-green-500 text-white py-2 rounded-md hover:bg-green-600 transition'>
                     Submit Rating
                 </button>
             </div>
