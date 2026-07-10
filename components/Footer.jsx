@@ -2,9 +2,9 @@
 import { useState, useEffect } from 'react'
 import Link from "next/link";
 import logger from "@/lib/logger";
+import { useHomepageConfig } from "@/hooks/useHomepageConfig";
 
 const log = logger.child({ component: "Footer" });
-const SESSION_KEY = "nexa:homepage:config:v1";
 
 const MailIcon = () => (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -65,52 +65,17 @@ const socialIcons = [
   },
 ];
 
-let fetchPromise = null;
-
-async function fetchFooterConfig() {
-  try {
-    const res = await fetch('/api/homepage', { next: { revalidate: 300 } })
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-
-    const text = await res.text()
-    if (!text) return null
-
-    try {
-      return JSON.parse(text)
-    } catch {
-      return null
-    }
-  } catch (err) {
-    log.warn({ error: err.message }, 'Failed to load footer config')
-    return null
-  }
-}
-
 export default function Footer() {
-  const [config, setConfig] = useState(null)
+  const { config } = useHomepageConfig()
   const [useFallback, setUseFallback] = useState(false)
 
   useEffect(() => {
-    const cached = sessionStorage.getItem(SESSION_KEY)
-    if (cached) {
-      try {
-        setConfig(JSON.parse(cached))
-        return
-      } catch {}
+    if (config) {
+      setUseFallback(false)
+    } else {
+      setUseFallback(true)
     }
-
-    if (!fetchPromise) {
-      fetchPromise = fetchFooterConfig()
-    }
-    fetchPromise.then(data => {
-      if (data) {
-        sessionStorage.setItem(SESSION_KEY, JSON.stringify(data))
-        setConfig(data)
-      } else {
-        setUseFallback(true)
-      }
-    }).catch(() => setUseFallback(true))
-  }, [])
+  }, [config])
 
   const footer = config?.footer || {
     brandName: "Nexamarketplace",

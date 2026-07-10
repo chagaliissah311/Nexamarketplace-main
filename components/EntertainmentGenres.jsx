@@ -1,24 +1,17 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import Title from './Title'
 import ProductCard from './ProductCard'
 import InfoModal from './InfoModal'
 import { useSelector } from 'react-redux'
 import Link from 'next/link'
+import { useHomepageConfig } from '@/hooks/useHomepageConfig'
 
 const EntertainmentGenres = () => {
-  const [config, setConfig] = useState(null)
-  const [useFallback, setUseFallback] = useState(false)
+  const { config, useFallback } = useHomepageConfig()
   const [selectedProduct, setSelectedProduct] = useState(null)
   const products = useSelector(state => state.product.list)
   const displayQuantity = 5
-
-  useEffect(() => {
-    fetch('/api/homepage')
-      .then(r => r.ok ? r.json() : Promise.reject())
-      .then(data => setConfig(data))
-      .catch(() => setUseFallback(true))
-  }, [])
 
   const genreIds = config?.entertainmentGenres || []
   const genreNames = config?.categories || []

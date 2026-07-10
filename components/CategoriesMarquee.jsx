@@ -1,17 +1,9 @@
 "use client";
 import { categories } from "@/assets/assets";
-import { useState, useEffect } from 'react'
+import { useHomepageConfig } from "@/hooks/useHomepageConfig";
 
 const CategoriesMarquee = () => {
-  const [config, setConfig] = useState(null);
-  const [useFallback, setUseFallback] = useState(false);
-
-  useEffect(() => {
-    fetch('/api/homepage')
-      .then(r => r.ok ? r.json() : Promise.reject())
-      .then(data => setConfig(data))
-      .catch(() => setUseFallback(true));
-  }, []);
+  const { config } = useHomepageConfig();
 
   const displayCategories = config?.categories || categories;
 

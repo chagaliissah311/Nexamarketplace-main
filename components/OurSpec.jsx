@@ -1,7 +1,8 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import Title from './Title'
 import { ourSpecsData } from '@/assets/assets'
+import { useHomepageConfig } from '@/hooks/useHomepageConfig'
 
 const hexToRgba = (hex, alpha) => {
   const clean = hex.replace('#', '')
@@ -12,15 +13,7 @@ const hexToRgba = (hex, alpha) => {
 }
 
 const OurSpecs = () => {
-  const [config, setConfig] = useState(null)
-  const [useFallback, setUseFallback] = useState(false)
-
-  useEffect(() => {
-    fetch('/api/homepage')
-      .then(r => r.ok ? r.json() : Promise.reject())
-      .then(data => setConfig(data))
-      .catch(() => setUseFallback(true))
-  }, [])
+  const { config, useFallback } = useHomepageConfig()
 
   const specs = config?.specs || ourSpecsData
 

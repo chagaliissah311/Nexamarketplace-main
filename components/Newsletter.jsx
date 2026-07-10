@@ -1,32 +1,13 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import Title from './Title'
+import { useHomepageConfig } from '@/hooks/useHomepageConfig'
 
 const Newsletter = () => {
-  const [config, setConfig] = useState(null)
-  const [useFallback, setUseFallback] = useState(false)
+  const { config, useFallback } = useHomepageConfig()
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false) // FIX: Form lock state tracking
-
-  useEffect(() => {
-    fetch('/api/homepage')
-      .then(async (r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`)
-        const text = await r.text()
-        if (!text) return null
-        try {
-          return JSON.parse(text)
-        } catch {
-          return null
-        }
-      })
-      .then((data) => {
-        setConfig(data)
-        if (!data) setUseFallback(true)
-      })
-      .catch(() => setUseFallback(true))
-  }, [])
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const newsletter = config?.newsletter || {
     title: "Join Newsletter",

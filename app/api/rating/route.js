@@ -41,7 +41,6 @@ export async function POST(request) {
 
     const purchasedOrderItem = await prisma.orderItem.findFirst({
       where: { productId, order: { userId, id: orderId } },
-      include: { order: true },
     });
 
     if (!purchasedOrderItem) {
@@ -54,37 +53,37 @@ export async function POST(request) {
     });
 
     let newRating
-    if (existing) {
-      newRating = await prisma.rating.update({
-        where: { id: existing.id },
+    try {
+      if (existing) {
+        newRating = await prisma.rating.update({
+          where: { id: existing.id },
+          data: {
+            rating,
+            review: sanitizedReview,
+            updatedAt: new Date(),
+          },
+        });
+        return NextResponse.json({ rating: newRating }, { status: 200 });
+      }
+
+      newRating = await prisma.rating.create({
         data: {
           rating,
           review: sanitizedReview,
-          updatedAt: new Date(),
-        },
-        include: {
-          user: { select: { id: true, name: true, image: true } },
-          product: { select: { id: true, name: true, category: true } },
+          userId,
+          productId,
+          orderId,
         },
       });
-      return NextResponse.json({ rating: newRating }, { status: 200 });
+
+      return NextResponse.json({ rating: newRating }, { status: 201 });
+    } catch (dbError) {
+      log.error({ err: dbError }, 'Rating database operation failed');
+      return NextResponse.json(
+        { error: 'Database operation failed. Please try again later.' },
+        { status: 500 }
+      );
     }
-
-    newRating = await prisma.rating.create({
-      data: {
-        rating,
-        review: sanitizedReview,
-        userId,
-        productId,
-        orderId,
-      },
-      include: {
-        user: { select: { id: true, name: true, image: true } },
-        product: { select: { id: true, name: true, category: true } },
-      },
-    });
-
-    return NextResponse.json({ rating: newRating }, { status: 201 });
   } catch (error) {
     log.error({ err: error }, 'Rating handler failed');
     const message = error?.message || "Internal Server Error";
