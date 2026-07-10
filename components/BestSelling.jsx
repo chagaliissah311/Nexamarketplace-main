@@ -96,7 +96,7 @@ const BestSelling = ({ config }) => {
             key={product.id || index}
             product={product}
             interactive={false}
-            showPrice={false}
+            showPrice={true}
             onClick={() => setSelectedProduct(product)}
           />
         ))}
