@@ -48,27 +48,35 @@ export async function POST(request) {
       return NextResponse.json({ error: "You can only review products you have purchased" }, { status: 403 });
     }
 
-    const existing = await prisma.rating.findUnique({
-      where: {
-        userId_productId_orderId: { userId, productId, orderId },
-      },
+    const existing = await prisma.rating.findFirst({
+      where: { userId, productId, orderId },
+      orderBy: { createdAt: 'desc' },
     });
 
-    const newRating = await prisma.rating.upsert({
-      where: {
-        userId_productId_orderId: { userId, productId, orderId },
-      },
-      create: {
+    let newRating
+    if (existing) {
+      newRating = await prisma.rating.update({
+        where: { id: existing.id },
+        data: {
+          rating,
+          review: sanitizedReview,
+          updatedAt: new Date(),
+        },
+        include: {
+          user: { select: { id: true, name: true, image: true } },
+          product: { select: { id: true, name: true, category: true } },
+        },
+      });
+      return NextResponse.json({ rating: newRating }, { status: 200 });
+    }
+
+    newRating = await prisma.rating.create({
+      data: {
         rating,
         review: sanitizedReview,
         userId,
         productId,
         orderId,
-      },
-      update: {
-        rating,
-        review: sanitizedReview,
-        updatedAt: new Date(),
       },
       include: {
         user: { select: { id: true, name: true, image: true } },
@@ -76,7 +84,7 @@ export async function POST(request) {
       },
     });
 
-    return NextResponse.json({ rating: newRating }, { status: existing ? 200 : 201 });
+    return NextResponse.json({ rating: newRating }, { status: 201 });
   } catch (error) {
     log.error({ err: error }, 'Rating handler failed');
     const message = error?.message || "Internal Server Error";
