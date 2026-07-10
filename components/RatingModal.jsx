@@ -16,10 +16,10 @@ const RatingModal = ({ ratingModal, setRatingModal }) => {
 
   const handleSubmit = async () => {
     if (rating < 1 || rating > 5) {
-      throw new Error('Please select a rating')
+      return { ok: false, error: 'Please select a rating' }
     }
     if (review.trim().length < 5) {
-      throw new Error('Write a short review')
+      return { ok: false, error: 'Write a short review' }
     }
 
     const res = await fetch('/api/rating', {
@@ -35,14 +35,14 @@ const RatingModal = ({ ratingModal, setRatingModal }) => {
 
     const data = await res.json()
     if (!res.ok) {
-      throw new Error(data.error || 'Failed to submit rating')
+      return { ok: false, error: data.error || 'Failed to submit rating' }
     }
 
     setRatingModal(null)
     setRating(0)
     setReview('')
     window.dispatchEvent(new CustomEvent('ratingSubmitted'))
-    return data
+    return { ok: true, data }
   }
 
   return (
@@ -75,11 +75,12 @@ const RatingModal = ({ ratingModal, setRatingModal }) => {
             e.preventDefault()
             setSubmitting(true)
             try {
-              await toast.promise(handleSubmit(), {
-                loading: 'Submitting...',
-                success: 'Rating submitted successfully',
-                error: (err) => err.message || 'Something went wrong',
-              })
+              const result = await handleSubmit()
+              if (!result.ok) {
+                toast.error(result.error)
+              } else {
+                toast.success('Rating submitted successfully')
+              }
             } finally {
               setSubmitting(false)
             }

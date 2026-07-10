@@ -38,11 +38,27 @@ const BestSelling = ({ config }) => {
   })), [products, normalizeImages])
 
   const getSortByAvgRating = () => {
-    return normalizedProducts.slice().sort((a, b) => {
-      const aAvg = a.rating?.length ? a.rating.reduce((sum, r) => sum + r.rating, 0) / a.rating.length : 0
-      const bAvg = b.rating?.length ? b.rating.reduce((sum, r) => sum + r.rating, 0) / b.rating.length : 0
-      return bAvg - aAvg
-    }).slice(0, displayQuantity)
+    const recentIds = new Set(
+      [...normalizedProducts]
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+        .slice(0, displayQuantity)
+        .map(p => p.id)
+    )
+    const nonRecent = normalizedProducts.filter(p => !recentIds.has(p.id))
+    if (nonRecent.length === 0) {
+      return normalizedProducts.slice().sort((a, b) => {
+        const aAvg = a.rating?.length ? a.rating.reduce((sum, r) => sum + r.rating, 0) / a.rating.length : 0
+        const bAvg = b.rating?.length ? b.rating.reduce((sum, r) => sum + r.rating, 0) / b.rating.length : 0
+        return bAvg - aAvg
+      }).slice(0, displayQuantity)
+    }
+    return nonRecent
+      .sort((a, b) => {
+        const aAvg = a.rating?.length ? a.rating.reduce((sum, r) => sum + r.rating, 0) / a.rating.length : 0
+        const bAvg = b.rating?.length ? b.rating.reduce((sum, r) => sum + r.rating, 0) / b.rating.length : 0
+        return bAvg - aAvg
+      })
+      .slice(0, displayQuantity)
   }
 
   const getDisplayProducts = () => {

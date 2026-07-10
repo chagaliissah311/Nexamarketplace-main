@@ -83,7 +83,7 @@ const Newsletter = () => {
         <button 
           type="submit" 
           disabled={isSubmitting}
-          className='font-medium bg-green-500 text-white px-7 py-3 rounded-full hover:scale-103 active:scale-95 transition disabled:bg-slate-400 disabled:scale-100'
+          className='font-medium bg-orange-500 text-white px-7 py-3 rounded-full hover:scale-103 active:scale-95 transition disabled:bg-slate-400 disabled:scale-100'
         >
           {isSubmitting ? "Processing..." : newsletter.buttonText}
         </button>

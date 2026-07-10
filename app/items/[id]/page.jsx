@@ -24,11 +24,11 @@ const staticBanners = {
     ]
   },
   "2": {
-    name: "Leadership That Delivers | Support the 2027 Vision",
-    description: "Empowering communities through digital transformation and tactical creative guidance. The 2027 vision focuses on creating secure digital spaces for local artists, cultivating youth leadership development, and setting up centralized resource structures for structural mastery across theatrical and digital mediums.",
+    name: "Djs that move the crowd| Experience unforgettable",
+    description: "Empowering communities through sound innovation and creative direction. The 2027 vision focuses on building secure digital platforms for DJs and local performers, nurturing youth leadership in music culture, and establishing centralized hubs for mastering both live performance and digital artistry.",
     category: "VISION_2027",
     isAvailable: true,
-    displayImage: assets?.gavanor_img || "/placeholder.png",
+    displayImage: assets?.Dj_Sutai_img || "/placeholder.png",
     supportingImages: [
       assets?.service_img3,
       assets?.service_img4,

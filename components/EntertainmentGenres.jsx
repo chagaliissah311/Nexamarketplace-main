@@ -22,9 +22,12 @@ const EntertainmentGenres = () => {
 
   const genreIds = config?.entertainmentGenres || []
   const genreNames = config?.categories || []
-  const displayProducts = useFallback || genreIds.length === 0
+  const filteredProducts = genreIds.length
+    ? products.filter(p => genreIds.includes(p.id)).slice(0, displayQuantity)
+    : []
+  const displayProducts = useFallback || genreIds.length === 0 || filteredProducts.length === 0
     ? products.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, displayQuantity)
-    : products.filter(p => genreIds.includes(p.id)).slice(0, displayQuantity)
+    : filteredProducts
 
   if (displayProducts.length === 0 && products.length > 0) {
     return (
@@ -43,7 +46,7 @@ const EntertainmentGenres = () => {
           <Link
             key={genre}
             href={`/categories/${genre.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
-            className='px-5 py-2 bg-slate-100 rounded-full text-slate-600 text-sm hover:bg-slate-800 hover:text-white transition-all duration-300'
+            className='px-5 py-2 bg-slate-100 rounded-full text-slate-600 text-sm hover:bg-orange-500 hover:text-white transition-all duration-300'
           >
             {genre}
           </Link>

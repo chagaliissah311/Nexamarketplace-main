@@ -155,9 +155,9 @@ const Navbar = () => {
                   <div className="flex items-center gap-2">
                     <ShoppingCart size={18} />
                     Cart
-                    {cartCount > 0 && (
-                      <span className="text-[10px] text-white bg-slate-600 size-4 rounded-full flex items-center justify-center">{cartCount}</span>
-                    )}
+                      {cartCount > 0 && (
+                       <span className="text-[10px] text-white bg-orange-500 size-4 rounded-full flex items-center justify-center">{cartCount}</span>
+                      )}
                   </div>
                 </MobileLink>
 
@@ -187,7 +187,7 @@ const Navbar = () => {
                     <button
                       type="button"
                       onClick={() => { if (isLoaded) { openSignIn({ redirectUrl: window.location.href }); setMobileOpen(false); } }}
-                      className="w-full px-4 py-2.5 bg-indigo-500 hover:bg-indigo-600 transition text-white rounded-full text-sm"
+                       className="w-full px-4 py-2.5 bg-orange-500 hover:bg-orange-600 transition text-white rounded-full text-sm"
                     >
                       Login
                     </button>
@@ -284,7 +284,7 @@ const Navbar = () => {
 
             <Link
               href="/search"
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-sm border border-indigo-100/40"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-orange-50 hover:bg-orange-100 text-orange-600 font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-sm border border-orange-100/40"
             >
               <Search size={13} className="stroke-[2.5]" />
               Search Pro
@@ -310,7 +310,7 @@ const Navbar = () => {
             <Link href="/cart" className="relative flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
               <ShoppingCart size={18} />
               Cart
-              <span className="absolute -top-1 left-3 text-[8px] text-white bg-slate-600 size-3.5 rounded-full flex items-center justify-center">
+              <span className="absolute -top-1 left-3 text-[8px] text-white bg-orange-500 size-3.5 rounded-full flex items-center justify-center">
                 {cartCount}
               </span>
             </Link>
@@ -336,7 +336,7 @@ const Navbar = () => {
               <button
                 type="button"
                 onClick={() => { if (!isLoaded) return; openSignIn({ redirectUrl: window.location.href }); }}
-                className="px-8 py-2 bg-indigo-500 hover:bg-indigo-600 transition text-white rounded-full"
+                className="px-8 py-2 bg-orange-500 hover:bg-orange-600 transition text-white rounded-full"
               >
                 Login
               </button>

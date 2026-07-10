@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { assets } from "@/assets/assets";
 import { ArrowRightIcon, ChevronRightIcon } from "lucide-react";
@@ -53,12 +53,12 @@ const Hero = ({ config }) => {
         headline: "Nexa | Talent you'll love. Rates you'll trust.",
         price: "50,000",
         image: assets.hero_model_img3,
-        bgColor: "bg-green-200",
-        tagBg: "bg-green-300",
-        tagTextColor: "text-green-600",
-        tagBadge: "bg-green-600",
-        gradientFrom: "from-slate-600",
-        gradientTo: "to-[#A0FF74]",
+        bgColor: "bg-orange-100",
+        tagBg: "bg-orange-200",
+        tagTextColor: "text-orange-600",
+        tagBadge: "bg-orange-500",
+        gradientFrom: "from-slate-700",
+        gradientTo: "to-orange-400",
       },
       {
         id: 2,
@@ -105,6 +105,14 @@ const Hero = ({ config }) => {
     setDirection(index > current ? 1 : -1);
     setCurrent(index);
   };
+
+  useEffect(() => {
+    if (slides.length <= 1) return;
+    const timer = setInterval(() => {
+      if (!isPaused) paginate(1);
+    }, 6000);
+    return () => clearInterval(timer);
+  }, [slides.length, isPaused, paginate]);
 
   if (slides.length === 0) {
     return (
@@ -198,9 +206,9 @@ const Hero = ({ config }) => {
 
                 <Link
                   href={config?.featuredProductId ? `/items/${config.featuredProductId}` : `/items/${slide.id}`}
-                  className="inline-block bg-slate-800 text-white text-sm py-2.5 px-7 sm:py-5 sm:px-12 mt-6 sm:mt-16 rounded-md hover:bg-slate-900 hover:scale-103 active:scale-95 transition md:pb-10"
+                  className="inline-block bg-orange-500 text-white text-sm py-2.5 px-7 sm:py-5 sm:px-12 mt-6 sm:mt-16 rounded-md hover:bg-orange-600 hover:scale-103 active:scale-95 transition md:pb-10"
                 >
-                  LEARN MORE
+                  BOOK NOW
                 </Link>
               </div>
 
@@ -244,7 +252,7 @@ const Hero = ({ config }) => {
                 key={idx}
                 onClick={() => goToSlide(idx)}
                 className={`transition-all duration-500 rounded-full ${
-                  idx === current ? "w-8 h-2 bg-slate-800" : "w-2 h-2 bg-slate-500/50 hover:bg-slate-700"
+                  idx === current ? "w-8 h-2 bg-orange-500" : "w-2 h-2 bg-slate-500/50 hover:bg-slate-700"
                 }`}
                 aria-label={`Go to slide ${idx + 1}`}
               />
@@ -253,7 +261,7 @@ const Hero = ({ config }) => {
 
           <div className="absolute bottom-0 left-0 right-0 h-1 bg-slate-300/30 z-30 rounded-b-3xl overflow-hidden">
             <motion.div
-              className="h-full bg-slate-800"
+              className="h-full bg-orange-500"
               initial={{ width: "0%" }}
               animate={{ width: isPaused ? "0%" : "100%" }}
               transition={{ duration: 6, ease: "linear" }}
