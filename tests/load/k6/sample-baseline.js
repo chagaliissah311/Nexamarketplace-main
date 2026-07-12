@@ -9,8 +9,10 @@ export const options = {
   },
 };
 
-export default function () {
+function baseline() {
   const res = http.get(__ENV.BASE_URL || 'http://localhost:3000/');
   check(res, { 'status was 200': (r) => r.status === 200 });
   sleep(1);
 }
+
+export default baseline;
