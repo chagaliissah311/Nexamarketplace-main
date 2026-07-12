@@ -1,3 +1,34 @@
+import { NextResponse } from 'next/server';
+import logger from '@/lib/logger';
+import prisma, { getPoolStats } from '@/lib/prisma';
+import redis, { hasRedis } from '@/lib/redisClient';
+
+export async function GET() {
+  try {
+    const uptime = process.uptime();
+    let db = null;
+    try {
+      if (typeof getPoolStats === 'function') db = getPoolStats();
+    } catch (e) {
+      logger.warn({ err: e?.message }, 'Failed to read DB pool stats');
+    }
+
+    let redisStatus = { configured: hasRedis };
+    if (hasRedis) {
+      try {
+        const pong = await redis.ping();
+        redisStatus.pong = pong;
+      } catch (e) {
+        redisStatus.error = String(e?.message || e);
+      }
+    }
+
+    return NextResponse.json({ status: 'ok', uptime, db, redis: redisStatus });
+  } catch (error) {
+    logger.error({ err: error?.message }, 'Health check failed');
+    return NextResponse.json({ status: 'error' }, { status: 500 });
+  }
+}
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import logger from "@/lib/logger";

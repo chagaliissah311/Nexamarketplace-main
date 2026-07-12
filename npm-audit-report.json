@@ -1,0 +1,46 @@
+{
+  "summary": {
+    "total_vulnerabilities": 7,
+    "moderate": 7,
+    "high": 0,
+    "critical": 0
+  },
+  "details": {
+    "@hono/node-server": {
+      "severity": "moderate",
+      "path": "@hono/node-server",
+      "recommendation": "upgrade prisma to 6.19.3 (semver-major change)",
+      "advisory": "https://github.com/advisories/GHSA-92pp-h63x-v22m"
+    },
+    "@prisma/dev": {
+      "severity": "moderate",
+      "path": "@prisma/dev",
+      "recommendation": "upgrade prisma to 6.19.3 (semver-major change)",
+      "advisory": "https://github.com/advisories/GHSA-92pp-h63x-v22m"
+    },
+    "imagekit": {
+      "severity": "moderate",
+      "path": "imagekit",
+      "recommendation": "upgrade imagekit to 1.5.0 (semver-major)",
+      "advisory": "uses vulnerable uuid dependency"
+    },
+    "next/postcss": {
+      "severity": "moderate",
+      "path": "next -> postcss",
+      "recommendation": "upgrade next to a patched version",
+      "advisory": "https://github.com/advisories/GHSA-qx2v-qp2m-jg93"
+    },
+    "prisma": {
+      "severity": "moderate",
+      "path": "prisma",
+      "recommendation": "upgrade prisma to 6.19.3",
+      "advisory": "@prisma/dev transitive advisory"
+    },
+    "uuid (via imagekit)": {
+      "severity": "moderate",
+      "path": "imagekit -> uuid",
+      "recommendation": "upgrade imagekit to 1.5.0 which updates uuid",
+      "advisory": "https://github.com/advisories/GHSA-w5hq-g745-h8pq"
+    }
+  }
+}
