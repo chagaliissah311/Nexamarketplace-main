@@ -1,22 +1,13 @@
 import ProductCard from '@/components/ProductCard'
 import { notFound } from 'next/navigation'
+import { fetchProductsByCategory } from '@/lib/products'
 
 // Use ISR: revalidate this page every N seconds (default 60)
 export const revalidate = parseInt(process.env.REVALIDATE_PRODUCTS || '60', 10)
 
 async function getProductsByCategory(slug) {
-  const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL || ''}/api/products`, {
-    // Let Next.js cache this fetch according to the page `revalidate` setting
-    next: { revalidate: revalidate }
-  })
-  if (!res.ok) return []
-  const data = await res.json()
-  const products = Array.isArray(data.products) ? data.products : Array.isArray(data) ? data : []
-  return products.filter(p =>
-    p.category
-      ? p.category.toLowerCase().replace(/[^a-z0-9]+/g, '-') === slug
-      : false
-  )
+  // Server-side direct DB query to avoid an internal HTTP round-trip
+  return await fetchProductsByCategory(slug);
 }
 
 export async function generateStaticParams() {
