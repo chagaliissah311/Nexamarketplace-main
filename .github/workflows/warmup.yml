@@ -1,0 +1,21 @@
+name: Warmup
+
+on:
+  schedule:
+    - cron: '*/5 * * * *' # every 5 minutes
+  workflow_dispatch: {}
+
+jobs:
+  warmup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Warm up site
+        env:
+          WARMUP_URL: ${{ secrets.WARMUP_URL }}
+        run: |
+          if [ -z "${WARMUP_URL}" ]; then
+            echo "WARMUP_URL not set in repository secrets. Skipping warmup.";
+            exit 0;
+          fi
+          echo "Pinging $WARMUP_URL"
+          curl -sSf $WARMUP_URL || echo "Warmup failed"

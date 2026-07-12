@@ -1,11 +1,13 @@
 import ProductCard from '@/components/ProductCard'
 import { notFound } from 'next/navigation'
 
-export const dynamic = 'force-dynamic'
+// Use ISR: revalidate this page every N seconds (default 60)
+export const revalidate = parseInt(process.env.REVALIDATE_PRODUCTS || '60', 10)
 
 async function getProductsByCategory(slug) {
   const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL || ''}/api/products`, {
-    cache: 'no-store'
+    // Let Next.js cache this fetch according to the page `revalidate` setting
+    next: { revalidate: revalidate }
   })
   if (!res.ok) return []
   const data = await res.json()
