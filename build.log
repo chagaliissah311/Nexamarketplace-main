@@ -1,0 +1,24 @@
+﻿node.exe : npm warn Unknown cli config "--debug". This will stop working in 
+the next major version of npm.
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (npm warn Unknow...version of npm. 
+   :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Γû▓ Next.js 16.2.10 (Turbopack)
+- Environments: .env.local, .env
+- Experiments (use with caution):
+  ┬╖ clientTraceMetadata
+
+  Creating an optimized production build ...
+Γ£ô Compiled successfully in 41s
+  Running next.config.js provided runAfterProductionCompile ...
+Γ£ô Completed runAfterProductionCompile in 30.5s
+  Running TypeScript ...
+  Finished TypeScript in 12.3s ...
+  Collecting page data using 7 workers ...
+Γ¿» Invalid segment configuration export detected. This can cause unexpected 
+behavior from the configs not being applied. You should see the relevant 
+failures in the logs above. Please fix them to continue.

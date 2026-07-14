@@ -1,0 +1,35 @@
+﻿
+> nexamarketplace@0.1.0 build
+> prisma generate && next build
+
+node.exe : Loaded Prisma config from prisma.config.js.
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Loaded Prisma c...isma.config.js. 
+   :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+Prisma schema loaded from prisma\schema.prisma.
+
+Γ£ö Generated Prisma Client (v7.8.0) to .\node_modules\@prisma\client in 2.91s
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+
+Γû▓ Next.js 16.2.10 (Turbopack)
+- Environments: .env.local, .env
+- Experiments (use with caution):
+  ┬╖ clientTraceMetadata
+
+  Creating an optimized production build ...
+Γ£ô Compiled successfully in 2.5min
+  Running next.config.js provided runAfterProductionCompile ...
+Γ£ô Completed runAfterProductionCompile in 32.8s
+  Running TypeScript ...
+  Finished TypeScript in 16.0s ...
+  Collecting page data using 7 workers ...
+Γ¿» Invalid segment configuration export detected. This can cause unexpected 
+behavior from the configs not being applied. You should see the relevant 
+failures in the logs above. Please fix them to continue.
