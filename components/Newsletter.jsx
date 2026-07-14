@@ -1,42 +1,44 @@
 'use client'
 import { useState } from 'react'
-import Title from './Title'
+import Image from "next/image"
 import { useHomepageConfig } from '@/hooks/useHomepageConfig'
+import { assets } from "@/assets/assets"
 
 const Newsletter = () => {
   const { config, useFallback } = useHomepageConfig()
+  const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const newsletter = config?.newsletter || {
-    title: "Join Newsletter",
-    subtitle: "Subscribe today and unlock a world of entertainment! Get exclusive offers, the latest arrivals from top vendors, and insider updates on concerts, singing, drama, events, and more—delivered straight to your inbox every week.",
-    buttonText: "Subscribe"
+    title: "Join Our Growing Community",
+    subtitle: "Stay connected with your community sector through dedicated hubs designed for your specific needs.",
+    buttonText: "Submit"
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (isSubmitting) return // Stop simultaneous submissions from duplicate clicks
-    
+    if (isSubmitting) return
+
     setIsSubmitting(true)
-    setStatus('Subscribing...')
-    
+    setStatus('Submitting...')
+
     try {
       const res = await fetch('/api/newsletter', {
         method: 'POST',
-        headers: { 
+        headers: {
           'Content-Type': 'application/json',
-          // FIX: Add verification header matching current hostname window layout bounds
-          'X-App-Client-Origin': window.location.origin 
+          'X-App-Client-Origin': window.location.origin
         },
-        body: JSON.stringify({ email: email.trim().toLowerCase() })
+        body: JSON.stringify({ name: name.trim(), email: email.trim().toLowerCase() })
       })
-      
+
       const data = await res.json()
-      
+
       if (res.ok) {
         setStatus('Subscribed successfully!')
+        setName('')
         setEmail('')
       } else {
         setStatus(data.error || 'Failed. Try again.')
@@ -44,33 +46,58 @@ const Newsletter = () => {
     } catch {
       setStatus('Network error. Please try again.')
     } finally {
-      setIsSubmitting(false) // Unlock UI interface elements
+      setIsSubmitting(false)
     }
   }
 
   return (
-    <div className='flex flex-col items-center mx-4 my-36'>
-      <Title title={newsletter.title} description={newsletter.subtitle || newsletter.description} visibleButton={false} />
-      <form onSubmit={handleSubmit} className='flex bg-slate-100 text-sm p-1 rounded-full w-full max-w-xl my-10 border-2 border-white ring ring-slate-200'>
-        <input 
-          className='flex-1 pl-5 outline-none disabled:opacity-50' 
-          type="email" 
-          placeholder='Enter your email address' 
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          disabled={isSubmitting} // Disable field input during transmission
+    <section className="relative py-20">
+      <div className="absolute inset-0">
+        <Image
+          src={assets.service_img9}
+          alt="Newsletter background"
+          fill
+          className="object-cover"
         />
-        <button 
-          type="submit" 
-          disabled={isSubmitting}
-          className='font-medium bg-orange-500 text-white px-7 py-3 rounded-full hover:scale-103 active:scale-95 transition disabled:bg-slate-400 disabled:scale-100'
-        >
-          {isSubmitting ? "Processing..." : newsletter.buttonText}
-        </button>
-      </form>
-      {status && <p className='text-sm mt-2 text-slate-600'>{status}</p>}
-    </div>
+        <div className="absolute inset-0 bg-black/50" />
+      </div>
+      <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+        <h2 className="text-3xl md:text-4xl font-bold text-white mb-4">
+          {newsletter.title}
+        </h2>
+        <p className="text-gray-200 mb-8 max-w-xl mx-auto">
+          {newsletter.subtitle}
+        </p>
+        <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3 max-w-2xl mx-auto bg-white/10 backdrop-blur-sm p-3 sm:p-4 rounded-2xl border border-white/20 shadow-lg">
+          <input
+            className="flex-1 px-4 py-3 rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-500 shadow-sm outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 disabled:opacity-50"
+            type="text"
+            placeholder="Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            disabled={isSubmitting}
+          />
+          <input
+            className="flex-1 px-4 py-3 rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-500 shadow-sm outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 disabled:opacity-50"
+            type="email"
+            placeholder="Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            disabled={isSubmitting}
+          />
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="bg-purple-600 hover:bg-purple-700 text-white font-medium px-8 py-3 rounded-lg transition disabled:bg-gray-400 disabled:cursor-not-allowed whitespace-nowrap shadow-md"
+          >
+            {isSubmitting ? "Processing..." : newsletter.buttonText}
+          </button>
+        </form>
+        {status && <p className="text-sm mt-4 text-gray-200">{status}</p>}
+      </div>
+    </section>
   )
 }
 

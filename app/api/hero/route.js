@@ -5,7 +5,7 @@ import fs from 'fs/promises'
 import path from 'path'
 import logger from '@/lib/logger'
 
-const DATA_PATH = path.join(process.cwd(), 'app/(public)/data/hero.json')
+const DATA_PATH = path.join(process.cwd(), 'data/hero.json')
 const log = logger.child({ route: '/api/hero' })
 
 export async function GET(request) {

@@ -79,6 +79,12 @@ const Navbar = () => {
 
                 <MobileLink href="/" close={() => setMobileOpen(false)}>Home</MobileLink>
                 <MobileLink href="/explore" close={() => setMobileOpen(false)}>Explore</MobileLink>
+                <MobileLink href="/shop" close={() => setMobileOpen(false)}>Shop</MobileLink>
+                <MobileLink href="/stores" close={() => setMobileOpen(false)}>Stores</MobileLink>
+                <MobileLink href="/creators" close={() => setMobileOpen(false)}>Creators</MobileLink>
+                <MobileLink href="/agriculture" close={() => setMobileOpen(false)}>Agriculture</MobileLink>
+                <MobileLink href="/education" close={() => setMobileOpen(false)}>Education</MobileLink>
+                <MobileLink href="/resources" close={() => setMobileOpen(false)}>Resources</MobileLink>
                 <MobileLink href="/rentals" close={() => setMobileOpen(false)}>Rentals</MobileLink>
 
                 {/* Mobile Services Dropdown */}
@@ -208,6 +214,12 @@ const Navbar = () => {
           {/* Desktop Menu */}
           <div className="hidden sm:flex items-center gap-4 lg:gap-8 text-slate-600">
             <Link href="/" className="hover:text-slate-800 transition-colors">Home</Link>
+            <Link href="/shop" className="hover:text-slate-800 transition-colors">Shop</Link>
+            <Link href="/stores" className="hover:text-slate-800 transition-colors">Stores</Link>
+            <Link href="/creators" className="hover:text-slate-800 transition-colors">Creators</Link>
+            <Link href="/agriculture" className="hover:text-slate-800 transition-colors">Agriculture</Link>
+            <Link href="/education" className="hover:text-slate-800 transition-colors">Education</Link>
+            <Link href="/resources" className="hover:text-slate-800 transition-colors">Resources</Link>
             <Link href="/explore" className="hover:text-slate-800 transition-colors">Explore</Link>
 
             {/* Rentals Link */}

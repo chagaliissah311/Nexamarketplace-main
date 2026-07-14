@@ -6,30 +6,28 @@ node.exe : Loaded Prisma config from prisma.config.js.
 At line:1 char:1
 + & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
 + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    + CategoryInfo          : NotSpecified: (Loaded Prisma c...isma.config.js. 
-   :String) [], RemoteException
+    + CategoryInfo          : NotSpecified: (Loaded Prisma c...isma.config.js.:String) [], RemoteException
     + FullyQualifiedErrorId : NativeCommandError
  
 
 Prisma schema loaded from prisma\schema.prisma.
 
-Γ£ö Generated Prisma Client (v7.8.0) to .\node_modules\@prisma\client in 2.91s
+✔ Generated Prisma Client (v7.8.0) to .\node_modules\@prisma\client in 944ms
 
 Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
 
 
-Γû▓ Next.js 16.2.10 (Turbopack)
+▲ Next.js 16.2.10 (Turbopack)
 - Environments: .env.local, .env
 - Experiments (use with caution):
-  ┬╖ clientTraceMetadata
+  · clientTraceMetadata
 
   Creating an optimized production build ...
-Γ£ô Compiled successfully in 2.5min
+✓ Compiled successfully in 71s
   Running next.config.js provided runAfterProductionCompile ...
-Γ£ô Completed runAfterProductionCompile in 32.8s
+✓ Completed runAfterProductionCompile in 53s
   Running TypeScript ...
-  Finished TypeScript in 16.0s ...
+  Finished TypeScript in 12.0s ...
   Collecting page data using 7 workers ...
-Γ¿» Invalid segment configuration export detected. This can cause unexpected 
-behavior from the configs not being applied. You should see the relevant 
-failures in the logs above. Please fix them to continue.
+⨯ Invalid segment configuration export detected. This can cause unexpected behavior from the configs not being 
+applied. You should see the relevant failures in the logs above. Please fix them to continue.

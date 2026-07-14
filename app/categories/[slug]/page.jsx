@@ -2,8 +2,8 @@ import ProductCard from '@/components/ProductCard'
 import { notFound } from 'next/navigation'
 import { fetchProductsByCategory } from '@/lib/products'
 
-// Use ISR: revalidate this page every N seconds (default 60)
-export const revalidate = parseInt(process.env.REVALIDATE_PRODUCTS || '60', 10)
+// Use ISR: revalidate this page every 60 seconds
+export const revalidate = 60
 
 async function getProductsByCategory(slug) {
   // Server-side direct DB query to avoid an internal HTTP round-trip

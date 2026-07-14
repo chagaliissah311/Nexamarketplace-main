@@ -1,33 +1,49 @@
-import dynamic from 'next/dynamic';
-import BestSelling from "@/components/BestSelling";
-import Hero from "@/components/Hero";
-import { getHomepageConfig } from "@/services/homepageConfig";
+import Hero from '@/components/Hero'
+import CategoriesMarquee from '@/components/CategoriesMarquee'
+import BestSelling from '@/components/BestSelling'
+import CommunityResources from '@/components/CommunityResources'
+import HowItWorks from '@/components/HowItWorks'
+import Newsletter from '@/components/Newsletter'
+import ResourcesSection from '@/components/ResourcesSection'
+import StoresSection from '@/components/StoresSection'
+import CreatorsSection from '@/components/CreatorsSection'
+import AgricultureSection from '@/components/AgricultureSection'
+import EducationSection from '@/components/EducationSection'
+import Footer from '@/components/Footer'
 
-const EntertainmentGenres = dynamic(() => import('@/components/EntertainmentGenres'), {
-  loading: () => <div className="h-40" />,
-  ssr: true,
-});
-
-const OurSpecs = dynamic(() => import('@/components/OurSpec'), {
-  loading: () => <div className="h-40" />,
-  ssr: true,
-});
-
-const Newsletter = dynamic(() => import('@/components/Newsletter'), {
-  loading: () => <div className="h-40" />,
-  ssr: true,
-});
-
-export default async function Home() {
-  const config = await getHomepageConfig();
-
+export default function Home() {
   return (
-    <div>
-      <Hero config={config} />
-      <EntertainmentGenres />
-      <BestSelling config={config} />
-      <OurSpecs />
+    <main>
+      <Hero />
+
+      {/* Creators & Talent (rebranded) */}
+      <CreatorsSection />
+
+      {/* Existing category marquee */}
+      <CategoriesMarquee />
+
+      {/* Best selling / entertainment showcase */}
+      <BestSelling />
+
+      {/* Community Resources */}
+      <ResourcesSection />
+
+      {/* Business & Stores */}
+      <StoresSection />
+
+      {/* Agriculture Section */}
+      <AgricultureSection />
+
+      {/* Education & Schools */}
+      <EducationSection />
+
+      {/* How Nexa Works */}
+      <HowItWorks />
+
+      {/* Newsletter */}
       <Newsletter />
-    </div>
-  );
+
+      <Footer />
+    </main>
+  )
 }
