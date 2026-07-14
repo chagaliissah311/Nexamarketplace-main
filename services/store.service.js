@@ -1,61 +1,106 @@
 import prisma from "@/lib/prisma";
 
+function isDatabaseUnavailable(error) {
+  const message = error?.message || "";
+  return (
+    error?.code === "ECONNREFUSED" ||
+    error?.code === "P1001" ||
+    message.includes("ECONNREFUSED") ||
+    message.includes("connect") ||
+    message.includes("database") ||
+    message.includes("timeout")
+  );
+}
+
+function isPrismaQueryError(error) {
+  return Boolean(error?.code) || Boolean(error?.meta) || Boolean(error?.message);
+}
+
+async function safelyQuery(fn, fallbackValue) {
+  try {
+    return await fn();
+  } catch (error) {
+    if (isDatabaseUnavailable(error) || isPrismaQueryError(error)) {
+      console.warn("Falling back to empty store data because the database is unavailable:", error?.message || error);
+      return fallbackValue;
+    }
+
+    throw error;
+  }
+}
+
 export async function findPublicStores() {
-  return prisma.store.findMany({
-    where: { isActive: true, status: "approved" },
-    select: {
-      id: true,
-      name: true,
-      username: true,
-      description: true,
-      logo: true,
-      town: true,
-      city: true,
-      subCounty: true,
-      address: true,
-      _count: { select: { products: true } },
-    },
-  });
+  return safelyQuery(
+    () =>
+      prisma.store.findMany({
+        where: { isActive: true, status: "approved" },
+        select: {
+          id: true,
+          name: true,
+          username: true,
+          description: true,
+          logo: true,
+          town: true,
+          city: true,
+          subCounty: true,
+          address: true,
+          _count: { select: { products: true } },
+        },
+      }),
+    []
+  );
 }
 
 export async function findPublicStoreById(id) {
-  return prisma.store.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      logo: true,
-      bannerImage: true,
-      town: true,
-      city: true,
-      subCounty: true,
-      address: true,
-      email: true,
-      isActive: true,
-      status: true,
-    },
-  });
+  return safelyQuery(
+    () =>
+      prisma.store.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          logo: true,
+          bannerImage: true,
+          town: true,
+          city: true,
+          subCounty: true,
+          address: true,
+          email: true,
+          isActive: true,
+          status: true,
+        },
+      }),
+    null
+  );
 }
 
 export async function findPublicStoreServices(storeId) {
-  return prisma.product.findMany({
-    where: { storeId, isAvailable: true },
-    select: {
-      id: true,
-      name: true,
-      price: true,
-      mrp: true,
-      images: true,
-      type: true,
-    },
-  });
+  return safelyQuery(
+    () =>
+      prisma.product.findMany({
+        where: { storeId, isAvailable: true },
+        select: {
+          id: true,
+          name: true,
+          price: true,
+          mrp: true,
+          images: true,
+          type: true,
+        },
+      }),
+    []
+  );
 }
 
 export async function findFeaturedStores() {
-  return prisma.store.findMany({
-    where: { isActive: true, status: "approved" },
-    take: 4,
-    select: { id: true, name: true, logo: true, description: true, address: true, username: true },
-  });
+  return safelyQuery(
+    () =>
+      prisma.store.findMany({
+        where: { isActive: true, status: "approved" },
+        take: 4,
+        select: { id: true, name: true, logo: true, description: true, address: true, username: true },
+      }),
+    []
+  );
 }
