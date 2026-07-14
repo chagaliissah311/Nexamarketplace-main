@@ -7,13 +7,21 @@ export const metadata = {
   description: 'Discover creators, artists and talent on NexaMarketplace.'
 }
 
+export const dynamic = 'force-dynamic'
+
 function getImageUrls(portfolio) {
   if (!Array.isArray(portfolio)) return []
   return portfolio.filter((item) => typeof item === 'string' && item.startsWith('http'))
 }
 
 export default async function CreatorsPage() {
-  const creators = await getApprovedCreators()
+  let creators = []
+
+  try {
+    creators = await getApprovedCreators()
+  } catch (error) {
+    console.warn('Failed to load creators for the public page:', error?.message || error)
+  }
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-16">
