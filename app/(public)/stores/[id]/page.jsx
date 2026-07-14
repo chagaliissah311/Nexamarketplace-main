@@ -1,5 +1,6 @@
+import Image from 'next/image'
 import { notFound } from 'next/navigation'
-import prisma from '@/lib/prisma'
+import { findPublicStoreById, findPublicStoreServices } from '@/services/store.service'
 import Link from 'next/link'
 
 export const dynamic = 'force-dynamic'
@@ -8,28 +9,17 @@ export default async function StorePage({ params }) {
   const { id } = await params
   if (!id) return notFound()
 
-  const store = await prisma.store.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      logo: true,
-      bannerImage: true,
-      address: true,
-      email: true,
-      isActive: true,
-      status: true
-    }
-  })
+  const store = await findPublicStoreById(id)
   if (!store || !store.isActive || store.status !== 'approved') return notFound()
 
-  const services = await prisma.product.findMany({ where: { storeId: id, isAvailable: true }, select: { id: true, name: true, price: true, mrp: true, images: true, type: true } })
+  const services = await findPublicStoreServices(id)
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-16">
       <div className="flex items-center gap-4">
-        <img src={store.logo || '/logo-placeholder.svg'} alt={store.name} className="w-20 h-20 rounded object-cover" />
+        <div className="relative h-20 w-20 overflow-hidden rounded bg-slate-100">
+          <Image src={store.logo || '/logo-placeholder.svg'} alt={store.name} fill className="object-cover" />
+        </div>
         <div>
           <h1 className="text-2xl font-semibold">{store.name}</h1>
           <p className="text-sm text-slate-500">{store.address}</p>
@@ -44,7 +34,9 @@ export default async function StorePage({ params }) {
           {services.map(p => (
             <Link key={p.id} href={`/product/${p.id}`} className="block p-4 bg-white rounded shadow">
               <div className="flex gap-3">
-                <img src={(p.images && p.images[0]) || '/product-placeholder.svg'} alt={p.name} className="w-20 h-20 object-cover rounded" />
+                <div className="relative h-20 w-20 overflow-hidden rounded bg-slate-100">
+                  <Image src={(p.images && p.images[0]) || '/product-placeholder.svg'} alt={p.name} fill className="object-cover" />
+                </div>
                 <div>
                   <h3 className="font-semibold">{p.name}</h3>
                   <p className="text-sm text-slate-500">{p.type}</p>

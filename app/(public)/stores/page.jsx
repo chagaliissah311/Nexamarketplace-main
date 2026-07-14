@@ -1,5 +1,6 @@
+import Image from 'next/image'
 import Link from 'next/link'
-import prisma from '@/lib/prisma'
+import { findPublicStores } from '@/services/store.service'
 
 export const metadata = {
   title: 'Stores - NexaMarketplace',
@@ -7,18 +8,7 @@ export const metadata = {
 }
 
 export default async function StoresPage() {
-  const stores = await prisma.store.findMany({
-    where: { isActive: true, status: 'approved' },
-    select: {
-      id: true,
-      name: true,
-      username: true,
-      description: true,
-      logo: true,
-      address: true,
-      _count: { select: { products: true } }
-    }
-  })
+  const stores = await findPublicStores()
  
   return (
     <div className="max-w-6xl mx-auto px-4 py-16">
@@ -27,7 +17,9 @@ export default async function StoresPage() {
         {stores.map(s => (
           <div key={s.id} className="block p-4 bg-white rounded shadow hover:shadow-md transition">
             <div className="flex items-center gap-4">
-              <img src={s.logo || '/logo-placeholder.svg'} alt={s.name} className="w-16 h-16 rounded object-cover" />
+              <div className="relative h-16 w-16 overflow-hidden rounded bg-slate-100">
+                <Image src={s.logo || '/logo-placeholder.svg'} alt={s.name} fill className="object-cover" />
+              </div>
               <div className="flex-1">
                 <h3 className="font-semibold">{s.name}</h3>
                 <p className="text-sm text-slate-500">{s.address || s.username}</p>

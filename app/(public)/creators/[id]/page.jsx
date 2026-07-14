@@ -1,6 +1,7 @@
+import Image from 'next/image'
 import { notFound } from 'next/navigation'
-import prisma from '@/lib/prisma'
 import Link from 'next/link'
+import { getApprovedCreatorById } from '@/services/creator.service'
 
 export const dynamic = 'force-dynamic'
 
@@ -10,45 +11,17 @@ function getImageUrls(portfolio) {
 }
 
 export default async function CreatorPage({ params }) {
-  const { id } = await params
+  const { id } = params
   if (!id) return notFound()
 
-  const creator = await prisma.creatorApplication.findUnique({
-    where: { id },
-    include: {
-      user: {
-        select: {
-          id: true,
-          email: true,
-          image: true,
-          store: {
-            select: {
-              status: true,
-              isActive: true,
-              products: {
-                select: {
-                  id: true,
-                  name: true,
-                  rating: {
-                    select: {
-                      rating: true,
-                      review: true,
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  })
-
+  const creator = await getApprovedCreatorById(id)
   if (!creator || creator.status !== 'approved') return notFound()
-  if (!creator.user?.store || creator.user.store.status !== 'approved' || !creator.user.store.isActive) return notFound()
+
+  const store = creator.user?.store
+  if (!store || store.status !== 'approved' || !store.isActive) return notFound()
 
   const portfolioImages = getImageUrls(creator.portfolio)
-  const ratingItems = creator.user.store.products.flatMap((product) => product.rating || [])
+  const ratingItems = store.products?.flatMap((product) => product.rating || []) || []
   const ratingCount = ratingItems.length
   const averageRating = ratingCount ? ratingItems.reduce((sum, item) => sum + item.rating, 0) / ratingCount : 0
 
@@ -83,20 +56,22 @@ export default async function CreatorPage({ params }) {
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="h-64 overflow-hidden rounded-xl bg-slate-100">
-                <img
+              <div className="relative h-64 overflow-hidden rounded-xl bg-slate-100">
+                <Image
                   src={creator.user?.image || portfolioImages[0] || '/placeholder.png'}
                   alt={`${creator.name} profile`}
-                  className="h-full w-full object-cover"
+                  fill
+                  className="object-cover"
                 />
               </div>
               <div className="grid gap-3">
-                {portfolioImages.slice(0, 4).map((url, index) => (
-                  <div key={index} className="h-32 overflow-hidden rounded-xl bg-slate-100">
-                    <img src={url} alt={`${creator.name} portfolio ${index + 1}`} className="h-full w-full object-cover" />
-                  </div>
-                ))}
-                {!portfolioImages.length && (
+                {portfolioImages.length > 0 ? (
+                  portfolioImages.slice(0, 4).map((url, index) => (
+                    <div key={index} className="relative h-32 overflow-hidden rounded-xl bg-slate-100">
+                      <Image src={url} alt={`${creator.name} portfolio ${index + 1}`} fill className="object-cover" />
+                    </div>
+                  ))
+                ) : (
                   <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-slate-500">
                     No portfolio photos available.
                   </div>
@@ -132,7 +107,9 @@ export default async function CreatorPage({ params }) {
 
           <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <h3 className="text-lg font-semibold mb-3">Profile</h3>
-            <p className="text-sm text-slate-600">Status: <span className="font-medium text-slate-800">{creator.status}</span></p>
+            <p className="text-sm text-slate-600">
+              Status: <span className="font-medium text-slate-800">{creator.status}</span>
+            </p>
             <p className="text-sm text-slate-600 mt-2">Joined: {new Date(creator.createdAt).toLocaleDateString()}</p>
           </div>
         </aside>

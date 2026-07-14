@@ -1,5 +1,6 @@
+import Image from 'next/image'
 import Link from 'next/link'
-import prisma from '@/lib/prisma'
+import { getApprovedCreators } from '@/services/creator.service'
 
 export const metadata = {
   title: 'Creators - NexaMarketplace',
@@ -12,40 +13,7 @@ function getImageUrls(portfolio) {
 }
 
 export default async function CreatorsPage() {
-  const creators = await prisma.creatorApplication.findMany({
-    where: {
-      status: 'approved',
-      user: {
-        store: { status: 'approved', isActive: true },
-      },
-    },
-    orderBy: { createdAt: 'desc' },
-    select: {
-      id: true,
-      name: true,
-      bio: true,
-      portfolio: true,
-      user: {
-        select: {
-          id: true,
-          email: true,
-          image: true,
-          store: {
-            select: {
-              products: {
-                select: {
-                  rating: {
-                    select: { rating: true, review: true }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      createdAt: true,
-    }
-  })
+  const creators = await getApprovedCreators()
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-16">
@@ -54,7 +22,9 @@ export default async function CreatorsPage() {
           <h1 className="text-3xl font-semibold">Creators</h1>
           <p className="text-sm text-slate-500 mt-1">Browse approved creators and talent on NexaMarketplace.</p>
         </div>
-        <Link href="/creators/join" className="px-4 py-2 bg-green-600 text-white rounded">Join as Creator</Link>
+        <Link href="/creators/join" className="px-4 py-2 bg-green-600 text-white rounded">
+          Join as Creator
+        </Link>
       </div>
 
       {creators.length ? (
@@ -67,13 +37,19 @@ export default async function CreatorsPage() {
             const averageRating = ratingCount
               ? ratingItems.reduce((sum, item) => sum + item.rating, 0) / ratingCount
               : 0
+
             return (
-              <Link key={creator.id} href={`/creators/${creator.id}`} className="block overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition hover:shadow-md">
+              <Link
+                key={creator.id}
+                href={`/creators/${creator.id}`}
+                className="group block overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition hover:shadow-md"
+              >
                 <div className="relative h-44 overflow-hidden bg-slate-100">
-                  <img
+                  <Image
                     src={primaryImage}
                     alt={`${creator.name} profile`}
-                    className="h-full w-full object-cover"
+                    fill
+                    className="object-cover"
                   />
                 </div>
                 <div className="p-5">
@@ -84,19 +60,23 @@ export default async function CreatorsPage() {
                     </div>
                     <div className="text-right text-sm text-slate-600">
                       <p className="font-semibold text-slate-900">{averageRating ? averageRating.toFixed(1) : '—'}/5</p>
-                      <p>{ratingCount} rating{ratingCount === 1 ? '' : 's'}</p>
+                      <p>
+                        {ratingCount} rating{ratingCount === 1 ? '' : 's'}
+                      </p>
                     </div>
                   </div>
                   <p className="text-sm text-slate-600 mt-4 line-clamp-3">{creator.bio || 'No bio provided yet.'}</p>
                   {imageUrls.length > 0 && (
                     <div className="mt-4 grid grid-cols-3 gap-2">
                       {imageUrls.slice(0, 3).map((url, index) => (
-                        <img
-                          key={index}
-                          src={url}
-                          alt={`${creator.name} portfolio ${index + 1}`}
-                          className="h-16 w-full rounded-lg object-cover"
-                        />
+                        <div key={index} className="relative h-16 w-full overflow-hidden rounded-lg bg-slate-100">
+                          <Image
+                            src={url}
+                            alt={`${creator.name} portfolio ${index + 1}`}
+                            fill
+                            className="object-cover"
+                          />
+                        </div>
                       ))}
                     </div>
                   )}

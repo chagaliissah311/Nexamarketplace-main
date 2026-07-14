@@ -31,6 +31,12 @@ export default function SearchPage() {
 
   const [category, setCategory] = useState(null);
   const [location, setLocation] = useState("");
+  const [town, setTown] = useState("");
+  const [city, setCity] = useState("");
+  const [subCounty, setSubCounty] = useState("");
+  const [townList, setTownList] = useState([])
+  const [cityList, setCityList] = useState([])
+  const [subCountyList, setSubCountyList] = useState([])
   const [type, setType] = useState(null);
   const [storeName, setStoreName] = useState(null);
   const [priceMin, setPriceMin] = useState("");
@@ -42,13 +48,16 @@ export default function SearchPage() {
     if (debouncedQuery) params.set("search", debouncedQuery);
     if (category) params.set("category", category);
     if (location) params.set("location", location);
+    if (town) params.set("town", town);
+    if (city) params.set("city", city);
+    if (subCounty) params.set("subCounty", subCounty);
     if (type) params.set("type", type);
     if (onlyAvailable) params.set("available", "true");
     if (priceMin !== "") params.set("priceMin", priceMin);
     if (priceMax !== "") params.set("priceMax", priceMax);
     if (storeName) params.set("storeName", storeName);
     return params.toString();
-  }, [debouncedQuery, category, location, type, onlyAvailable, priceMin, priceMax, storeName]);
+  }, [debouncedQuery, category, location, town, city, subCounty, type, onlyAvailable, priceMin, priceMax, storeName]);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(query), 300);
@@ -84,9 +93,36 @@ export default function SearchPage() {
     return () => { cancelled = true; controller.abort(); };
   }, [buildQuery]);
 
+  // fetch stores once to populate town/city/subcounty autocomplete lists
+  useEffect(() => {
+    let mounted = true
+    async function loadLocations() {
+      try {
+        const res = await fetch(`${API_BASE}/api/stores`)
+        if (!res.ok) return
+        const data = await res.json()
+        if (!mounted) return
+        const stores = data.stores || []
+        const towns = Array.from(new Set(stores.map(s => s.town).filter(Boolean)))
+        const cities = Array.from(new Set(stores.map(s => s.city).filter(Boolean)))
+        const subs = Array.from(new Set(stores.map(s => s.subCounty).filter(Boolean)))
+        setTownList(towns)
+        setCityList(cities)
+        setSubCountyList(subs)
+      } catch (e) {
+        // ignore
+      }
+    }
+    loadLocations()
+    return () => { mounted = false }
+  }, [])
+
   const resetFilters = () => {
     setCategory(null);
     setLocation("");
+    setTown("");
+    setCity("");
+    setSubCounty("");
     setType(null);
     setStoreName(null);
     setPriceMin("");
@@ -202,6 +238,12 @@ export default function SearchPage() {
               types={types}
               category={category}
               location={location}
+              town={town}
+              city={city}
+              subCounty={subCounty}
+              townList={townList}
+              cityList={cityList}
+              subCountyList={subCountyList}
               type={type}
               storeName={storeName}
               priceMin={priceMin}
@@ -209,6 +251,9 @@ export default function SearchPage() {
               onlyAvailable={onlyAvailable}
               setCategory={setCategory}
               setLocation={setLocation}
+              setTown={setTown}
+              setCity={setCity}
+              setSubCounty={setSubCounty}
               setType={setType}
               setStoreName={setStoreName}
               setPriceMin={setPriceMin}
@@ -322,6 +367,12 @@ export default function SearchPage() {
               types={types}
               category={category}
               location={location}
+              town={town}
+              city={city}
+              subCounty={subCounty}
+              townList={townList}
+              cityList={cityList}
+              subCountyList={subCountyList}
               type={type}
               storeName={storeName}
               priceMin={priceMin}
@@ -329,6 +380,9 @@ export default function SearchPage() {
               onlyAvailable={onlyAvailable}
               setCategory={setCategory}
               setLocation={setLocation}
+              setTown={setTown}
+              setCity={setCity}
+              setSubCounty={setSubCounty}
               setType={setType}
               setStoreName={setStoreName}
               setPriceMin={setPriceMin}
@@ -343,14 +397,17 @@ export default function SearchPage() {
 }
 
 function SidebarFilters({
-  categories, types, category, location, type, storeName,
+  categories, types, category, location, town, city, subCounty, townList = [], cityList = [], subCountyList = [], type, storeName,
   priceMin, priceMax, onlyAvailable,
-  setCategory, setLocation, setType, setStoreName, setPriceMin, setPriceMax, setOnlyAvailable
+  setCategory, setLocation, setTown, setCity, setSubCounty, setType, setStoreName, setPriceMin, setPriceMax, setOnlyAvailable
 }) {
   const safePriceMin = priceMin ?? "";
   const safePriceMax = priceMax ?? "";
   const safeStoreName = storeName ?? "";
   const safeLocation = location ?? "";
+  const safeTown = town ?? "";
+  const safeCity = city ?? "";
+  const safeSub = subCounty ?? "";
 
   return (
     <div className="space-y-6">
@@ -422,13 +479,28 @@ function SidebarFilters({
         <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 mb-3 flex items-center gap-2">
           <Store size={14} className="text-indigo-500" /> Location
         </h3>
-        <input
-          type="text"
-          placeholder="Town, city, or subcounty"
-          value={safeLocation}
-          onChange={e => setLocation(e.target.value)}
-          className="w-full bg-slate-50 border border-slate-200 font-bold rounded-xl text-xs p-2.5 outline-none focus:border-indigo-600 focus:bg-white transition"
-        />
+        <div className="space-y-2">
+          <div>
+            <input list="towns" name="town" placeholder="Town" value={safeTown} onChange={e => setTown(e.target.value)} className="w-full bg-slate-50 border border-slate-200 font-bold rounded-xl text-xs p-2.5 outline-none focus:border-indigo-600 focus:bg-white transition" />
+            <datalist id="towns">
+              {townList.map(t => <option key={t} value={t} />)}
+            </datalist>
+          </div>
+
+          <div>
+            <input list="cities" name="city" placeholder="City" value={safeCity} onChange={e => setCity(e.target.value)} className="w-full bg-slate-50 border border-slate-200 font-bold rounded-xl text-xs p-2.5 outline-none focus:border-indigo-600 focus:bg-white transition" />
+            <datalist id="cities">
+              {cityList.map(c => <option key={c} value={c} />)}
+            </datalist>
+          </div>
+
+          <div>
+            <input list="subs" name="subCounty" placeholder="Subcounty" value={safeSub} onChange={e => setSubCounty(e.target.value)} className="w-full bg-slate-50 border border-slate-200 font-bold rounded-xl text-xs p-2.5 outline-none focus:border-indigo-600 focus:bg-white transition" />
+            <datalist id="subs">
+              {subCountyList.map(s => <option key={s} value={s} />)}
+            </datalist>
+          </div>
+        </div>
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-xs">

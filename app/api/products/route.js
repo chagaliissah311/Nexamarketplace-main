@@ -37,6 +37,9 @@ export async function GET(request) {
     const username = searchParams.get("username") || null;
     const storeName = searchParams.get("storeName") || null;
     const location = searchParams.get("location") || null;
+    const town = searchParams.get("town") || null;
+    const city = searchParams.get("city") || null;
+    const subCounty = searchParams.get("subCounty") || null;
     const type = searchParams.get("type") || null;
     const priceMin = searchParams.get("priceMin") || null;
     const priceMax = searchParams.get("priceMax") || null;
@@ -114,6 +117,11 @@ export async function GET(request) {
         { subCounty: { contains: location, mode: "insensitive" } },
       ];
     }
+
+    // Specific location filters take precedence when provided
+    if (town) storeFilter.town = { equals: town, mode: "insensitive" };
+    if (city) storeFilter.city = { equals: city, mode: "insensitive" };
+    if (subCounty) storeFilter.subCounty = { equals: subCounty, mode: "insensitive" };
     if (Object.keys(storeFilter).length) where.store = storeFilter;
 
     if (search) {
