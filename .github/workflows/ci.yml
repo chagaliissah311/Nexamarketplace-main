@@ -32,25 +32,12 @@ jobs:
       - name: Run k6 smoke
         run: k6 run tests/load/k6/sample-baseline.js --env BASE_URL=http://localhost:3000
         # Note: This requires a running app; consider starting the app in a service or use deployment preview
-name: CI
 
-on:
-  push:
-    branches:
-      - main
-      - master
-  pull_request:
-    branches:
-      - main
-      - master
-
-jobs:
   build:
     runs-on: ubuntu-latest
     env:
       DIRECT_URL: ${{ secrets.DIRECT_URL }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      # PRISMA_SKIP_POSTINSTALL removed so `prisma generate` runs during `npm ci`
 
     steps:
       - uses: actions/checkout@v4
