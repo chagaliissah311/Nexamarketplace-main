@@ -1,4 +1,4 @@
-import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
+import { clerkMiddleware } from '@clerk/nextjs/server'
 import { NextResponse, type NextRequest } from 'next/server'
 import logger from './lib/logger'
 
@@ -26,19 +26,27 @@ function setCorsHeaders(res: NextResponse, origin: string | null) {
   }
 }
 
-const isProtectedPage = createRouteMatcher([
-  '/admin(.*)',
-  '/store(.*)',
-  '/orders(.*)',
-  '/cart(.*)',
-])
+function matchesPrefix(pathname: string, prefix: string) {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`)
+}
 
-const isApiRoute = createRouteMatcher([
-  '/api/store(.*)',
-  '/api/user(.*)',
-  '/api/order(.*)',
-  '/api/rating(.*)',
-])
+export function isProtectedPagePath(pathname: string) {
+  return [
+    '/admin',
+    '/store',
+    '/orders',
+    '/cart',
+  ].some((prefix) => matchesPrefix(pathname, prefix))
+}
+
+export function isApiRoutePath(pathname: string) {
+  return [
+    '/api/store',
+    '/api/user',
+    '/api/order',
+    '/api/rating',
+  ].some((prefix) => matchesPrefix(pathname, prefix))
+}
 
 const CSRF_PROTECTED_METHODS = ['POST', 'PATCH', 'PUT', 'DELETE']
 
@@ -128,7 +136,7 @@ export default clerkMiddleware(async (auth, req) => {
     logger.warn({ err: e }, 'Failed to validate content-length header')
   }
 
-  if (isApiRoute(req) && CSRF_PROTECTED_METHODS.includes(req.method)) {
+  if (isApiRoutePath(req.nextUrl.pathname) && CSRF_PROTECTED_METHODS.includes(req.method)) {
     const publicSafeEndpoints = ['/api/stkpush', '/api/mpesa-callback']
     const shouldSkipCsrf = !userId || publicSafeEndpoints.some((e) => req.nextUrl.pathname.includes(e))
 
@@ -148,7 +156,7 @@ export default clerkMiddleware(async (auth, req) => {
   response.headers.set('Content-Security-Policy', csp)
   response.headers.set('X-Request-Id', requestId)
 
-  if (isApiRoute(req)) {
+  if (isApiRoutePath(req.nextUrl.pathname)) {
     try {
       const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'global'
       const limit = Number(process.env.RATE_LIMIT_PER_MINUTE) || 120
@@ -158,7 +166,7 @@ export default clerkMiddleware(async (auth, req) => {
     }
   }
 
-  if (isProtectedPage(req) && !userId) {
+  if (isProtectedPagePath(req.nextUrl.pathname) && !userId) {
     const redirectUrl = new URL('/sign-in', req.url)
     redirectUrl.searchParams.set('redirect_url', req.url)
     return NextResponse.redirect(redirectUrl)
