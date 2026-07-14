@@ -9,7 +9,6 @@ import StoresSection from '@/components/StoresSection'
 import CreatorsSection from '@/components/CreatorsSection'
 import AgricultureSection from '@/components/AgricultureSection'
 import EducationSection from '@/components/EducationSection'
-import Footer from '@/components/Footer'
 
 export default function Home() {
   return (
@@ -42,8 +41,6 @@ export default function Home() {
 
       {/* Newsletter */}
       <Newsletter />
-
-      <Footer />
     </main>
   )
 }

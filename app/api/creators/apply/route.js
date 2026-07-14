@@ -1,11 +1,63 @@
+import { auth } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import imagekit from '@/configs/imageKit'
+
+async function uploadPhotos(files) {
+  const urls = []
+  for (const file of files) {
+    if (!(file instanceof File) || !file.name) continue
+    try {
+      const buffer = Buffer.from(await file.arrayBuffer())
+      const response = await imagekit.upload({
+        file: buffer,
+        fileName: `creators/${Date.now()}-${file.name}`,
+        folder: 'creator-applications',
+      })
+      urls.push(imagekit.url({ path: response.filePath, transformation: [{ quality: 'auto' }, { format: 'webp' }, { width: '1200' }] }))
+    } catch (err) {
+      console.warn('Creator photo upload failed', err)
+    }
+  }
+  return urls
+}
 
 export async function POST(request) {
   try {
-    const body = await request.json()
-    const { name, email, phone, bio, portfolio, userId } = body
+    const { userId } = await auth()
+    if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const store = await prisma.store.findFirst({
+      where: { userId, status: 'approved', isActive: true }
+    })
+
+    if (!store) {
+      return NextResponse.json({
+        error: 'You must have an approved store before applying as a creator.'
+      }, { status: 403 })
+    }
+
+    const formData = await request.formData()
+    const name = formData.get('name')?.toString().trim()
+    const email = formData.get('email')?.toString().trim()
+    const phone = formData.get('phone')?.toString().trim() || null
+    const bio = formData.get('bio')?.toString().trim() || null
+    const photoFiles = formData.getAll('photos').filter((file) => file instanceof File)
+
     if (!name || !email) return NextResponse.json({ error: 'Name and email required' }, { status: 400 })
+
+    const existing = await prisma.creatorApplication.findFirst({ where: { userId } })
+    if (existing) {
+      return NextResponse.json({
+        error: 'You already have a creator application.',
+        applicationId: existing.id,
+        status: existing.status,
+      }, { status: 409 })
+    }
+
+    const portfolio = await uploadPhotos(photoFiles)
 
     const app = await prisma.creatorApplication.create({
       data: {
@@ -13,8 +65,8 @@ export async function POST(request) {
         email: String(email).toLowerCase().trim(),
         phone,
         bio,
-        portfolio: portfolio ? portfolio : null,
-        userId: userId || null,
+        portfolio: portfolio.length ? portfolio : null,
+        userId,
       }
     })
 

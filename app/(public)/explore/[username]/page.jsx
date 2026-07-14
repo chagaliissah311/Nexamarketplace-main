@@ -2,7 +2,7 @@
 import ProductCard from "@/components/ProductCard"
 import { useParams } from "next/navigation"
 import { useCallback, useEffect, useState } from "react"
-import { MailIcon, MapPinIcon } from "lucide-react"
+import { MapPinIcon } from "lucide-react"
 import Loading from "@/components/Loading"
 import Image from "next/image"
 import clientLogger from '@/lib/clientLogger'
@@ -59,12 +59,6 @@ export default function StoreShop() {
                         <p className="text-sm text-slate-600 mt-2 max-w-lg">{storeInfo.description}</p>
                         <div className="text-xs text-slate-500 mt-4 space-y-1"></div>
                         <div className="space-y-2 text-sm text-slate-500">
-                            {storeInfo.contact && (
-                                <div className="flex items-center">
-                                    <MailIcon className="w-4 h-4 text-gray-500 mr-2" />
-                                    <span>{storeInfo.contact}</span>
-                                </div>
-                            )}
                             {storeInfo.websiteUrl && (
                                 <div className="flex items-center">
                                     <MapPinIcon className="w-4 h-4 text-gray-500 mr-2" />

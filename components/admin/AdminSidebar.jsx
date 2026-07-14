@@ -26,6 +26,7 @@ const AdminSidebar = () => {
     const sidebarLinks = [
         { name: 'Dashboard', href: '/admin', icon: HomeIcon },
         { name: 'Stores', href: '/admin/stores', icon: StoreIcon },
+        { name: 'Creators', href: '/admin/creators', icon: ShieldCheckIcon },
         { name: 'Payouts', href: '/admin/payouts', icon: WalletIcon },
         { name: 'Orders', href: '/admin/orders', icon: ClipboardListIcon },
         { name: 'Disputes', href: '/admin/disputes', icon: AlertTriangleIcon },

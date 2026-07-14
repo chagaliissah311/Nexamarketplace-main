@@ -191,6 +191,9 @@ model Store {
   createdAt             DateTime       @default(now())
   updatedAt             DateTime       @updatedAt
   address               String
+  town                  String?
+  city                  String?
+  subCounty             String?
   orders                Order[]
   products              Product[]
   user                  User           @relation("StoreUser", fields: [userId], references: [id])

@@ -16,6 +16,9 @@ export default function StoreEdit() {
     email: "",
     contact: "",
     address: "",
+    town: "",
+    city: "",
+    subCounty: "",
     websiteUrl: "",
     bannerImage: "",
     gallery: [],
@@ -34,6 +37,9 @@ export default function StoreEdit() {
           email: data.store.email || "",
           contact: data.store.contact || "",
           address: data.store.address || "",
+          town: data.store.town || "",
+          city: data.store.city || "",
+          subCounty: data.store.subCounty || "",
           websiteUrl: data.store.websiteUrl || "",
           bannerImage: data.store.bannerImage || "",
           gallery: data.store.gallery || [],
@@ -171,11 +177,32 @@ export default function StoreEdit() {
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-500 mb-1">Address</label>
+              <label className="block text-xs text-gray-500 mb-1">Town</label>
               <input
                 type="text"
-                value={form.address}
-                onChange={(e) => setForm({ ...form, address: e.target.value })}
+                value={form.town}
+                onChange={(e) => setForm({ ...form, town: e.target.value })}
+                className="w-full border border-slate-200 rounded px-3 py-2 text-sm outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">City</label>
+              <input
+                type="text"
+                value={form.city}
+                onChange={(e) => setForm({ ...form, city: e.target.value })}
+                className="w-full border border-slate-200 rounded px-3 py-2 text-sm outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Subcounty</label>
+              <input
+                type="text"
+                value={form.subCounty}
+                onChange={(e) => setForm({ ...form, subCounty: e.target.value })}
                 className="w-full border border-slate-200 rounded px-3 py-2 text-sm outline-none"
               />
             </div>

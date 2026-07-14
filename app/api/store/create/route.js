@@ -32,11 +32,14 @@ export async function POST(request) {
 		const description = sanitize(formData.get("description"));
 		const email = sanitize(formData.get("email"));
 		const address = sanitize(formData.get("address"));
+		const town = sanitize(formData.get("town"));
+		const city = sanitize(formData.get("city"));
+		const subCounty = sanitize(formData.get("subCounty"));
 		const contact = sanitize(formData.get("contact"));
 		const username = sanitize(formData.get("username")).toLowerCase();
 		const storeType = sanitize(formData.get("storeType")) || "GENERAL";
 
-		if (!name || !description || !email || !address || !contact || !username || !rawImage) {
+		if (!name || !description || !email || !address || !contact || !username || !town || !city || !subCounty || !rawImage) {
 			return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
 		}
 
@@ -104,6 +107,9 @@ export async function POST(request) {
 				email,
 				contact,
 				address,
+				town,
+				city,
+				subCounty,
 				logo: logo || "/placeholder.png",
 				storeType,
 			},

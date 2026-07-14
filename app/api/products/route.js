@@ -36,6 +36,7 @@ export async function GET(request) {
     const category = searchParams.get("category") || null;
     const username = searchParams.get("username") || null;
     const storeName = searchParams.get("storeName") || null;
+    const location = searchParams.get("location") || null;
     const type = searchParams.get("type") || null;
     const priceMin = searchParams.get("priceMin") || null;
     const priceMax = searchParams.get("priceMax") || null;
@@ -43,7 +44,7 @@ export async function GET(request) {
     const page = parseInt(searchParams.get("page") || "1", 10);
 
     // 2. Unify cache keys globally across the route
-    const cacheKey = `${CACHE_PREFIX}${username}:${storeName}:${category}:${search}:${type}:${priceMin}:${priceMax}:${available}:${page}`;
+    const cacheKey = `${CACHE_PREFIX}${username}:${storeName}:${location}:${category}:${search}:${type}:${priceMin}:${priceMax}:${available}:${page}`;
     const staleCacheKey = `${cacheKey}:stale`;
 
     // 3. Circuit Breaker check (Fail-fast with accurate cache lookup)
@@ -105,8 +106,33 @@ export async function GET(request) {
 
     if (username) storeFilter.username = username.toLowerCase();
     if (storeName) storeFilter.name = { contains: storeName, mode: "insensitive" };
+    if (location) {
+      storeFilter.OR = [
+        { address: { contains: location, mode: "insensitive" } },
+        { town: { contains: location, mode: "insensitive" } },
+        { city: { contains: location, mode: "insensitive" } },
+        { subCounty: { contains: location, mode: "insensitive" } },
+      ];
+    }
     if (Object.keys(storeFilter).length) where.store = storeFilter;
-    if (search) where.name = { contains: search, mode: "insensitive" };
+
+    if (search) {
+      where.OR = [
+        { name: { contains: search, mode: "insensitive" } },
+        { description: { contains: search, mode: "insensitive" } },
+        { store: { name: { contains: search, mode: "insensitive" } } },
+        { store: { username: { contains: search, mode: "insensitive" } } },
+      ];
+      const normalizedSearchCategory = search.trim().replace(/\s+/g, "_").toUpperCase();
+      const allowedCategories = [
+        "DRAMA_AND_THEATER", "MUSIC", "DANCE", "KENYAN_RENTAL_HOUSES", "COMEDY",
+        "ART_AND_CULTURE", "FASHION_AND_BEAUTY", "FILM_AND_MEDIA",
+        "LIVE_ENTERTAINMENT", "COACHING_AND_MASTERCLASSES"
+      ];
+      if (allowedCategories.includes(normalizedSearchCategory)) {
+        where.OR.push({ category: normalizedSearchCategory });
+      }
+    }
     if (type) where.type = type;
     
     if (priceMin || priceMax) {

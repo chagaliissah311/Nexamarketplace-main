@@ -1,0 +1,32 @@
+import prisma from '@/lib/prisma'
+import { NextResponse } from 'next/server'
+
+const PAGE_SIZE = 20
+
+export async function GET(request, { params }) {
+  try {
+    const { id } = params || {}
+    if (!id) return NextResponse.json({ error: 'Missing store id' }, { status: 400 })
+
+    const { searchParams } = new URL(request.url)
+    const cursor = searchParams.get('cursor')
+    const take = Math.min(parseInt(searchParams.get('limit') || String(PAGE_SIZE), 10), 100)
+
+    const rows = await prisma.product.findMany({
+      where: { storeId: id, isAvailable: true },
+      take: take + 1,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, name: true, price: true, mrp: true, images: true, type: true, createdAt: true }
+    })
+
+    const hasMore = rows.length > take
+    if (hasMore) rows.pop()
+    const nextCursor = hasMore ? rows[rows.length - 1].id : null
+
+    return NextResponse.json({ products: rows, nextCursor, hasMore })
+  } catch (error) {
+    console.error('Store products API error', error)
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
+  }
+}

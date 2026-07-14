@@ -20,7 +20,10 @@ export async function PATCH(request) {
 
         const updatedStore = await prisma.store.update({
             where: { id: storeId },
-            data: { status }
+            data: {
+                status,
+                isActive: status === 'approved'
+            }
         });
 
         if (status === "approved") {
@@ -39,6 +42,26 @@ export async function PATCH(request) {
         return NextResponse.json({ message: "Store updated", store: updatedStore }, { status: 200 });
     } catch (error) {
         log.error({ err: error, storeId }, 'Admin store approval failed');
+        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    }
+}
+
+export async function DELETE(request) {
+    try {
+        const authResult = await requireAdmin(request);
+        if (!authResult.authorized) {
+            return NextResponse.json({ error: authResult.reason }, { status: 401 });
+        }
+
+        const { storeId } = await request.json();
+        if (!storeId) return NextResponse.json({ error: 'Missing storeId' }, { status: 400 });
+
+        // Soft-delete: mark inactive and set status
+        const updated = await prisma.store.update({ where: { id: storeId }, data: { isActive: false, status: 'deleted' } });
+
+        return NextResponse.json({ message: 'Store removed', store: updated }, { status: 200 });
+    } catch (error) {
+        log.error({ err: error }, 'Admin store delete failed');
         return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }

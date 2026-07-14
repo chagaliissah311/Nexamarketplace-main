@@ -30,6 +30,7 @@ export default function SearchPage() {
   const [totalHits, setTotalHits] = useState(0);
 
   const [category, setCategory] = useState(null);
+  const [location, setLocation] = useState("");
   const [type, setType] = useState(null);
   const [storeName, setStoreName] = useState(null);
   const [priceMin, setPriceMin] = useState("");
@@ -40,13 +41,14 @@ export default function SearchPage() {
     const params = new URLSearchParams();
     if (debouncedQuery) params.set("search", debouncedQuery);
     if (category) params.set("category", category);
+    if (location) params.set("location", location);
     if (type) params.set("type", type);
     if (onlyAvailable) params.set("available", "true");
     if (priceMin !== "") params.set("priceMin", priceMin);
     if (priceMax !== "") params.set("priceMax", priceMax);
     if (storeName) params.set("storeName", storeName);
     return params.toString();
-  }, [debouncedQuery, category, type, onlyAvailable, priceMin, priceMax, storeName]);
+  }, [debouncedQuery, category, location, type, onlyAvailable, priceMin, priceMax, storeName]);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(query), 300);
@@ -84,6 +86,7 @@ export default function SearchPage() {
 
   const resetFilters = () => {
     setCategory(null);
+    setLocation("");
     setType(null);
     setStoreName(null);
     setPriceMin("");
@@ -152,6 +155,12 @@ export default function SearchPage() {
                   <button onClick={() => setCategory(null)} className="text-indigo-400 hover:text-indigo-600 transition">×</button>
                 </span>
               )}
+              {location && (
+                <span className="inline-flex items-center gap-1.5 bg-indigo-50/60 border border-indigo-100 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
+                  {location}
+                  <button onClick={() => setLocation("")} className="text-indigo-400 hover:text-indigo-600 transition">×</button>
+                </span>
+              )}
               {type && (
                 <span className="inline-flex items-center gap-1.5 bg-indigo-50/60 border border-indigo-100 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
                   {type.replace(/_/g, " ")}
@@ -192,12 +201,14 @@ export default function SearchPage() {
               categories={categories}
               types={types}
               category={category}
+              location={location}
               type={type}
               storeName={storeName}
               priceMin={priceMin}
               priceMax={priceMax}
               onlyAvailable={onlyAvailable}
               setCategory={setCategory}
+              setLocation={setLocation}
               setType={setType}
               setStoreName={setStoreName}
               setPriceMin={setPriceMin}
@@ -310,12 +321,14 @@ export default function SearchPage() {
               categories={categories}
               types={types}
               category={category}
+              location={location}
               type={type}
               storeName={storeName}
               priceMin={priceMin}
               priceMax={priceMax}
               onlyAvailable={onlyAvailable}
               setCategory={setCategory}
+              setLocation={setLocation}
               setType={setType}
               setStoreName={setStoreName}
               setPriceMin={setPriceMin}
@@ -330,13 +343,14 @@ export default function SearchPage() {
 }
 
 function SidebarFilters({
-  categories, types, category, type, storeName,
+  categories, types, category, location, type, storeName,
   priceMin, priceMax, onlyAvailable,
-  setCategory, setType, setStoreName, setPriceMin, setPriceMax, setOnlyAvailable
+  setCategory, setLocation, setType, setStoreName, setPriceMin, setPriceMax, setOnlyAvailable
 }) {
   const safePriceMin = priceMin ?? "";
   const safePriceMax = priceMax ?? "";
   const safeStoreName = storeName ?? "";
+  const safeLocation = location ?? "";
 
   return (
     <div className="space-y-6">
@@ -402,6 +416,19 @@ function SidebarFilters({
             className="w-full bg-slate-50 border border-slate-200 font-bold rounded-xl text-xs p-2.5 outline-none focus:border-indigo-600 focus:bg-white transition text-center"
           />
         </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-xs">
+        <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 mb-3 flex items-center gap-2">
+          <Store size={14} className="text-indigo-500" /> Location
+        </h3>
+        <input
+          type="text"
+          placeholder="Town, city, or subcounty"
+          value={safeLocation}
+          onChange={e => setLocation(e.target.value)}
+          className="w-full bg-slate-50 border border-slate-200 font-bold rounded-xl text-xs p-2.5 outline-none focus:border-indigo-600 focus:bg-white transition"
+        />
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-xs">

@@ -25,6 +25,9 @@ export async function GET() {
         email: true,
         contact: true,
         address: true,
+        town: true,
+        city: true,
+        subCounty: true,
         websiteUrl: true,
         storeType: true,
         status: true,
@@ -69,14 +72,10 @@ export async function PATCH(request) {
         email: String(formData.get("email") || store.email),
         contact: String(formData.get("contact") || store.contact),
         address: String(formData.get("address") || store.address),
-        websiteUrl: String(formData.get("websiteUrl") || store.websiteUrl || ""),
+        town: String(formData.get("town") || store.town || ""),
+        city: String(formData.get("city") || store.city || ""),
+        subCounty: String(formData.get("subCounty") || store.subCounty || ""),
       };
-
-      const logoFile = formData.get("logo");
-      if (logoFile && typeof logoFile === "object" && "arrayBuffer" in logoFile) {
-        updateData.logo = await uploadToImageKit(logoFile, "stores/logos");
-      }
-
       const bannerFile = formData.get("bannerImage");
       if (bannerFile && typeof bannerFile === "object" && "arrayBuffer" in bannerFile) {
         updateData.bannerImage = await uploadToImageKit(bannerFile, "stores/banners");
@@ -103,6 +102,9 @@ export async function PATCH(request) {
         email: body.email ?? store.email,
         contact: body.contact ?? store.contact,
         address: body.address ?? store.address,
+        town: body.town ?? store.town ?? "",
+        city: body.city ?? store.city ?? "",
+        subCounty: body.subCounty ?? store.subCounty ?? "",
         websiteUrl: body.websiteUrl ?? store.websiteUrl ?? "",
       };
       if (body.bannerImage) updateData.bannerImage = body.bannerImage;

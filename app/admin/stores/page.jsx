@@ -114,6 +114,25 @@ export default function AdminStores() {
                                             Reset to Pending
                                         </button>
                                     )}
+                                        <button
+                                            onClick={async () => {
+                                                const res = await fetch('/api/admin/store', {
+                                                    method: 'DELETE',
+                                                    headers: { 'Content-Type': 'application/json' },
+                                                    body: JSON.stringify({ storeId: store.id })
+                                                })
+                                                if (res.ok) {
+                                                    setStores(prev => prev.filter(s => s.id !== store.id))
+                                                    toast.success('Store removed')
+                                                } else {
+                                                    const err = await res.json().catch(() => ({}))
+                                                    toast.error(err.error || 'Delete failed')
+                                                }
+                                            }}
+                                            className="px-4 py-2 bg-red-700 text-white rounded-md hover:bg-red-800 transition-colors"
+                                        >
+                                            Delete
+                                        </button>
                                 </div>
                             </div>
                         </div>

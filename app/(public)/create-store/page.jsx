@@ -21,8 +21,11 @@ export default function CreateStore() {
     email: "",
     contact: "",
     address: "",
+    town: "",
+    city: "",
+    subCounty: "",
     storeType: "GENERAL", // 🏷️ Tracks choice matching schema enum options (GENERAL | RENTALS)
-    image: null, 
+    image: null,
   })
 
   const onChangeHandler = (e) => {
@@ -62,6 +65,9 @@ export default function CreateStore() {
       !storeInfo.email ||
       !storeInfo.contact ||
       !storeInfo.address ||
+      !storeInfo.city ||
+      !storeInfo.subCounty ||
+      !storeInfo.town ||
       !storeInfo.storeType || // 🏷️ Validate type selection
       !storeInfo.image
     ) {
@@ -76,9 +82,12 @@ export default function CreateStore() {
     formData.append("email", storeInfo.email)
     formData.append("contact", storeInfo.contact)
     formData.append("address", storeInfo.address)
+    formData.append("town", storeInfo.town)
+    formData.append("city", storeInfo.city)
+    formData.append("subCounty", storeInfo.subCounty)
     formData.append("storeType", storeInfo.storeType) // 🏷️ Pass selection choice onto API boundary
 
-    formData.append("imageUrl", storeInfo.image) 
+    formData.append("imageUrl", storeInfo.image)
     formData.append("image", storeInfo.image)
 
     try {
@@ -247,7 +256,45 @@ export default function CreateStore() {
               required
             />
 
-            <p>Address</p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <p>Town</p>
+                <input
+                  name="town"
+                  onChange={onChangeHandler}
+                  value={storeInfo.town}
+                  type="text"
+                  placeholder="Town"
+                  className="border border-slate-300 outline-slate-400 w-full p-2 rounded"
+                  required
+                />
+              </div>
+              <div>
+                <p>City</p>
+                <input
+                  name="city"
+                  onChange={onChangeHandler}
+                  value={storeInfo.city}
+                  type="text"
+                  placeholder="City"
+                  className="border border-slate-300 outline-slate-400 w-full p-2 rounded"
+                  required
+                />
+              </div>
+              <div>
+                <p>Subcounty</p>
+                <input
+                  name="subCounty"
+                  onChange={onChangeHandler}
+                  value={storeInfo.subCounty}
+                  type="text"
+                  placeholder="Subcounty"
+                  className="border border-slate-300 outline-slate-400 w-full p-2 rounded"
+                  required
+                />
+              </div>
+            </div>
+            <p className="mt-4">Address</p>
             <textarea
               name="address"
               onChange={onChangeHandler}
