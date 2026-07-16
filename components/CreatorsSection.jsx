@@ -1,18 +1,46 @@
+import Image from 'next/image'
 import Link from 'next/link'
+import { assets } from '@/assets/assets'
 
 const CreatorsSection = () => {
   return (
-    <section className="py-16 bg-slate-800 text-white">
-      <div className="max-w-6xl mx-auto px-4">
-        <h3 className="text-2xl font-semibold mb-3">Creators & Talent</h3>
-        <p className="text-slate-300 mb-6 max-w-2xl">Find dancers, musicians, writers and multimedia creators. Join the community and showcase your work.</p>
-        <div className="flex gap-3">
-          <Link href="/creators" className="inline-block bg-white text-slate-900 px-5 py-3 rounded">
-            Discover Creators
-          </Link>
-          <Link href="/creators/join" className="inline-block bg-purple-600 hover:bg-purple-700 text-white px-5 py-3 rounded">
-            Join Creators
-          </Link>
+    <section className="relative overflow-hidden py-24 bg-slate-950 text-white">
+      <div className="absolute inset-0 pointer-events-none">
+        <div className="hero-bg-layer layer-1">
+          <Image src={assets.dance_img1} alt="Creators background" fill className="object-cover" priority={false} />
+        </div>
+        <div className="hero-bg-layer layer-2">
+          <Image src={assets.Live_music_img} alt="Creators background" fill className="object-cover" priority={false} />
+        </div>
+        <div className="hero-bg-layer layer-3">
+          <Image src={assets.theatre_img} alt="Creators background" fill className="object-cover" priority={false} />
+        </div>
+        <div className="hero-bg-layer layer-4">
+          <Image src={assets.vocal_img1} alt="Creators background" fill className="object-cover" priority={false} />
+        </div>
+        <div className="absolute inset-0 bg-slate-950/30" />
+      </div>
+
+      <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="min-h-[520px] flex flex-col justify-center">
+          <p className="text-sm uppercase tracking-[0.35em] text-violet-300 font-semibold mb-4">
+            Creators & Talent
+          </p>
+          <h3 className="text-4xl sm:text-5xl lg:text-6xl font-semibold leading-tight max-w-3xl">
+            Find dancers, musicians, writers and multimedia creators. Join the community and showcase your work.
+          </h3>
+          <p className="mt-6 max-w-2xl text-slate-300 text-lg sm:text-xl">
+            Discover and collaborate with verified creative talent across art, film, music, events and more.
+          </p>
+
+          <div className="mt-10 flex flex-wrap gap-4">
+            <Link href="/creators" className="inline-flex items-center justify-center rounded-full bg-white text-slate-950 px-8 py-4 text-base font-semibold shadow-2xl shadow-slate-950/20 transition hover:bg-slate-100">
+              Discover Creators
+            </Link>
+            <Link href="/creators/join" className="inline-flex items-center justify-center rounded-full bg-violet-500 hover:bg-violet-400 px-8 py-4 text-base font-semibold text-white shadow-2xl shadow-violet-900/20 transition">
+              Join Creators
+            </Link>
+          </div>
         </div>
       </div>
     </section>

@@ -25,7 +25,7 @@ export default function Home() {
       <BestSelling />
 
       {/* Community Resources */}
-      <ResourcesSection />
+      <CommunityResources />
 
       {/* Business & Stores */}
       <StoresSection />

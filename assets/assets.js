@@ -28,6 +28,14 @@ import service_img9 from "./service_img9.jpeg"
 import service_img10 from "./service_img10.jpeg"
 import service_img11 from "./service_img11.jpeg"
 import service_img12 from "./service_img12.jpeg"
+import agriculture1 from "./agriculture1.jpeg"
+import agriculture2 from "./agriculture2.jpeg"
+import school1 from "./school1.jpeg"
+import school2 from "./school2.jpeg"
+import school3 from "./school3.jpeg"
+import community1 from "./community1.jpeg"
+import community2 from "./community2.jpeg"
+import community3 from "./community3.jpeg"
 import choral_verse_img from "./choral_verse_img.jpeg"
 import solo_verse_img from "./solo_verse_img.jpeg"
 import comedy_img from "./comedy_img.jpeg"
@@ -43,7 +51,7 @@ export const assets = {
     upload_area,  IMG_1065_jpg, IMG_1115_jpg,dance_img1, dance_img2, dance_img3,theatre_img,service_img1, service_img2, service_img3, service_img4, service_img5, service_img6, service_img7, service_img8, service_img9, service_img10, service_img11, service_img12,
  gs_logo, hero_model_img3,vocal_img1, vocal_img2, vocal_img3,
     Document_folder,Dj_Sutai_img, Live_music_img,gavanor_img,
-    choral_verse_img, solo_verse_img, comedy_img, contemporary_img, cultural_creative_img, monologue_img, play_img, stage_play_img, NEXA_LOGO,
+    choral_verse_img, solo_verse_img, comedy_img, contemporary_img, cultural_creative_img, monologue_img, play_img, stage_play_img, agriculture1, agriculture2, school1, school2, school3, community1, community2, community3, NEXA_LOGO,
 }
 
 export const categories = [

@@ -20,3 +20,39 @@
 .no-scrollbar::-webkit-scrollbar {
     display: none;
 }
+
+.hero-bg-layer {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    opacity: 0;
+    animation: fadeBackground 32s ease-in-out infinite;
+    will-change: opacity;
+}
+
+.hero-bg-layer.layer-1 {
+    animation-delay: 0s;
+}
+
+.hero-bg-layer.layer-2 {
+    animation-delay: 8s;
+}
+
+.hero-bg-layer.layer-3 {
+    animation-delay: 16s;
+}
+
+.hero-bg-layer.layer-4 {
+    animation-delay: 24s;
+}
+
+@keyframes fadeBackground {
+    0%, 18% {
+        opacity: 1;
+    }
+    22%, 100% {
+        opacity: 0;
+    }
+}
