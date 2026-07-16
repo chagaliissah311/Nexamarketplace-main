@@ -11,48 +11,29 @@
     }
 }
 
-@layer base {
-    button {
-        cursor: pointer;
-    }
-}
-
-.no-scrollbar::-webkit-scrollbar {
-    display: none;
-}
-
 .hero-bg-layer {
-    position: absolute;
-    inset: 0;
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
-    opacity: 0;
-    animation: fadeBackground 32s ease-in-out infinite;
-    will-change: opacity;
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transform: translateZ(0) scale(1.02);
+  animation: fadeBackground 32s infinite linear;
+  will-change: opacity, transform;
 }
 
-.hero-bg-layer.layer-1 {
-    animation-delay: 0s;
-}
-
-.hero-bg-layer.layer-2 {
-    animation-delay: 8s;
-}
-
-.hero-bg-layer.layer-3 {
-    animation-delay: 16s;
-}
-
-.hero-bg-layer.layer-4 {
-    animation-delay: 24s;
-}
+.hero-bg-layer.layer-1 { animation-delay: 0s; }
+.hero-bg-layer.layer-2 { animation-delay: 8s; }
+.hero-bg-layer.layer-3 { animation-delay: 16s; }
+.hero-bg-layer.layer-4 { animation-delay: 24s; }
 
 @keyframes fadeBackground {
-    0%, 18% {
-        opacity: 1;
-    }
-    22%, 100% {
-        opacity: 0;
-    }
+  /* fade in, hold, then fade out with a gentle scale for depth */
+  0%   { opacity: 0; transform: scale(1.02); }
+  6%   { opacity: 1; transform: scale(1); }
+  44%  { opacity: 1; transform: scale(1); }
+  50%  { opacity: 0; transform: scale(0.98); }
+  100% { opacity: 0; transform: scale(0.98); }
 }
+
