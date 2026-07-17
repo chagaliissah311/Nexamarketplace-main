@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import { findGuideBySlug } from "@/services/guide.service";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/guides/[slug]" });
@@ -11,9 +11,7 @@ export async function GET(request, { params }) {
       return NextResponse.json({ error: "Guide slug is required" }, { status: 400 });
     }
 
-    const guide = await prisma.resource.findFirst({
-      where: { tags: { has: slug } },
-    });
+    const guide = await findGuideBySlug(slug);
 
     if (!guide) {
       return NextResponse.json({ error: "Guide not found" }, { status: 404 });

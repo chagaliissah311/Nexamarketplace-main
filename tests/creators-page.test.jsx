@@ -8,7 +8,10 @@ const { getApprovedCreators } = vi.hoisted(() => ({
 }));
 
 vi.mock('next/image', () => ({
-  default: ({ alt, ...props }) => <img alt={alt} {...props} />,
+  default: ({ alt, ...props }) => {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img alt={alt} {...props} />;
+  },
 }));
 
 vi.mock('next/link', () => ({

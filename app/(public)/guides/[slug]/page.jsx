@@ -1,7 +1,7 @@
 import Link from "next/link";
-import prisma from "@/lib/prisma";
 import GuideAdminUpload from "@/components/GuideAdminUpload";
 import { notFound } from "next/navigation";
+import { findGuideBySlug } from "@/services/guide.service";
 
 export const dynamic = "force-dynamic";
 
@@ -65,9 +65,7 @@ const GuidePage = async ({ params }) => {
   const slug = String(resolvedParams.slug || "").trim();
   const details = guideInfo[slug];
 
-  const guide = await prisma.resource.findFirst({
-    where: { tags: { has: slug } },
-  });
+  const guide = await findGuideBySlug(slug);
 
   if (!details && !guide) {
     return notFound();
