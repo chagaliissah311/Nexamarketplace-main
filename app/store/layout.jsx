@@ -1,8 +1,8 @@
 import StoreLayout from "@/components/store/StoreLayout";
 
 export const metadata = {
-    title: "Nexamarketplace. - Store Dashboard",
-    description: "Nexamarketplace. - Store Dashboard",
+    title: "NexaAfrica. - Store Dashboard",
+    description: "NexaAfrica. - Store Dashboard",
 };
 
 export default function RootAdminLayout({ children }) {

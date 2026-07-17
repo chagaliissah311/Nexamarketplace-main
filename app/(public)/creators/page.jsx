@@ -3,8 +3,8 @@ import Link from 'next/link'
 import { getApprovedCreators } from '@/services/creator.service'
 
 export const metadata = {
-  title: 'Creators - NexaMarketplace',
-  description: 'Discover creators, artists and talent on NexaMarketplace.'
+  title: 'Creators - NexaAfrica',
+  description: 'Discover creators, artists and talent on NexaAfrica.'
 }
 
 export const dynamic = 'force-dynamic'
@@ -28,7 +28,7 @@ export default async function CreatorsPage() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-3xl font-semibold">Creators</h1>
-          <p className="text-sm text-slate-500 mt-1">Browse approved creators and talent on NexaMarketplace.</p>
+          <p className="text-sm text-slate-500 mt-1">Browse approved creators and talent on NexaAfrica.</p>
         </div>
         <Link href="/creators/join" className="px-4 py-2 bg-green-600 text-white rounded">
           Join as Creator

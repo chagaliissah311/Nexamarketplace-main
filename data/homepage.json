@@ -15,7 +15,7 @@
       "tagText": "Now entertainment services at your finger tips",
       "headline": "Nexa | Talent you'll love. Rates you'll trust.",
       "price": "50,000",
-      "image": "https://ik.imagekit.io/nexamarketplace/tr:q-auto:f-webp:w-1200/homepage/hero-slides/slide-1-1781735511734_47EJUclqw.png",
+      "image": "https://ik.imagekit.io/nexaafrica/tr:q-auto:f-webp:w-1200/homepage/hero-slides/slide-1-1781735511734_47EJUclqw.png",
       "bgColor": "bg-green-200",
       "tagBg": "bg-green-300",
       "tagTextColor": "text-green-600",
@@ -44,7 +44,7 @@
       "tagText": "Live bands now available for booking",
       "headline": "Live music. Unforgettable moments.",
       "price": "75,000",
-      "image": "https://ik.imagekit.io/nexamarketplace/tr:q-auto:f-webp:w-1200/homepage/hero-slides/slide-3-1781735517351_gcz1loSUG.jpeg",
+      "image": "https://ik.imagekit.io/nexaafrica/tr:q-auto:f-webp:w-1200/homepage/hero-slides/slide-3-1781735517351_gcz1loSUG.jpeg",
       "bgColor": "bg-purple-200",
       "tagBg": "bg-purple-300",
       "tagTextColor": "text-purple-600",
@@ -117,7 +117,7 @@
     "Cultural creative dance"
   ],
   "footer": {
-    "brandName": "Nexamarketplace",
+    "brandName": "NexaAfrica",
     "description": "Welcome to Nexa, the ultimate launchpad for creative talent and artistic innovation. From breathtaking choreography and original scripts to custom beats and session artists, we bring the best of the creative industry together—all in one seamless marketplace.",
     "links": {
       "services": [
@@ -150,6 +150,6 @@
       "phone2": "0792180419",
       "address": "Eldoret, Kenya 30100"
     },
-    "copyright": "© 2026 Nexamarketplace. All Rights Reserved."
+    "copyright": "© 2026 NexaAfrica. All Rights Reserved."
   }
 }

@@ -1,7 +1,7 @@
 import CreatorForm from '../../../../components/CreatorForm'
 
 export const metadata = {
-  title: 'Join as Creator - NexaMarketplace',
+  title: 'Join as Creator - NexaAfrica',
   description: 'Apply to join Nexa as a verified creator.'
 }
 

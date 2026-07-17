@@ -169,7 +169,7 @@ export async function POST(request) {
       PartyB: shortcode,
       PhoneNumber: phone,
       CallBackURL: callback,
-      AccountReference: "Nexamarketplace",
+      AccountReference: "NexaAfrica",
       TransactionDesc: "Cart Checkout Payment",
     };
 

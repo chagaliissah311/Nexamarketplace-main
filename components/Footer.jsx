@@ -78,7 +78,7 @@ export default function Footer() {
   }, [config])
 
   const footer = config?.footer || {
-    brandName: "Nexamarketplace",
+    brandName: "NexaAfrica",
     description: "Welcome to Nexa, the ultimate launchpad for creative talent and artistic innovation. From breathtaking choreography and original scripts to custom beats and session artists, we bring the best of the creative industry together—all in one seamless marketplace.",
     links: {
       services: [
@@ -93,7 +93,7 @@ export default function Footer() {
       phone2: "0140246624",
       address: "Eldoret, Kenya 30100"
     },
-    copyright: "© 2026 Nexamarketplace. All Rights Reserved."
+    copyright: "© 2026 NexaAfrica. All Rights Reserved."
   }
 
   const servicesLinks = (config?.services || ["Modern dance", "Play", "Choral verse", "Film", "Solo verse", "Narative", "Mime", "Cultural creative dance"]).map(text => ({ label: text, href: "/" }))

@@ -1,5 +1,5 @@
 export const metadata = {
-  title: 'Resources - NexaMarketplace',
+  title: 'Resources - NexaAfrica',
   description: 'Resources, guides, and support for sellers and creators.'
 }
 

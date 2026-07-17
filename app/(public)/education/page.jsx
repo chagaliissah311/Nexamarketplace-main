@@ -1,5 +1,5 @@
 export const metadata = {
-  title: 'Education - NexaMarketplace',
+  title: 'Education - NexaAfrica',
   description: 'Education vertical for courses, institutions, and training.'
 }
 

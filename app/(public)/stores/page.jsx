@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { findPublicStores } from '@/services/store.service'
 
 export const metadata = {
-  title: 'Stores - NexaMarketplace',
+  title: 'Stores - NexaAfrica',
   description: 'Business directory of verified stores and local businesses.'
 }
 

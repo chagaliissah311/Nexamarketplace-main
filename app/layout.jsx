@@ -10,8 +10,8 @@ const secretKey = process.env.CLERK_SECRET_KEY;
 const hasClerkConfig = Boolean(publishableKey && secretKey); 
 
 export const metadata = { 
-  title: "Nexamarketplace. - service one click away", 
-  description: "Nexamarketplace. - service one click away. Discover a world of entertainment at your fingertips. Explore our marketplace for concerts, singing, drama, events, and more. Find the best deals and exclusive offers from top vendors. Join us today and experience the ultimate entertainment shopping destination.", 
+  title: "NexaAfrica. - service one click away",
+  description: "NexaAfrica. - service one click away. Discover a world of entertainment at your fingertips. Explore our marketplace for concerts, singing, drama, events, and more. Find the best deals and exclusive offers from top vendors. Join us today and experience the ultimate entertainment shopping destination.",
 }; 
 
 export default function RootLayout({ children }) {

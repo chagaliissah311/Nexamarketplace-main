@@ -1,6 +1,6 @@
 export const metadata = {
-  title: "Privacy Policy | Nexamarketplace",
-  description: "Privacy Policy for Nexamarketplace - how we collect, use, and protect your personal information.",
+  title: "Privacy Policy | NexaAfrica",
+  description: "Privacy Policy for NexaAfrica - how we collect, use, and protect your personal information.",
 };
 
 export default function PrivacyPolicyPage() {
@@ -17,7 +17,7 @@ export default function PrivacyPolicyPage() {
           <section className="mb-10">
             <h2 className="text-xl font-semibold text-slate-800 mb-3">1. Introduction</h2>
             <p className="text-slate-600 leading-relaxed">
-              Welcome to nexamarketplace-main.vercel.app (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;). We are committed to protecting your privacy and ensuring that your personal information is handled in a safe and responsible manner. This Privacy Policy explains how we collect, use, and protect your information when you visit our website at <a href="https://nexamarketplace-main.vercel.app" className="text-indigo-600 hover:underline">https://nexamarketplace-main.vercel.app</a> (the &quot;Service&quot;).
+              Welcome to nexafrica-main.vercel.app (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;). We are committed to protecting your privacy and ensuring that your personal information is handled in a safe and responsible manner. This Privacy Policy explains how we collect, use, and protect your information when you visit our website at <a href="https://nexafrica-main.vercel.app" className="text-indigo-600 hover:underline">https://nexafrica-main.vercel.app</a> (the &quot;Service&quot;).
             </p>
           </section>
 
@@ -122,7 +122,7 @@ export default function PrivacyPolicyPage() {
             <p className="text-slate-600 leading-relaxed mb-2">If you have any questions about this Privacy Policy, please contact us:</p>
             <ul className="list-disc pl-5 text-slate-600 space-y-2">
               <li>By email: <a href="mailto:chagaliissah311@gmail.com" className="text-indigo-600 hover:underline">chagaliissah311@gmail.com</a></li>
-              <li>On our website: <a href="https://nexamarketplace-main.vercel.app" className="text-indigo-600 hover:underline">https://nexamarketplace-main.vercel.app</a></li>
+              <li>On our website: <a href="https://nexafrica-main.vercel.app" className="text-indigo-600 hover:underline">https://nexafrica-main.vercel.app</a></li>
             </ul>
             <p className="text-slate-500 text-sm mt-4 italic">
               This privacy policy was generated on June 3, 2026 and should be reviewed by a legal professional to ensure compliance with applicable laws in your jurisdiction.

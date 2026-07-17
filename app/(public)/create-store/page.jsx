@@ -144,7 +144,7 @@ export default function CreateStore() {
                 Add Your <span className="text-slate-800 font-medium">Store</span>
               </h1>
               <p className="max-w-lg">
-                To become a seller on Nexamarketplace, submit your store details for review. Your store will be activated after admin verification.
+                To become a seller on NexaAfrica, submit your store details for review. Your store will be activated after admin verification.
               </p>
             </div>
 

@@ -1,6 +1,6 @@
 export const metadata = {
-  title: "About | Nexamarketplace",
-  description: "About Nexamarketplace — the creative marketplace for Kenyan talent.",
+  title: "About | NexaAfrica",
+  description: "About NexaAfrica — the creative marketplace for Kenyan talent.",
 };
 
 export default function AboutPage() {
@@ -15,7 +15,7 @@ export default function AboutPage() {
 
         <div className="prose prose-slate max-w-none space-y-6">
           <p className="text-slate-600 leading-relaxed">
-            Nexamarketplace is a Kenyan-first creative marketplace where buyers can discover and book talent in dance, music, drama, film, coaching, and rentals, while vendors manage storefronts, services, and orders in one place.
+            NexaAfrica is a Kenyan-first creative marketplace where buyers can discover and book talent in dance, music, drama, film, coaching, and rentals, while vendors manage storefronts, services, and orders in one place.
           </p>
           <p className="text-slate-600 leading-relaxed">
             Our mission is to make it easier for creative professionals to monetize their work and for clients to find trusted, verified providers with clear booking, payment, and support workflows.
