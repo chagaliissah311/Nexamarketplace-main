@@ -39,6 +39,30 @@ export default function Orders() {
 
     if (loading) return <Loading />
 
+    const isAwaitingPayment = (order) => {
+        if (!order) return false
+        if (order.isPaid) return false
+        const expiresAt = order.paymentExpiresAt ? new Date(order.paymentExpiresAt) : null
+        return expiresAt && expiresAt > new Date() && ['BOOKING_REQUESTED', 'ORDER_PLACED', 'VIEWING_SCHEDULED', 'VIEWING_COMPLETED'].includes(order.status)
+    }
+
+    const isExpiredOrder = (order) => {
+        if (!order) return false
+        const expiresAt = order.paymentExpiresAt ? new Date(order.paymentExpiresAt) : null
+        return order.status === 'EXPIRED' || (!order.isPaid && expiresAt && expiresAt < new Date())
+    }
+
+    const getOrderStatusBadge = (order) => {
+        if (isAwaitingPayment(order)) return { text: 'Awaiting payment', className: 'bg-indigo-100 text-indigo-700 border border-indigo-200' }
+        if (isExpiredOrder(order)) return { text: 'Expired', className: 'bg-red-100 text-red-700 border border-red-200' }
+        if (order.status === 'CONFIRMED') return { text: 'Confirmed', className: 'bg-yellow-100 text-yellow-700' }
+        if (order.status === 'COMPLETED') return { text: 'Completed', className: 'bg-green-100 text-green-700' }
+        if (order.status === 'VIEWING_SCHEDULED') return { text: 'Scheduled', className: 'bg-amber-100 text-amber-800 border border-amber-200' }
+        if (order.status === 'VIEWING_COMPLETED') return { text: 'Viewing done', className: 'bg-indigo-100 text-indigo-700' }
+        if (order.status === 'CANCELLED') return { text: 'Cancelled', className: 'bg-red-100 text-red-700' }
+        return { text: order.status ? order.status.split('_').join(' ').toLowerCase() : 'pending', className: 'bg-slate-100 text-slate-700' }
+    }
+
     // Helper to identify if an entire order contains a rental viewing item
     const isViewingOrder = (order) => {
         return order.items?.some(item => 
@@ -148,26 +172,22 @@ export default function Orders() {
                                 </div>
                                 
                                 <div>
-                                    {/* ✅ FIXED STATUS BADGES TO SUPPORT RENTAL STATUS VALUES */}
-                                    <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase ${
-                                        order.status === 'COMPLETED' || order.status === 'DELIVERED' ? 'bg-green-100 text-green-700' :
-                                        order.status === 'BOOKING_REQUESTED' ? 'bg-indigo-100 text-indigo-700 border border-indigo-200' :
-                                        order.status === 'VIEWING_SCHEDULED' ? 'bg-amber-100 text-amber-800 border border-amber-200' :
-                                        order.status === 'VIEWING_COMPLETED' ? 'bg-indigo-100 text-indigo-700' :
-                                        order.status === 'CANCELLED' ? 'bg-red-100 text-red-700' :
-                                        'bg-slate-100 text-slate-700'
-                                    }`}>
-                                        {order.status === 'BOOKING_REQUESTED' ? 'Pending approval' :
-                                         order.status === 'VIEWING_SCHEDULED' ? 'Scheduled' : 
-                                         order.status === 'VIEWING_COMPLETED' ? 'Completed' : 
-                                         order.status === 'COMPLETED' || order.status === 'DELIVERED' ? 'Delivered' : 
-                                         (order.status?.toLowerCase() || 'pending')}
-                                    </span>
-                                    {order.status === 'BOOKING_REQUESTED' && (
-                                        <p className="mt-2 text-[11px] text-indigo-600/80 max-w-[180px]">
-                                            Waiting for landlord approval before payment is finalized.
-                                        </p>
-                                    )}
+                                    {(() => {
+                                        const badge = getOrderStatusBadge(order)
+                                        return (
+                                            <>
+                                                <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase ${badge.className}`}>
+                                                    {badge.text}
+                                                </span>
+                                                {isAwaitingPayment(order) && (
+                                                    <p className="mt-2 text-[11px] text-indigo-600/80 max-w-[180px]">Please complete MPESA payment to finalize this booking.</p>
+                                                )}
+                                                {isExpiredOrder(order) && (
+                                                    <p className="mt-2 text-[11px] text-red-600/80 max-w-[180px]">This booking payment has expired.</p>
+                                                )}
+                                            </>
+                                        )
+                                    })()}
                                 </div>
                             </div>
                         ))}

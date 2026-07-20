@@ -1,0 +1,74 @@
+{
+  "info": {
+    "name": "Nexa MPESA Flow",
+    "_postman_id": "nexa-mpesa-flow",
+    "description": "Collection to exercise booking -> approve -> complete -> STK -> callback flow (some endpoints require auth).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1 - (Manual) Create Viewing Booking",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rentalId\": \"<rentalId>\",\n  \"phone\": \"2547xxxxxxxx\",\n  \"preferredDate\": \"2026-07-18T10:00:00Z\",\n  \"notes\": \"Test booking\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/store/rentals/book", "host": ["{{baseUrl}}"], "path": ["api","store","rentals","book"] }
+      },
+      "description": "Requires buyer authentication (Clerk). Create via UI if you don't have buyer auth configured."
+    },
+    {
+      "name": "2 - Vendor Approve (PATCH)",
+      "request": {
+        "method": "PATCH",
+        "header": [ { "key": "Content-Type", "value": "application/json" } ],
+        "body": { "mode": "raw", "raw": "{\n  \"orderId\": \"<orderId>\",\n  \"status\": \"VIEWING_SCHEDULED\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/store/orders", "host": ["{{baseUrl}}"], "path": ["api","store","orders"] }
+      },
+      "description": "Requires vendor authentication."
+    },
+    {
+      "name": "3 - Vendor Mark Viewing Completed (PATCH)",
+      "request": {
+        "method": "PATCH",
+        "header": [ { "key": "Content-Type", "value": "application/json" } ],
+        "body": { "mode": "raw", "raw": "{\n  \"orderId\": \"<orderId>\",\n  \"status\": \"VIEWING_COMPLETED\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/store/orders", "host": ["{{baseUrl}}"], "path": ["api","store","orders"] }
+      },
+      "description": "Requires vendor auth. This transition should trigger server-side STK push (if enabled)."
+    },
+    {
+      "name": "4 - Trigger STK push (Server)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "x-service-secret", "value": "{{INTERNAL_SERVICE_SECRET}}" },
+          { "key": "x-user-id", "value": "{{buyerUserId}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"orderId\": \"<orderId>\",\n  \"amount\": <amount>,\n  \"phone\": \"2547xxxxxxxx\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/stkpush", "host": ["{{baseUrl}}"], "path": ["api","stkpush"] }
+      },
+      "description": "Server-to-server STK push. Requires INTERNAL_SERVICE_SECRET and buyer user id."
+    },
+    {
+      "name": "5 - Simulate MPESA Callback",
+      "request": {
+        "method": "POST",
+        "header": [ { "key": "Content-Type", "value": "application/json" } ],
+        "body": { "mode": "raw", "raw": "{\n  \"Body\": {\n    \"stkCallback\": {\n      \"MerchantRequestID\": \"test-merchant\",\n      \"CheckoutRequestID\": \"<CheckoutRequestID>\",\n      \"ResultCode\": 0,\n      \"ResultDesc\": \"The service request is processed successfully.\",\n      \"CallbackMetadata\": {\n        \"Item\": [\n          { \"Name\": \"Amount\", \"Value\": <amount> },\n          { \"Name\": \"MpesaReceiptNumber\", \"Value\": \"TEST12345\" },\n          { \"Name\": \"PhoneNumber\", \"Value\": \"2547xxxxxxxx\" }\n        ]\n      }\n    }\n  }\n}" },
+        "url": { "raw": "{{baseUrl}}/api/mpesa-callback", "host": ["{{baseUrl}}"], "path": ["api","mpesa-callback"] }
+      },
+      "description": "Simulate successful MPESA callback (sandbox). If MPESA_CALLBACK_SECRET is set, include properly signed header."
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "INTERNAL_SERVICE_SECRET", "value": "" },
+    { "key": "buyerUserId", "value": "" }
+  ]
+}

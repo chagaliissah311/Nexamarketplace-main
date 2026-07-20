@@ -39,7 +39,17 @@ export async function GET() {
       return NextResponse.json({ store: null }, { status: 200 });
     }
 
-    return NextResponse.json({ store }, { status: 200 });
+    const vendorBalance = await prisma.vendorBalance.findUnique({
+      where: { userId },
+      select: { balance: true, heldAmount: true },
+    });
+
+    return NextResponse.json({
+      store: {
+        ...store,
+        vendorBalance: vendorBalance || { balance: 0, heldAmount: 0 },
+      },
+    }, { status: 200 });
   } catch (error) {
     log.error({ err: error }, 'Store profile fetch failed');
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

@@ -74,6 +74,30 @@ export default function StoreOrders() {
         setIsModalOpen(false)
     }
 
+    const isAwaitingPayment = (order) => {
+        if (!order) return false
+        if (order.isPaid) return false
+        const expiresAt = order.paymentExpiresAt ? new Date(order.paymentExpiresAt) : null
+        return expiresAt && expiresAt > new Date() && ['BOOKING_REQUESTED', 'ORDER_PLACED', 'VIEWING_SCHEDULED'].includes(order.status)
+    }
+
+    const isExpiredOrder = (order) => {
+        if (!order) return false
+        const expiresAt = order.paymentExpiresAt ? new Date(order.paymentExpiresAt) : null
+        return order.status === 'EXPIRED' || (!order.isPaid && expiresAt && expiresAt < new Date())
+    }
+
+    const getOrderStatusBadge = (order) => {
+        if (isAwaitingPayment(order)) return { text: 'Awaiting payment', className: 'bg-indigo-100 text-indigo-700 border border-indigo-200' }
+        if (isExpiredOrder(order)) return { text: 'Expired', className: 'bg-red-100 text-red-700 border border-red-200' }
+        if (order.status === 'CONFIRMED') return { text: 'Confirmed', className: 'bg-yellow-100 text-yellow-700' }
+        if (order.status === 'COMPLETED') return { text: 'Completed', className: 'bg-green-100 text-green-700' }
+        if (order.status === 'VIEWING_SCHEDULED') return { text: 'Scheduled', className: 'bg-blue-100 text-blue-700' }
+        if (order.status === 'VIEWING_COMPLETED') return { text: 'Completed', className: 'bg-purple-100 text-purple-700' }
+        if (order.status === 'CANCELLED') return { text: 'Cancelled', className: 'bg-red-100 text-red-700' }
+        return { text: order.status ? order.status.split('_').join(' ').toLowerCase() : 'pending', className: 'bg-slate-100 text-slate-700' }
+    }
+
     useEffect(() => {
         fetchOrders()
     }, [])
@@ -89,7 +113,22 @@ export default function StoreOrders() {
             {orders.length === 0 ? (
                 <p className="text-gray-500">No house bookings found</p>
             ) : (
-                <div className="overflow-x-auto max-w-4xl rounded-md shadow border border-gray-200">
+                <>
+                    {(orders.filter(isAwaitingPayment).length > 0 || orders.filter(isExpiredOrder).length > 0) && (
+                        <div className="mb-4 space-y-2 max-w-4xl rounded-lg border border-slate-200 bg-slate-50 p-4">
+                            {orders.filter(isAwaitingPayment).length > 0 && (
+                                <div className="rounded-lg bg-indigo-50 border border-indigo-200 px-4 py-3 text-indigo-700 text-sm">
+                                    You have {orders.filter(isAwaitingPayment).length} booking{orders.filter(isAwaitingPayment).length === 1 ? '' : 's'} awaiting payment.
+                                </div>
+                            )}
+                            {orders.filter(isExpiredOrder).length > 0 && (
+                                <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-red-700 text-sm">
+                                    You have {orders.filter(isExpiredOrder).length} expired booking{orders.filter(isExpiredOrder).length === 1 ? '' : 's'}. Please review them and update order status.
+                                </div>
+                            )}
+                        </div>
+                    )}
+                    <div className="overflow-x-auto max-w-4xl rounded-md shadow border border-gray-200">
                     <table className="w-full text-sm text-left text-gray-600">
                         <thead className="bg-gray-50 text-gray-700 text-xs uppercase tracking-wider">
                             <tr>
@@ -125,16 +164,14 @@ export default function StoreOrders() {
                                         )}
                                     </td>
                                     <td className="px-4 py-3">
-                                        <span className={`px-2 py-1 rounded-full text-xs font-medium capitalize ${
-                                            order?.status === 'CONFIRMED' ? 'bg-yellow-100 text-yellow-700' :
-                                            order?.status === 'COMPLETED' ? 'bg-green-100 text-green-700' :
-                                            order?.status === 'VIEWING_SCHEDULED' ? 'bg-blue-100 text-blue-700' :
-                                            order?.status === 'VIEWING_COMPLETED' ? 'bg-purple-100 text-purple-700' :
-                                            order?.status === 'CANCELLED' ? 'bg-red-100 text-red-700' :
-                                            'bg-slate-100 text-slate-700'
-                                        }`}>
-                                            {order?.status ? order.status.split('_').join(' ').toLowerCase() : "pending"}
-                                        </span>
+                                        {(() => {
+                                            const badge = getOrderStatusBadge(order)
+                                            return (
+                                                <span className={`px-2 py-1 rounded-full text-xs font-medium capitalize ${badge.className}`}>
+                                                    {badge.text}
+                                                </span>
+                                            )
+                                        })()}
                                     </td>
                                     <td className="px-4 py-3 text-gray-500 whitespace-nowrap">
                                         {order?.createdAt ? <ClientDate dateString={order.createdAt} /> : "No Date"}
@@ -208,10 +245,25 @@ export default function StoreOrders() {
                             <p>
                                 <span className="text-gray-500">Current Status:</span>{' '}
                                 <span className="font-semibold capitalize text-purple-700">
-                                    {selectedOrder?.status?.toLowerCase() || 'pending'}
+                                    {(isAwaitingPayment(selectedOrder) && 'awaiting payment') || (isExpiredOrder(selectedOrder) && 'expired') || selectedOrder?.status?.toLowerCase() || 'pending'}
                                 </span>
                             </p>
                             <p className="col-span-2"><span className="text-gray-500">Date Registered:</span> {selectedOrder?.createdAt ? <ClientDate dateString={selectedOrder.createdAt} /> : "No Date"}</p>
+                            {selectedOrder?.paymentExpiresAt && (
+                                <p className="col-span-2 text-xs text-slate-500">
+                                    Expires: {new Date(selectedOrder.paymentExpiresAt).toLocaleString()}
+                                </p>
+                            )}
+                            {isAwaitingPayment(selectedOrder) && (
+                                <p className="col-span-2 rounded-xl bg-indigo-50 border border-indigo-100 px-3 py-2 text-indigo-700">
+                                    This booking is still awaiting payment. Once MPESA is completed, the order will move forward.
+                                </p>
+                            )}
+                            {isExpiredOrder(selectedOrder) && (
+                                <p className="col-span-2 rounded-xl bg-red-50 border border-red-100 px-3 py-2 text-red-700">
+                                    This booking has expired and should be reviewed. Expired payment requests will no longer complete.
+                                </p>
+                            )}
                         </div>
 
                         {/* Status Management Buttons */}

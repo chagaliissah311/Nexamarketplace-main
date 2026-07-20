@@ -96,7 +96,7 @@ export default function Footer() {
     copyright: "© 2026 NexaAfrica. All Rights Reserved."
   }
 
-  const servicesLinks = (config?.services || ["Modern dance", "Play", "Choral verse", "Film", "Solo verse", "Narative", "Mime", "Cultural creative dance"]).map(text => ({ label: text, href: "/" }))
+  const servicesLinks = (config?.services || ["Drama & Theatre", "Music & Live Entertainment", "Photography & Video", "Education", "Agriculture", "Community Resources", "Events", "Kenyan rental services"]).map(text => ({ label: text, href: "/" }))
 
   const configSocialLinks = config?.footer?.socialLinks || []
   const socialLinksToRender = configSocialLinks.length > 0 ? configSocialLinks : socialIcons

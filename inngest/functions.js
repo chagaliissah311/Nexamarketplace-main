@@ -199,3 +199,54 @@ export const nightlyPriceAlertsEngine = inngest.createFunction(
     };
   }
 );
+
+export const expireUnpaidMpesaOrders = inngest.createFunction(
+  {
+    id: "expire-unpaid-mpesa-orders",
+    name: "Expire Unpaid MPESA Orders",
+    cron: "*/30 * * * *"
+  },
+  async () => {
+    const now = new Date();
+
+    const expiredOrders = await prisma.order.findMany({
+      where: {
+        paymentMethod: "MPESA",
+        isPaid: false,
+        paymentExpiresAt: { lt: now },
+        status: { in: ["ORDER_PLACED", "BOOKING_REQUESTED", "VIEWING_SCHEDULED"] },
+      },
+      include: { bookingSlot: true }
+    });
+
+    if (expiredOrders.length === 0) {
+      return { expiredCount: 0 };
+    }
+
+    const expiredOrderIds = expiredOrders.map(order => order.id);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.order.updateMany({
+        where: { id: { in: expiredOrderIds } },
+        data: {
+          status: "EXPIRED",
+        },
+      });
+
+      await tx.bookingSlots.updateMany({
+        where: {
+          orderId: { in: expiredOrderIds },
+          status: "PENDING",
+        },
+        data: {
+          status: "CANCELLED",
+        },
+      });
+    });
+
+    return {
+      expiredCount: expiredOrderIds.length,
+      expiredOrderIds,
+    };
+  }
+);

@@ -30,7 +30,7 @@ export async function GET(request) {
       const bookings = await prisma.order.findMany({
         where: {
           storeId: store.id,
-          status: "ORDER_PLACED",
+          status: "BOOKING_REQUESTED",
           orderItems: {
             some: {
               product: { type: "RENTAL" }
@@ -193,7 +193,7 @@ export async function PATCH(request) {
 
       // Verify the order actually belongs to this store manager's store
       const order = await prisma.order.findFirst({
-        where: { id: orderId, storeId: store.id, status: "ORDER_PLACED" },
+        where: { id: orderId, storeId: store.id, status: "BOOKING_REQUESTED" },
         include: { orderItems: { include: { product: true } } }
       });
 
@@ -234,9 +234,16 @@ export async function PATCH(request) {
     return NextResponse.json({ error: stkData.error || "Failed to trigger M-Pesa STK push payload" }, { status: 400 });
   }
 
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + 15 * 60 * 1000);
+
   await prisma.order.update({
     where: { id: orderId },
-    data: { status: "ORDER_PLACED", checkoutRequestId: stkData.data?.CheckoutRequestID || undefined },
+    data: {
+      checkoutRequestId: stkData.data?.CheckoutRequestID || undefined,
+      paymentInitiatedAt: now,
+      paymentExpiresAt: expiresAt,
+    },
   });
 
   await prisma.bookingSlot.updateMany({

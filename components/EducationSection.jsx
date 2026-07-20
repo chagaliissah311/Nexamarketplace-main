@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import Image from 'next/image'
 import { assets } from '@/assets/assets'
 
@@ -32,9 +33,9 @@ const EducationSection = () => {
             Access trusted education services and learning support for students, teachers, and families.
           </p>
           <div className="mt-10 flex flex-wrap gap-4">
-            <a href="/education" className="inline-flex items-center justify-center rounded-full bg-violet-500 hover:bg-violet-400 px-8 py-4 text-base font-semibold text-white shadow-2xl shadow-violet-900/20 transition">
+            <Link href="/education/listing" className="inline-flex items-center justify-center rounded-full bg-violet-500 hover:bg-violet-400 px-8 py-4 text-base font-semibold text-white shadow-2xl shadow-violet-900/20 transition">
               Find Schools
-            </a>
+            </Link>
           </div>
         </div>
       </div>

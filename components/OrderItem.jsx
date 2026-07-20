@@ -34,6 +34,19 @@ const OrderItem = ({ order }) => {
         return 'text-slate-500 bg-slate-100';
     };
 
+    const isAwaitingPayment = (order) => {
+        if (!order) return false
+        if (order.isPaid) return false
+        const expiresAt = order.paymentExpiresAt ? new Date(order.paymentExpiresAt) : null
+        return expiresAt && expiresAt > new Date() && ['BOOKING_REQUESTED', 'ORDER_PLACED', 'VIEWING_SCHEDULED', 'VIEWING_COMPLETED'].includes(order.status)
+    }
+
+    const isExpiredOrder = (order) => {
+        if (!order) return false
+        const expiresAt = order.paymentExpiresAt ? new Date(order.paymentExpiresAt) : null
+        return order.status === 'EXPIRED' || (!order.isPaid && expiresAt && expiresAt < new Date())
+    }
+
     return (
         <>
             <tr className="text-sm align-top border-b border-slate-100 last:border-0">
@@ -122,9 +135,12 @@ const OrderItem = ({ order }) => {
                 {/* 4. Desktop Real-time Status Badge Column */}
                 <td className="py-5 text-left max-md:hidden">
                     <div className="flex items-center gap-2 flex-wrap">
-                        <div className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider ${getStatusStyle(order.status)}`}>
+                        <div className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider ${
+                            isAwaitingPayment(order) ? 'text-indigo-700 bg-indigo-100 border border-indigo-200' :
+                            isExpiredOrder(order) ? 'text-red-700 bg-red-100 border border-red-200' : getStatusStyle(order.status)
+                        }`}>
                             <DotIcon size={12} className="scale-250" />
-                            {getStatusDisplay(order.status)}
+                            {isAwaitingPayment(order) ? 'Awaiting payment' : isExpiredOrder(order) ? 'Expired' : getStatusDisplay(order.status)}
                         </div>
                         <button
                             onClick={() => window.open(`/api/order/${order.id}/invoice`, "_blank")}
@@ -146,8 +162,11 @@ const OrderItem = ({ order }) => {
                         <span className="text-xs text-slate-500">
                             Total Paid: <strong className="text-slate-800 text-sm">{currency}{order.total || 0}</strong>
                         </span>
-                        <div className={`inline-flex items-center gap-0.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${getStatusStyle(order.status)}`}>
-                            {getStatusDisplay(order.status)}
+                        <div className={`inline-flex items-center gap-0.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
+                            isAwaitingPayment(order) ? 'text-indigo-700 bg-indigo-100 border border-indigo-200' :
+                            isExpiredOrder(order) ? 'text-red-700 bg-red-100 border border-red-200' : getStatusStyle(order.status)
+                        }`}>
+                            {isAwaitingPayment(order) ? 'Awaiting payment' : isExpiredOrder(order) ? 'Expired' : getStatusDisplay(order.status)}
                         </div>
                     </div>
 

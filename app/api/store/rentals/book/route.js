@@ -24,35 +24,19 @@ export async function POST(request) {
     const { order, viewingFee } = await createViewingRequest(userId, rentalId, phone, preferredDate, notes);
     await notifyRentalBookingCreated(order.id, userId, order.storeId);
 
-    // If configured, attempt an immediate STK push so the buyer receives the MPESA prompt.
-    // Controlled by AUTO_APPROVE_VIEWINGS and requires INTERNAL_SERVICE_SECRET to be set.
-    let stkResult = null;
-    const autoApprove = process.env.AUTO_APPROVE_VIEWINGS === 'true';
-    if (autoApprove && viewingFee > 0) {
-      try {
-        const internalUrl = process.env.INTERNAL_ORIGIN || process.env.NEXT_PUBLIC_BASE_URL || `http://localhost:${process.env.PORT || 3000}`;
-        const res = await fetch(`${internalUrl}/api/stkpush`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-service-secret': process.env.INTERNAL_SERVICE_SECRET || '',
-            'x-user-id': userId,
-          },
-          body: JSON.stringify({ amount: viewingFee, phone, orderId: order.id }),
-        });
-        try {
-          stkResult = await res.json();
-        } catch (e) {
-          stkResult = { success: false, error: 'Invalid STK push response' };
-        }
-      } catch (err) {
-        log.warn({ err }, 'Auto STK push failed');
-        stkResult = { success: false, error: err?.message || 'STK request failed' };
-      }
-    }
+    /*
+    // Auto-STK push removed: we now initiate MPESA prompts only after the vendor
+    // marks a viewing as completed (handled in app/api/store/orders/route.js).
+    // If you want to re-enable server-side auto-approvals, set AUTO_APPROVE_VIEWINGS
+    // and ensure INTERNAL_SERVICE_SECRET is configured. The previous behavior was:
+    // let stkResult = null;
+    // const autoApprove = process.env.AUTO_APPROVE_VIEWINGS === 'true';
+    // if (autoApprove && viewingFee > 0) { ... }
+    */
 
-    log.info({ userId, rentalId, orderId: order.id, autoApprove, stkResult }, "Viewing booking request created");
-    return NextResponse.json({ message: "Viewing booking request created", order, requiresApproval: !(autoApprove && stkResult?.success), stkResult });
+    log.info({ userId, rentalId, orderId: order.id }, "Viewing booking request created (STK push disabled on creation)");
+    // Bookings now always require vendor approval; payment prompt occurs after viewing completion
+    return NextResponse.json({ message: "Viewing booking request created", order, requiresApproval: true });
   } catch (error) {
     if (error.message === "Rental not found") return NextResponse.json({ error: error.message }, { status: 404 });
     if (error.message.includes("not available")) return NextResponse.json({ error: error.message }, { status: 400 });

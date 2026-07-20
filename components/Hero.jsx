@@ -50,7 +50,7 @@ const Hero = ({ config }) => {
         id: 1,
         tag: "NEWS",
         tagText: "Now entertainment services at your finger tips",
-        headline: "Nexa | Talent you'll love. Rates you'll trust.",
+        headline: "Africa Has Talent| Nexa Makes It Visible.",
         price: "50,000",
         image: assets.hero_model_img3,
         bgColor: "bg-green-200",

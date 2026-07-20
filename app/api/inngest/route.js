@@ -4,7 +4,8 @@ import {
   syncUserCreation, 
   syncUserUpdation, 
   syncUserDeletion,
-  nightlyPriceAlertsEngine 
+  nightlyPriceAlertsEngine,
+  expireUnpaidMpesaOrders,
 } from "../../../inngest/functions"; 
 
 // Forces Next.js App Router to process every incoming Clerk/Inngest sync as dynamic execution
@@ -16,6 +17,7 @@ export const { GET, POST, PUT } = serve({
     syncUserCreation, 
     syncUserUpdation,
     syncUserDeletion,
-    nightlyPriceAlertsEngine, 
+    nightlyPriceAlertsEngine,
+    expireUnpaidMpesaOrders,
   ],
 });

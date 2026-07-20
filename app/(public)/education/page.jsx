@@ -3,11 +3,40 @@ export const metadata = {
   description: 'Education vertical for courses, institutions, and training.'
 }
 
+import Link from 'next/link'
+import { educationInstitutions } from '@/lib/educationInstitutions'
+
 export default function EducationPage() {
   return (
     <div className="max-w-6xl mx-auto px-4 py-16">
-      <h1 className="text-3xl font-semibold mb-4">Education</h1>
-      <p className="text-slate-600">Placeholder for education offerings and institutions.</p>
+      <div className="mb-10">
+        <h1 className="text-4xl font-semibold">Education</h1>
+        <p className="mt-3 text-slate-600">
+          Find colleges and universities, compare institutions, and view documentation for admission and programmes.
+        </p>
+      </div>
+
+      <div className="grid gap-8 md:grid-cols-2">
+        {educationInstitutions.map((institution) => (
+          <article key={institution.slug} className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
+            <div className="relative h-64 overflow-hidden bg-slate-100">
+              <img src={institution.image.src || institution.image} alt={institution.name} className="h-full w-full object-cover" />
+            </div>
+            <div className="p-6">
+              <p className="text-sm uppercase tracking-[0.35em] text-violet-600 font-semibold">{institution.type}</p>
+              <h2 className="mt-3 text-2xl font-semibold text-slate-900">{institution.name}</h2>
+              <p className="mt-3 text-slate-600">{institution.description}</p>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <span className="rounded-full bg-slate-100 px-4 py-2 text-sm text-slate-700">{institution.location}</span>
+                <span className="rounded-full bg-slate-100 px-4 py-2 text-sm text-slate-700">Established {institution.established}</span>
+              </div>
+              <Link href={`/education/listing`} className="mt-6 inline-flex items-center justify-center rounded-full bg-violet-600 px-5 py-3 text-sm font-semibold text-white hover:bg-violet-500">
+                Find Schools
+              </Link>
+            </div>
+          </article>
+        ))}
+      </div>
     </div>
   )
 }
