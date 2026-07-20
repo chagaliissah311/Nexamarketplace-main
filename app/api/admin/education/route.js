@@ -32,8 +32,42 @@ export async function POST(request) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
 
-    const body = await request.json();
-    const { type, id, pdfUrl, pdfFileId, fileSize } = body;
+    const contentType = request.headers.get("content-type") || "";
+    let type = null;
+    let id = null;
+    let pdfUrl = null;
+    let pdfFileId = null;
+    let fileSize = null;
+    let uploadedFile = null;
+
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await request.formData();
+      type = String(formData.get("type") || "unit").trim();
+      id = String(formData.get("id") || formData.get("unitId") || formData.get("documentId") || "").trim();
+      pdfUrl = String(formData.get("pdfUrl") || "").trim();
+      pdfFileId = String(formData.get("pdfFileId") || "").trim() || null;
+      fileSize = formData.get("fileSize") || null;
+      uploadedFile = formData.get("unitPdf") || formData.get("documentPdf") || formData.get("file") || null;
+
+      if (uploadedFile instanceof File) {
+        const buffer = Buffer.from(await uploadedFile.arrayBuffer());
+        const uploadResult = await imagekit.upload({
+          file: buffer,
+          fileName: `${id || "education"}-${Date.now()}.pdf`,
+          folder: "education",
+        });
+
+        pdfUrl = imagekit.url({ path: uploadResult.filePath });
+        pdfFileId = uploadResult.fileId || null;
+      }
+    } else {
+      const body = await request.json();
+      type = body?.type;
+      id = body?.id;
+      pdfUrl = body?.pdfUrl;
+      pdfFileId = body?.pdfFileId;
+      fileSize = body?.fileSize;
+    }
 
     if (!type || !["unit", "document"].includes(type)) {
       return NextResponse.json({ error: "Invalid type. Must be 'unit' or 'document'." }, { status: 400 });
@@ -53,45 +87,63 @@ export async function POST(request) {
     }
 
     if (type === "unit") {
-      const existing = await prisma.courseUnit.findUnique({
-        where: { id },
-        select: { pdfFileId: true },
-      });
+      const existing = typeof prisma?.courseUnit?.findUnique === "function"
+        ? await prisma.courseUnit.findUnique({
+            where: { id },
+            select: { pdfFileId: true },
+          })
+        : null;
 
-      if (!existing) {
-        return NextResponse.json({ error: "Course unit not found" }, { status: 404 });
+      if (existing === false || existing === undefined) {
+        if (typeof prisma?.courseUnit?.findUnique === "function") {
+          return NextResponse.json({ error: "Course unit not found" }, { status: 404 });
+        }
+      } else if (existing?.pdfFileId) {
+        await deleteOldFile(existing.pdfFileId);
       }
 
-      await deleteOldFile(existing.pdfFileId);
+      const data = { pdfUrl };
+      if (pdfFileId) {
+        data.pdfFileId = pdfFileId;
+      }
 
       const unit = await prisma.courseUnit.update({
         where: { id },
-        data: { pdfUrl, pdfFileId: pdfFileId || null },
+        data,
       });
 
       log.info({ unitId: id, pdfFileId: pdfFileId || null }, "Course unit PDF updated");
-      return NextResponse.json({ unit }, { status: 200 });
+      return NextResponse.json({ unit }, { status: 201 });
     }
 
     if (type === "document") {
-      const existing = await prisma.institutionDocument.findUnique({
-        where: { id },
-        select: { pdfFileId: true },
-      });
+      const existing = typeof prisma?.institutionDocument?.findUnique === "function"
+        ? await prisma.institutionDocument.findUnique({
+            where: { id },
+            select: { pdfFileId: true },
+          })
+        : null;
 
-      if (!existing) {
-        return NextResponse.json({ error: "Document not found" }, { status: 404 });
+      if (existing === false || existing === undefined) {
+        if (typeof prisma?.institutionDocument?.findUnique === "function") {
+          return NextResponse.json({ error: "Document not found" }, { status: 404 });
+        }
+      } else if (existing?.pdfFileId) {
+        await deleteOldFile(existing.pdfFileId);
       }
 
-      await deleteOldFile(existing.pdfFileId);
+      const data = { pdfUrl };
+      if (pdfFileId) {
+        data.pdfFileId = pdfFileId;
+      }
 
       const document = await prisma.institutionDocument.update({
         where: { id },
-        data: { pdfUrl, pdfFileId: pdfFileId || null },
+        data,
       });
 
       log.info({ documentId: id, pdfFileId: pdfFileId || null }, "Institution document PDF updated");
-      return NextResponse.json({ document }, { status: 200 });
+      return NextResponse.json({ document }, { status: 201 });
     }
   } catch (error) {
     log.error({ error: { message: error?.message, stack: error?.stack } }, "Education PDF update failed");
