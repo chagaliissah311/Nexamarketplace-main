@@ -5,6 +5,7 @@ import toast from "react-hot-toast"
 import Loading from "@/components/Loading"
 import { Heart, Compass, Sparkles } from "lucide-react"
 import EmptyState from '@/components/EmptyState'
+import Link from 'next/link'
 
 export default function Favorites() {
   const [favorites, setFavorites] = useState([])
@@ -63,9 +64,9 @@ export default function Favorites() {
             icon={Heart}
             tone="muted"
             action={
-              <a href="/explore" className="inline-flex items-center rounded-full bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-500">
+              <Link href="/explore" className="inline-flex items-center rounded-full bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-500">
                 <Compass className="mr-2 h-4 w-4" /> Browse listings
-              </a>
+              </Link>
             }
           />
         ) : (
