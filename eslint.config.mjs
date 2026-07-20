@@ -9,6 +9,7 @@ export default defineConfig([
   globalIgnores([
     "node_modules/**", ".next/**", "out/**", "build/**",
     "dist/**", "coverage/**", "prisma/migrations/**", ".kilo/**",
+    "tmp_*",
   ]),
   nextVitals,
   {
