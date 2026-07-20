@@ -181,6 +181,7 @@ export default function StoreOrders() {
                         </tbody>
                     </table>
                 </div>
+                </>
             )}
 
             {/* Modal */}

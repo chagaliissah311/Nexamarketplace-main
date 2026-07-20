@@ -3,6 +3,7 @@ export const metadata = {
   description: 'Education vertical for courses, institutions, and training.'
 }
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { educationInstitutions } from '@/lib/educationInstitutions'
 
@@ -20,7 +21,14 @@ export default function EducationPage() {
         {educationInstitutions.map((institution) => (
           <article key={institution.slug} className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
             <div className="relative h-64 overflow-hidden bg-slate-100">
-              <img src={institution.image.src || institution.image} alt={institution.name} className="h-full w-full object-cover" />
+              <Image
+                src={institution.image.src || institution.image}
+                alt={institution.name}
+                width={1200}
+                height={800}
+                unoptimized
+                className="h-full w-full object-cover"
+              />
             </div>
             <div className="p-6">
               <p className="text-sm uppercase tracking-[0.35em] text-violet-600 font-semibold">{institution.type}</p>
