@@ -23,22 +23,40 @@ vi.mock('@/lib/prisma', () => ({
   default: prismaMock,
 }));
 
-import { getInstitutionCourseBySlug, getInstitutionCourseParams } from '@/lib/educationPrisma';
+import { getInstitutionBySlug, getInstitutionCourseBySlug, getInstitutionCourseParams } from '@/lib/educationPrisma';
 
 describe('education Prisma helpers', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('returns an empty params list when the database is unavailable during build', async () => {
+  it('returns static course params when the database is unavailable during build', async () => {
     prismaMock.course.findMany.mockRejectedValueOnce(new Error('ECONNREFUSED'));
 
-    await expect(getInstitutionCourseParams()).resolves.toEqual([]);
+    await expect(getInstitutionCourseParams()).resolves.toContainEqual({
+      slug: 'university-of-eldoret',
+      course: 'agriculture-and-biotechnology',
+    });
   });
 
-  it('returns null when the course lookup fails because the database is unavailable', async () => {
-    prismaMock.course.findFirst.mockRejectedValueOnce(new Error('ECONNREFUSED'));
+  it('returns static course data for University of Eldoret when the database is unavailable', async () => {
+    prismaMock.institution.findUnique.mockRejectedValueOnce(new Error('ECONNREFUSED'));
 
-    await expect(getInstitutionCourseBySlug('sample-institution', 'sample-course')).resolves.toBeNull();
+    await expect(getInstitutionBySlug('university-of-eldoret')).resolves.toMatchObject({
+      slug: 'university-of-eldoret',
+      name: 'University of Eldoret',
+      courses: expect.arrayContaining([
+        expect.objectContaining({ slug: 'agriculture-and-biotechnology' }),
+      ]),
+    });
+  });
+
+  it('returns a static course lookup result when the database is unavailable', async () => {
+    prismaMock.institution.findUnique.mockRejectedValueOnce(new Error('ECONNREFUSED'));
+
+    await expect(getInstitutionCourseBySlug('university-of-eldoret', 'agriculture-and-biotechnology')).resolves.toMatchObject({
+      slug: 'agriculture-and-biotechnology',
+      title: 'Agriculture and Biotechnology',
+    });
   });
 });
