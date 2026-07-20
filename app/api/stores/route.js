@@ -1,24 +1,38 @@
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { checkRateLimit } from '@/lib/redisRateLimiter'
 
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url)
-    const location = searchParams.get('location') || null
+    const location = (searchParams.get('location') || '').trim()
+    const safeLocation = location.length > 80 ? location.slice(0, 80) : location
+
+    if (safeLocation.length > 80) {
+      return NextResponse.json({ error: 'Invalid location' }, { status: 400 })
+    }
+
+    const ip = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || 'global'
+    const limit = await checkRateLimit(`stores:${ip}`, 60, 60000)
+    if (!limit.allowed) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000))
+      return NextResponse.json({ error: 'Too many requests', retryAfter: limit.resetAt }, { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } })
+    }
 
     const where = { isActive: true }
-    if (location) {
+    if (safeLocation) {
       where.OR = [
-        { address: { contains: location, mode: 'insensitive' } },
-        { town: { contains: location, mode: 'insensitive' } },
-        { city: { contains: location, mode: 'insensitive' } },
-        { subCounty: { contains: location, mode: 'insensitive' } },
+        { address: { contains: safeLocation, mode: 'insensitive' } },
+        { town: { contains: safeLocation, mode: 'insensitive' } },
+        { city: { contains: safeLocation, mode: 'insensitive' } },
+        { subCounty: { contains: safeLocation, mode: 'insensitive' } },
       ]
     }
 
     const stores = await prisma.store.findMany({
       where,
-      select: { id: true, name: true, username: true, description: true, bannerImage: true, logo: true, address: true, town: true, city: true, subCounty: true }
+      select: { id: true, name: true, username: true, description: true, bannerImage: true, logo: true, address: true, town: true, city: true, subCounty: true },
+      take: 50,
     })
     return NextResponse.json({ stores })
   } catch (err) {

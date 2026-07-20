@@ -8,6 +8,8 @@ import logger from "@/lib/logger";
 const log = logger.child({ route: "/api/admin/education" });
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
+const MAX_FORM_FIELDS = 10;
+const ALLOWED_CONTENT_TYPES = new Set(["application/pdf"]);
 
 async function deleteOldFile(fileId) {
   if (!fileId) return;
@@ -26,13 +28,13 @@ export async function POST(request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const ip = request.headers.get("x-forwarded-for") || "global";
-    const limit = await checkRateLimit(`admin-education:${ip}`, 30, 60_000);
+    const contentType = request.headers.get("content-type") || "";
+    const ip = request.headers.get("x-forwarded-for") || request.headers.get("x-real-ip") || "global";
+    const limit = await checkRateLimit(`admin-education:${ip}`, 20, 60_000);
     if (!limit.allowed) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
 
-    const contentType = request.headers.get("content-type") || "";
     let type = null;
     let id = null;
     let pdfUrl = null;
@@ -42,6 +44,10 @@ export async function POST(request) {
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();
+      if (Array.from(formData.keys()).length > MAX_FORM_FIELDS) {
+        return NextResponse.json({ error: "Too many form fields" }, { status: 400 });
+      }
+
       type = String(formData.get("type") || "unit").trim();
       id = String(formData.get("id") || formData.get("unitId") || formData.get("documentId") || "").trim();
       pdfUrl = String(formData.get("pdfUrl") || "").trim();
@@ -50,10 +56,19 @@ export async function POST(request) {
       uploadedFile = formData.get("unitPdf") || formData.get("documentPdf") || formData.get("file") || null;
 
       if (uploadedFile instanceof File) {
+        const fileName = uploadedFile.name || "education.pdf";
+        const fileType = uploadedFile.type || "application/octet-stream";
+        if (!ALLOWED_CONTENT_TYPES.has(fileType)) {
+          return NextResponse.json({ error: "Only PDF files are allowed" }, { status: 400 });
+        }
+        if ((uploadedFile.size || 0) > MAX_FILE_SIZE) {
+          return NextResponse.json({ error: "File too large" }, { status: 413 });
+        }
+
         const buffer = Buffer.from(await uploadedFile.arrayBuffer());
         const uploadResult = await imagekit.upload({
           file: buffer,
-          fileName: `${id || "education"}-${Date.now()}.pdf`,
+          fileName: `${id || "education"}-${Date.now()}-${fileName}`,
           folder: "education",
         });
 

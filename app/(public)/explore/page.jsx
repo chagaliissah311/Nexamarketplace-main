@@ -5,6 +5,8 @@ import ProductCard from "@/components/ProductCard"
 import { MoveLeftIcon } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Loading from "@/components/Loading"
+import EmptyState from "@/components/EmptyState"
+import { SearchX, Sparkles } from "lucide-react"
 
 function ShopContent() {
     const searchParams = useSearchParams()
@@ -73,15 +75,35 @@ function ShopContent() {
         fetchProducts()
     }, [fetchProducts])
 
-    if (loading) return <Loading />
+    if (loading) return <Loading label="Loading products" />
 
     return (
         <div className="min-h-[70vh] mx-6">
             <div className=" max-w-7xl mx-auto">
                 <h1 onClick={() => router.push('/explore')} className="text-2xl text-slate-500 my-6 flex items-center gap-2 cursor-pointer"> {search && <MoveLeftIcon size={20} />}  All <span className="text-slate-700 font-medium">Products</span></h1>
-                <div className="grid grid-cols-2 sm:flex flex-wrap gap-6 xl:gap-12 mx-auto mb-32">
-                    {products.map((product) => <ProductCard key={product.id} product={product} />)}
-                </div>
+                {products.length === 0 ? (
+                    <div className="mb-32 mt-8">
+                        <EmptyState
+                            title="No products found"
+                            description={search || category ? 'Try a broader search or browse the full catalog.' : 'There are no products available right now.'}
+                            icon={SearchX}
+                            tone="default"
+                            action={
+                                <button
+                                    type="button"
+                                    onClick={() => router.push('/explore')}
+                                    className="inline-flex items-center rounded-full bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-500"
+                                >
+                                    <Sparkles className="mr-2 h-4 w-4" /> Browse all products
+                                </button>
+                            }
+                        />
+                    </div>
+                ) : (
+                    <div className="mx-auto mb-32 mt-8 grid grid-cols-2 gap-6 sm:flex sm:flex-wrap xl:gap-12">
+                        {products.map((product) => <ProductCard key={product.id} product={product} />)}
+                    </div>
+                )}
             </div>
         </div>
     )

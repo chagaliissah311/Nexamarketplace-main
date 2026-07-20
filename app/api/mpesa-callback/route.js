@@ -9,6 +9,7 @@ import crypto from "crypto";
 import { invalidateCacheTag } from '@/lib/cache';
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { selectCallbackOrderCandidates } from "@/lib/mpesaCallbackMatching";
+import { validateJsonRequest } from "@/lib/requestValidation";
 
 const log = logger.child({ route: "/api/mpesa-callback" });
 
@@ -270,6 +271,21 @@ export async function POST(request) {
     // Signature verification is only enforced when MPESA_CALLBACK_SECRET is configured.
     const signature = request.headers.get("x-mpesa-signature");
     const rawBody = await request.text();
+    if (rawBody.length > 64 * 1024) {
+      return NextResponse.json(
+        { ResultCode: 1, ResultDesc: "Request body too large" },
+        { status: 413 }
+      );
+    }
+
+    const validation = validateJsonRequest(request, { maxBodyBytes: 64 * 1024 });
+    if (!validation.ok) {
+      return NextResponse.json(
+        { ResultCode: 1, ResultDesc: validation.error },
+        { status: validation.status }
+      );
+    }
+
     log.info({ bodyLength: rawBody.length, signaturePresent: !!signature }, "M-Pesa callback received");
 
     const hasConfiguredSecret = process.env.MPESA_CALLBACK_SECRET && process.env.MPESA_CALLBACK_SECRET !== 'replace_with_strong_random_32_char_value_using_openssl_rand';
@@ -354,6 +370,21 @@ export async function PUT(request) {
     // Signature verification is only enforced when MPESA_CALLBACK_SECRET is configured.
     const signature = request.headers.get("x-mpesa-signature");
     const rawBody = await request.text();
+    if (rawBody.length > 64 * 1024) {
+      return NextResponse.json(
+        { ResultCode: 1, ResultDesc: "Request body too large" },
+        { status: 413 }
+      );
+    }
+
+    const validation = validateJsonRequest(request, { maxBodyBytes: 64 * 1024 });
+    if (!validation.ok) {
+      return NextResponse.json(
+        { ResultCode: 1, ResultDesc: validation.error },
+        { status: validation.status }
+      );
+    }
+
     log.info({ bodyLength: rawBody.length, signaturePresent: !!signature }, "M-Pesa PUT callback received");
 
     const hasConfiguredSecret = process.env.MPESA_CALLBACK_SECRET && process.env.MPESA_CALLBACK_SECRET !== 'replace_with_strong_random_32_char_value_using_openssl_rand';

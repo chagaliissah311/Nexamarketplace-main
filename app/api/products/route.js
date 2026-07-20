@@ -32,7 +32,7 @@ export async function GET(request) {
   try {
     // 1. Extract query params immediately to make keys consistent
     const { searchParams } = new URL(request.url);
-    const search = searchParams.get("search") || "";
+    const search = (searchParams.get("search") || "").trim();
     const category = searchParams.get("category") || null;
     const username = searchParams.get("username") || null;
     const storeName = searchParams.get("storeName") || null;
@@ -44,10 +44,18 @@ export async function GET(request) {
     const priceMin = searchParams.get("priceMin") || null;
     const priceMax = searchParams.get("priceMax") || null;
     const available = searchParams.get("available") === "true";
-    const page = parseInt(searchParams.get("page") || "1", 10);
+    const page = Number.parseInt(searchParams.get("page") || "1", 10);
+
+    const safePage = Number.isFinite(page) && page > 0 ? page : 1;
+    const safeSearch = search.length > 80 ? search.slice(0, 80) : search;
+    const safeCategory = category && category.length > 80 ? category.slice(0, 80) : category;
+
+    if (safeSearch.length > 80 || (safeCategory && safeCategory.length > 80)) {
+      return NextResponse.json({ error: 'Invalid query parameters' }, { status: 400 });
+    }
 
     // 2. Unify cache keys globally across the route
-    const cacheKey = `${CACHE_PREFIX}${username}:${storeName}:${location}:${category}:${search}:${type}:${priceMin}:${priceMax}:${available}:${page}`;
+    const cacheKey = `${CACHE_PREFIX}${username || 'all'}:${storeName || 'all'}:${location || 'all'}:${safeCategory || 'all'}:${safeSearch}:${type || 'all'}:${priceMin || 'all'}:${priceMax || 'all'}:${available}:${safePage}`;
     const staleCacheKey = `${cacheKey}:stale`;
 
     // 3. Circuit Breaker check (Fail-fast with accurate cache lookup)
@@ -69,8 +77,8 @@ export async function GET(request) {
     }
 
     // 4. Global API Rate Limiter
-    const ip = request.headers.get("x-forwarded-for") || "global";
-    const limit = await checkRateLimit(`products:${ip}`, 300, 60000);
+    const ip = request.headers.get("x-forwarded-for") || request.headers.get("x-real-ip") || "global";
+    const limit = await checkRateLimit(`products:${ip}`, 120, 60000);
     if (!limit.allowed) {
       const retryAfterSeconds = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000));
       return NextResponse.json(
@@ -80,8 +88,8 @@ export async function GET(request) {
     }
 
     // 5. Short-circuit category restriction before hitting cache layers or DB queues
-    if (category === "KENYAN_RENTAL_HOUSES") {
-      return NextResponse.json({ products: [], page, pageSize: PAGE_SIZE, total: 0, hasMore: false, totalPages: 0 }, { status: 200 });
+    if (safeCategory === "KENYAN_RENTAL_HOUSES") {
+      return NextResponse.json({ products: [], page: safePage, pageSize: PAGE_SIZE, total: 0, hasMore: false, totalPages: 0 }, { status: 200 });
     }
 
     // 6. Redis primary cache lookup
@@ -124,14 +132,14 @@ export async function GET(request) {
     if (subCounty) storeFilter.subCounty = { equals: subCounty, mode: "insensitive" };
     if (Object.keys(storeFilter).length) where.store = storeFilter;
 
-    if (search) {
+    if (safeSearch) {
       where.OR = [
-        { name: { contains: search, mode: "insensitive" } },
-        { description: { contains: search, mode: "insensitive" } },
-        { store: { name: { contains: search, mode: "insensitive" } } },
-        { store: { username: { contains: search, mode: "insensitive" } } },
+        { name: { contains: safeSearch, mode: "insensitive" } },
+        { description: { contains: safeSearch, mode: "insensitive" } },
+        { store: { name: { contains: safeSearch, mode: "insensitive" } } },
+        { store: { username: { contains: safeSearch, mode: "insensitive" } } },
       ];
-      const normalizedSearchCategory = search.trim().replace(/\s+/g, "_").toUpperCase();
+      const normalizedSearchCategory = safeSearch.replace(/\s+/g, "_").toUpperCase();
       const allowedCategories = [
         "DRAMA_AND_THEATER", "MUSIC", "DANCE", "KENYAN_RENTAL_HOUSES", "COMEDY",
         "ART_AND_CULTURE", "FASHION_AND_BEAUTY", "FILM_AND_MEDIA",
@@ -149,11 +157,11 @@ export async function GET(request) {
       if (priceMax) where.price.lte = Number(priceMax);
     }
 
-    if (category && category !== "ALL") {
-      where.category = category;
+    if (safeCategory && safeCategory !== "ALL") {
+      where.category = safeCategory;
     }
 
-    const skip = (page - 1) * PAGE_SIZE;
+    const skip = (safePage - 1) * PAGE_SIZE;
 
     // 8. DB Concurrency Queue Confinement
     const rqKey = 'products';
@@ -199,12 +207,12 @@ export async function GET(request) {
       });
       
       const queryMs = Date.now() - queryStart;
-      log.info({ page, queryMs }, "Products DB query completed");
+      log.info({ page: safePage, queryMs }, "Products DB query completed");
 
       const hasMore = productRows.length > PAGE_SIZE;
       if (hasMore) productRows.pop();
 
-      const response = { products: productRows, page, pageSize: PAGE_SIZE, hasMore };
+      const response = { products: productRows, page: safePage, pageSize: PAGE_SIZE, hasMore };
 
       if (hasRedis) {
         try {
@@ -218,7 +226,12 @@ export async function GET(request) {
 
       return NextResponse.json(response, {
         status: 200,
-        headers: { "X-Cache": "MISS", "Cache-Control": "public, max-age=300, stale-while-revalidate=60" },
+        headers: {
+          "X-Cache": "MISS",
+          "Cache-Control": "public, max-age=300, stale-while-revalidate=60",
+          "X-RateLimit-Limit": String(120),
+          "X-RateLimit-Remaining": String(Math.max(0, 120 - (limit.current || 0))),
+        },
       });
     } catch (dbError) {
       log.error({ error: dbError.message }, "Products DB fetch failed");

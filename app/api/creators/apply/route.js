@@ -2,11 +2,18 @@ import { auth } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import imagekit from '@/configs/imageKit'
+import { validateUploadFile } from '@/lib/mediaUploadValidation'
 
 async function uploadPhotos(files) {
   const urls = []
   for (const file of files) {
     if (!(file instanceof File) || !file.name) continue
+    const validation = validateUploadFile(file, { allowedTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], maxSizeBytes: 10 * 1024 * 1024, fieldName: file.name || 'image' })
+    if (!validation.ok) {
+      console.warn(validation.error)
+      continue
+    }
+
     try {
       const buffer = Buffer.from(await file.arrayBuffer())
       const response = await imagekit.upload({

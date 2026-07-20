@@ -3,7 +3,8 @@ import { useEffect, useState } from "react"
 import ProductCard from "@/components/ProductCard"
 import toast from "react-hot-toast"
 import Loading from "@/components/Loading"
-import { Heart } from "lucide-react"
+import { Heart, Compass, Sparkles } from "lucide-react"
+import EmptyState from '@/components/EmptyState'
 
 export default function Favorites() {
   const [favorites, setFavorites] = useState([])
@@ -56,10 +57,17 @@ export default function Favorites() {
           My Wishlist
         </h1>
         {favorites.length === 0 ? (
-          <div className="bg-white border border-dashed border-slate-200 rounded-xl p-12 text-center">
-            <Heart size={48} className="mx-auto text-slate-300 mb-4" />
-            <p className="text-slate-500">No favorites yet. Browse listings and save what you love.</p>
-          </div>
+          <EmptyState
+            title="Your wishlist is empty"
+            description="Save products you love so they’re easy to revisit later."
+            icon={Heart}
+            tone="muted"
+            action={
+              <a href="/explore" className="inline-flex items-center rounded-full bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-500">
+                <Compass className="mr-2 h-4 w-4" /> Browse listings
+              </a>
+            }
+          />
         ) : (
           <div className="grid grid-cols-2 sm:flex flex-wrap gap-6 xl:gap-12 mx-auto mb-32">
             {favorites.map((fav) => (

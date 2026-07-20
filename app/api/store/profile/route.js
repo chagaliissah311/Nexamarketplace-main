@@ -2,6 +2,7 @@ import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import logger from '@/lib/logger'
+import { validateUploadFile } from '@/lib/mediaUploadValidation'
 
 const log = logger.child({ route: '/api/store/profile' })
 
@@ -148,6 +149,11 @@ export async function PATCH(request) {
 
 async function uploadToImageKit(file, folder) {
   try {
+    const validation = validateUploadFile(file, { allowedTypes: ["image/jpeg", "image/png", "image/webp", "image/gif"], maxSizeBytes: 10 * 1024 * 1024, fieldName: file.name || "image" });
+    if (!validation.ok) {
+      throw new Error(validation.error);
+    }
+
     const imagekit = (await import("@/configs/imageKit")).default;
     const buffer = Buffer.from(await file.arrayBuffer());
     const response = await imagekit.upload({

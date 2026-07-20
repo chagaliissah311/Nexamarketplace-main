@@ -5,9 +5,14 @@ import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
 import { invalidateCacheTag } from '@/lib/cache';
+import { validateUploadFile } from "@/lib/mediaUploadValidation";
 
 const log = logger.child({ route: "/api/store/product" });
 const PAGE_SIZE = 20;
+const MAX_IMAGE_FILES = 6;
+const MAX_VIDEO_FILES = 1;
+const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+const MAX_VIDEO_SIZE = 25 * 1024 * 1024;
 
 const mainCategories = [
   "DRAMA_AND_THEATER",
@@ -90,8 +95,20 @@ export async function POST(request) {
       return NextResponse.json({ error: "Store not found or not approved" }, { status: 403 });
     }
 
+    if (imageFiles.length > MAX_IMAGE_FILES) {
+      return NextResponse.json({ error: `Too many image files (max ${MAX_IMAGE_FILES})` }, { status: 400 });
+    }
+
+    if (videoPreviewFiles.length > MAX_VIDEO_FILES) {
+      return NextResponse.json({ error: `Too many video files (max ${MAX_VIDEO_FILES})` }, { status: 400 });
+    }
+
     const uploadedImages = [];
     for (const image of imageFiles) {
+      const validation = validateUploadFile(image, { allowedTypes: ["image/jpeg", "image/png", "image/webp", "image/gif"], maxSizeBytes: MAX_IMAGE_SIZE, fieldName: image.name || "image" });
+      if (!validation.ok) {
+        return NextResponse.json({ error: validation.error }, { status: 400 });
+      }
       const buffer = Buffer.from(await image.arrayBuffer());
       const response = await imagekit.upload({
           file: buffer,
@@ -111,6 +128,10 @@ export async function POST(request) {
 
     const uploadedVideos = [];
     for (const video of videoPreviewFiles) {
+      const validation = validateUploadFile(video, { allowedTypes: ["video/mp4", "video/quicktime", "video/webm"], maxSizeBytes: MAX_VIDEO_SIZE, fieldName: video.name || "video" });
+      if (!validation.ok) {
+        return NextResponse.json({ error: validation.error }, { status: 400 });
+      }
       const buffer = Buffer.from(await video.arrayBuffer());
       const response = await imagekit.upload({
           file: buffer,

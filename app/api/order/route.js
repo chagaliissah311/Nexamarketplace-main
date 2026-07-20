@@ -39,7 +39,17 @@ export async function POST(request) {
     }
 
     const body = await request.json();
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+    }
+
     const { items, paymentMethod, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, checkoutRequestId } = body;
+    if (!Array.isArray(items) || items.length === 0) {
+      return NextResponse.json({ error: 'Invalid items' }, { status: 400 });
+    }
+    if (items.length > 20) {
+      return NextResponse.json({ error: 'Too many items in a single order' }, { status: 400 });
+    }
 
     const orders = await placeOrder(userId, {
       items,

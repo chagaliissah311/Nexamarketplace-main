@@ -23,8 +23,8 @@ export async function GET(request) {
       );
     }
 
-    const expire = Math.floor(Date.now() / 1000) + 3600;
-    const token = "";
+    const expire = Math.floor(Date.now() / 1000) + 900;
+    const token = crypto.randomBytes(16).toString("hex");
 
     const signature = crypto
       .createHmac("SHA256", privateKey)
