@@ -369,6 +369,12 @@ const handleSaveAllChanges = async () => {
             Guide PDF Uploads
           </Link>
           <Link
+            href="/admin/education"
+            className="text-sm mb-4 sm:mb-0 inline-block bg-emerald-600 text-white px-4 py-2 rounded hover:bg-emerald-500 transition"
+          >
+            Unit PDF Uploads
+          </Link>
+          <Link
             href="/admin/newsletter"
             className="text-sm mb-4 sm:mb-0 inline-block bg-slate-800 text-white px-4 py-2 rounded hover:bg-slate-700 transition"
           >

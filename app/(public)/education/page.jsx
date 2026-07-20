@@ -1,13 +1,15 @@
-export const metadata = {
-  title: 'Education - NexaAfrica',
-  description: 'Education vertical for courses, institutions, and training.'
-}
-
 import Image from 'next/image'
 import Link from 'next/link'
-import { educationInstitutions } from '@/lib/educationInstitutions'
+import { getEducationInstitutions } from '@/lib/educationPrisma'
 
-export default function EducationPage() {
+export const metadata = {
+  title: 'Education - NexaAfrica',
+  description: 'Education vertical for courses, institutions, and training.',
+}
+
+export default async function EducationPage() {
+  const educationInstitutions = await getEducationInstitutions()
+
   return (
     <div className="max-w-6xl mx-auto px-4 py-16">
       <div className="mb-10">
@@ -22,7 +24,7 @@ export default function EducationPage() {
           <article key={institution.slug} className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
             <div className="relative h-64 overflow-hidden bg-slate-100">
               <Image
-                src={institution.image.src || institution.image}
+                src={institution.image?.src || institution.image}
                 alt={institution.name}
                 width={1200}
                 height={800}

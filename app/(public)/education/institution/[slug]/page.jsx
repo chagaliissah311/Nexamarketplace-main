@@ -1,14 +1,14 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { getInstitutionBySlug, getInstitutionSlugs } from '@/lib/educationInstitutions'
+import { getInstitutionBySlug, getInstitutionSlugs } from '@/lib/educationPrisma'
 
 export async function generateStaticParams() {
   return getInstitutionSlugs()
 }
 
 export async function generateMetadata({ params }) {
-  const institution = getInstitutionBySlug(params.slug)
+  const institution = await getInstitutionBySlug(params.slug)
   if (!institution) {
     return { title: 'Institution not found' }
   }
@@ -19,8 +19,8 @@ export async function generateMetadata({ params }) {
   }
 }
 
-export default function InstitutionPage({ params }) {
-  const institution = getInstitutionBySlug(params.slug)
+export default async function InstitutionPage({ params }) {
+  const institution = await getInstitutionBySlug(params.slug)
   if (!institution) {
     notFound()
   }
@@ -31,7 +31,7 @@ export default function InstitutionPage({ params }) {
         <div>
           <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
             <div className="relative h-96 bg-slate-100">
-              <Image src={institution.image} alt={institution.name} fill className="object-cover" />
+              <Image src={institution.image?.src || institution.image} alt={institution.name} fill className="object-cover" />
             </div>
             <div className="p-8">
               <p className="text-sm uppercase tracking-[0.35em] text-violet-600 font-semibold">{institution.type}</p>
@@ -48,15 +48,15 @@ export default function InstitutionPage({ params }) {
             <h2 className="text-2xl font-semibold text-slate-900">Institution Documents</h2>
             <p className="mt-2 text-slate-600">Click the document to view details or download the latest guide.</p>
             <div className="mt-6 space-y-4">
-              {institution.documents.map((document) => (
+              {(institution.documents || []).map((document) => (
                 <Link
-                  key={document}
-                  href={`/education/institution/${institution.slug}/documents/${encodeURIComponent(document.toLowerCase().replace(/\s+/g, '-'))}`}
+                  key={document.slug}
+                  href={`/education/institution/${institution.slug}/documents/${document.slug}`}
                   className="block rounded-3xl border border-slate-200 bg-slate-50 px-6 py-5 text-slate-800 transition hover:bg-violet-50"
                 >
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <p className="font-semibold">{document}</p>
+                      <p className="font-semibold">{document.title}</p>
                       <p className="mt-1 text-sm text-slate-600">Institution detail and document access</p>
                     </div>
                     <span className="rounded-full bg-violet-600 px-4 py-2 text-sm font-semibold text-white">View</span>
