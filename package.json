@@ -22,8 +22,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:mpesa-flow": "node scripts/test-mpesa-flow.js",
-    "test:mpesa-flow:no-db": "node scripts/test-mpesa-flow.js --no-db",
-    "postinstall": "node scripts/postinstall.js"
+    "test:mpesa-flow:no-db": "node scripts/test-mpesa-flow.js --no-db"
   },
   "dependencies": {
     "@algolia/autocomplete-js": "^1.19.9",
