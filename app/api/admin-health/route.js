@@ -10,6 +10,8 @@ let _cached = { until: 0, data: null };
 
 const log = logger.child({ route: "/api/admin-health" });
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request) {
   const admin = await requireAdmin(request);
   if (!admin.authorized) {
