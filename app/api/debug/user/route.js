@@ -6,6 +6,8 @@ import logger from "@/lib/logger"
 
 const log = logger.child({ route: "/api/debug/user" });
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request) {
     try {
         const requestId = request.headers.get('x-request-id') || null

@@ -15,6 +15,8 @@ import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/admin/contributors" });
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request) {
   try {
     const admin = await requireAdmin(request);

@@ -5,6 +5,8 @@ import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/admin/stores" });
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request) {
     const authResult = await requireAdmin(request);
     if (!authResult.authorized) {

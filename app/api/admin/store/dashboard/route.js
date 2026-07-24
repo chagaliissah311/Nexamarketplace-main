@@ -5,6 +5,8 @@ import logger from '@/lib/logger'
 
 const log = logger.child({ route: '/api/admin/store/dashboard' })
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     const { userId } = await auth()

@@ -8,6 +8,8 @@ import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/admin/guides" });
 
+export const dynamic = "force-dynamic";
+
 export async function POST(request) {
   try {
     const admin = await requireAdmin(request);

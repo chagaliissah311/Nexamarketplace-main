@@ -12,6 +12,8 @@ const MAX_FILE_SIZE = 25 * 1024 * 1024;
 const MAX_FORM_FIELDS = 10;
 const ALLOWED_CONTENT_TYPES = new Set(["application/pdf"]);
 
+export const dynamic = "force-dynamic";
+
 async function deleteOldFile(fileId) {
   if (!fileId) return;
 

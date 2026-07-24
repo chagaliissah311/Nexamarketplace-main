@@ -15,6 +15,8 @@ const MAX_VIDEO_FILES = 2;
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const MAX_VIDEO_SIZE = 25 * 1024 * 1024;
 
+export const dynamic = "force-dynamic";
+
 export async function POST(request) {
   try {
     const admin = await requireAdmin(request);

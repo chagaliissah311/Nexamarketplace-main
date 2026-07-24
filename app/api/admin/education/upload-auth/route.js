@@ -5,6 +5,8 @@ import crypto from "crypto";
 
 const log = logger.child({ route: "/api/admin/education/upload-auth" });
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request) {
   try {
     const admin = await requireAdmin(request);

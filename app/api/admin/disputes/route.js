@@ -7,6 +7,8 @@ import logger from "@/lib/logger";
 const log = logger.child({ route: "/api/admin/disputes" });
 const CACHE_TTL = 15;
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
     const disputes = await prisma.dispute.findMany({

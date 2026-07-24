@@ -11,6 +11,8 @@ const models = {
 
 function clean(value) { return typeof value === 'string' ? value.trim() : value }
 
+export const dynamic = 'force-dynamic';
+
 function makeSlug(value) {
   return clean(value).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 }

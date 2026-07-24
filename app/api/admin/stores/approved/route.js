@@ -2,6 +2,8 @@ import prisma from '@/lib/prisma'
 import { NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/adminAuth'
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request) {
   const authResult = await requireAdmin(request)
   if (!authResult.authorized) return NextResponse.json({ error: authResult.reason }, { status: 401 })

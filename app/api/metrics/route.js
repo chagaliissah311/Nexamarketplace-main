@@ -5,6 +5,8 @@ import logger from '@/lib/logger';
 
 const log = logger.child({ route: '/api/metrics' });
 
+export const dynamic = 'force-dynamic';
+
 function gaugeLine(name, value, labels = {}) {
   const labelStr = Object.keys(labels).length
     ? '{' + Object.entries(labels).map(([k, v]) => `${k}="${v}"`).join(',') + '}'

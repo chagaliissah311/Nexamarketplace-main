@@ -5,6 +5,8 @@ import logger from '@/lib/logger'
 
 const log = logger.child({ route: '/api/admin/payouts' })
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   const admin = await requireAdmin();
   if (!admin.authorized) {

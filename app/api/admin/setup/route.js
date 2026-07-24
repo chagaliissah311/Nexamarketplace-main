@@ -8,6 +8,8 @@ import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/admin/setup" });
 
+export const dynamic = "force-dynamic";
+
 export async function POST(request) {
   try {
     const ip = request.headers.get("x-forwarded-for") || "global";

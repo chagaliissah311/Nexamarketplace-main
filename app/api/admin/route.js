@@ -8,6 +8,8 @@ import logger from "@/lib/logger";
 import prisma from "@/lib/prisma";
 const log = logger.child({ route: "/api/admin" });
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request) {
   try {
     const admin = await requireAdmin(request);
