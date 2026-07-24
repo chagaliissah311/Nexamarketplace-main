@@ -1,0 +1,530 @@
+import prisma from "@/lib/prisma";
+import { uploadPdfToR2, deleteR2Object, isR2FileId, parseR2FileId } from "@/lib/r2.js";
+import { createNotification } from "./notification.service";
+import logger from "@/lib/logger";
+
+async function ensureEducationInstitution(name) {
+  const institutionName = name?.trim();
+  if (!institutionName) return null;
+
+  const existing = await prisma.institution.findFirst({
+    where: { name: { equals: institutionName, mode: "insensitive" } },
+  });
+  if (existing) return existing;
+
+  const baseSlug = institutionName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || "institution";
+
+  let slug = baseSlug;
+  let suffix = 2;
+  while (await prisma.institution.findUnique({ where: { slug } })) {
+    slug = `${baseSlug}-${suffix++}`;
+  }
+
+  return prisma.institution.create({ data: { name: institutionName, slug } });
+}
+
+export async function createContributorApplication(userId, data) {
+  const existing = await prisma.contributorApplication.findFirst({ where: { userId } });
+  if (existing) {
+    if (existing.status === "PENDING") throw new Error("Application already pending");
+    if (existing.status === "APPROVED") throw new Error("Already approved as contributor");
+    if (existing.status === "REJECTED") {
+      return prisma.contributorApplication.update({
+        where: { id: existing.id },
+        data: {
+          ...data,
+          status: "PENDING",
+          reviewedBy: null,
+          reviewedAt: null,
+          rejectionReason: null,
+        },
+      });
+    }
+    throw new Error("Application was rejected. Contact admin.");
+  }
+
+  return prisma.contributorApplication.create({
+    data: {
+      userId,
+      ...data,
+    },
+  });
+}
+
+export async function getContributorProfile(userId) {
+  const profile = await prisma.contributorProfile.findUnique({
+    where: { userId },
+    include: { user: { select: { name: true, email: true, image: true } } },
+  });
+
+  let applicationStatus = null
+  if (!profile) {
+    const app = await prisma.contributorApplication.findFirst({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      select: { status: true },
+    })
+    applicationStatus = app?.status || null
+  }
+
+  if (!profile) {
+    return {
+      userId,
+      applicationStatus,
+      _meta: { totalContributions: 0, totalDownloads: 0, totalEarnings: 0, totalRevenue: 0, topDownloads: [] },
+    };
+  }
+
+  const [contributions, downloadStats] = await Promise.all([
+    prisma.contribution.count({ where: { contributorId: userId } }),
+    prisma.contributionDownload.aggregate({
+      where: { contribution: { contributorId: userId } },
+      _sum: { amountPaid: true, contributorEarning: true },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const topDownloads = await prisma.contribution.findMany({
+    where: { contributorId: userId, status: "APPROVED" },
+    orderBy: { downloads: "desc" },
+    take: 5,
+    select: { id: true, title: true, downloads: true, revenue: true },
+  });
+
+  // Serialize Decimal fields in topDownloads
+  const serializedTopDownloads = topDownloads.map(item => ({
+    ...item,
+    revenue: item.revenue ? Number(item.revenue) : 0,
+  }));
+
+  return {
+    ...profile,
+    applicationStatus,
+    _meta: {
+      totalContributions: contributions,
+      totalDownloads: downloadStats._count._all,
+      totalEarnings: downloadStats._sum.contributorEarning ? Number(downloadStats._sum.contributorEarning) : 0,
+      totalRevenue: downloadStats._sum.amountPaid ? Number(downloadStats._sum.amountPaid) : 0,
+      topDownloads: serializedTopDownloads,
+    },
+  };
+}
+
+export async function getContributorApplications() {
+  return prisma.contributorApplication.findMany({
+    orderBy: { createdAt: "desc" },
+    include: { user: { select: { name: true, email: true, image: true } } },
+  });
+}
+
+export async function approveContributorApplication(applicationId, reviewedBy) {
+  const app = await prisma.contributorApplication.findUnique({
+    where: { id: applicationId },
+  });
+
+  if (!app) throw new Error("Application not found");
+
+  const [profile] = await prisma.$transaction([
+    prisma.contributorProfile.upsert({
+      where: { userId: app.userId },
+      create: {
+        userId: app.userId,
+        role: app.role,
+        institution: app.institution,
+        department: app.department,
+        studentId: app.studentId,
+        staffId: app.staffId,
+        verified: true,
+        verifiedAt: new Date(),
+        verifiedBy: reviewedBy,
+      },
+      update: {
+        role: app.role,
+        institution: app.institution,
+        department: app.department,
+        verified: true,
+        verifiedAt: new Date(),
+        verifiedBy: reviewedBy,
+      },
+    }),
+    prisma.contributorApplication.update({
+      where: { id: applicationId },
+      data: { status: "APPROVED", reviewedBy, reviewedAt: new Date() },
+    }),
+  ]);
+
+  await createNotification({
+    userId: app.userId,
+    type: "CONTRIBUTOR_APPROVED",
+    title: "Contributor Application Approved",
+    body: `Welcome to the NexaAfrica Contributor Portal! You can now upload study materials.`,
+  });
+
+  // Keep the Education directory in step with approved contributor accounts.
+  // Their reviewed institution becomes a destination for approved materials.
+  await ensureEducationInstitution(app.institution);
+
+  return profile;
+}
+
+export async function rejectContributorApplication(applicationId, reason, reviewedBy) {
+  const app = await prisma.contributorApplication.findUnique({
+    where: { id: applicationId },
+  });
+
+  if (!app) throw new Error("Application not found");
+
+  const updated = await prisma.contributorApplication.update({
+    where: { id: applicationId },
+    data: {
+      status: "REJECTED",
+      rejectionReason: reason,
+      reviewedBy,
+      reviewedAt: new Date(),
+    },
+  });
+
+  await createNotification({
+    userId: app.userId,
+    type: "CONTRIBUTOR_REJECTED",
+    title: "Contributor Application Update",
+    body: reason || "Your application was not approved. Please review the requirements.",
+  });
+
+  return updated;
+}
+
+export async function createContribution(userId, data, file) {
+  const profile = await prisma.contributorProfile.findFirst({
+    where: { userId, verified: true },
+  });
+
+  if (!profile) throw new Error("Contributor profile not found or not verified");
+  if (!profile.institution) throw new Error("A verified institution is required before uploading materials");
+  await ensureEducationInstitution(profile.institution);
+
+  const key = `contributions/${userId}/${Date.now()}-${(file.name || "contribution").replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+  const buffer = Buffer.from(await file.arrayBuffer());
+
+  let finalBuffer = buffer
+  let watermarkFileId = null
+  let watermarkPdfUrl = null
+
+  if (!data.isFree && profile.role === "CLASS_REP") {
+    try {
+      const { addWatermarkToPdf } = await import("./pdfWatermark.service.js")
+      const watermarked = await addWatermarkToPdf(buffer, `NexaAfrica - ${profile.user?.name || "Contributor"}`)
+      finalBuffer = watermarked
+      watermarkFileId = `r2:${key}`
+      try {
+        watermarkPdfUrl = await uploadPdfToR2(finalBuffer, key)
+        logger.info({ key }, "PDF uploaded to R2")
+      } catch (r2Err) {
+        logger.error({ err: r2Err, key }, "R2 upload failed for watermarked PDF")
+        throw r2Err
+      }
+    } catch (err) {
+      logger.error({ err, key }, "Watermarking or R2 upload failed")
+      throw err
+    }
+  } else {
+    try {
+      watermarkPdfUrl = await uploadPdfToR2(finalBuffer, key)
+      watermarkFileId = `r2:${key}`
+      logger.info({ key }, "PDF uploaded to R2")
+    } catch (r2Err) {
+      logger.error({ err: r2Err, key }, "R2 upload failed for PDF")
+      throw r2Err
+    }
+  }
+
+  const contribution = await prisma.contribution.create({
+    data: {
+      contributorId: userId,
+      title: data.title,
+      description: data.description,
+      courseCode: data.courseCode,
+      courseName: data.courseName,
+      // Contributors are limited to the institution verified by the admin.
+      institution: profile.institution,
+      semester: data.semester,
+      year: data.year,
+      fileName: file.name || "document.pdf",
+      fileSize: file.size || 0,
+      fileUrl: watermarkPdfUrl,
+      fileId: watermarkFileId,
+      watermarkPdfUrl: watermarkPdfUrl,
+      watermarkFileId: watermarkFileId,
+      price: data.price || 0,
+      isFree: data.isFree || false,
+    },
+  });
+
+  await prisma.contributionVersion.create({
+    data: {
+      contributionId: contribution.id,
+      version: 1,
+      fileName: contribution.fileName,
+      fileSize: contribution.fileSize,
+      fileUrl: contribution.fileUrl,
+      fileId: contribution.fileId,
+      changelog: "Initial version",
+    },
+  });
+
+  return contribution;
+}
+
+export async function getContributions(filters = {}) {
+  const where = { isArchived: false };
+
+  if (filters.status) where.status = filters.status;
+  if (filters.courseCode) where.courseCode = { contains: filters.courseCode, mode: "insensitive" };
+  if (filters.institution) where.institution = { contains: filters.institution, mode: "insensitive" };
+  if (filters.contributorId) where.contributorId = filters.contributorId;
+  if (filters.isFree === true) where.isFree = true;
+  if (filters.isFree === false) where.isFree = false;
+
+  if (filters.search) {
+    where.OR = [
+      { title: { contains: filters.search, mode: "insensitive" } },
+      { description: { contains: filters.search, mode: "insensitive" } },
+      { courseCode: { contains: filters.search, mode: "insensitive" } },
+      { courseName: { contains: filters.search, mode: "insensitive" } },
+    ];
+  }
+
+  const page = Math.max(1, Number(filters.page) || 1);
+  const pageSize = Math.min(Math.max(Number(filters.pageSize) || 24, 1), 100);
+
+  const [items, total] = await Promise.all([
+    prisma.contribution.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize + 1,
+      include: {
+        contributor: { select: { name: true, image: true } },
+      },
+    }),
+    prisma.contribution.count({ where }),
+  ]);
+
+  const hasMore = items.length > pageSize;
+  if (hasMore) items.pop();
+
+  return { items, page, pageSize, total, hasMore, totalPages: Math.ceil(total / pageSize) };
+}
+
+export async function getContributionById(id) {
+  const contribution = await prisma.contribution.findUnique({
+    where: { id },
+    include: {
+      contributor: { select: { name: true, image: true, email: true } },
+      versions: { orderBy: { version: "desc" } },
+      downloadRecords: { orderBy: { createdAt: "desc" }, take: 20 },
+    },
+  });
+
+  return contribution;
+}
+
+export async function updateContributionStatus(id, status, rejectionReason, reviewedBy) {
+  const contribution = await prisma.contribution.findUnique({ where: { id } });
+  if (!contribution) throw new Error("Contribution not found");
+
+  const updated = await prisma.contribution.update({
+    where: { id },
+    data: {
+      status,
+      rejectionReason: status === "REJECTED" ? rejectionReason : null,
+      isArchived: status === "ARCHIVED",
+    },
+  });
+
+  const notificationType = status === "APPROVED" ? "CONTRIBUTION_APPROVED" : "CONTRIBUTION_REJECTED";
+
+  await createNotification({
+    userId: contribution.contributorId,
+    type: notificationType,
+    title: status === "APPROVED" ? "Contribution Approved" : "Contribution Update",
+    body: status === "APPROVED"
+      ? `"${contribution.title}" is now live on NexaAfrica.`
+      : rejectionReason || `Your contribution "${contribution.title}" was not approved.`,
+  });
+
+  return updated;
+}
+
+export async function uploadContributionVersion(userId, contributionId, file, changelog) {
+  const contribution = await prisma.contribution.findUnique({
+    where: { id: contributionId },
+  });
+
+  if (!contribution || contribution.contributorId !== userId) {
+    throw new Error("Contribution not found or unauthorized");
+  }
+
+  if (contribution.status !== "APPROVED") {
+    throw new Error("Only approved contributions can be versioned");
+  }
+
+  const oldFileId = contribution.fileId;
+  const key = `contributions/${userId}/${contribution.id}-v${contribution.currentVersion + 1}-${(file.name || "document").replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const newFileUrl = await uploadPdfToR2(buffer, key);
+  const newFileId = `r2:${key}`;
+
+  const newVersion = contribution.currentVersion + 1;
+
+  const [updatedContribution, version] = await prisma.$transaction([
+    prisma.contribution.update({
+      where: { id: contributionId },
+      data: {
+        fileUrl: newFileUrl,
+        fileId: newFileId,
+        currentVersion: newVersion,
+      },
+    }),
+    prisma.contributionVersion.create({
+      data: {
+        contributionId,
+        version: newVersion,
+        fileName: file.name || contribution.fileName,
+        fileSize: file.size || 0,
+        fileUrl: newFileUrl,
+        fileId: newFileId,
+        changelog: changelog || `Version ${newVersion}`,
+      },
+    }),
+  ]);
+
+  if (oldFileId && isR2FileId(oldFileId)) {
+    try {
+      await deleteR2Object(parseR2FileId(oldFileId));
+    } catch (err) {
+      logger.warn({ err, oldFileId }, "Failed to delete old contribution version from R2");
+    }
+  }
+
+  return { contribution: updatedContribution, version };
+}
+
+export async function createContributionOrder(contributionId, userId, paymentMethod, amount) {
+  const contribution = await prisma.contribution.findUnique({ where: { id: contributionId } });
+  if (!contribution) throw new Error("Contribution not found");
+
+  const profile = contribution.contributorId
+    ? await prisma.contributorProfile.findFirst({ where: { userId: contribution.contributorId } })
+    : null;
+
+  if (!profile) throw new Error("Contributor profile required");
+
+  const platformFeeRate = 0.10;
+  const contributorEarning = Math.round((amount - amount * platformFeeRate) * 100) / 100;
+
+  let microCommission = 0;
+  if (profile.role === "CLASS_REP" && amount > 0) {
+    microCommission = Math.min(10, Math.max(5, Math.round(amount * 0.05 * 100) / 100));
+  }
+
+  const finalContributorEarning = Math.round((contributorEarning + microCommission) * 100) / 100;
+
+  const [order] = await prisma.$transaction([
+    prisma.contributionOrder.create({
+      data: {
+        contributionId,
+        userId,
+        amount,
+        platformFee: Math.round(amount * platformFeeRate * 100) / 100,
+        contributorEarning: finalContributorEarning,
+        paymentMethod,
+      },
+    }),
+    prisma.contributionDownload.create({
+      data: {
+        contributionId,
+        userId,
+        amountPaid: amount,
+        contributorEarning: finalContributorEarning,
+        paymentMethod,
+      },
+    }),
+    prisma.contribution.update({
+      where: { id: contributionId },
+      data: {
+        downloads: { increment: 1 },
+        revenue: { increment: finalContributorEarning },
+      },
+    }),
+    prisma.contributorProfile.update({
+      where: { userId: contribution.contributorId },
+      data: {
+        totalEarnings: { increment: finalContributorEarning },
+        totalDownloads: { increment: 1 },
+      },
+    }),
+  ]);
+
+  return order;
+}
+
+export async function markContributionOrderPaid(orderId, mpesaReceipt) {
+  return prisma.contributionOrder.update({
+    where: { id: orderId },
+    data: { isPaid: true, mpesaReceipt },
+  });
+}
+
+export async function requestPayout(userId, amount) {
+  const profile = await prisma.contributorProfile.findFirst({
+    where: { userId, verified: true },
+  });
+
+  if (!profile) throw new Error("Contributor profile not found or not verified");
+
+  const currentBalance = profile.totalEarnings;
+  if (amount > currentBalance) throw new Error("Insufficient earnings balance");
+
+  const fee = 50;
+  const netAmount = Math.round((amount - fee) * 100) / 100;
+
+  const payout = await prisma.contributorPayout.create({
+    data: {
+      userId,
+      amount,
+      fee,
+      netAmount,
+    },
+  });
+
+  await prisma.contributorProfile.update({
+    where: { userId },
+    data: { totalEarnings: { decrement: amount } },
+  });
+
+  return payout;
+}
+
+export async function flagContribution(contributionId, reportedBy, reason) {
+  const contribution = await prisma.contribution.findUnique({ where: { id: contributionId } });
+  if (!contribution) throw new Error("Contribution not found");
+
+  const report = await prisma.contributorReport.create({
+    data: {
+      contributionId,
+      reportedBy,
+      reason,
+    },
+  });
+
+  await prisma.contribution.update({
+    where: { id: contributionId },
+    data: { status: "FLAGGED" },
+  });
+
+  return report;
+}

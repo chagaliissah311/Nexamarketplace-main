@@ -16,6 +16,7 @@
     "load:stress": "k6 run --env BASE_URL=http://localhost:3000 tests/load/k6/stress.js",
     "load:stress:docker": "docker run --rm -v \"%cd%\":/src -w /src -e BASE_URL=http://localhost:3000 loadimpact/k6 run tests/load/k6/stress.js",
     "monitor:db": "node --experimental-specifier-resolution=node scripts/db-metrics.js",
+    "seed:education": "node scripts/seed-education-catalogue.mjs",
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint .",
@@ -26,6 +27,7 @@
   },
   "dependencies": {
     "@algolia/autocomplete-js": "^1.19.9",
+    "@aws-sdk/client-s3": "^3.1091.0",
     "@clerk/clerk-sdk-node": "^5.1.6",
     "@clerk/nextjs": "^7.5.12",
     "@clerk/shared": "^4.23.0",
@@ -48,6 +50,7 @@
     "jspdf-autotable": "^5.0.8",
     "lucide-react": "^1.22.0",
     "next": "^16.2.9",
+    "pdf-lib": "^1.17.1",
     "pg": "^8.22.0",
     "pino": "^10.3.1",
     "pino-pretty": "^13.1.3",

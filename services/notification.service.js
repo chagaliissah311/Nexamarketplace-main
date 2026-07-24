@@ -1,7 +1,7 @@
 import prisma from "@/lib/prisma";
 
 export async function createNotification({ userId, type, title, body }) {
-  const validTypes = ["ORDER_PLACED", "ORDER_COMPLETED", "ORDER_CANCELLED", "PAYOUT_SENT", "REVIEW_RECEIVED", "BOOKING_REQUESTED", "BOOKING_APPROVED", "BOOKING_REJECTED", "BOOKING_CONFIRMED"];
+  const validTypes = ["ORDER_PLACED", "ORDER_COMPLETED", "ORDER_CANCELLED", "PAYOUT_SENT", "REVIEW_RECEIVED", "BOOKING_REQUESTED", "BOOKING_APPROVED", "BOOKING_REJECTED", "BOOKING_CONFIRMED", "CONTRIBUTOR_APPROVED", "CONTRIBUTOR_REJECTED", "CONTRIBUTION_APPROVED", "CONTRIBUTION_REJECTED"];
   if (!type || !validTypes.includes(type)) throw new Error(`type must be one of: ${validTypes.join(", ")}`);
 
   return prisma.notification.create({

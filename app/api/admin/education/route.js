@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import prisma from "@/lib/prisma";
 import imagekit from "@/configs/imageKit";
+import { uploadPdfToR2, deleteR2Object, isR2FileId, parseR2FileId } from "@/lib/r2.js";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
 
@@ -13,6 +14,14 @@ const ALLOWED_CONTENT_TYPES = new Set(["application/pdf"]);
 
 async function deleteOldFile(fileId) {
   if (!fileId) return;
+
+  if (isR2FileId(fileId)) {
+    const key = parseR2FileId(fileId);
+    await deleteR2Object(key);
+    log.info({ fileId: key }, "Deleted old education PDF from R2");
+    return;
+  }
+
   try {
     await imagekit.deleteFile(fileId);
     log.info({ fileId }, "Deleted old education PDF from ImageKit");
@@ -65,15 +74,12 @@ export async function POST(request) {
           return NextResponse.json({ error: "File too large" }, { status: 413 });
         }
 
+        const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const key = `education/${id || "education"}-${Date.now()}-${sanitizedFileName}`;
         const buffer = Buffer.from(await uploadedFile.arrayBuffer());
-        const uploadResult = await imagekit.upload({
-          file: buffer,
-          fileName: `${id || "education"}-${Date.now()}-${fileName}`,
-          folder: "education",
-        });
 
-        pdfUrl = imagekit.url({ path: uploadResult.filePath });
-        pdfFileId = uploadResult.fileId || null;
+        pdfUrl = await uploadPdfToR2(buffer, key);
+        pdfFileId = `r2:${key}`;
       }
     } else {
       const body = await request.json();

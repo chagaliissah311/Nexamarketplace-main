@@ -21,6 +21,10 @@ export async function GET(request) {
             },
           },
         },
+        documents: {
+          orderBy: { title: 'asc' },
+          select: { id: true, title: true, slug: true, description: true, pdfUrl: true },
+        },
       },
     });
 

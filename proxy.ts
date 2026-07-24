@@ -107,6 +107,13 @@ function buildCsp() {
 export default clerkMiddleware(async (auth, req) => {
   const { userId } = await auth()
 
+  // Preserve links to the former contributor application URL. The application
+  // page lives outside the protected contributor layout so unapproved users can
+  // access it.
+  if (req.nextUrl.pathname === '/contributor/apply') {
+    return NextResponse.redirect(new URL('/join-contributor', req.url))
+  }
+
   if (req.method === 'OPTIONS') {
     const origin = req.headers.get('origin')
     const res = NextResponse.next()

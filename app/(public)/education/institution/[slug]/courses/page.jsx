@@ -1,14 +1,24 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getInstitutionBySlug, getInstitutionSlugs } from '@/lib/educationPrisma'
+import { getInstitutionBySlug as getStaticInstitutionBySlug, getInstitutionSlugs as getStaticInstitutionSlugs } from '@/lib/educationInstitutions'
+
+export const dynamic = 'force-dynamic'
 
 export async function generateStaticParams() {
-  return getInstitutionSlugs()
+  try {
+    return await getInstitutionSlugs()
+  } catch {
+    return getStaticInstitutionSlugs()
+  }
 }
 
 export default async function InstitutionCoursesPage({ params }) {
   const { slug } = await params
-  const institution = await getInstitutionBySlug(slug)
+  let institution = await getInstitutionBySlug(slug).catch(() => null)
+  if (!institution) {
+    institution = getStaticInstitutionBySlug(slug)
+  }
   if (!institution) return notFound()
 
   const courses = institution.courses || []

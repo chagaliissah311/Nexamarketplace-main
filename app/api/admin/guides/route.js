@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import prisma from "@/lib/prisma";
 import imagekit from "@/configs/imageKit";
+import { uploadPdfToR2 } from "@/lib/r2.js";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
 
@@ -36,13 +37,11 @@ export async function POST(request) {
 
     let url = null;
     if (file instanceof File) {
+      const fileName = file.name || `${slug}-${Date.now()}.pdf`;
+      const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const key = `guides/${slug}-${Date.now()}-${sanitizedFileName}`;
       const buffer = Buffer.from(await file.arrayBuffer());
-      const response = await imagekit.upload({
-        file: buffer,
-        fileName: `${slug}-${Date.now()}.pdf`,
-        folder: "guides/pdfs",
-      });
-      url = imagekit.url({ path: response.filePath });
+      url = await uploadPdfToR2(buffer, key);
     }
 
     const existing = await prisma.resource.findFirst({

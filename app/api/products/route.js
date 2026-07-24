@@ -6,6 +6,7 @@ import { acquireSlot, releaseSlot } from '@/lib/requestQueue';
 import logger from "@/lib/logger";
 import { addCacheKey } from "@/lib/cache";
 import { shouldOpenCircuit } from "@/lib/circuitBreaker";
+import { withDbRetry } from "@/lib/prisma";
 
 const log = logger.child({ route: "/api/products" });
 const CACHE_TTL = 300;
@@ -198,14 +199,16 @@ export async function GET(request) {
     // 9. Execute DB Fetch
     try {
       const queryStart = Date.now();
-      const productRows = await prisma.product.findMany({
-        where,
-        skip,
-        take: PAGE_SIZE + 1,
-        select: productSelection,
-        orderBy: { createdAt: "desc" },
-      });
-      
+      const productRows = await withDbRetry(() =>
+        prisma.product.findMany({
+          where,
+          skip,
+          take: PAGE_SIZE + 1,
+          select: productSelection,
+          orderBy: { createdAt: "desc" },
+        })
+      );
+
       const queryMs = Date.now() - queryStart;
       log.info({ page: safePage, queryMs }, "Products DB query completed");
 

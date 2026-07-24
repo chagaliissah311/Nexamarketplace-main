@@ -6,15 +6,12 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
-const IMAGEKIT_UPLOAD_URL = 'https://upload.imagekit.io/api/v1/files/upload';
 
 export default function AdminEducationPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [institutions, setInstitutions] = useState([]);
-  const [uploadAuth, setUploadAuth] = useState(null);
-
   const [mode, setMode] = useState('unit');
   const [selectedInstitution, setSelectedInstitution] = useState('');
   const [selectedCourse, setSelectedCourse] = useState('');
@@ -36,6 +33,41 @@ export default function AdminEducationPage() {
   const documents = selectedInstitution
     ? institutions.find((institution) => institution.id === selectedInstitution)?.documents || []
     : [];
+
+  async function refreshInstitutions() {
+    const res = await fetch('/api/admin/education/institutions');
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Unable to load education catalogue');
+    setInstitutions(data.institutions || []);
+  }
+
+  const manageCatalogue = async (action, type, id, parentId, current = {}) => {
+    const name = prompt(`${action === 'create' ? 'Name' : 'New name'}:`, current.name || current.title || '');
+    if (!name) return;
+    const slug = prompt('Slug (leave blank to generate):', current.slug || '');
+    const description = prompt('Description (optional):', current.description || '') || '';
+    const method = action === 'create' ? 'POST' : 'PATCH';
+    const res = await fetch('/api/admin/education/catalogue', {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type, id, parentId, name, slug, description }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `Unable to ${action} item`);
+    await refreshInstitutions();
+    toast.success(`${type} ${action === 'create' ? 'created' : 'updated'}`);
+  };
+
+  const deleteCatalogueItem = async (type, id) => {
+    if (!id || !confirm(`Delete this ${type}? This cannot be undone.`)) return;
+    const res = await fetch('/api/admin/education/catalogue', {
+      method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type, id }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Unable to delete item');
+    await refreshInstitutions();
+    toast.success(`${type} deleted`);
+  };
 
   useEffect(() => {
     const load = async () => {
@@ -64,21 +96,8 @@ export default function AdminEducationPage() {
 
   useEffect(() => {
     if (!isAdmin) return;
-    fetch('/api/admin/education/institutions')
-      .then((res) => res.json())
-      .then((data) => setInstitutions(data.institutions || []))
+    refreshInstitutions()
       .catch(() => setInstitutions([]));
-  }, [isAdmin]);
-
-  useEffect(() => {
-    if (!isAdmin) return;
-    fetch('/api/admin/education/upload-auth')
-      .then((res) => {
-        if (!res.ok) throw new Error('Failed to load upload auth');
-        return res.json();
-      })
-      .then((data) => setUploadAuth(data))
-      .catch(() => setUploadAuth(null));
   }, [isAdmin]);
 
   const validateFile = (file) => {
@@ -96,60 +115,6 @@ export default function AdminEducationPage() {
       return false;
     }
     return true;
-  };
-
-  const uploadToImageKit = async (file) => {
-    if (!uploadAuth) {
-      throw new Error('Upload credentials are not available. Please refresh the page.');
-    }
-
-    const { publicKey, signature, expire, token, urlEndpoint } = uploadAuth;
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('fileName', `education-${Date.now()}.pdf`);
-    formData.append('publicKey', publicKey);
-    formData.append('signature', signature);
-    formData.append('expire', String(expire));
-    formData.append('token', token);
-    formData.append('folder', 'education');
-
-    const xhr = new XMLHttpRequest();
-    const uploadPromise = new Promise((resolve, reject) => {
-      xhr.upload.addEventListener('progress', (event) => {
-        if (event.lengthComputable) {
-          const percent = Math.round((event.loaded / event.total) * 100);
-          setUploadProgress(percent);
-        }
-      });
-
-      xhr.addEventListener('load', () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          try {
-            const data = JSON.parse(xhr.responseText);
-            resolve(data);
-          } catch {
-            reject(new Error('Invalid response from storage provider.'));
-          }
-        } else {
-          let message = 'Upload to storage failed.';
-          try {
-            const err = JSON.parse(xhr.responseText);
-            message = err.message || message;
-          } catch {
-            // ignore parse error
-          }
-          reject(new Error(message));
-        }
-      });
-
-      xhr.addEventListener('error', () => reject(new Error('Network error while uploading.')));
-      xhr.addEventListener('abort', () => reject(new Error('Upload was aborted.')));
-
-      xhr.open('POST', IMAGEKIT_UPLOAD_URL);
-      xhr.send(formData);
-    });
-
-    return uploadPromise;
   };
 
   const handleUpload = async (event) => {
@@ -170,30 +135,15 @@ export default function AdminEducationPage() {
     const toastId = toast.loading('Uploading PDF to storage...');
 
     try {
-      const uploadResult = await uploadToImageKit(selectedFile);
-
-      const pdfUrl = uploadResult.url || `${uploadAuth.urlEndpoint}/${uploadResult.filePath}`;
-      const pdfFileId = uploadResult.fileId || uploadResult.filePath;
-
-      const saveFormData = new FormData();
-      saveFormData.append('type', mode);
-      saveFormData.append('id', targetId);
-      saveFormData.append('pdfUrl', pdfUrl);
-      saveFormData.append('pdfFileId', pdfFileId);
-      saveFormData.append('fileSize', String(selectedFile.size));
+      const formData = new FormData();
+      formData.append('type', mode);
+      formData.append('id', targetId);
+      formData.append('file', selectedFile);
+      formData.append('fileSize', String(selectedFile.size));
 
       const saveRes = await fetch('/api/admin/education', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          type: mode,
-          id: targetId,
-          pdfUrl,
-          pdfFileId,
-          fileSize: selectedFile.size,
-        }),
+        body: formData,
       });
 
       const saveData = await saveRes.json();
@@ -378,16 +328,35 @@ export default function AdminEducationPage() {
 
         <button
           type="submit"
-          disabled={uploading || !((mode === 'unit' ? selectedUnit : selectedDocument) && selectedFile) || !uploadAuth}
+          disabled={uploading || !((mode === 'unit' ? selectedUnit : selectedDocument) && selectedFile)}
           className="mt-6 inline-flex items-center rounded-full bg-violet-600 px-5 py-3 text-sm font-semibold text-white hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {uploading ? 'Uploading...' : 'Upload PDF'}
         </button>
-
-        {!uploadAuth && (
-          <p className="mt-2 text-xs text-red-500">Upload credentials are unavailable. Check ImageKit configuration.</p>
-        )}
       </form>
+
+      <section className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="text-xl font-semibold text-slate-900">Manage education catalogue</h2>
+        <p className="mt-1 text-sm text-slate-600">Create, edit, or remove the institutions and materials shown publicly in Education.</p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <button type="button" onClick={() => manageCatalogue('create', 'institution')} className="rounded-full border border-violet-200 px-4 py-2 text-sm font-semibold text-violet-700 hover:bg-violet-50">Add institution</button>
+          <button type="button" disabled={!selectedInstitution} onClick={() => manageCatalogue('create', 'course', null, selectedInstitution)} className="rounded-full border border-violet-200 px-4 py-2 text-sm font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-50">Add course</button>
+          <button type="button" disabled={!selectedCourse} onClick={() => manageCatalogue('create', 'unit', null, selectedCourse)} className="rounded-full border border-violet-200 px-4 py-2 text-sm font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-50">Add unit</button>
+          <button type="button" disabled={!selectedInstitution} onClick={() => manageCatalogue('create', 'document', null, selectedInstitution)} className="rounded-full border border-violet-200 px-4 py-2 text-sm font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-50">Add document</button>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button type="button" disabled={!selectedInstitution} onClick={() => manageCatalogue('update', 'institution', selectedInstitution, null, institutions.find((item) => item.id === selectedInstitution))} className="text-sm font-semibold text-slate-700 disabled:opacity-50">Edit selected institution</button>
+          <button type="button" disabled={!selectedCourse} onClick={() => manageCatalogue('update', 'course', selectedCourse, null, courses.find((item) => item.id === selectedCourse))} className="text-sm font-semibold text-slate-700 disabled:opacity-50">Edit selected course</button>
+          <button type="button" disabled={!(mode === 'unit' ? selectedUnit : selectedDocument)} onClick={() => {
+            const isUnit = mode === 'unit';
+            const item = isUnit ? units.find((entry) => entry.id === selectedUnit) : documents.find((entry) => entry.id === selectedDocument);
+            manageCatalogue('update', isUnit ? 'unit' : 'document', item?.id, null, item);
+          }} className="text-sm font-semibold text-slate-700 disabled:opacity-50">Edit selected material</button>
+          <button type="button" disabled={!(mode === 'unit' ? selectedUnit : selectedDocument)} onClick={() => deleteCatalogueItem(mode === 'unit' ? 'unit' : 'document', mode === 'unit' ? selectedUnit : selectedDocument)} className="text-sm font-semibold text-red-600 disabled:opacity-50">Delete selected material</button>
+          <button type="button" disabled={!selectedCourse} onClick={() => deleteCatalogueItem('course', selectedCourse)} className="text-sm font-semibold text-red-600 disabled:opacity-50">Delete selected course</button>
+          <button type="button" disabled={!selectedInstitution} onClick={() => deleteCatalogueItem('institution', selectedInstitution)} className="text-sm font-semibold text-red-600 disabled:opacity-50">Delete selected institution</button>
+        </div>
+      </section>
     </div>
   );
 }

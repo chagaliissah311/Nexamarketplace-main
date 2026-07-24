@@ -1,6 +1,9 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { getEducationInstitutions } from '@/lib/educationPrisma'
+import { educationInstitutions as staticEducationInstitutions } from '@/lib/educationInstitutions'
+
+export const dynamic = 'force-dynamic'
 
 export const metadata = {
   title: 'Education Institutions - NexaAfrica',
@@ -8,7 +11,17 @@ export const metadata = {
 }
 
 export default async function EducationListingPage() {
-  const educationInstitutions = await getEducationInstitutions()
+  let educationInstitutions = []
+  try {
+    educationInstitutions = await getEducationInstitutions()
+  } catch {
+    educationInstitutions = staticEducationInstitutions.map((institution) => ({
+      id: `static-${institution.slug}`,
+      slug: institution.slug,
+      name: institution.name,
+      description: institution.description,
+    }))
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-16">
@@ -23,30 +36,20 @@ export default async function EducationListingPage() {
       <div className="grid gap-8 md:grid-cols-2">
         {educationInstitutions.map((institution) => {
           const institutionHref =
-            institution.slug === 'university-of-eldoret'
-              ? `/education/institution/${institution.slug}/courses`
-              : `/education/institution/${institution.slug}`
+            `/education/institution/${institution.slug}`
 
           return (
             <article key={institution.slug} className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
             <div className="relative h-72 overflow-hidden bg-slate-100">
-              <Image src={institution.image?.src || institution.image} alt={institution.name} fill className="object-cover" />
+              {institution.image ? (
+                <Image src={institution.image?.src || institution.image} alt={institution.name} fill className="object-cover" />
+              ) : (
+                <div className="flex h-full items-center justify-center bg-gradient-to-br from-violet-100 to-indigo-200 text-center text-2xl font-semibold text-indigo-900">{institution.name}</div>
+              )}
             </div>
             <div className="p-8">
-              <p className="text-sm font-semibold uppercase tracking-[0.35em] text-violet-600">{institution.type}</p>
               <h2 className="mt-3 text-2xl font-semibold text-slate-900">{institution.name}</h2>
               <p className="mt-3 text-slate-600">{institution.description}</p>
-              <div className="mt-5 grid gap-2 text-sm text-slate-700">
-                <p><strong>Location:</strong> {institution.location}</p>
-                <p><strong>Established:</strong> {institution.established}</p>
-              </div>
-              <div className="mt-5 flex flex-wrap gap-3">
-                {(institution.highlights || []).map((highlight) => (
-                  <span key={highlight} className="rounded-full bg-violet-50 px-4 py-2 text-xs font-medium text-violet-700">
-                    {highlight}
-                  </span>
-                ))}
-              </div>
               <div className="mt-8">
                 <Link href={institutionHref} className="inline-flex items-center justify-center rounded-full bg-violet-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-violet-500">
                   View Documents

@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { requireAdmin } from "@/lib/adminAuth";
 import { findAdminDashboardStats } from "@/services/adminOrder.service";
+import { getAdminContributorStats } from "@/services/admin-contributor.service";
 import logger from "@/lib/logger";
 import prisma from "@/lib/prisma";
 const log = logger.child({ route: "/api/admin" });
@@ -12,13 +13,14 @@ export async function GET(request) {
     const admin = await requireAdmin(request);
     if (!admin.authorized) return NextResponse.json({ error: "Unauthorized", isAdmin: false }, { status: 401 });
 
-    const [products, orders, stores, revenue, platformRevenue, recentOrders] = await Promise.all([
+    const [products, orders, stores, revenue, platformRevenue, recentOrders, contributorStats] = await Promise.all([
       prisma.product.count(),
       prisma.order.count(),
       prisma.store.count(),
       prisma.order.aggregate({ where: { isPaid: true }, _sum: { total: true } }),
       prisma.order.findMany({ take: 20, orderBy: { createdAt: "desc" }, select: { createdAt: true, total: true, id: true } }),
       prisma.order.findMany({ take: 20, orderBy: { createdAt: "desc" }, select: { createdAt: true, total: true, id: true } }),
+      getAdminContributorStats(),
     ]);
 
     const grossRevenue = revenue._sum.total || 0;
@@ -30,6 +32,7 @@ export async function GET(request) {
       revenue: grossRevenue,
       platformRevenue: platformRevenueCalc,
       allOrders: recentOrders,
+      contributors: contributorStats,
       isAdmin: true,
     });
   } catch (error) {

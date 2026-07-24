@@ -2,6 +2,8 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getInstitutionCourseBySlug, getInstitutionCourseParams } from '@/lib/educationPrisma'
 
+export const dynamic = 'force-dynamic'
+
 export async function generateStaticParams() {
   return getInstitutionCourseParams()
 }

@@ -72,12 +72,25 @@ const Navbar = () => {
                 )}
               </Link>
 
-              {user?.publicMetadata?.role === 'VENDOR' && (
-                <Link href="/store/withdrawals" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
-                  <Wallet size={18} />
-                  Request Payment
-                </Link>
-              )}
+               {user?.publicMetadata?.role === 'VENDOR' && (
+                 <Link href="/store/withdrawals" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
+                   <Wallet size={18} />
+                   Request Payment
+                 </Link>
+               )}
+
+               {user?.publicMetadata?.role === 'CONTRIBUTOR' && (
+                 <Link href="/contributor/payouts" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
+                   <Wallet size={18} />
+                   Contributor Payout
+                 </Link>
+               )}
+
+               {!user?.publicMetadata?.role || user?.publicMetadata?.role === 'BUYER' ? (
+                 <Link href="/study" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
+                   Study Hub
+                 </Link>
+               ) : null}
 
               {user ? (
                 <>
@@ -147,8 +160,10 @@ const Navbar = () => {
                 <MobileLink href="/explore" close={() => setMobileOpen(false)}>Explore</MobileLink>
                 <MobileLink href="/shop" close={() => setMobileOpen(false)}>Shop</MobileLink>
                 <MobileLink href="/stores" close={() => setMobileOpen(false)}>Stores</MobileLink>
-                <MobileLink href="/creators" close={() => setMobileOpen(false)}>Creators</MobileLink>
-                <MobileLink href="/agriculture" close={() => setMobileOpen(false)}>Agriculture</MobileLink>
+               <MobileLink href="/creators" close={() => setMobileOpen(false)}>Creators</MobileLink>
+               <MobileLink href="/study" close={() => setMobileOpen(false)}>Study Hub</MobileLink>
+               <MobileLink href="/join-contributor" close={() => setMobileOpen(false)}>Contribute</MobileLink>
+               <MobileLink href="/agriculture" close={() => setMobileOpen(false)}>Agriculture</MobileLink>
                 <MobileLink href="/education" close={() => setMobileOpen(false)}>Education</MobileLink>
                 <MobileLink href="/resources" close={() => setMobileOpen(false)}>Resources</MobileLink>
                 <MobileLink href="/rentals" close={() => setMobileOpen(false)}>Rentals</MobileLink>
@@ -230,14 +245,22 @@ const Navbar = () => {
                   </div>
                 </MobileLink>
 
-                {user?.publicMetadata?.role === 'VENDOR' && (
-                  <MobileLink href="/store/withdrawals" close={() => setMobileOpen(false)}>
-                    <div className="flex items-center gap-2">
-                      <Wallet size={18} />
-                      Request Payment
-                    </div>
-                  </MobileLink>
-                )}
+                 {user?.publicMetadata?.role === 'VENDOR' && (
+                   <MobileLink href="/store/withdrawals" close={() => setMobileOpen(false)}>
+                     <div className="flex items-center gap-2">
+                       <Wallet size={18} />
+                       Request Payment
+                     </div>
+                   </MobileLink>
+                 )}
+                 {user?.publicMetadata?.role === 'CONTRIBUTOR' && (
+                   <MobileLink href="/contributor/payouts" close={() => setMobileOpen(false)}>
+                     <div className="flex items-center gap-2">
+                       <Wallet size={18} />
+                       Contributor Payout
+                     </div>
+                   </MobileLink>
+                 )}
 
                 {user ? (
                   <>

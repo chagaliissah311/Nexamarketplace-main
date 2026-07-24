@@ -7,29 +7,33 @@ datasource db {
 }
 
 model User {
-  id                  String               @id @default(cuid())
-  name                String
-  email               String               @unique
-  image               String?
-  role                Role                 @default(BUYER)
-  cart                Json                 @default("{}")
-  buyerConversations  Conversation[]       @relation("Buyer")
-  vendorConversations Conversation[]       @relation("Vendor")
-  creatorApplications CreatorApplication[]
-  creatorProfile      CreatorProfile?
-  disputesOpened      Dispute[]            @relation("OpenedBy")
-  favorites           Favorite[]
-  messagesSent        Message[]            @relation("Sender")
-  notifications       Notification[]
-  buyerOrders         Order[]              @relation("BuyerRelation")
-  payouts             PayoutTransaction[]
-  ratings             Rating[]
-  resources           Resource[]
-  reviews             Review[]
-  savedSearches       SavedSearch[]
-  store               Store?               @relation("StoreUser")
-  vendorBalance       VendorBalance?
-  withdrawals         WithdrawalRequest[]
+  id                      String                   @id @default(cuid())
+  name                    String
+  email                   String                   @unique
+  image                   String?
+  role                    Role                     @default(BUYER)
+  cart                    Json                     @default("{}")
+  buyerConversations      Conversation[]           @relation("Buyer")
+  vendorConversations     Conversation[]           @relation("Vendor")
+  creatorApplications     CreatorApplication[]
+  contributorApplications ContributorApplication[]
+  creatorProfile          CreatorProfile?
+  disputesOpened          Dispute[]                @relation("OpenedBy")
+  favorites               Favorite[]
+  messagesSent            Message[]                @relation("Sender")
+  notifications           Notification[]
+  buyerOrders             Order[]                  @relation("BuyerRelation")
+  payouts                 PayoutTransaction[]
+  ratings                 Rating[]
+  resources               Resource[]
+  reviews                 Review[]
+  savedSearches           SavedSearch[]
+  store                   Store?                   @relation("StoreUser")
+  vendorBalance           VendorBalance?
+  withdrawals             WithdrawalRequest[]
+  contributorProfile      ContributorProfile?
+  contributions           Contribution[]
+  contributorPayouts      ContributorPayout[]
 }
 
 model Product {
@@ -362,7 +366,13 @@ model Institution {
   address     String?
   contact     String?
   website     String?
+  image       String?
+  location    String?
+  established String?
+  type        String?
+  highlights  Json?
   createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
   courses     Course[]
   documents   InstitutionDocument[]
 }
@@ -491,6 +501,7 @@ enum Role {
   BUYER
   SELLER
   CREATOR
+  CONTRIBUTOR
 }
 
 enum WithdrawalStatus {
@@ -515,6 +526,191 @@ enum DisputeStatus {
   RESOLVED_BUYER
   RESOLVED_VENDOR
   CANCELLED
+}
+
+model ContributorProfile {
+  id             String          @id @default(cuid())
+  userId         String          @unique
+  role           ContributorRole
+  institution    String?
+  department     String?
+  studentId      String?
+  staffId        String?
+  verified       Boolean         @default(false)
+  verifiedAt     DateTime?
+  verifiedBy     String?
+  commissionRate Decimal         @default(0.50) @db.Decimal(10, 2)
+  totalEarnings  Decimal         @default(0.00) @db.Decimal(10, 2)
+  totalDownloads Int             @default(0)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([verified])
+}
+
+model ContributorApplication {
+  id              String               @id @default(cuid())
+  userId          String               @unique
+  role            ContributorRole
+  institution     String?
+  department      String?
+  studentId       String?
+  staffId         String?
+  idNumber        String?
+  idDocument      String?
+  status          ContributorAppStatus @default(PENDING)
+  reviewedBy      String?
+  reviewedAt      DateTime?
+  rejectionReason String?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+}
+
+model Contribution {
+  id              String                 @id @default(cuid())
+  contributorId   String
+  title           String
+  description     String?
+  courseCode      String?
+  courseName      String?
+  institution     String?
+  semester        String?
+  year            String?
+  fileName        String
+  fileSize        Int?
+  fileUrl         String
+  fileId          String?
+  watermarkPdfUrl String?
+  watermarkFileId String?
+  price           Decimal                @default(0.00) @db.Decimal(10, 2)
+  isFree          Boolean                @default(false)
+  status          ContributionStatus     @default(PENDING)
+  rejectionReason String?
+  downloads       Int                    @default(0)
+  revenue         Decimal                @default(0.00) @db.Decimal(10, 2)
+  currentVersion  Int                    @default(1)
+  isArchived      Boolean                @default(false)
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  contributor     User                   @relation(fields: [contributorId], references: [id], onDelete: Cascade)
+  versions        ContributionVersion[]
+  downloadRecords ContributionDownload[]
+  orders          ContributionOrder[]
+  reports         ContributorReport[]
+
+  @@index([contributorId])
+  @@index([status])
+  @@index([courseCode])
+  @@index([createdAt])
+}
+
+model ContributionVersion {
+  id             String       @id @default(cuid())
+  contributionId String
+  version        Int
+  fileName       String
+  fileSize       Int?
+  fileUrl        String
+  fileId         String?
+  changelog      String?
+  createdAt      DateTime     @default(now())
+  contribution   Contribution @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+
+  @@unique([contributionId, version])
+  @@index([contributionId])
+}
+
+model ContributionDownload {
+  id                 String       @id @default(cuid())
+  contributionId     String
+  userId             String?
+  ipHash             String?
+  userAgent          String?
+  amountPaid         Decimal      @default(0.00) @db.Decimal(10, 2)
+  contributorEarning Decimal      @default(0.00) @db.Decimal(10, 2)
+  paymentMethod      String?
+  orderId            String?
+  createdAt          DateTime     @default(now())
+  contribution       Contribution @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+
+  @@index([contributionId])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model ContributionOrder {
+  id                 String       @id @default(cuid())
+  contributionId     String
+  userId             String
+  amount             Decimal      @db.Decimal(10, 2)
+  contributorEarning Decimal      @db.Decimal(10, 2)
+  platformFee        Decimal      @default(0.00) @db.Decimal(10, 2)
+  paymentMethod      String
+  checkoutRequestId  String?
+  mpesaReceipt       String?
+  isPaid             Boolean      @default(false)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  contribution       Contribution @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+
+  @@index([contributionId])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model ContributorPayout {
+  id            String       @id @default(cuid())
+  userId        String
+  amount        Decimal      @db.Decimal(10, 2)
+  fee           Decimal      @default(0.00) @db.Decimal(10, 2)
+  netAmount     Decimal      @db.Decimal(10, 2)
+  mpesaReceipt  String?
+  status        PayoutStatus @default(PENDING)
+  failureReason String?
+  createdAt     DateTime     @default(now())
+  completedAt   DateTime?
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+}
+
+model ContributorReport {
+  id             String       @id @default(cuid())
+  contributionId String
+  reportedBy     String
+  reason         String
+  status         String       @default("open")
+  resolvedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  contribution   Contribution @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+
+  @@index([contributionId])
+}
+
+enum ContributorRole {
+  CLASS_REP
+  LECTURER
+}
+
+enum ContributorAppStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ContributionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  ARCHIVED
+  FLAGGED
 }
 
 enum BookingStatus {

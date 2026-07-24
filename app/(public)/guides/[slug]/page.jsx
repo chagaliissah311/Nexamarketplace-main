@@ -2,6 +2,7 @@ import Link from "next/link";
 import GuideAdminUpload from "@/components/GuideAdminUpload";
 import { notFound } from "next/navigation";
 import { findGuideBySlug } from "@/services/guide.service";
+import { buildPdfProxyUrl } from "@/lib/pdfProxy";
 
 export const dynamic = "force-dynamic";
 
@@ -73,6 +74,8 @@ const GuidePage = async ({ params }) => {
 
   const title = details?.title || guide?.title || slug.replace(/-/g, " ");
   const intro = details?.intro || guide?.content || "Explore this guide to improve your performance and increase your chances of winning.";
+  const guidePdfPreviewUrl = guide?.url ? buildPdfProxyUrl(guide.url, title, false) : null;
+  const guidePdfDownloadUrl = guide?.url ? buildPdfProxyUrl(guide.url, title, true) : null;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 py-12">
@@ -107,7 +110,7 @@ const GuidePage = async ({ params }) => {
             {guide?.url ? (
               <>
                 <a
-                  href={guide.url}
+                  href={guidePdfDownloadUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="mt-3 inline-flex items-center justify-center rounded-full bg-violet-600 px-6 py-3 text-sm font-semibold text-white hover:bg-violet-500 transition"
@@ -116,7 +119,7 @@ const GuidePage = async ({ params }) => {
                 </a>
                 <div className="mt-6 h-[680px] overflow-hidden rounded-3xl border border-slate-200">
                   <object
-                    data={guide.url}
+                    data={guidePdfPreviewUrl}
                     type="application/pdf"
                     width="100%"
                     height="100%"
@@ -124,7 +127,7 @@ const GuidePage = async ({ params }) => {
                   >
                     <p className="p-6 text-sm text-slate-600">
                       Your browser cannot display this PDF inline. 
-                      <a href={guide.url} target="_blank" rel="noreferrer" className="text-violet-600 hover:underline">
+                      <a href={guidePdfDownloadUrl} target="_blank" rel="noreferrer" className="text-violet-600 hover:underline">
                         Click here to open or download the guide PDF.
                       </a>
                     </p>
