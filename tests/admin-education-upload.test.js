@@ -5,6 +5,7 @@ const checkRateLimitMock = vi.hoisted(() => vi.fn());
 const imagekitUploadMock = vi.hoisted(() => vi.fn());
 const imagekitUrlMock = vi.hoisted(() => vi.fn());
 const courseUnitUpdateMock = vi.hoisted(() => vi.fn());
+const uploadPdfToR2Mock = vi.hoisted(() => vi.fn());
 
 vi.mock('next/server', () => ({
   NextResponse: {
@@ -38,6 +39,23 @@ vi.mock('@/lib/prisma', () => ({
   },
 }));
 
+vi.mock('@/lib/r2.js', () => ({
+  uploadPdfToR2: uploadPdfToR2Mock,
+  deleteR2Object: vi.fn(),
+  isR2FileId: vi.fn(),
+  parseR2FileId: vi.fn(),
+}));
+
+vi.mock('@/lib/logger', () => ({
+  default: {
+    child: () => ({
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+    }),
+  },
+}));
+
 import { POST } from '../app/api/admin/education/route';
 
 describe('admin education unit PDF upload', () => {
@@ -47,7 +65,8 @@ describe('admin education unit PDF upload', () => {
     checkRateLimitMock.mockResolvedValue({ allowed: true, resetAt: Date.now() + 60_000 });
     imagekitUploadMock.mockResolvedValue({ filePath: '/education/units/test.pdf' });
     imagekitUrlMock.mockReturnValue('https://example.com/education/units/test.pdf');
-    courseUnitUpdateMock.mockResolvedValue({ id: 'unit-1', pdfUrl: 'https://example.com/education/units/test.pdf' });
+    courseUnitUpdateMock.mockResolvedValue({ id: 'unit-1', pdfUrl: 'https://example.com/r2/education/unit-1-test.pdf' });
+    uploadPdfToR2Mock.mockResolvedValue('https://example.com/r2/education/unit-1-test.pdf');
   });
 
   it('uploads a PDF and saves it to the selected course unit', async () => {
@@ -65,11 +84,11 @@ describe('admin education unit PDF upload', () => {
     const body = await response.json();
 
     expect(response.status).toBe(201);
-    expect(imagekitUploadMock).toHaveBeenCalled();
+    expect(uploadPdfToR2Mock).toHaveBeenCalled();
     expect(courseUnitUpdateMock).toHaveBeenCalledWith({
       where: { id: 'unit-1' },
-      data: { pdfUrl: 'https://example.com/education/units/test.pdf' },
+      data: { pdfUrl: 'https://example.com/r2/education/unit-1-test.pdf', pdfFileId: expect.stringContaining('r2:') },
     });
-    expect(body.unit?.pdfUrl).toBe('https://example.com/education/units/test.pdf');
+    expect(body.unit?.pdfUrl).toBe('https://example.com/r2/education/unit-1-test.pdf');
   });
 });
