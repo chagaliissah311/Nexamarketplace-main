@@ -9,6 +9,8 @@ const CACHE_TTL = 30;
 const PAGE_SIZE = 24;
 const CACHE_PREFIX = "cache:rentals:";
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request) {
   try {
     const ip = request.headers.get("x-forwarded-for") || "global";

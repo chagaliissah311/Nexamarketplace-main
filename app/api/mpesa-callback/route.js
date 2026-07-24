@@ -13,6 +13,8 @@ import { validateJsonRequest } from "@/lib/requestValidation";
 
 const log = logger.child({ route: "/api/mpesa-callback" });
 
+export const dynamic = 'force-dynamic';
+
 /**
  * 🔐 Verify M-Pesa callback token
  * The callback sender must sign the exact raw request body using HMAC-SHA256

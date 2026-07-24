@@ -4,6 +4,8 @@ import prisma from "@/lib/prisma";
 
 const log = logger.child({ route: "/api/education/institutions" });
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     const institutions = await prisma.institution.findMany({

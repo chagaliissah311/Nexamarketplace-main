@@ -4,6 +4,8 @@ import logger from '@/lib/logger'
 
 const log = logger.child({ route: '/api/product/bulk' })
 
+export const dynamic = 'force-dynamic';
+
 export async function POST(request) {
   try {
     const body = await request.json();

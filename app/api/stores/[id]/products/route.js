@@ -3,6 +3,8 @@ import { NextResponse } from 'next/server'
 
 const PAGE_SIZE = 20
 
+export const dynamic = 'force-dynamic'
+
 export async function GET(request, { params }) {
   try {
     const { id } = params || {}

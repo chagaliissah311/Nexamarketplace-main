@@ -6,6 +6,8 @@ import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/study/search" });
 
+export const dynamic = 'force-dynamic';
+
 function normalizeInstitutionName(name) {
   return String(name || "")
     .toLowerCase()

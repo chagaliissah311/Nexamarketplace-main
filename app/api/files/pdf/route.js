@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getPdfResponse } from "@/lib/pdfProxy";
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const pdfUrl = searchParams.get("url");

@@ -4,6 +4,8 @@ import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/guides/[slug]" });
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request, { params }) {
   try {
     const slug = String(params.slug || "").trim();

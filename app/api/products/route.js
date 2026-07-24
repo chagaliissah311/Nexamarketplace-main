@@ -29,6 +29,8 @@ const productSelection = {
   createdAt: true,
 };
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request) {
   try {
     // 1. Extract query params immediately to make keys consistent

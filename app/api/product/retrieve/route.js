@@ -5,6 +5,8 @@ import { buildAvailabilityCalendar } from '@/lib/availability'
 
 const log = logger.child({ route: '/api/product/retrieve' })
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
