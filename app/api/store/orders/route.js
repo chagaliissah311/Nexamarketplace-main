@@ -7,6 +7,8 @@ import { notifyRentalBookingDecided } from '@/services/notification.service';
 
 const log = logger.child({ route: '/api/store/orders' })
 
+export const dynamic = 'force-dynamic';
+
 // 1. GET HANDLER — Fetches all orders belonging to a vendor's specific store
 export async function GET(request) {
     try {

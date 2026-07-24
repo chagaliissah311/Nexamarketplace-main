@@ -7,6 +7,8 @@ import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/store/rentals/book" });
 
+export const dynamic = "force-dynamic";
+
 export async function POST(request) {
   try {
     const { userId } = await auth();

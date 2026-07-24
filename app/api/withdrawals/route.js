@@ -7,6 +7,8 @@ import logger from "@/lib/logger";
 const log = logger.child({ route: "/api/withdrawals" });
 const CACHE_TTL = 15;
 
+export const dynamic = "force-dynamic";
+
 export async function POST(request) {
   try {
     const ip = request.headers.get("x-forwarded-for") || "global";

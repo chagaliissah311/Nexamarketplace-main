@@ -24,6 +24,8 @@ async function verifyAccess() {
   return { allowed: dbUser?.role === 'ADMIN' }
 }
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     const { allowed } = await verifyAccess()

@@ -6,6 +6,8 @@ import { getPdfResponse } from "@/lib/pdfProxy";
 
 const log = logger.child({ route: "/api/contributor/downloads/[id]" });
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request, { params }) {
   try {
     const { id } = await params;

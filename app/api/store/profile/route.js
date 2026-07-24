@@ -6,6 +6,8 @@ import { validateUploadFile } from '@/lib/mediaUploadValidation'
 
 const log = logger.child({ route: '/api/store/profile' })
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     const { userId } = await auth();

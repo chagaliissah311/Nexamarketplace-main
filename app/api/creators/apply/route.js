@@ -29,6 +29,8 @@ async function uploadPhotos(files) {
   return urls
 }
 
+export const dynamic = 'force-dynamic';
+
 export async function POST(request) {
   try {
     const { userId } = await auth()

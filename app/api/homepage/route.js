@@ -12,6 +12,8 @@ import { clearHomepageConfigCache, getHomepageConfig } from "@/services/homepage
 const log = logger.child({ route: "/api/homepage" });
 const DATA_PATH = path.join(process.cwd(), "app", "(public)", "data", "homepage.json");
 
+export const dynamic = "force-dynamic";
+
 async function uploadBase64ToImageKit(base64, filename) {
   const { default: imagekit } = await import("@/configs/imageKit");
   const matches = base64.match(/^data:(.+);base64,(.+)$/);

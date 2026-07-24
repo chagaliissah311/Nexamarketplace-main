@@ -6,6 +6,8 @@ import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/contributor/analytics" });
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request) {
   try {
     const { userId } = await auth();

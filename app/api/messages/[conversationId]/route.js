@@ -9,6 +9,8 @@ import logger from "@/lib/logger";
 const log = logger.child({ route: "/api/messages/[conversationId]" });
 const CACHE_TTL = 5;
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request, { params }) {
   try {
     const { userId } = await auth();

@@ -10,6 +10,8 @@ import prisma from "@/lib/prisma";
 
 const log = logger.child({ route: "/api/contributor/apply" });
 
+export const dynamic = "force-dynamic";
+
 export async function POST(request) {
   try {
     const { userId } = await auth();

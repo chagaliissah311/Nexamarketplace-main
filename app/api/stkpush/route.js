@@ -6,6 +6,8 @@ import { checkRateLimit } from "@/lib/redisRateLimiter";
 
 const log = logger.child({ route: "/api/stkpush" });
 
+export const dynamic = "force-dynamic";
+
 export async function POST(request) {
   try {
     // ✅ 1. App Router Authentication (allow trusted internal calls)

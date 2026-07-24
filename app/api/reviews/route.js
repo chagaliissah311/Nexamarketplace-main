@@ -7,6 +7,8 @@ import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/reviews" });
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);

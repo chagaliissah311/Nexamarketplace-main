@@ -8,6 +8,8 @@ import logger from '@/lib/logger'
 const DATA_PATH = path.join(process.cwd(), 'data/hero.json')
 const log = logger.child({ route: '/api/hero' })
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request) {
   try {
     const data = await fs.readFile(DATA_PATH, 'utf8')

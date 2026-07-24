@@ -6,6 +6,8 @@ import logger from '@/lib/logger'
 
 const log = logger.child({ route: '/api/store/create' })
 
+export const dynamic = 'force-dynamic';
+
 function sanitize(value) {
 	if (typeof value !== "string") return "";
 	return value.replace(/[\u0000-\u001F\u007F]/g, "").trim();

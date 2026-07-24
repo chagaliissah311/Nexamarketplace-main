@@ -10,6 +10,8 @@ const log = logger.child({ route: "/api/store/products" });
 const CACHE_TTL = 15;
 const PAGE_SIZE = 20;
 
+export const dynamic = "force-dynamic";
+
 async function getStoreForUser(userId) {
   return prisma.store.findFirst({ where: { userId, status: "approved" } });
 }

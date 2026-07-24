@@ -6,6 +6,8 @@ import { buildAvailabilityCalendar } from "@/lib/availability";
 
 const log = logger.child({ route: "/api/store/availability" });
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request) {
   try {
     const { userId } = await auth();

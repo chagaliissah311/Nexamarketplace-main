@@ -10,6 +10,8 @@ import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/contributor/profile" });
 
+export const dynamic = "force-dynamic";
+
 // Serialize Decimal and Date objects for JSON response
 function serializeProfile(profile) {
   if (!profile) return null;

@@ -13,6 +13,8 @@ const checkoutValidationMessages = new Set([
   "Product not found",
 ]);
 
+export const dynamic = "force-dynamic";
+
 function isCheckoutValidationError(error) {
   const message = error?.message || "";
   return (

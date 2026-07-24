@@ -7,6 +7,8 @@ import logger from "@/lib/logger";
 const log = logger.child({ route: "/api/disputes" });
 const CACHE_TTL = 15;
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request) {
   try {
     const { userId } = await auth();

@@ -9,6 +9,8 @@ import logger from "@/lib/logger";
 const log = logger.child({ route: "/api/messages" });
 const CACHE_TTL = 10;
 
+export const dynamic = "force-dynamic";
+
 async function ensureAuthenticatedUser(userId) {
   const existing = await prisma.user.findUnique({ where: { id: userId } });
   if (existing) return existing;

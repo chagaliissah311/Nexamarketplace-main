@@ -14,6 +14,8 @@ const MAX_VIDEO_FILES = 1;
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const MAX_VIDEO_SIZE = 25 * 1024 * 1024;
 
+export const dynamic = "force-dynamic";
+
 const mainCategories = [
   "DRAMA_AND_THEATER",
   "MUSIC",

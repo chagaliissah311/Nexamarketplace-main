@@ -11,6 +11,8 @@ import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/contributor/contributions/[id]" });
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request, { params }) {
   try {
     const { id } = await params;

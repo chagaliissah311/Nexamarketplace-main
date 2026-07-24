@@ -8,6 +8,8 @@ const log = logger.child({ route: "/api/favorites" });
 const PAGE_SIZE = 24;
 const CACHE_TTL = 30;
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request) {
   try {
     const { userId } = await auth();
