@@ -14,26 +14,13 @@ export const metadata = {
   description: "NexaAfrica. - service one click away. Discover a world of entertainment at your fingertips. Explore our marketplace for concerts, singing, drama, events, and more. Find the best deals and exclusive offers from top vendors. Join us today and experience the ultimate entertainment shopping destination.",
 }; 
 
-const AppContent = ({ children }) => (
-  <div>{children}</div>
-);
-
 export default function RootLayout({ children }) {
-  if (!hasClerkConfig) {
-    return (
-      <html lang="en">
-        <body className="antialiased">
-          <AppContent>{children}</AppContent>
-        </body>
-      </html>
-    );
-  }
-
+  // 🔧 Always wrap content in ClerkProvider even when config is missing
   return (
-    <ClerkProvider publishableKey={publishableKey}>
+    <ClerkProvider publishableKey={publishableKey || 'dummy-key'}>
       <html lang="en">
         <body className="antialiased">
-          <AppContent>{children}</AppContent>
+          <div>{children}</div>
         </body>
       </html>
     </ClerkProvider>
