@@ -97,7 +97,20 @@ export default function ContributorApplyPage() {
         toast.success("Application submitted! Awaiting approval.")
         setApplicationStatus("PENDING")
       } else {
-        toast.error(data.error || "Application failed")
+        if (data.applicationStatus === "PENDING") {
+          setApplicationStatus("PENDING")
+          toast.success("Your application is already pending approval.")
+        } else if (data.applicationStatus === "APPROVED") {
+          toast.success("Your contributor account is already approved.")
+          setRedirecting(true)
+          router.push("/contributor/dashboard")
+          return
+        } else if (data.applicationStatus === "REJECTED") {
+          setApplicationStatus("REJECTED")
+          toast.error(data.error || "Previous application was rejected. Submit again.")
+        } else {
+          toast.error(data.error || "Application failed")
+        }
       }
     } catch (err) {
       toast.error("Something went wrong")
@@ -274,7 +287,7 @@ export default function ContributorApplyPage() {
             >
               <option value="">{institutionsLoading ? "Loading institutions..." : "Select your institution"}</option>
               {institutions.map((institution) => (
-                <option key={institution.id} value={institution.name}>{institution.name}</option>
+                <option key={institution.slug || institution.name} value={institution.name}>{institution.name}</option>
               ))}
             </select>
             {!institutionsLoading && institutions.length === 0 && (

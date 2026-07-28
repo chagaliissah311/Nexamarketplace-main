@@ -4,6 +4,7 @@ import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { requireAdmin } from "@/lib/adminAuth";
 import { findAdminDashboardStats } from "@/services/adminOrder.service";
 import { getAdminContributorStats } from "@/services/admin-contributor.service";
+import { isDbConnectionError } from "@/lib/prisma";
 import logger from "@/lib/logger";
 import prisma from "@/lib/prisma";
 const log = logger.child({ route: "/api/admin" });
@@ -15,7 +16,7 @@ export async function GET(request) {
     const admin = await requireAdmin(request);
     if (!admin.authorized) return NextResponse.json({ error: "Unauthorized", isAdmin: false }, { status: 401 });
 
-    const [products, orders, stores, revenue, platformRevenue, recentOrders, contributorStats] = await Promise.all([
+    const statsPromise = Promise.all([
       prisma.product.count(),
       prisma.order.count(),
       prisma.store.count(),
@@ -23,6 +24,16 @@ export async function GET(request) {
       prisma.order.findMany({ take: 20, orderBy: { createdAt: "desc" }, select: { createdAt: true, total: true, id: true } }),
       prisma.order.findMany({ take: 20, orderBy: { createdAt: "desc" }, select: { createdAt: true, total: true, id: true } }),
       getAdminContributorStats(),
+    ]);
+
+    const [products, orders, stores, revenue, platformRevenue, recentOrders, contributorStats] = await Promise.race([
+      statsPromise,
+      new Promise((_, reject) =>
+        setTimeout(
+          () => reject(new Error("Admin dashboard DB fetch timed out")),
+          Number(process.env.ADMIN_DASHBOARD_TIMEOUT_MS || 5000)
+        ),
+      ),
     ]);
 
     const grossRevenue = revenue._sum.total || 0;
@@ -39,6 +50,10 @@ export async function GET(request) {
     });
   } catch (error) {
     log.error({ error: { message: error.message, stack: error.stack } }, "Admin dashboard error");
-    return NextResponse.json({ error: "Internal Server Error", isAdmin: false }, { status: 500 });
+    const status = isDbConnectionError(error) || /timeout/i.test(error.message) ? 503 : 500;
+    return NextResponse.json(
+      { error: status === 503 ? "Database unavailable" : "Internal Server Error", isAdmin: false },
+      { status },
+    );
   }
 }

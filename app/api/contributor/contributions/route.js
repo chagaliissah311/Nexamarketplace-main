@@ -11,12 +11,17 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request) {
   try {
+    const { userId } = await auth();
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const { searchParams } = new URL(request.url);
     const filters = {
       status: searchParams.get("status") || undefined,
       courseCode: searchParams.get("courseCode") || undefined,
       institution: searchParams.get("institution") || undefined,
-      contributorId: searchParams.get("contributorId") || undefined,
+      contributorId: userId,
       search: searchParams.get("search") || undefined,
       page: searchParams.get("page") || "1",
       pageSize: searchParams.get("pageSize") || "24",

@@ -265,6 +265,16 @@ updated.entertainmentGenres = replaceAlias(prev.entertainmentGenres);
     setHomepage(prev => ({ ...prev, categories: arr }))
   }
 
+  const handleBannerChange = (field, value) => {
+    setHomepage(prev => ({
+      ...prev,
+      banner: {
+        ...(prev.banner || {}),
+        [field]: value,
+      },
+    }))
+  }
+
  const handleFeaturedImageUpload = (idx, file) => {
   const reader = new FileReader()
   reader.onloadend = () => {
@@ -587,7 +597,46 @@ const handleSaveAllChanges = async () => {
           </button>
         </section>
 
-        {/* Categories */}
+        {/* Announcement Banner */}
+        <section className='mb-10'>
+          <h2 className='text-xl font-semibold text-slate-900 mb-4'>Announcement Banner</h2>
+          <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
+            <label className='flex items-center gap-3 text-sm text-slate-700'>
+              <input
+                type='checkbox'
+                checked={homepage.banner?.enabled ?? true}
+                onChange={e => handleBannerChange('enabled', e.target.checked)}
+                className='h-4 w-4 rounded border-slate-300 text-slate-700 focus:ring-slate-500'
+              />
+              Banner enabled
+            </label>
+            <input
+              className='border border-slate-300 p-2 rounded bg-white text-slate-900 col-span-1 sm:col-span-2'
+              value={homepage.banner?.message || ''}
+              onChange={e => handleBannerChange('message', e.target.value)}
+              placeholder='Banner message'
+            />
+            <input
+              className='border border-slate-300 p-2 rounded bg-white text-slate-900'
+              value={homepage.banner?.buttonText || ''}
+              onChange={e => handleBannerChange('buttonText', e.target.value)}
+              placeholder='Button text'
+            />
+            <input
+              className='border border-slate-300 p-2 rounded bg-white text-slate-900'
+              value={homepage.banner?.couponCode || ''}
+              onChange={e => handleBannerChange('couponCode', e.target.value)}
+              placeholder='Coupon code'
+            />
+            <input
+              className='border border-slate-300 p-2 rounded bg-white text-slate-900 col-span-1 sm:col-span-2'
+              value={homepage.banner?.buttonLink || ''}
+              onChange={e => handleBannerChange('buttonLink', e.target.value)}
+              placeholder='Button link (optional)'
+            />
+          </div>
+        </section>
+
         <section className='mb-10'>
           <h2 className='text-xl font-semibold text-slate-900 mb-4'>Categories</h2>
           <textarea

@@ -14,6 +14,11 @@ const PAGE_SIZE = 24;
 const CACHE_PREFIX = "cache:products:";
 const STALE_CACHE_TTL = 3600;
 
+function isDbConnectionError(error) {
+  const msg = String(error?.message || error || "").toLowerCase();
+  return /timeout exceeded when trying to connect|connection timeout|connect.*timeout|timeout.*connect|econnrefused|econreset|connection terminated|connection refused|could not connect/i.test(msg);
+}
+
 const productSelection = {
   id: true,
   name: true,
@@ -171,7 +176,7 @@ export async function GET(request) {
     const dbPoolLimit = Math.max(1, Number(process.env.DATABASE_POOL_MAX) || 20);
     const requestedConcurrent = Number(process.env.REQUEST_QUEUE_MAX_CONCURRENT) || dbPoolLimit;
     const maxConcurrent = Math.min(requestedConcurrent, dbPoolLimit);
-    const queueTimeoutMs = Number(process.env.REQUEST_QUEUE_TIMEOUT_MS) || 2000; // Lowered default timeout to prevent long delays
+    const queueTimeoutMs = Number(process.env.REQUEST_QUEUE_TIMEOUT_MS) || 1000; // Lowered default timeout to prevent long delays
 
     const slot = await acquireSlot(rqKey, { maxConcurrent, timeoutMs: queueTimeoutMs });
     if (!slot.ok) {
@@ -253,12 +258,14 @@ export async function GET(request) {
           log.warn({ err: cacheError.message }, 'Failed to read stale cache after DB error');
         }
       }
-      throw dbError;
+      const status = isDbConnectionError(dbError) ? 503 : 500;
+      return NextResponse.json({ error: isDbConnectionError(dbError) ? 'Database unavailable' : 'Failed to load products' }, { status });
     } finally {
       try { await releaseSlot(rqKey); } catch (e) { log.warn({ err: e }, 'Failed to release request slot'); }
     }
   } catch (error) {
     log.error({ error: error.message }, "Products fetch error");
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    const status = isDbConnectionError(error) ? 503 : 500;
+    return NextResponse.json({ error: status === 503 ? "Database unavailable" : "Internal Server Error" }, { status });
   }
 }

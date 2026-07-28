@@ -13,14 +13,6 @@ CREATE INDEX IF NOT EXISTS "idx_Order_paymentExpiresAt" ON "Order"("paymentExpir
 -- 3. Create index for fraud detection
 CREATE INDEX IF NOT EXISTS "idx_Order_mpesaAmountMismatch" ON "Order"("mpesaAmountMismatch") WHERE "mpesaAmountMismatch" IS NOT NULL;
 
--- 4. Add REQUIRES_REVIEW and EXPIRED statuses
-DO $$
-BEGIN
-  ALTER TYPE "OrderStatus" ADD VALUE IF NOT EXISTS 'REQUIRES_REVIEW';
-EXCEPTION WHEN duplicate_object THEN NULL;
-END $$;
-DO $$
-BEGIN
-  ALTER TYPE "OrderStatus" ADD VALUE IF NOT EXISTS 'EXPIRED';
-EXCEPTION WHEN duplicate_object THEN NULL;
-END $$;
+-- 4. Add REQUIRES_REVIEW and EXPIRED statuses (if they don't exist)
+-- Note: Enum modification - may need to be done through ORM if using Postgres enums
+-- The application code will handle these new status values

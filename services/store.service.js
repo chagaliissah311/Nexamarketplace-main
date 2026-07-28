@@ -16,9 +16,19 @@ function isPrismaQueryError(error) {
   return Boolean(error?.code) || Boolean(error?.meta) || Boolean(error?.message);
 }
 
+async function timeoutQuery(promise, timeoutMs) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error("Store query timed out")), timeoutMs)
+    ),
+  ]);
+}
+
 async function safelyQuery(fn, fallbackValue) {
   try {
-    return await fn();
+    const timeoutMs = Number(process.env.DB_QUERY_TIMEOUT_MS || 5000);
+    return await timeoutQuery(fn(), timeoutMs);
   } catch (error) {
     if (isDatabaseUnavailable(error) || isPrismaQueryError(error)) {
       console.warn("Falling back to empty store data because the database is unavailable:", error?.message || error);

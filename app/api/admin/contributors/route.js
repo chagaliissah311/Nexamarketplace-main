@@ -28,42 +28,66 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status");
 
-    const apps = await getContributorApplications();
+    let apps = [];
+    try {
+      apps = await getContributorApplications();
+    } catch (error) {
+      log.warn({ err: error }, "Contributor applications unavailable, returning empty list");
+    }
+
     log.info({ totalApps: apps.length, status }, "Fetched contributor applications");
-    
+
     const filtered = status ? apps.filter((a) => a.status === status) : apps;
 
-    const profiles = await prisma.contributorProfile.findMany({
-      include: {
-        user: { select: { name: true, email: true, image: true } },
-      },
-    });
-
-    // Get contribution counts separately
-    const profilesWithCounts = await Promise.all(
-      profiles.map(async (profile) => ({
-        ...profile,
-        _count: {
-          contributions: await prisma.contribution.count({
-            where: { contributorId: profile.userId },
-          }),
+    let profiles = [];
+    try {
+      profiles = await prisma.contributorProfile.findMany({
+        include: {
+          user: { select: { name: true, email: true, image: true } },
         },
-      }))
+      });
+    } catch (error) {
+      log.warn({ err: error }, "Contributor profiles unavailable, returning empty list");
+    }
+
+    const profilesWithCounts = await Promise.all(
+      profiles.map(async (profile) => {
+        let contributionCount = 0;
+        try {
+          contributionCount = await prisma.contribution.count({
+            where: { contributorId: profile.userId },
+          });
+        } catch (error) {
+          log.warn({ err: error, userId: profile.userId }, "Contributor contribution count unavailable");
+        }
+
+        return {
+          ...profile,
+          _count: {
+            contributions: contributionCount,
+          },
+        };
+      })
     );
 
-    const contributions = await prisma.contribution.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 200,
-      include: {
-        contributor: {
-          select: {
-            name: true,
-            email: true,
-            contributorProfile: { select: { role: true, institution: true } },
+    let contributions = [];
+    try {
+      contributions = await prisma.contribution.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 200,
+        include: {
+          contributor: {
+            select: {
+              name: true,
+              email: true,
+              contributorProfile: { select: { role: true, institution: true } },
+            },
           },
         },
-      },
-    });
+      });
+    } catch (error) {
+      log.warn({ err: error }, "Contributor contributions unavailable, returning empty list");
+    }
 
     return NextResponse.json({ applications: filtered, profiles: profilesWithCounts, contributions });
   } catch (error) {

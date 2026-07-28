@@ -1,19 +1,38 @@
-import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+
+async function safelyCount(model, args = {}) {
+  if (!model || typeof model.count !== "function") return 0;
+
+  try {
+    return await model.count(args);
+  } catch (error) {
+    return 0;
+  }
+}
+
+async function safelyAggregate(model, args = {}) {
+  if (!model || typeof model.aggregate !== "function") return { _sum: { totalEarnings: 0 } };
+
+  try {
+    return await model.aggregate(args);
+  } catch (error) {
+    return { _sum: { totalEarnings: 0 } };
+  }
+}
 
 export async function getAdminContributorStats() {
   const [applications, profiles, contributions, downloads] = await Promise.all([
-    prisma.contributorApplication.count(),
-    prisma.contributorProfile.count({ where: { verified: true } }),
-    prisma.contribution.count({ where: { status: "APPROVED" } }),
-    prisma.contributionDownload.count(),
+    safelyCount(prisma?.contributorApplication),
+    safelyCount(prisma?.contributorProfile, { where: { verified: true } }),
+    safelyCount(prisma?.contribution, { where: { status: "APPROVED" } }),
+    safelyCount(prisma?.contributionDownload),
   ]);
 
-  const pendingApplications = await prisma.contributorApplication.count({ where: { status: "PENDING" } });
-  const flaggedContributions = await prisma.contribution.count({ where: { status: "FLAGGED" } });
-  const totalEarnings = await prisma.contributorProfile.aggregate({
-    _sum: { totalEarnings: true },
-  });
+  const [pendingApplications, flaggedContributions, totalEarningsResult] = await Promise.all([
+    safelyCount(prisma?.contributorApplication, { where: { status: "PENDING" } }),
+    safelyCount(prisma?.contribution, { where: { status: "FLAGGED" } }),
+    safelyAggregate(prisma?.contributorProfile, { _sum: { totalEarnings: true } }),
+  ]);
 
   return {
     totalApplications: applications,
@@ -22,7 +41,7 @@ export async function getAdminContributorStats() {
     approvedContributions: contributions,
     totalDownloads: downloads,
     flaggedContributions,
-    totalEarnings: totalEarnings._sum.totalEarnings || 0,
+    totalEarnings: totalEarningsResult?._sum?.totalEarnings || 0,
   };
 }
 

@@ -10,7 +10,7 @@ const BASE = __ENV.BASE_URL || 'http://localhost:3000';
 const ADMIN_HEALTH = __ENV.ADMIN_HEALTH_PATH || '/api/admin-health';
 const ADMIN_AUTH_HEADER = __ENV.ADMIN_AUTH_HEADER || '';
 
-export default function statusMetrics() {
+export default function () {
   const statusRes = http.get(`${BASE}/api/status`);
   check(statusRes, { 'status 200': (r) => r.status === 200 });
 

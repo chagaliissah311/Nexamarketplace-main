@@ -63,9 +63,9 @@ const Hero = ({ config }) => {
       {
         id: 2,
         tag: "NEW",
-        tagText: "Support the 2027 vision",
-        headline: "Leadership that delivers.",
-        image: assets.gavanor_img,
+        tagText: "The future of dance is here",
+        headline: "Moves that matter.",
+        image: assets.dance_img2,
         bgColor: "bg-blue-200",
         tagBg: "bg-blue-300",
         tagTextColor: "text-blue-600",
@@ -202,8 +202,8 @@ const Hero = ({ config }) => {
                 ) : null}
 
                 <div className="text-slate-800 text-sm font-medium mt-4 sm:mt-8">
-                  <p>Kiongozi wa vijanaa</p>
-                  <p className="text-3xl">Tuko Kadi #TUTAM</p>
+                  <p>NexaAfrica</p>
+                  <p className="text-3xl">ECOSYSTEM OF OPPORTUNTIES</p>
                 </div>
 
                 <Link

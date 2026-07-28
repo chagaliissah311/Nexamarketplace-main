@@ -1,5 +1,12 @@
 {
   "heroText": "",
+  "banner": {
+    "enabled": true,
+    "message": "Welcome to the ecosystem. Enjoy 20% off your first premium order!",
+    "buttonText": "Claim Offer",
+    "couponCode": "NEW20",
+    "buttonLink": ""
+  },
   "featuredProductId": null,
   "productFormPayload": {
     "name": "",

@@ -27,6 +27,9 @@ model User {
   favorites           Favorite[]
   reviews             Review[]
   notifications       Notification[]
+  contributorProfile  ContributorProfile?
+  contributorApplications ContributorApplication[]
+  contributions       Contribution[]
 }
 
 model Product {
@@ -349,6 +352,175 @@ model Favorite {
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([userId, productId])
+}
+
+model ContributorProfile {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  role           String
+  institution    String?
+  department     String?
+  studentId      String?
+  staffId        String?
+  verified       Boolean  @default(false)
+  verifiedAt     DateTime?
+  verifiedBy     String?
+  commissionRate Decimal  @default(0.50) @db.Decimal(10, 2)
+  totalEarnings  Decimal  @default(0.00) @db.Decimal(10, 2)
+  totalDownloads Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contributions Contribution[]
+
+  @@index([userId])
+  @@index([verified])
+}
+
+model ContributorApplication {
+  id              String    @id @default(cuid())
+  userId          String    @unique
+  role            String
+  institution     String?
+  department      String?
+  studentId       String?
+  staffId         String?
+  idNumber        String?
+  idDocument      String?
+  status          String    @default("PENDING")
+  reviewedBy      String?
+  reviewedAt      DateTime?
+  rejectionReason String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+}
+
+model Contribution {
+  id              String    @id @default(cuid())
+  contributorId   String
+  title           String
+  description     String?
+  courseCode      String?
+  courseName      String?
+  institution     String?
+  semester        String?
+  year            String?
+  fileName        String
+  fileSize        Int?
+  fileUrl         String
+  fileId          String?
+  watermarkPdfUrl String?
+  watermarkFileId String?
+  price           Decimal   @default(0.00) @db.Decimal(10, 2)
+  isFree          Boolean   @default(false)
+  status          String    @default("PENDING")
+  rejectionReason String?
+  downloads       Int       @default(0)
+  revenue         Decimal   @default(0.00) @db.Decimal(10, 2)
+  currentVersion  Int       @default(1)
+  isArchived      Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  contributor     User                  @relation(fields: [contributorId], references: [id], onDelete: Cascade, map: "Contribution_contributor_user_fkey")
+  profile         ContributorProfile?   @relation(fields: [contributorId], references: [userId], onDelete: Cascade, map: "Contribution_profile_user_fkey")
+  versions        ContributionVersion[]
+  downloadLogs    ContributionDownload[]
+  orders          ContributionOrder[]
+  reports         ContributorReport[]
+
+  @@index([contributorId])
+  @@index([status])
+  @@index([courseCode])
+  @@index([createdAt])
+}
+
+model ContributionVersion {
+  id             String   @id @default(cuid())
+  contributionId String
+  version        Int
+  fileName       String
+  fileSize       Int?
+  fileUrl        String
+  fileId         String?
+  changelog      String?
+  createdAt      DateTime @default(now())
+
+  contribution Contribution @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+
+  @@index([contributionId])
+}
+
+model ContributionDownload {
+  id                 String   @id @default(cuid())
+  contributionId     String
+  userId             String?
+  ipHash             String?
+  userAgent          String?
+  amountPaid         Decimal  @default(0.00) @db.Decimal(10, 2)
+  contributorEarning Decimal  @default(0.00) @db.Decimal(10, 2)
+  paymentMethod      String?
+  orderId            String?
+  createdAt          DateTime @default(now())
+
+  contribution Contribution @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+
+  @@index([contributionId])
+  @@index([userId])
+}
+
+model ContributionOrder {
+  id                 String    @id @default(cuid())
+  contributionId     String
+  userId             String
+  amount             Decimal   @db.Decimal(10, 2)
+  contributorEarning Decimal   @db.Decimal(10, 2)
+  platformFee        Decimal   @default(0.00) @db.Decimal(10, 2)
+  paymentMethod      String
+  checkoutRequestId  String?
+  mpesaReceipt       String?
+  isPaid             Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  contribution Contribution @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+
+  @@index([contributionId])
+  @@index([userId])
+}
+
+model ContributorPayout {
+  id           String    @id @default(cuid())
+  userId       String
+  amount       Decimal   @db.Decimal(10, 2)
+  fee          Decimal   @default(0.00) @db.Decimal(10, 2)
+  netAmount    Decimal   @db.Decimal(10, 2)
+  mpesaReceipt String?
+  status       String    @default("PENDING")
+  failureReason String?
+  createdAt    DateTime  @default(now())
+  completedAt  DateTime?
+  updatedAt    DateTime  @updatedAt
+}
+
+model ContributorReport {
+  id             String    @id @default(cuid())
+  contributionId String
+  reportedBy     String
+  reason         String
+  status         String    @default("open")
+  resolvedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  contribution Contribution @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+
+  @@index([contributionId])
 }
 
 enum StoreType {

@@ -14,7 +14,7 @@ export default function ContributorContributionsPage() {
 
   const loadContributions = useCallback(async () => {
     try {
-      const res = await fetch("/api/contributor/contributions")
+      const res = await fetch("/api/contributor/contributions", { cache: "no-store" })
       const data = await res.json()
       if (res.ok) {
         setContributions(data.items || [])

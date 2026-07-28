@@ -15,11 +15,22 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request, { params }) {
   try {
+    const { userId } = await auth();
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const { id } = await params;
     const contribution = await getContributionById(id);
 
     if (!contribution) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+
+    const adminAuth = await auth();
+    const isAdmin = adminAuth.sessionClaims?.email === process.env.ADMIN_EMAIL;
+    if (contribution.contributorId !== userId && !isAdmin) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     return NextResponse.json({ contribution });

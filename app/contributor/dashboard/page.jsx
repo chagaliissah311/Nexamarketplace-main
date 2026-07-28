@@ -32,8 +32,8 @@ export default function ContributorDashboardPage() {
     const load = async () => {
       try {
         const [profileRes, analyticsRes] = await Promise.all([
-          fetch("/api/contributor/profile"),
-          fetch("/api/contributor/analytics"),
+          fetch("/api/contributor/profile", { cache: "no-store" }),
+          fetch("/api/contributor/analytics", { cache: "no-store" }),
         ])
 
         const [profileData, analyticsData] = await Promise.all([

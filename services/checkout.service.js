@@ -75,7 +75,7 @@ export async function placeOrder(userId, { items, paymentMethod, deliveryType, p
   const transactionActions = [];
   
   // ⏱️ PAYMENT TTL: 15 minutes for MPESA payments
-  const paymentTTL = 15 * 60 * 1000; 
+  const paymentTTL = 15 * 60 * 1000; // 15 minutes in milliseconds
   const now = new Date();
   const paymentExpiresAt = new Date(now.getTime() + paymentTTL);
 
@@ -83,10 +83,8 @@ export async function placeOrder(userId, { items, paymentMethod, deliveryType, p
     const storeGroup = itemsByStore[storeId];
     let storeTotal = 0;
     const orderItemsCreate = [];
-    let requiresApproval = false;
 
     for (const { item, product } of storeGroup) {
-      // 🎟️ Handle Ticket/In-Person Session Validation
       if (product.type === "IN_PERSON_SESSION") {
         const maxCapacity = Number(product.maxCapacity) || 0;
         const ticketsSold = Number(product.ticketsSold) || 0;
@@ -98,11 +96,6 @@ export async function placeOrder(userId, { items, paymentMethod, deliveryType, p
         if (availableTickets < item.quantity) {
           throw new Error(`Not enough tickets available for "${product.name}". Only ${availableTickets} left.`);
         }
-      }
-
-      // 📅 Handle Rental Booking Validation: rentals must use the dedicated booking flow
-      if (product.category === "KENYAN_RENTAL_HOUSES") {
-        throw new Error(`Product "${product.name}" must be booked through the rental viewing flow.`);
       }
 
       storeTotal += (Number(product.price) || 0) * item.quantity;
@@ -119,7 +112,6 @@ export async function placeOrder(userId, { items, paymentMethod, deliveryType, p
           userId,
           storeId,
           total: storeTotal,
-          status: requiresApproval ? "REQUEST_APPROVAL" : undefined, // Sets status to REQUEST_APPROVAL if order contains rentals
           paymentMethod: allowedPaymentMethods.includes(paymentMethod) ? paymentMethod : "STRIPE",
           checkoutRequestId: checkoutRequestId || undefined,
           deliveryType,
