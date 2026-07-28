@@ -7,33 +7,26 @@ datasource db {
 }
 
 model User {
-  id                      String                   @id @default(cuid())
-  name                    String
-  email                   String                   @unique
-  image                   String?
-  role                    Role                     @default(BUYER)
-  cart                    Json                     @default("{}")
-  buyerConversations      Conversation[]           @relation("Buyer")
-  vendorConversations     Conversation[]           @relation("Vendor")
-  creatorApplications     CreatorApplication[]
-  contributorApplications ContributorApplication[]
-  creatorProfile          CreatorProfile?
-  disputesOpened          Dispute[]                @relation("OpenedBy")
-  favorites               Favorite[]
-  messagesSent            Message[]                @relation("Sender")
-  notifications           Notification[]
-  buyerOrders             Order[]                  @relation("BuyerRelation")
-  payouts                 PayoutTransaction[]
-  ratings                 Rating[]
-  resources               Resource[]
-  reviews                 Review[]
-  savedSearches           SavedSearch[]
-  store                   Store?                   @relation("StoreUser")
-  vendorBalance           VendorBalance?
-  withdrawals             WithdrawalRequest[]
-  contributorProfile      ContributorProfile?
-  contributions           Contribution[]
-  contributorPayouts      ContributorPayout[]
+  id                  String              @id @default(cuid())
+  name                String
+  email               String              @unique
+  image               String?
+  role                Role                @default(BUYER)
+  cart                Json                @default("{}")
+  buyerOrders         Order[]             @relation("BuyerRelation")
+  ratings             Rating[]
+  store               Store?              @relation("StoreUser")
+  savedSearches       SavedSearch[]
+  vendorBalance       VendorBalance?
+  withdrawals         WithdrawalRequest[]
+  payouts             PayoutTransaction[]
+  buyerConversations  Conversation[]      @relation("Buyer")
+  vendorConversations Conversation[]      @relation("Vendor")
+  messagesSent        Message[]           @relation("Sender")
+  disputesOpened      Dispute[]           @relation("OpenedBy")
+  favorites           Favorite[]
+  reviews             Review[]
+  notifications       Notification[]
 }
 
 model Product {
@@ -58,16 +51,18 @@ model Product {
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
   ticketsSold     Int               @default(0)
+  
   location        String?           @default("Eldoret")
   bedrooms        Int?
   bathrooms       Int?
   viewingFee      Decimal?          @default(200.00) @db.Decimal(10, 2)
-  bookingSlots    BookingSlot[]
-  favorites       Favorite[]
+
   orderItems      OrderItem[]
   store           Store?            @relation(fields: [storeId], references: [id], onDelete: Cascade)
   rating          Rating[]
   reviews         Review[]
+  bookingSlots    BookingSlot[]
+  favorites       Favorite[]
 
   @@index([storeId])
   @@index([category])
@@ -78,45 +73,46 @@ model Product {
 }
 
 model Order {
-  id                       String        @id @default(cuid())
-  total                    Decimal       @db.Decimal(10, 2)
-  platformFee              Decimal       @default(0.00) @db.Decimal(10, 2)
-  status                   OrderStatus   @default(ORDER_PLACED)
-  userId                   String
-  storeId                  String
-  isPaid                   Boolean       @default(false)
-  invoiceCode              String?       @unique
-  invoiceNumber            Int?          @unique
-  generatedAt              DateTime?
-  mpesaCallbackProcessedAt DateTime?
-  paymentMethod            PaymentMethod
-  checkoutRequestId        String?
-  mpesaReceipt             String?
-  mpesaPhone               String?
-  createdAt                DateTime      @default(now())
-  updatedAt                DateTime      @updatedAt
-  isCouponUsed             Boolean       @default(false)
-  coupon                   Json          @default("{}")
-  deliveryType             String?
-  pickupLocation           String?
-  eventLocation            String?
-  buyerNotes               String?
-  eventDate                DateTime?
-  mpesaAmountMismatch      Decimal?      @db.Decimal(10, 2)
-  paymentExpiresAt         DateTime?
-  paymentInitiatedAt       DateTime?
-  bookingSlots             BookingSlot[]
-  dispute                  Dispute?
-  store                    Store         @relation(fields: [storeId], references: [id])
-  user                     User          @relation("BuyerRelation", fields: [userId], references: [id])
-  orderItems               OrderItem[]
+  id                        String        @id @default(cuid())
+  total                     Decimal       @db.Decimal(10, 2)
+  platformFee               Decimal       @default(0.00) @db.Decimal(10, 2)
+  status                    OrderStatus   @default(ORDER_PLACED)
+  userId                    String
+  storeId                   String
+  isPaid                    Boolean       @default(false)
+  invoiceCode               String?       @unique
+  invoiceNumber             Int?          @unique
+  generatedAt               DateTime?
+  mpesaCallbackProcessedAt  DateTime?
+  paymentMethod             PaymentMethod
+  checkoutRequestId         String?
+  mpesaReceipt              String?
+  mpesaPhone                String?
+  paymentInitiatedAt        DateTime?     // When payment was initiated (for TTL tracking)
+  paymentExpiresAt          DateTime?     // When payment expires if not completed (15 min TTL)
+  mpesaAmountMismatch       Decimal?      @db.Decimal(10, 2)  // Amount mismatch fraud detection
+  createdAt                 DateTime      @default(now())
+  updatedAt                 DateTime      @updatedAt
+  isCouponUsed              Boolean       @default(false)
+  coupon                    Json          @default("{}")
+  deliveryType              String?
+  pickupLocation            String?
+  eventLocation             String?
+  buyerNotes                String?
+  eventDate                 DateTime?
+  dispute                   Dispute?
+
+  store                     Store         @relation(fields: [storeId], references: [id])
+  user                      User          @relation("BuyerRelation", fields: [userId], references: [id])
+  orderItems                OrderItem[]
+  bookingSlots              BookingSlot[]
 
   @@index([userId])
   @@index([storeId])
   @@index([status])
   @@index([checkoutRequestId])
   @@index([isPaid])
-  @@index([paymentExpiresAt])
+  @@index([paymentExpiresAt])  // Index for TTL cleanup queries
 }
 
 model OrderItem {
@@ -156,8 +152,9 @@ model Review {
   verified  Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, productId])
 }
@@ -174,33 +171,32 @@ model Coupon {
 }
 
 model Store {
-  id                    String         @id @default(cuid())
-  userId                String         @unique
-  name                  String
-  username              String         @unique
-  description           String
-  status                String         @default("pending")
-  isActive              Boolean        @default(false)
-  storeType             StoreType      @default(GENERAL)
-  logo                  String
-  email                 String
-  contact               String
-  websiteUrl            String?
-  bannerImage           String?
-  gallery               String[]       @default([])
-  createdAt             DateTime       @default(now())
-  updatedAt             DateTime       @updatedAt
-  address               String
-  slug                  String?        @unique
-  city                  String?
-  subCounty             String?
-  town                  String?
-  conversationsAsVendor Conversation[] @relation("VendorStore")
-  orders                Order[]
-  products              Product[]
-  user                  User           @relation("StoreUser", fields: [userId], references: [id])
+  id          String    @id @default(cuid())
+  userId      String    @unique
+  name        String
+  username    String    @unique
+  description String
+  status      String    @default("pending")
+  isActive    Boolean   @default(false)
+  storeType   StoreType @default(GENERAL) 
 
   @@index([name])
+  logo        String
+  email       String
+  contact     String
+  websiteUrl  String?
+  bannerImage String?
+  gallery     String[]  @default([])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  address     String
+  town        String?
+  city        String?
+  subCounty   String?
+  orders      Order[]
+  products    Product[]
+  user        User      @relation("StoreUser", fields: [userId], references: [id])
+  conversationsAsVendor Conversation[] @relation("VendorStore")
 }
 
 model SavedSearch {
@@ -214,44 +210,47 @@ model SavedSearch {
 }
 
 model VendorBalance {
-  id         String   @id @default(cuid())
-  userId     String   @unique
-  balance    Decimal  @default(0.00) @db.Decimal(10, 2)
-  heldAmount Decimal  @default(0.00) @db.Decimal(10, 2)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id         String    @id @default(cuid())
+  userId     String    @unique
+  balance    Decimal   @default(0.00) @db.Decimal(10, 2)
+  heldAmount Decimal   @default(0.00) @db.Decimal(10, 2)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model WithdrawalRequest {
-  id          String             @id @default(cuid())
-  userId      String
-  amount      Decimal            @db.Decimal(10, 2)
-  status      WithdrawalStatus   @default(PENDING)
-  phoneNumber String
-  receipt     String?
-  note        String?
-  createdAt   DateTime           @default(now())
-  processedAt DateTime?
-  updatedAt   DateTime           @updatedAt
-  payouts     PayoutTransaction?
-  user        User               @relation(fields: [userId], references: [id])
+  id           String           @id @default(cuid())
+  userId       String
+  amount       Decimal          @db.Decimal(10, 2)
+  status       WithdrawalStatus @default(PENDING)
+  phoneNumber  String
+  receipt      String?
+  note         String?
+  createdAt    DateTime         @default(now())
+  processedAt  DateTime?
+  updatedAt    DateTime         @updatedAt
+
+  user      User              @relation(fields: [userId], references: [id])
+  payouts   PayoutTransaction[]
 }
 
 model PayoutTransaction {
-  id            String            @id @default(cuid())
-  userId        String
-  withdrawalId  String            @unique
-  amount        Decimal           @db.Decimal(10, 2)
-  fee           Decimal           @default(0.00) @db.Decimal(10, 2)
-  netAmount     Decimal           @db.Decimal(10, 2)
-  mpesaReceipt  String?
-  status        PayoutStatus      @default(PENDING)
-  failureReason String?
-  createdAt     DateTime          @default(now())
-  completedAt   DateTime?
-  user          User              @relation(fields: [userId], references: [id])
-  withdrawal    WithdrawalRequest @relation(fields: [withdrawalId], references: [id])
+  id                String    @id @default(cuid())
+  userId            String
+  withdrawalId      String    @unique
+  amount            Decimal   @db.Decimal(10, 2)
+  fee               Decimal   @default(0.00) @db.Decimal(10, 2)
+  netAmount         Decimal   @db.Decimal(10, 2)
+  mpesaReceipt      String?
+  status            PayoutStatus @default(PENDING)
+  failureReason     String?
+  createdAt         DateTime  @default(now())
+  completedAt       DateTime?
+
+  user        User              @relation(fields: [userId], references: [id])
+  withdrawal  WithdrawalRequest @relation(fields: [withdrawalId], references: [id])
 }
 
 model Conversation {
@@ -263,168 +262,70 @@ model Conversation {
   subject   String?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
-  buyer     User      @relation("Buyer", fields: [buyerId], references: [id])
-  store     Store?    @relation("VendorStore", fields: [storeId], references: [id])
-  vendor    User      @relation("Vendor", fields: [vendorId], references: [id])
-  messages  Message[]
+
+  buyer    User     @relation("Buyer", fields: [buyerId], references: [id])
+  vendor   User     @relation("Vendor", fields: [vendorId], references: [id])
+  store    Store?   @relation("VendorStore", fields: [storeId], references: [id])
+  messages Message[]
 
   @@index([buyerId])
   @@index([vendorId])
 }
 
 model Message {
-  id             String       @id @default(cuid())
+  id            String    @id @default(cuid())
   conversationId String
-  senderId       String
-  body           String
-  attachmentUrl  String?
-  read           Boolean      @default(false)
-  createdAt      DateTime     @default(now())
-  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  sender         User         @relation("Sender", fields: [senderId], references: [id])
+  senderId      String
+  body          String
+  attachmentUrl String?
+  read          Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation("Sender", fields: [senderId], references: [id])
 
   @@index([conversationId])
   @@index([senderId])
 }
 
 model Dispute {
-  id         String        @id @default(cuid())
-  orderId    String        @unique
-  openedBy   String
-  reason     String
-  status     DisputeStatus @default(OPEN)
-  resolution String?
-  resolvedAt DateTime?
-  createdAt  DateTime      @default(now())
-  updatedAt  DateTime      @updatedAt
-  opener     User          @relation("OpenedBy", fields: [openedBy], references: [id])
-  order      Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  id          String       @id @default(cuid())
+  orderId     String       @unique
+  openedBy    String
+  reason      String
+  status      DisputeStatus @default(OPEN)
+  resolution  String?
+  resolvedAt  DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  order  Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  opener User  @relation("OpenedBy", fields: [openedBy], references: [id])
 }
 
 model BookingSlot {
-  id        String        @id @default(cuid())
-  productId String
-  startDate DateTime
-  endDate   DateTime
-  status    BookingStatus @default(PENDING)
-  buyerId   String?
-  note      String?
-  createdAt DateTime      @default(now())
-  orderId   String?
-  order     Order?        @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product   Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  id         String        @id @default(cuid())
+  productId  String
+  orderId    String?       // Optional relation for rental viewing request orders
+  startDate  DateTime
+  endDate    DateTime
+  status     BookingStatus @default(PENDING)
+  buyerId    String?
+  note       String?
+  createdAt  DateTime      @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  order   Order?   @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([orderId])
 }
 
 model InvoiceCounter {
-  id         Int      @id
-  lastNumber Int      @default(0) @map("last_number")
-  updatedAt  DateTime @updatedAt @map("updated_at")
+  id         Int              @id
+  lastNumber Int              @default(0) @map("last_number")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
 
   @@map("invoice_counters")
-}
-
-model NewsletterSubscriber {
-  email     String   @id
-  createdAt DateTime @default(now())
-}
-
-model CreatorProfile {
-  id          String   @id @default(cuid())
-  userId      String   @unique
-  bio         String?
-  socialLinks Json?
-  skills      String[] @default([])
-  verified    Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  portfolio   String[] @default([])
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-model CreatorApplication {
-  id         String    @id @default(cuid())
-  userId     String?
-  name       String
-  email      String
-  phone      String?
-  bio        String?
-  portfolio  Json?
-  status     String    @default("pending")
-  reviewedBy String?
-  reviewedAt DateTime?
-  createdAt  DateTime  @default(now())
-  user       User?     @relation(fields: [userId], references: [id])
-}
-
-model Institution {
-  id          String                @id @default(cuid())
-  name        String
-  slug        String                @unique
-  description String?
-  address     String?
-  contact     String?
-  website     String?
-  image       String?
-  location    String?
-  established String?
-  type        String?
-  highlights  Json?
-  createdAt   DateTime              @default(now())
-  updatedAt   DateTime              @updatedAt
-  courses     Course[]
-  documents   InstitutionDocument[]
-}
-
-model Course {
-  id            String       @id @default(cuid())
-  title         String
-  slug          String       @unique
-  description   String?
-  institution   Institution  @relation(fields: [institutionId], references: [id])
-  institutionId String
-  units         CourseUnit[]
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
-}
-
-model CourseUnit {
-  id          String   @id @default(cuid())
-  title       String
-  slug        String   @unique
-  description String?
-  pdfUrl      String?
-  pdfFileId   String?
-  course      Course   @relation(fields: [courseId], references: [id])
-  courseId    String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
-
-model InstitutionDocument {
-  id            String      @id @default(cuid())
-  title         String
-  slug          String      @unique
-  description   String?
-  pdfUrl        String?
-  pdfFileId     String?
-  institution   Institution @relation(fields: [institutionId], references: [id])
-  institutionId String
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
-}
-
-model Resource {
-  id        String   @id @default(cuid())
-  title     String
-  content   String?
-  url       String?
-  tags      String[] @default([])
-  authorId  String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  author    User?    @relation(fields: [authorId], references: [id])
 }
 
 model Notification {
@@ -435,15 +336,17 @@ model Notification {
   body      String
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Favorite {
-  id        String  @id @default(cuid())
+  id        String @id @default(cuid())
   userId    String
   productId String
-  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
-  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([userId, productId])
 }
@@ -475,6 +378,7 @@ enum EntertainmentType {
 
 enum OrderStatus {
   ORDER_PLACED
+  BOOKING_REQUESTED
   CONFIRMED
   COMPLETED
   CANCELLED
@@ -483,9 +387,8 @@ enum OrderStatus {
   DISPUTED
   REFUNDED
   DELIVERED
-  REQUIRES_REVIEW
-  EXPIRED
-  BOOKING_REQUESTED
+  REQUIRES_REVIEW  // Amount mismatch or fraud detected
+  EXPIRED          // Payment TTL exceeded
 }
 
 enum PaymentMethod {
@@ -499,9 +402,6 @@ enum Role {
   ADMIN
   VENDOR
   BUYER
-  SELLER
-  CREATOR
-  CONTRIBUTOR
 }
 
 enum WithdrawalStatus {
@@ -526,191 +426,6 @@ enum DisputeStatus {
   RESOLVED_BUYER
   RESOLVED_VENDOR
   CANCELLED
-}
-
-model ContributorProfile {
-  id             String          @id @default(cuid())
-  userId         String          @unique
-  role           ContributorRole
-  institution    String?
-  department     String?
-  studentId      String?
-  staffId        String?
-  verified       Boolean         @default(false)
-  verifiedAt     DateTime?
-  verifiedBy     String?
-  commissionRate Decimal         @default(0.50) @db.Decimal(10, 2)
-  totalEarnings  Decimal         @default(0.00) @db.Decimal(10, 2)
-  totalDownloads Int             @default(0)
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@index([verified])
-}
-
-model ContributorApplication {
-  id              String               @id @default(cuid())
-  userId          String               @unique
-  role            ContributorRole
-  institution     String?
-  department      String?
-  studentId       String?
-  staffId         String?
-  idNumber        String?
-  idDocument      String?
-  status          ContributorAppStatus @default(PENDING)
-  reviewedBy      String?
-  reviewedAt      DateTime?
-  rejectionReason String?
-  createdAt       DateTime             @default(now())
-  updatedAt       DateTime             @updatedAt
-  user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@index([status])
-}
-
-model Contribution {
-  id              String                 @id @default(cuid())
-  contributorId   String
-  title           String
-  description     String?
-  courseCode      String?
-  courseName      String?
-  institution     String?
-  semester        String?
-  year            String?
-  fileName        String
-  fileSize        Int?
-  fileUrl         String
-  fileId          String?
-  watermarkPdfUrl String?
-  watermarkFileId String?
-  price           Decimal                @default(0.00) @db.Decimal(10, 2)
-  isFree          Boolean                @default(false)
-  status          ContributionStatus     @default(PENDING)
-  rejectionReason String?
-  downloads       Int                    @default(0)
-  revenue         Decimal                @default(0.00) @db.Decimal(10, 2)
-  currentVersion  Int                    @default(1)
-  isArchived      Boolean                @default(false)
-  createdAt       DateTime               @default(now())
-  updatedAt       DateTime               @updatedAt
-  contributor     User                   @relation(fields: [contributorId], references: [id], onDelete: Cascade)
-  versions        ContributionVersion[]
-  downloadRecords ContributionDownload[]
-  orders          ContributionOrder[]
-  reports         ContributorReport[]
-
-  @@index([contributorId])
-  @@index([status])
-  @@index([courseCode])
-  @@index([createdAt])
-}
-
-model ContributionVersion {
-  id             String       @id @default(cuid())
-  contributionId String
-  version        Int
-  fileName       String
-  fileSize       Int?
-  fileUrl        String
-  fileId         String?
-  changelog      String?
-  createdAt      DateTime     @default(now())
-  contribution   Contribution @relation(fields: [contributionId], references: [id], onDelete: Cascade)
-
-  @@unique([contributionId, version])
-  @@index([contributionId])
-}
-
-model ContributionDownload {
-  id                 String       @id @default(cuid())
-  contributionId     String
-  userId             String?
-  ipHash             String?
-  userAgent          String?
-  amountPaid         Decimal      @default(0.00) @db.Decimal(10, 2)
-  contributorEarning Decimal      @default(0.00) @db.Decimal(10, 2)
-  paymentMethod      String?
-  orderId            String?
-  createdAt          DateTime     @default(now())
-  contribution       Contribution @relation(fields: [contributionId], references: [id], onDelete: Cascade)
-
-  @@index([contributionId])
-  @@index([userId])
-  @@index([createdAt])
-}
-
-model ContributionOrder {
-  id                 String       @id @default(cuid())
-  contributionId     String
-  userId             String
-  amount             Decimal      @db.Decimal(10, 2)
-  contributorEarning Decimal      @db.Decimal(10, 2)
-  platformFee        Decimal      @default(0.00) @db.Decimal(10, 2)
-  paymentMethod      String
-  checkoutRequestId  String?
-  mpesaReceipt       String?
-  isPaid             Boolean      @default(false)
-  createdAt          DateTime     @default(now())
-  updatedAt          DateTime     @updatedAt
-  contribution       Contribution @relation(fields: [contributionId], references: [id], onDelete: Cascade)
-
-  @@index([contributionId])
-  @@index([userId])
-  @@index([createdAt])
-}
-
-model ContributorPayout {
-  id            String       @id @default(cuid())
-  userId        String
-  amount        Decimal      @db.Decimal(10, 2)
-  fee           Decimal      @default(0.00) @db.Decimal(10, 2)
-  netAmount     Decimal      @db.Decimal(10, 2)
-  mpesaReceipt  String?
-  status        PayoutStatus @default(PENDING)
-  failureReason String?
-  createdAt     DateTime     @default(now())
-  completedAt   DateTime?
-  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@index([status])
-}
-
-model ContributorReport {
-  id             String       @id @default(cuid())
-  contributionId String
-  reportedBy     String
-  reason         String
-  status         String       @default("open")
-  resolvedAt     DateTime?
-  createdAt      DateTime     @default(now())
-  contribution   Contribution @relation(fields: [contributionId], references: [id], onDelete: Cascade)
-
-  @@index([contributionId])
-}
-
-enum ContributorRole {
-  CLASS_REP
-  LECTURER
-}
-
-enum ContributorAppStatus {
-  PENDING
-  APPROVED
-  REJECTED
-}
-
-enum ContributionStatus {
-  PENDING
-  APPROVED
-  REJECTED
-  ARCHIVED
-  FLAGGED
 }
 
 enum BookingStatus {
