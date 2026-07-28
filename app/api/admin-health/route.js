@@ -1,8 +1,5 @@
 import { NextResponse } from "next/server";
-import prisma, { getPoolStats } from "@/lib/prisma";
 import logger from "@/lib/logger";
-import { requireAdmin } from "@/lib/adminAuth";
-import redis from "@/lib/redisClient";
 
 // Simple in-memory cache to avoid hitting DB/Redis repeatedly. TTL in ms.
 const CACHE_TTL_MS = parseInt(process.env.ADMIN_HEALTH_CACHE_MS || '10000', 10);
@@ -10,9 +7,17 @@ let _cached = { until: 0, data: null };
 
 const log = logger.child({ route: "/api/admin-health" });
 
-export const dynamic = 'force-dynamic';
+async function getDependencies() {
+  const [{ default: prisma, getPoolStats }, { requireAdmin }] = await Promise.all([
+    import("@/lib/prisma"),
+    import("@/lib/adminAuth"),
+  ]);
+  const { default: redis } = await import("@/lib/redisClient");
+  return { prisma, getPoolStats, requireAdmin, redis };
+}
 
 export async function GET(request) {
+  const { prisma, getPoolStats, requireAdmin, redis } = await getDependencies();
   const admin = await requireAdmin(request);
   if (!admin.authorized) {
     log.warn({ reason: admin.reason }, "Unauthorized admin-health attempt");
