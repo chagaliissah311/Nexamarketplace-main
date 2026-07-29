@@ -80,7 +80,7 @@ export default function ContributorApplyPage() {
     }
   }, [userId, router, applicationStatus])
 
-  const handleSubmit = async (e) => {
+   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!mounted) return
     setLoading(true)
@@ -92,7 +92,12 @@ export default function ContributorApplyPage() {
         body: JSON.stringify(formData),
       })
 
-      const data = await res.json()
+      const text = await res.text()
+      let data = {}
+      try {
+        data = text ? JSON.parse(text) : {}
+      } catch {}
+
       if (res.ok) {
         toast.success("Application submitted! Awaiting approval.")
         setApplicationStatus("PENDING")
@@ -109,7 +114,7 @@ export default function ContributorApplyPage() {
           setApplicationStatus("REJECTED")
           toast.error(data.error || "Previous application was rejected. Submit again.")
         } else {
-          toast.error(data.error || "Application failed")
+          toast.error(`${data.error || "Application failed"}${res.status ? ` (${res.status})` : ""}`)
         }
       }
     } catch (err) {
