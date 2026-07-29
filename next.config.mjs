@@ -16,7 +16,8 @@ const nextConfig = {
   assetPrefix: process.env.NEXT_PUBLIC_CDN_URL || '',
   images: {
     remotePatterns: [
-      { protocol: 'https', hostname: '**' }
+      { protocol: 'https', hostname: 'ik.imagekit.io' },
+      { protocol: 'https', hostname: '**' },
     ]
   },
   poweredByHeader: false,

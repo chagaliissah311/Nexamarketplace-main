@@ -2,6 +2,7 @@ import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import { findPublicStoreById, findPublicStoreServices } from '@/services/store.service'
 import Link from 'next/link'
+import { getLocalFallback } from '@/lib/imageOptimizer'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,7 +19,7 @@ export default async function StorePage({ params }) {
     <div className="max-w-4xl mx-auto px-4 py-16">
       <div className="flex items-center gap-4">
         <div className="relative h-20 w-20 overflow-hidden rounded bg-slate-100">
-          <Image src={store.logo || '/logo-placeholder.svg'} alt={store.name} fill className="object-cover" />
+          <Image src={store.logo || '/logo-placeholder.svg'} alt={store.name} fill className="object-cover" onError={(e) => { e.currentTarget.src = getLocalFallback(e.currentTarget.src) || '/logo-placeholder.svg' }} />
         </div>
         <div>
           <h1 className="text-2xl font-semibold">{store.name}</h1>
@@ -35,7 +36,7 @@ export default async function StorePage({ params }) {
             <Link key={p.id} href={`/product/${p.id}`} className="block p-4 bg-white rounded shadow">
               <div className="flex gap-3">
                 <div className="relative h-20 w-20 overflow-hidden rounded bg-slate-100">
-                  <Image src={(p.images && p.images[0]) || '/product-placeholder.svg'} alt={p.name} fill className="object-cover" />
+                  <Image src={(p.images && p.images[0]) || '/product-placeholder.svg'} alt={p.name} fill className="object-cover" onError={(e) => { e.currentTarget.src = getLocalFallback(e.currentTarget.src) || '/product-placeholder.svg' }} />
                 </div>
                 <div>
                   <h3 className="font-semibold">{p.name}</h3>

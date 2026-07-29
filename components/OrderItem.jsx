@@ -5,6 +5,7 @@ import { useSelector } from "react-redux";
 import Rating from "./Rating";
 import { useState } from "react";
 import RatingModal from "./RatingModal";
+import { getLocalFallback } from "@/lib/imageOptimizer";
 
 const OrderItem = ({ order }) => {
     const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'Ksh ';
@@ -66,6 +67,9 @@ const OrderItem = ({ order }) => {
                                         alt={item?.product?.name || "product_img"}
                                         width={64}
                                         height={64}
+                                        onError={(e) => {
+                                            e.currentTarget.src = getLocalFallback(e.currentTarget.src) || '/placeholder-media.png'
+                                        }}
                                     />
                                 </div>
                                 <div className="flex flex-col text-sm">

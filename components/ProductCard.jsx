@@ -2,6 +2,7 @@
 import { StarIcon } from 'lucide-react'
 import Image from 'next/image'
 import React from 'react'
+import { getLocalFallback } from '@/lib/imageOptimizer'
 
 const ProductCard = ({ product, interactive = true, showPrice = true, onClick }) => {
     const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'kshs'
@@ -34,7 +35,7 @@ const ProductCard = ({ product, interactive = true, showPrice = true, onClick })
                         alt={imageAlt}
                         loading='lazy'
                         onError={(e) => {
-                            e.currentTarget.src = '/placeholder.png'
+                            e.currentTarget.src = getLocalFallback(e.currentTarget.src) || '/placeholder.png'
                         }}
                     />
                 ) : (

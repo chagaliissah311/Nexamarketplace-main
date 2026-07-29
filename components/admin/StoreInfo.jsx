@@ -1,11 +1,11 @@
 'use client'
 import Image from "next/image"
 import { MapPin, Mail, Phone } from "lucide-react"
+import { getLocalFallback } from "@/lib/imageOptimizer"
 
 const StoreInfo = ({ store }) => {
   return (
     <div className="flex-1 space-y-2 text-sm">
-      {/* Store logo */}
       {store?.logo && store.logo.trim() !== "" ? (
         <Image
           width={100}
@@ -13,6 +13,9 @@ const StoreInfo = ({ store }) => {
           src={store.logo}
           alt={store.name || "Store logo"}
           className="max-w-20 max-h-20 object-contain shadow rounded-full max-sm:mx-auto"
+          onError={(e) => {
+            e.currentTarget.src = getLocalFallback(e.currentTarget.src) || '/logo-placeholder.svg'
+          }}
         />
       ) : (
         <div className="w-20 h-20 bg-slate-200 flex items-center justify-center rounded-full shadow max-sm:mx-auto">
@@ -56,7 +59,6 @@ const StoreInfo = ({ store }) => {
       </p>
 
       <div className="flex items-center gap-2 text-sm">
-        {/* User image */}
         {store.user?.image && store.user.image.trim() !== "" ? (
           <Image
             width={36}
@@ -64,6 +66,9 @@ const StoreInfo = ({ store }) => {
             src={store.user.image}
             alt={store.user.name || "User"}
             className="w-9 h-9 rounded-full"
+            onError={(e) => {
+              e.currentTarget.src = getLocalFallback(e.currentTarget.src) || '/placeholder.png'
+            }}
           />
         ) : (
           <div className="w-9 h-9 bg-slate-200 rounded-full flex items-center justify-center">

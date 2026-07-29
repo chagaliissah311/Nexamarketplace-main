@@ -11,7 +11,13 @@ export const dynamic = 'force-dynamic'
 
 function getImageUrls(portfolio) {
   if (!Array.isArray(portfolio)) return []
-  return portfolio.filter((item) => typeof item === 'string' && item.startsWith('http'))
+  return portfolio.filter((item) => {
+    if (typeof item !== 'string') return false
+    if (!item.trim()) return false
+    if (item.startsWith('http')) return true
+    if (item.startsWith('/') || item.startsWith('public/')) return true
+    return false
+  })
 }
 
 export default async function CreatorsPage() {

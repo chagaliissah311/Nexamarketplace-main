@@ -1,6 +1,7 @@
 'use client'
 import { XIcon } from 'lucide-react'
 import Image from 'next/image'
+import { getLocalFallback } from '@/lib/imageOptimizer'
 
 export default function InfoModal({ product, onClose }) {
   if (!product) return null
@@ -17,6 +18,9 @@ export default function InfoModal({ product, onClose }) {
             fill
             sizes="(max-width: 768px) 100vw, 60vw"
             className='absolute inset-0 h-full w-full object-cover object-center'
+            onError={(e) => {
+              e.currentTarget.src = getLocalFallback(e.currentTarget.src) || '/placeholder.png'
+            }}
           />
         </div>
         <div className='p-6 sm:p-8'>

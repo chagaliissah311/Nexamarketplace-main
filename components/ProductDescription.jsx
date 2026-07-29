@@ -7,6 +7,7 @@ import { useUser } from "@clerk/nextjs"
 import toast from "react-hot-toast"
 import { sanitizeText } from "@/lib/sanitize"
 import clientLogger from '@/lib/clientLogger'
+import { getLocalFallback } from "@/lib/imageOptimizer"
 
 const ProductDescription = ({ product }) => {
 
@@ -117,8 +118,8 @@ const ProductDescription = ({ product }) => {
                   {product.rating && product.rating.length > 0 ? (
                     product.rating.map((item, index) => (
                       <div key={item.id || index} className="flex gap-4 bg-white rounded-xl p-5 shadow-sm border border-slate-100">
-                        {item.user?.image ? (
-                          <Image src={item.user.image} alt="" width={100} height={100} className="size-10 rounded-full shrink-0" />
+                         {item.user?.image ? (
+                          <Image src={item.user.image} alt="" width={100} height={100} className="size-10 rounded-full shrink-0" onError={(e) => { e.currentTarget.src = getLocalFallback(e.currentTarget.src) || '/placeholder.png' }} />
                         ) : (
                           <div className="size-10 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold text-slate-500 shrink-0">
                             {item.user?.name?.charAt(0) || 'U'}
@@ -213,7 +214,7 @@ const ProductDescription = ({ product }) => {
             {product.store && (
               <div className="flex gap-3 mt-8">
                 {product.store.logo ? (
-                  <Image src={product.store.logo} alt="" width={100} height={100} className="size-11 rounded-full ring ring-slate-400 object-cover" />
+                  <Image src={product.store.logo} alt="" width={100} height={100} className="size-11 rounded-full ring ring-slate-400 object-cover" onError={(e) => { e.currentTarget.src = getLocalFallback(e.currentTarget.src) || '/logo-placeholder.svg' }} />
                 ) : (
                   <div className="size-11 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold text-slate-500 ring ring-slate-400">
                     {product.store.name?.charAt(0) || 'S'}
