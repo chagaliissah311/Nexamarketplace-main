@@ -18,6 +18,27 @@ const ProductCard = ({ product, interactive = true, showPrice = true, onClick })
         return ''
     }
 
+    const localizeNextImage = (src) => {
+        if (!src || typeof src !== 'string') return src;
+        if (!src.startsWith('/')) return src;
+        if (src.startsWith('/_next/static/media/')) {
+            const filename = src.split('/').pop() || '';
+            const stripped = filename.replace(/\.[^.]+$/, '');
+            return `/images/${stripped}.jpeg`;
+        }
+        return src;
+    }
+
+    const fallbackChain = (src) => {
+        const candidates = [src];
+        const fallback1 = getLocalFallback(src);
+        if (fallback1 && fallback1 !== src) candidates.push(fallback1);
+        const localized = localizeNextImage(src);
+        if (localized && localized !== src) candidates.push(localized);
+        if (!candidates.includes('/placeholder.png')) candidates.push('/placeholder.png');
+        return candidates;
+    }
+
     const imageSrc = resolveImageSource(product.images?.[0])
     const imageAlt = product.imageAlt || product.name || 'Product image'
     const priceLabel = Number(product.price || 0).toLocaleString()
@@ -35,7 +56,9 @@ const ProductCard = ({ product, interactive = true, showPrice = true, onClick })
                         alt={imageAlt}
                         loading='lazy'
                         onError={(e) => {
-                            e.currentTarget.src = getLocalFallback(e.currentTarget.src) || '/placeholder.png'
+                            const candidates = fallbackChain(e.currentTarget.src);
+                            const next = candidates.find(c => c !== e.currentTarget.src) || '/placeholder.png';
+                            e.currentTarget.src = next;
                         }}
                     />
                 ) : (
