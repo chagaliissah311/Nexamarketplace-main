@@ -28,7 +28,7 @@ export default async function AdminRootLayout({ children }) {
     // 3. Admin email check (no fallback - ADMIN_EMAIL required)
     const adminEmail = process.env.ADMIN_EMAIL?.toLowerCase();
     if (!adminEmail) {
-        throw new Error("ADMIN_EMAIL environment variable is required");
+        redirect("/");
     }
     const isAdminByEmail = clerkEmail === adminEmail && clerkEmail !== "";
 

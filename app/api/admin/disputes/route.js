@@ -9,8 +9,11 @@ const CACHE_TTL = 15;
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request) {
   try {
+    const admin = await requireAdmin(request);
+    if (!admin.authorized) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
     const disputes = await prisma.dispute.findMany({
       orderBy: { createdAt: "desc" },
       include: {

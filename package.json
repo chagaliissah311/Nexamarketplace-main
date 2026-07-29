@@ -17,7 +17,7 @@
     "load:stress:docker": "docker run --rm -v \"%cd%\":/src -w /src -e BASE_URL=http://localhost:3000 loadimpact/k6 run tests/load/k6/stress.js",
     "monitor:db": "node --experimental-specifier-resolution=node scripts/db-metrics.js",
     "seed:education": "node scripts/seed-education-catalogue.mjs",
-    "build": "prisma generate && npx next build",
+    "build": "prisma generate && node scripts/build.js",
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",

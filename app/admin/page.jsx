@@ -62,10 +62,12 @@ export default function AdminDashboard() {
             allOrders: data.allOrders || [],
           })
         } else {
-          router.replace("/")
+          setHealthError(`Admin dashboard rejected: ${res.status}`);
+          setIsAdmin(false);
         }
       } catch (error) {
-        router.replace("/")
+        setHealthError("Failed to reach admin dashboard");
+        setIsAdmin(false);
       } finally {
         setLoading(false)
       }

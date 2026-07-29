@@ -41,6 +41,7 @@ export function isProtectedPagePath(pathname: string) {
 
 export function isApiRoutePath(pathname: string) {
   return [
+    '/api/admin',
     '/api/store',
     '/api/user',
     '/api/order',
