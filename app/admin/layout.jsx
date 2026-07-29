@@ -10,38 +10,46 @@ export const metadata = {
 };
 
 export default async function AdminRootLayout({ children }) {
-    // 1. Enforce active authentication session check
-    const { userId } = await auth();
+    let userId = null;
+    try {
+        const authResult = await auth();
+        userId = authResult.userId;
+    } catch (err) {
+        clientLogger.error("Admin layout auth() failed:", err);
+        redirect("/sign-in");
+    }
+
     if (!userId) {
         redirect("/sign-in");
     }
 
-    // 2. Fetch the active user's email directly from the identity session token
     let clerkEmail = "";
     try {
         const clerkUser = await currentUser();
         clerkEmail = clerkUser?.emailAddresses?.[0]?.emailAddress?.toLowerCase() || "";
     } catch (err) {
-        clientLogger.error("Server layout auth guard extraction failed:", err);
+        clientLogger.error("Admin layout currentUser() failed:", err);
     }
 
-    // 3. Admin email check (no fallback - ADMIN_EMAIL required)
     const adminEmail = process.env.ADMIN_EMAIL?.toLowerCase();
     if (!adminEmail) {
         redirect("/");
     }
+
     const isAdminByEmail = clerkEmail === adminEmail && clerkEmail !== "";
 
-    // 4. Verify user administrative role
-    const isAdminByDb = await isUserAdmin(userId);
+    let isAdminByDb = false;
+    try {
+        isAdminByDb = await isUserAdmin(userId);
+    } catch (err) {
+        clientLogger.error("Admin layout isUserAdmin() failed:", err);
+    }
 
-    // 5. HARD LOCK: Drop connection and bounce user to home root if authorization bounds fail
     if (!isAdminByEmail && !isAdminByDb) {
         clientLogger.warn(`🛑 Blocked unauthorized layout access from User ID: ${userId}, Email: ${clerkEmail}`);
         redirect("/");
     }
 
-    // 6. Access verified: Load child layouts safely
     return (
         <AdminLayout>
             {children}

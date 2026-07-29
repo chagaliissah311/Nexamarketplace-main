@@ -7,8 +7,8 @@ const log = logger.child({ route: '/api/admin/payouts' })
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
-  const admin = await requireAdmin();
+export async function GET(request) {
+  const admin = await requireAdmin(request);
   if (!admin.authorized) {
     return NextResponse.json({ error: admin.reason || "Unauthorized" }, { status: 401 });
   }
@@ -31,7 +31,7 @@ export async function GET() {
 }
 
 export async function POST(request) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin(request);
   if (!admin.authorized) {
     return NextResponse.json({ error: admin.reason || "Unauthorized" }, { status: 401 });
   }
