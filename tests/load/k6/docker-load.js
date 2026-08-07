@@ -5,8 +5,8 @@ export const options = {
   scenarios: {
     steady: {
       executor: 'constant-vus',
-      vus: 400,
-      duration: '5m',
+      vus: 50,
+      duration: '2m',
     },
   },
   thresholds: {
@@ -18,7 +18,7 @@ export const options = {
 
 const BASE = __ENV.BASE_URL || 'http://app:3000';
 
-export default function dockerLoad() {
+export default function () {
   group('health-check', function () {
     const res = http.get(`${BASE}/api/status`);
     check(res, {

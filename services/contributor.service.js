@@ -60,14 +60,15 @@ export async function getContributorProfile(userId) {
     include: { user: { select: { name: true, email: true, image: true } } },
   });
 
-  let applicationStatus = null
-  if (!profile) {
-    const app = await prisma.contributorApplication.findFirst({
-      where: { userId },
-      orderBy: { createdAt: 'desc' },
-      select: { status: true },
-    })
-    applicationStatus = app?.status || null
+  const app = await prisma.contributorApplication.findFirst({
+    where: { userId },
+    orderBy: { createdAt: 'desc' },
+    select: { status: true },
+  });
+
+  let applicationStatus = app?.status || null;
+  if (profile && !applicationStatus && profile.verified) {
+    applicationStatus = "APPROVED";
   }
 
   if (!profile) {

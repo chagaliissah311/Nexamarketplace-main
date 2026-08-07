@@ -22,8 +22,18 @@ export default function StoreAddProduct() {
         type: "DIGITAL_DOWNLOAD",
         isAvailable: true,
         eventDate: "",
+        eventVenue: "",
         maxCapacity: "",
-        downloadUrl: ""
+        downloadUrl: "",
+        ticketTierName: "Standard Admission",
+        ticketTierPrice: "",
+        ticketTierCapacity: "",
+        allowWaitlist: true,
+        allowCancellation: true,
+        cancellationPolicy: "Refunds available up to 24 hours before the event.",
+        refundPolicy: "Tickets are refundable before the event starts if canceled within 24 hours.",
+        reminderEnabled: true,
+        calendarIntegration: true
     })
     const [loading, setLoading] = useState(false)
 
@@ -81,6 +91,28 @@ export default function StoreAddProduct() {
             if (productInfo.downloadUrl) {
                 formData.append("downloadUrl", productInfo.downloadUrl)
             }
+            if (productInfo.eventVenue) {
+                formData.append("eventVenue", productInfo.eventVenue)
+            }
+            if (productInfo.ticketTierName) {
+                formData.append("ticketTierName", productInfo.ticketTierName)
+            }
+            if (productInfo.ticketTierPrice) {
+                formData.append("ticketTierPrice", productInfo.ticketTierPrice)
+            }
+            if (productInfo.ticketTierCapacity) {
+                formData.append("ticketTierCapacity", productInfo.ticketTierCapacity)
+            }
+            formData.append("allowWaitlist", String(productInfo.allowWaitlist))
+            formData.append("allowCancellation", String(productInfo.allowCancellation))
+            if (productInfo.cancellationPolicy) {
+                formData.append("cancellationPolicy", productInfo.cancellationPolicy)
+            }
+            if (productInfo.refundPolicy) {
+                formData.append("refundPolicy", productInfo.refundPolicy)
+            }
+            formData.append("reminderEnabled", String(productInfo.reminderEnabled))
+            formData.append("calendarIntegration", String(productInfo.calendarIntegration))
 
             Object.entries(images).forEach(([key, file]) => {
                 if (file) formData.append(`images_${key}`, file)
@@ -103,7 +135,7 @@ export default function StoreAddProduct() {
                     name: "", description: "", mrp: 0, price: 0, 
                     category: storeType === "RENTALS" ? "KENYAN_RENTAL_HOUSES" : "", 
                     subCategory: "", type: "DIGITAL_DOWNLOAD",
-                    isAvailable: true, eventDate: "", maxCapacity: "", downloadUrl: ""
+                    isAvailable: true, eventDate: "", eventVenue: "", maxCapacity: "", downloadUrl: "", ticketTierName: "Standard Admission", ticketTierPrice: "", ticketTierCapacity: "", allowWaitlist: true, allowCancellation: true, cancellationPolicy: "Refunds available up to 24 hours before the event.", refundPolicy: "Tickets are refundable before the event starts if canceled within 24 hours.", reminderEnabled: true, calendarIntegration: true
                 })
                 setImages({ 1: null, 2: null, 3: null, 4: null })
                 setVideos({ 1: null, 2: null })
@@ -226,9 +258,45 @@ export default function StoreAddProduct() {
                                     className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
                             </label>
                             <label className="flex flex-col gap-2 my-4">
+                                Event Venue
+                                <input type="text" name="eventVenue" onChange={onChangeHandler} value={productInfo.eventVenue} 
+                                    placeholder="Venue or link" className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
+                            </label>
+                            <label className="flex flex-col gap-2 my-4">
                                 Max Capacity
                                 <input type="number" name="maxCapacity" onChange={onChangeHandler} value={productInfo.maxCapacity} 
-                                    placeholder="Max students" className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
+                                    placeholder="Max attendees" className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
+                            </label>
+                            <label className="flex flex-col gap-2 my-4">
+                                Ticket Tier Name
+                                <input type="text" name="ticketTierName" onChange={onChangeHandler} value={productInfo.ticketTierName} 
+                                    className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
+                            </label>
+                            <label className="flex flex-col gap-2 my-4">
+                                Ticket Tier Price
+                                <input type="number" name="ticketTierPrice" onChange={onChangeHandler} value={productInfo.ticketTierPrice} 
+                                    placeholder="0" className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
+                            </label>
+                            <label className="flex flex-col gap-2 my-4">
+                                Ticket Tier Capacity
+                                <input type="number" name="ticketTierCapacity" onChange={onChangeHandler} value={productInfo.ticketTierCapacity} 
+                                    placeholder="Optional" className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
+                            </label>
+                            <div className="flex gap-4 my-4 flex-wrap">
+                                <label className="flex items-center gap-2"><input type="checkbox" name="allowWaitlist" checked={productInfo.allowWaitlist} onChange={onChangeHandler} className="w-4 h-4" />Allow waitlist</label>
+                                <label className="flex items-center gap-2"><input type="checkbox" name="allowCancellation" checked={productInfo.allowCancellation} onChange={onChangeHandler} className="w-4 h-4" />Allow cancellation</label>
+                                <label className="flex items-center gap-2"><input type="checkbox" name="reminderEnabled" checked={productInfo.reminderEnabled} onChange={onChangeHandler} className="w-4 h-4" />Enable reminders</label>
+                                <label className="flex items-center gap-2"><input type="checkbox" name="calendarIntegration" checked={productInfo.calendarIntegration} onChange={onChangeHandler} className="w-4 h-4" />Calendar integration</label>
+                            </div>
+                            <label className="flex flex-col gap-2 my-4">
+                                Cancellation Policy
+                                <input type="text" name="cancellationPolicy" onChange={onChangeHandler} value={productInfo.cancellationPolicy} 
+                                    className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
+                            </label>
+                            <label className="flex flex-col gap-2 my-4">
+                                Refund Policy
+                                <input type="text" name="refundPolicy" onChange={onChangeHandler} value={productInfo.refundPolicy} 
+                                    className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
                             </label>
                         </>
                     )}

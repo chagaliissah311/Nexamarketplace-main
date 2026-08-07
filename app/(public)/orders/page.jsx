@@ -3,7 +3,7 @@ import PageTitle from "@/components/PageTitle"
 import { useEffect, useState } from "react";
 import OrderItem from "@/components/OrderItem";
 import Loading from "@/components/Loading";
-import { ShoppingBagIcon, CalendarDaysIcon, CheckCircle2Icon, LayersIcon, DownloadIcon } from "lucide-react";
+import { ShoppingBagIcon, CalendarDaysIcon, CheckCircle2Icon, LayersIcon } from "lucide-react";
 import clientLogger from '@/lib/clientLogger'
 
 export default function Orders() {
@@ -29,15 +29,22 @@ export default function Orders() {
         }
     }
 
-    const handleDownloadInvoice = (orderId) => {
-        window.open(`/api/order/${orderId}/invoice`, "_blank");
-    };
-
     useEffect(() => {
         fetchOrders()
     }, []);
 
     if (loading) return <Loading />
+
+    const getPrimaryAccessHint = (order) => {
+        const orderItems = Array.isArray(order?.orderItems) ? order.orderItems : [];
+        const eventItem = orderItems.find((item) => item?.product?.type === 'IN_PERSON_SESSION' || item?.product?.type === 'LIVE_STREAM_EVENT');
+        if (eventItem) return 'Event ticket and QR access ready';
+        const subscriptionItem = orderItems.find((item) => item?.product?.type === 'SUBSCRIPTION');
+        if (subscriptionItem) return 'Subscription access active';
+        const digitalItem = orderItems.find((item) => item?.product?.downloadUrl || item?.product?.type === 'DIGITAL_DOWNLOAD');
+        if (digitalItem) return 'Digital content unlocked';
+        return 'Purchase access available';
+    };
 
     const isAwaitingPayment = (order) => {
         if (!order) return false
@@ -169,6 +176,7 @@ export default function Orders() {
                                         )}
                                     </div>
                                     <p className="text-xs font-medium text-gray-500 mt-0.5">Total: Ksh {order.total || 0}</p>
+                                    <p className="text-[11px] text-slate-500 mt-1">{getPrimaryAccessHint(order)}</p>
                                 </div>
                                 
                                 <div>

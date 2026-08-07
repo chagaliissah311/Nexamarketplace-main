@@ -1,6 +1,21 @@
 import prisma from "@/lib/prisma";
+import { ensureAuthenticatedUser } from "@/lib/ensureAuthenticatedUser";
 
 export async function createNotification({ userId, type, title, body }) {
+  if (!userId) {
+    throw new Error("Notification recipient userId is required");
+  }
+
+  let recipient = await prisma.user.findUnique({ where: { id: userId } });
+  if (!recipient && process.env.CLERK_SECRET_KEY) {
+    await ensureAuthenticatedUser(userId);
+    recipient = await prisma.user.findUnique({ where: { id: userId } });
+  }
+
+  if (!recipient) {
+    throw new Error(`Notification recipient not found: ${userId}`);
+  }
+
   const validTypes = ["ORDER_PLACED", "ORDER_COMPLETED", "ORDER_CANCELLED", "PAYOUT_SENT", "REVIEW_RECEIVED", "BOOKING_REQUESTED", "BOOKING_APPROVED", "BOOKING_REJECTED", "BOOKING_CONFIRMED", "CONTRIBUTOR_APPROVED", "CONTRIBUTOR_REJECTED", "CONTRIBUTION_APPROVED", "CONTRIBUTION_REJECTED"];
   if (!type || !validTypes.includes(type)) throw new Error(`type must be one of: ${validTypes.join(", ")}`);
 

@@ -2,6 +2,7 @@ import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { getApprovedCreatorById } from '@/services/creator.service'
+import EntertainmentExperience from '@/components/EntertainmentExperience'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,7 +19,7 @@ function getImageUrls(portfolio) {
 }
 
 export default async function CreatorPage({ params }) {
-  const { id } = params
+  const { id } = await params
   if (!id) return notFound()
 
   const creator = await getApprovedCreatorById(id)
@@ -49,6 +50,14 @@ export default async function CreatorPage({ params }) {
           <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="text-xl font-semibold mb-3">About</h2>
             <p className="text-slate-700 whitespace-pre-line">{creator.bio || 'This creator has not provided a bio yet.'}</p>
+          </section>
+
+          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 className="text-xl font-semibold mb-3">Creator community</h2>
+            <p className="text-sm text-slate-500">Updates, fan comments, and bundled offers for this creator.</p>
+            <div className="mt-4">
+              <EntertainmentExperience creatorId={creator.id} />
+            </div>
           </section>
 
           <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">

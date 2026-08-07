@@ -1,6 +1,7 @@
 import { clerkMiddleware } from '@clerk/nextjs/server'
 import { NextResponse, type NextRequest } from 'next/server'
 import logger from './lib/logger'
+import { ensureAuthenticatedUser } from '@/lib/ensureAuthenticatedUser'
 
 const ALLOWED_ORIGINS = [
   process.env.NEXT_PUBLIC_SITE_URL || 'https://nexamarketplace-main.vercel.app',
@@ -127,6 +128,14 @@ export default clerkMiddleware(async (auth, req) => {
     logger.info({ path: req.nextUrl?.pathname, method: req.method, userId }, 'proxy: incoming request')
   } catch {
     // ignore logging errors
+  }
+
+  if (userId) {
+    try {
+      await ensureAuthenticatedUser(userId)
+    } catch (err) {
+      logger.warn({ err, userId }, 'Failed to ensure authenticated user exists in the database')
+    }
   }
 
   const csp = buildCsp()

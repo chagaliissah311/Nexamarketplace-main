@@ -80,7 +80,7 @@ export async function GET(request) {
             select: {
               name: true,
               email: true,
-              contributorProfile: { select: { role: true, institution: true } },
+              ContributorProfile: { select: { role: true, institution: true } },
             },
           },
         },

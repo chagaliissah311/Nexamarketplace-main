@@ -9,6 +9,7 @@ import StoresSection from '@/components/StoresSection'
 import CreatorsSection from '@/components/CreatorsSection'
 import AgricultureSection from '@/components/AgricultureSection'
 import EducationSection from '@/components/EducationSection'
+import HomepageLiveVoting from '@/components/HomepageLiveVoting'
 
 export default function Home() {
   return (
@@ -17,6 +18,9 @@ export default function Home() {
 
       {/* Creators & Talent (rebranded) */}
       <CreatorsSection />
+
+      {/* Live Voting */}
+      <HomepageLiveVoting />
 
       {/* Existing category marquee */}
       <CategoriesMarquee />

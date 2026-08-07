@@ -1,5 +1,5 @@
 'use client'
-import { ArrowRight, StarIcon } from "lucide-react"
+import { ArrowRight, CalendarDaysIcon, DownloadIcon, SparklesIcon, StarIcon, TicketIcon } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { useEffect, useState } from "react"
@@ -97,6 +97,41 @@ const ProductDescription = ({ product }) => {
             {selectedTab === 'description' && (
               <div className="space-y-4">
                 <p className="text-slate-600 leading-relaxed max-w-3xl">{product.description}</p>
+
+                {(product.type === 'LIVE_STREAM_EVENT' || product.type === 'IN_PERSON_SESSION' || product.type === 'DIGITAL_DOWNLOAD' || product.type === 'SUBSCRIPTION') && (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {product.type === 'SUBSCRIPTION' ? <SparklesIcon className="text-amber-600" size={16} /> : product.type === 'DIGITAL_DOWNLOAD' ? <DownloadIcon className="text-blue-600" size={16} /> : <TicketIcon className="text-violet-600" size={16} />}
+                      <p className="text-sm font-semibold text-slate-800">
+                        {product.type === 'SUBSCRIPTION' ? 'Subscription access' : product.type === 'DIGITAL_DOWNLOAD' ? 'Digital access included' : 'Event access and ticketing'}
+                      </p>
+                    </div>
+                    <div className="mt-3 grid gap-3 md:grid-cols-2">
+                      {product.eventDate ? (
+                        <div className="rounded-lg border border-slate-200 bg-white p-3">
+                          <div className="flex items-center gap-2 text-sm text-slate-600">
+                            <CalendarDaysIcon size={14} />
+                            <span>Starts {new Date(product.eventDate).toLocaleString()}</span>
+                          </div>
+                        </div>
+                      ) : null}
+                      {product.maxCapacity ? (
+                        <div className="rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-600">
+                          Capacity: {product.maxCapacity} seats
+                        </div>
+                      ) : null}
+                      {product.downloadUrl ? (
+                        <div className="rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-600">
+                          Includes a downloadable asset after purchase
+                        </div>
+                      ) : null}
+                      <div className="rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-600">
+                        {product.type === 'SUBSCRIPTION' ? 'Recurring plan access with renewal handling' : 'QR ticketing, waitlist support, and refund policy built in'}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex flex-wrap gap-2 pt-2">
                   <span className="px-3 py-1 rounded-full bg-green-50 text-green-700 text-xs font-medium border border-green-100">
                     {product.category?.replace(/_/g, ' ')}

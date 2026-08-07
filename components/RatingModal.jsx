@@ -22,7 +22,7 @@ const RatingModal = ({ ratingModal, setRatingModal }) => {
       return { ok: false, error: 'Write a short review' }
     }
 
-    const res = await fetch('/api/rating', {
+    const res = await fetch('/api/reviews', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

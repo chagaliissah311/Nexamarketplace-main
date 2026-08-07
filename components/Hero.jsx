@@ -50,7 +50,7 @@ const Hero = ({ config }) => {
         id: 1,
         tag: "NEWS",
         tagText: "Now entertainment services at your finger tips",
-        headline: "Africa Has Talent| Nexa Makes It Visible.",
+        headline: "Nexa | Talent you'll love. Rates you'll trust.",
         price: "50,000",
         image: assets.hero_model_img3,
         bgColor: "bg-green-200",
@@ -63,9 +63,9 @@ const Hero = ({ config }) => {
       {
         id: 2,
         tag: "NEW",
-        tagText: "The future of dance is here",
-        headline: "Moves that matter.",
-        image: assets.dance_img2,
+        tagText: "Support the 2027 vision",
+        headline: "Leadership that delivers.",
+        image: assets.gavanor_img,
         bgColor: "bg-blue-200",
         tagBg: "bg-blue-300",
         tagTextColor: "text-blue-600",
@@ -202,8 +202,8 @@ const Hero = ({ config }) => {
                 ) : null}
 
                 <div className="text-slate-800 text-sm font-medium mt-4 sm:mt-8">
-                  <p>NexaAfrica</p>
-                  <p className="text-3xl">ECOSYSTEM OF OPPORTUNTIES</p>
+                  <p>Kiongozi wa vijanaa</p>
+                  <p className="text-3xl">Tuko Kadi #TUTAM</p>
                 </div>
 
                 <Link

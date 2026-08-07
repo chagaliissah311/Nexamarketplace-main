@@ -1,20 +1,24 @@
 'use client'
 
 import { usePathname } from "next/navigation"
-import { 
-    HomeIcon, 
-    ShieldCheckIcon, 
-    StoreIcon, 
-    TicketPercentIcon,
-    ShoppingBasketIcon,
-    Trash2Icon,
-    ClipboardListIcon,
-    Building2Icon,
-    WalletIcon,
-    MessageSquareIcon,
-    AlertTriangleIcon,
-    StarIcon,
-    UsersIcon
+import {
+  HomeIcon,
+  ShieldCheckIcon,
+  StoreIcon,
+  TicketPercentIcon,
+  ShoppingBasketIcon,
+  Trash2Icon,
+  ClipboardListIcon,
+  Building2Icon,
+  WalletIcon,
+  MessageSquareIcon,
+  AlertTriangleIcon,
+  StarIcon,
+  UsersIcon,
+  BarChart3Icon,
+  FileTextIcon,
+  DownloadIcon,
+  CalendarDaysIcon,
 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
@@ -36,8 +40,12 @@ const AdminSidebar = () => {
         { name: 'Coupons', href: '/admin/coupons', icon: TicketPercentIcon  },
         { name: 'Add Product', href: '/admin/add-product', icon: ShoppingBasketIcon },
         { name: 'Manage Products', href: '/admin/manage-product', icon: Trash2Icon },
-        { name: 'Manage Rentals', href: '/admin/manage-rentals', icon: Building2Icon },
-    ]
+  { name: 'Manage Rentals', href: '/admin/manage-rentals', icon: Building2Icon },
+  { name: 'Manage Polls', href: '/admin/polls', icon: CalendarDaysIcon },
+  { name: 'Vote Revenue', href: '/admin/vote-revenue', icon: DownloadIcon },
+  { name: 'Vote Audit Log', href: '/admin/vote-audit', icon: FileTextIcon },
+  { name: 'Manage Votes', href: '/admin/votes', icon: BarChart3Icon },
+]
 
     return (
         <div className="inline-flex h-full flex-col gap-5 border-r border-slate-200 sm:min-w-60">

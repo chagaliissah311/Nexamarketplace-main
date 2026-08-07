@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request, { params }) {
   try {
-    const slug = String(params.slug || "").trim();
+    const { slug } = await params
+    const trimmed = String(slug || "").trim();
     if (!slug) {
       return NextResponse.json({ error: "Guide slug is required" }, { status: 400 });
     }

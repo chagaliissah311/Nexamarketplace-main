@@ -250,3 +250,52 @@ export const expireUnpaidMpesaOrders = inngest.createFunction(
     };
   }
 );
+
+export const expireStaleVotes = inngest.createFunction(
+  {
+    id: "expire-stale-votes",
+    name: "Expire stale pending votes",
+    cron: "*/5 * * * *",
+  },
+  async ({ step }) => {
+    const result = await step.run("expire-stale-votes", async () => {
+      const now = new Date();
+      const staleVotes = await prisma.vote.findMany({
+        where: {
+          paymentStatus: "PENDING",
+          paymentExpiresAt: { lte: now },
+        },
+        select: { id: true, optionId: true, voteCount: true, totalPrice: true, userId: true, pollId: true, phoneNumber: true },
+      });
+
+      if (staleVotes.length === 0) {
+        return { expiredCount: 0 };
+      }
+
+      await prisma.vote.updateMany({
+        where: { id: { in: staleVotes.map((v) => v.id) } },
+        data: { paymentStatus: "EXPIRED", updatedAt: now },
+      });
+
+      for (const vote of staleVotes) {
+        await prisma.voteAuditLog.create({
+          data: {
+            voteId: vote.id,
+            userId: vote.userId,
+            optionId: vote.optionId,
+            pollId: vote.pollId,
+            action: "VOTE_EXPIRED",
+            phoneNumber: vote.phoneNumber,
+            amount: vote.totalPrice,
+            voteCount: vote.voteCount,
+            metadata: { reason: "Payment TTL expired" },
+          },
+        });
+      }
+
+      return { expiredCount: staleVotes.length };
+    });
+
+    return result;
+  }
+);

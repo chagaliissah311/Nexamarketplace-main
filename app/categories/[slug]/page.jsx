@@ -1,13 +1,20 @@
 import ProductCard from '@/components/ProductCard'
 import { notFound } from 'next/navigation'
-import { fetchProductsByCategory } from '@/lib/products'
 
-// Use ISR: revalidate this page every 60 seconds
-export const revalidate = 60
+export const dynamic = 'force-dynamic'
 
 async function getProductsByCategory(slug) {
-  // Server-side direct DB query to avoid an internal HTTP round-trip
-  return await fetchProductsByCategory(slug);
+  const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL || ''}/api/products`, {
+    cache: 'no-store'
+  })
+  if (!res.ok) return []
+  const data = await res.json()
+  const products = Array.isArray(data.products) ? data.products : Array.isArray(data) ? data : []
+  return products.filter(p =>
+    p.category
+      ? p.category.toLowerCase().replace(/[^a-z0-9]+/g, '-') === slug
+      : false
+  )
 }
 
 export async function generateStaticParams() {
@@ -15,7 +22,7 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }) {
-  const slug = params?.slug || 'category'
+  const { slug } = await params
   const formattedSlug =
     typeof slug === 'string'
       ? slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
@@ -28,14 +35,15 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function CategoryPage({ params }) {
-  const products = await getProductsByCategory(params.slug)
+  const { slug } = await params
+  const products = await getProductsByCategory(slug)
   if (products.length === 0) return notFound()
 
   return (
     <div className="max-w-7xl mx-auto px-6 py-16">
       <h1 className="text-3xl font-bold text-slate-800 mb-8 capitalize">
-        {params?.slug
-          ? params.slug.replace(/-/g, ' ')
+        {slug
+          ? slug.replace(/-/g, ' ')
           : 'Category'}
       </h1>
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">

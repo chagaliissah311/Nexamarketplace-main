@@ -2,12 +2,13 @@
 import { StarIcon } from 'lucide-react'
 import Image from 'next/image'
 import React from 'react'
-import { getLocalFallback } from '@/lib/imageOptimizer'
 
 const ProductCard = ({ product, interactive = true, showPrice = true, onClick }) => {
+
     const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'kshs'
 
-    const rating = product.rating && product.rating.length > 0
+    // calculate the average rating of the product
+    const rating = product.rating && product.rating.length > 0 
         ? Math.round(product.rating.reduce((acc, curr) => acc + curr.rating, 0) / product.rating.length)
         : 0
 
@@ -18,74 +19,41 @@ const ProductCard = ({ product, interactive = true, showPrice = true, onClick })
         return ''
     }
 
-    const localizeNextImage = (src) => {
-        if (!src || typeof src !== 'string') return src;
-        if (!src.startsWith('/')) return src;
-        if (src.startsWith('/_next/static/media/')) {
-            const filename = src.split('/').pop() || '';
-            const stripped = filename.replace(/\.[^.]+$/, '');
-            return `/images/${stripped}.jpeg`;
-        }
-        return src;
-    }
-
-    const fallbackChain = (src) => {
-        const candidates = [src];
-        const fallback1 = getLocalFallback(src);
-        if (fallback1 && fallback1 !== src) candidates.push(fallback1);
-        const localized = localizeNextImage(src);
-        if (localized && localized !== src) candidates.push(localized);
-        if (!candidates.includes('/placeholder.png')) candidates.push('/placeholder.png');
-        return candidates;
-    }
-
     const imageSrc = resolveImageSource(product.images?.[0])
     const imageAlt = product.imageAlt || product.name || 'Product image'
-    const priceLabel = Number(product.price || 0).toLocaleString()
 
     const content = (
         <>
-            <div className='relative aspect-square w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50'>
+            <div className='bg-[#F5F5F5] w-full aspect-square sm:h-64 rounded-lg overflow-hidden relative'>
                 {imageSrc ? (
-                    <Image
-                        width={500}
-                        height={500}
-                        sizes='(max-width: 768px) 100vw, 25vw'
-                        className='absolute inset-0 h-full w-full object-cover object-center transition duration-300 group-hover:scale-105'
-                        src={imageSrc}
+                    <Image 
+                        width={500} 
+                        height={500} 
+                        sizes="(max-width: 768px) 100vw, 25vw"
+                        className='absolute inset-0 h-full w-full object-cover object-center transition duration-300' 
+                        src={imageSrc} 
                         alt={imageAlt}
-                        loading='lazy'
+                        loading="lazy"
                         onError={(e) => {
-                            const candidates = fallbackChain(e.currentTarget.src);
-                            const next = candidates.find(c => c !== e.currentTarget.src) || '/placeholder.png';
-                            e.currentTarget.src = next;
+                            e.target.src = '/placeholder.png'
                         }}
                     />
                 ) : (
-                    <div className='flex h-full w-full items-center justify-center bg-slate-200'>
-                        <span className='text-sm text-slate-500'>No image available</span>
+                    <div className='w-full h-full flex items-center justify-center bg-slate-200'>
+                        <span className='text-slate-400 text-sm'>No image available</span>
                     </div>
                 )}
             </div>
-            <div className='flex items-start justify-between gap-3 pt-3 text-sm text-slate-800'>
-                <div className='min-w-0 flex-1'>
-                    <p className='line-clamp-2 font-semibold text-slate-900'>{product.name}</p>
-                    <div className='mt-1 flex items-center gap-1'>
-                        {Array(5).fill('').map((_, index) => (
-                            <StarIcon
-                                key={index}
-                                className='h-3.5 w-3.5 sm:h-4 sm:w-4'
-                                fill={rating >= index + 1 ? '#00C950' : '#D1D5DB'}
-                                stroke={rating >= index + 1 ? '#00C950' : '#D1D5DB'}
-                            />
-                        ))}
+            <div className='flex justify-between gap-3 text-sm text-slate-800 pt-3 max-w-60'>
+                <div>
+                    <p className='font-medium line-clamp-2'>{product.name}</p>
+                    <div className='flex mt-1'>
+                            {Array(5).fill('').map((_, index) => (
+                                <StarIcon key={index} className='w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4 text-transparent' fill={rating >= index + 1 ? "#00C950" : "#D1D5DB"} />
+                            ))}
                     </div>
                 </div>
-                {showPrice ? (
-                    <p className='shrink-0 font-bold text-slate-900'>{currency}{priceLabel}</p>
-                ) : (
-                    <div className='shrink-0 text-sm italic text-slate-500'>Info</div>
-                )}
+                {showPrice ? <p className='font-bold'>{currency}{product.price}</p> : <div className='text-sm text-slate-500 italic'>Info</div>}
             </div>
         </>
     )
@@ -95,7 +63,7 @@ const ProductCard = ({ product, interactive = true, showPrice = true, onClick })
             <button
                 type='button'
                 onClick={onClick}
-                className='group mx-auto block w-full max-w-[15rem] text-left sm:w-60'
+                className='group max-xl:mx-auto block w-full sm:w-60 text-left'
             >
                 {content}
             </button>
@@ -103,7 +71,7 @@ const ProductCard = ({ product, interactive = true, showPrice = true, onClick })
     }
 
     return (
-        <a href={`/product/${product.id}`} className='group mx-auto block w-full max-w-[15rem] rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:w-60'>
+        <a href={`/product/${product.id}`} className='group max-xl:mx-auto block w-full sm:w-60'>
             {content}
         </a>
     )

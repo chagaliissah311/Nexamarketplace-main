@@ -15,38 +15,42 @@ import {
 } from "lucide-react"
 import { useContributor } from "@/components/contributor/ContributorLayout"
 
+async function parseJsonSafely(response) {
+  const text = await response.text()
+  if (!text) return {}
+  try {
+    return JSON.parse(text)
+  } catch (err) {
+    console.warn("Failed to parse JSON response", { status: response.status, statusText: response.statusText, text })
+    return { _parseError: true, _rawText: text }
+  }
+}
+
 export default function ContributorDashboardPage() {
   const router = useRouter()
   const { profile } = useContributor()
   const [loading, setLoading] = useState(true)
   const [stats, setStats] = useState({
-    contributions: 0,
-    downloads: 0,
-    earnings: 0,
-    revenue: 0,
+    contributions: profile?._meta?.totalContributions || 0,
+    downloads: profile?._meta?.totalDownloads || 0,
+    earnings: Number(profile?._meta?.totalEarnings || 0),
+    revenue: Number(profile?._meta?.totalRevenue || 0),
   })
-  const [topDownloads, setTopDownloads] = useState([])
-  const [applicationStatus, setApplicationStatus] = useState(null)
+  const [topDownloads, setTopDownloads] = useState(profile?._meta?.topDownloads || [])
+  const [applicationStatus, setApplicationStatus] = useState(profile?.applicationStatus || null)
 
   useEffect(() => {
     const load = async () => {
       try {
-        const [profileRes, analyticsRes] = await Promise.all([
-          fetch("/api/contributor/profile", { cache: "no-store" }),
-          fetch("/api/contributor/analytics", { cache: "no-store" }),
-        ])
+        const profileRes = await fetch("/api/contributor/profile", { cache: "no-store" })
+        const profileData = await parseJsonSafely(profileRes)
 
-        const [profileData, analyticsData] = await Promise.all([
-          profileRes.json(),
-          analyticsRes.json(),
-        ])
-
-        if (profileRes.ok) {
+        if (profileRes.ok && !profileData._parseError) {
           setApplicationStatus(profileData.profile?.applicationStatus)
           setStats({
             contributions: profileData.profile?._meta?.totalContributions || 0,
             downloads: profileData.profile?._meta?.totalDownloads || 0,
-            earnings: Number(profileData.profile?.totalEarnings || 0),
+            earnings: Number(profileData.profile?._meta?.totalEarnings || 0),
             revenue: Number(profileData.profile?._meta?.totalRevenue || 0),
           })
           setTopDownloads(profileData.profile?._meta?.topDownloads || [])

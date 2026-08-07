@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { createPurchaseEntitlements } from "./entertainmentFlow.js";
 
 const allowedPaymentMethods = ["STRIPE", "PAYPAL", "CREDIT_CARD", "MPESA"];
 
@@ -137,6 +138,27 @@ export async function placeOrder(userId, { items, paymentMethod, deliveryType, p
 
   const transactionResults = await prisma.$transaction(transactionActions);
   const orders = transactionResults.filter((res) => res && res.id && res.orderItems);
+
+  for (const order of orders) {
+    try {
+      const orderItems = await prisma.orderItem.findMany({
+        where: { orderId: order.id },
+        include: { product: true },
+      });
+
+      for (const orderItem of orderItems) {
+        if (!orderItem.product) continue;
+        await createPurchaseEntitlements({
+          userId,
+          orderId: order.id,
+          product: orderItem.product,
+          quantity: orderItem.quantity,
+        });
+      }
+    } catch (error) {
+      console.error("Failed to create purchase entitlements", error);
+    }
+  }
 
   return orders;
 }

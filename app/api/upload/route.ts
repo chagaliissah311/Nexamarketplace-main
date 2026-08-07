@@ -1,28 +1,37 @@
 import { NextResponse } from "next/server";
-import { PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
-import { r2 } from "@/lib/r2";
+import imagekit from "@/configs/imageKit";
 
 export async function POST(request: Request) {
-  const formData = await request.formData();
-  const file = formData.get("file") as File;
+  try {
+    const formData = await request.formData();
+    const file = formData.get("file") as File | null;
 
-  if (!file || !(file instanceof File)) {
-    return NextResponse.json({ error: "No file provided" }, { status: 400 });
+    if (!file || !(file instanceof File)) {
+      return NextResponse.json({ error: "No file provided" }, { status: 400 });
+    }
+
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const fileName = `${Date.now()}-${file.name.replace(/\s+/g, "-")}`;
+
+    const response = await imagekit.upload({
+      file: buffer,
+      fileName,
+      folder: "vote-options",
+    });
+
+    const optimizedUrl = imagekit.url({
+      path: response.filePath,
+      transformation: [
+        { quality: "auto" },
+        { format: "webp" },
+        { width: 800 },
+      ],
+    });
+
+    return NextResponse.json({ success: true, key: response.filePath, url: optimizedUrl });
+  } catch (error) {
+    return NextResponse.json({ error: "Upload failed" }, { status: 500 });
   }
-
-  const buffer = await file.arrayBuffer();
-  const key = file.name;
-
-  await r2.send(
-    new PutObjectCommand({
-      Bucket: process.env.R2_BUCKET_NAME!,
-      Key: key,
-      Body: Buffer.from(buffer),
-      ContentType: file.type || "application/pdf",
-    })
-  );
-
-  return NextResponse.json({ success: true, key });
 }
 
 export async function GET(request: Request) {
@@ -33,24 +42,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Missing key" }, { status: 400 });
   }
 
-  const response = await r2.send(
-    new GetObjectCommand({
-      Bucket: process.env.R2_BUCKET_NAME!,
-      Key: key,
-    })
-  );
+  const url = imagekit.url({ path: key, transformation: [{ quality: "auto" }, { format: "webp" }, { width: 800 }] });
 
-  const chunks: Uint8Array[] = [];
-  if (response.Body) {
-    for await (const chunk of response.Body as ReadableStream<Uint8Array>) {
-      chunks.push(chunk);
-    }
-  }
-  const body = Buffer.concat(chunks.map((c) => Buffer.from(c)));
-
-  return new Response(body, {
-    headers: {
-      "Content-Type": response.ContentType || "application/octet-stream",
-    },
-  });
+  return NextResponse.redirect(url);
 }

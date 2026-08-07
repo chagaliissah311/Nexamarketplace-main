@@ -104,9 +104,9 @@ export default function AdminPayouts() {
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    {w.payout ? (
-                      <span className={`px-2 py-1 rounded text-xs font-semibold ${STATUS_COLORS[w.payout.status] || "bg-gray-100"}`}>
-                        {w.payout.status}
+                    {w.payouts && w.payouts.length > 0 ? (
+                      <span className={`px-2 py-1 rounded text-xs font-semibold ${STATUS_COLORS[w.payouts[0].status] || "bg-gray-100"}`}>
+                        {w.payouts[0].status}
                       </span>
                     ) : (
                       <span className="text-gray-400 text-xs">—</span>

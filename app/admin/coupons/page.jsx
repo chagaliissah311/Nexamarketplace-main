@@ -2,47 +2,66 @@
 import { useEffect, useState } from "react"
 import { format } from "date-fns"
 import toast from "react-hot-toast"
-import { DeleteIcon } from "lucide-react"
-import { couponDummyData } from "@/assets/assets"
+import { Trash2 } from "lucide-react"
 
 export default function AdminCoupons() {
 
-    const [coupons, setCoupons] = useState([])
+  const [coupons, setCoupons] = useState([])
 
-    const [newCoupon, setNewCoupon] = useState({
-        code: '',
-        description: '',
-        discount: '',
-        forNewUser: false,
-        forMember: false,
-        isPublic: false,
-        expiresAt: new Date()
+  const [newCoupon, setNewCoupon] = useState({
+    code: '',
+    description: '',
+    discount: '',
+    forNewUser: false,
+    forMember: false,
+    isPublic: false,
+    expiresAt: new Date()
+  })
+
+  const fetchCoupons = () => {
+    fetch("/api/admin/coupons")
+      .then((r) => r.json())
+      .then((data) => setCoupons(data.coupons || []))
+      .catch(() => toast.error("Failed to load coupons"))
+  }
+
+  const handleAddCoupon = async (e) => {
+    e.preventDefault()
+    const res = await fetch("/api/admin/coupons", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        code: newCoupon.code,
+        description: newCoupon.description,
+        discount: Number(newCoupon.discount),
+        forNewUser: newCoupon.forNewUser,
+        forMember: newCoupon.forMember,
+        isPublic: newCoupon.isPublic,
+        expiresAt: newCoupon.expiresAt,
+      }),
     })
+    const data = await res.json()
+    if (!res.ok) throw new Error(data.error || "Failed")
+    toast.success("Coupon added")
+    setNewCoupon({ code: '', description: '', discount: '', forNewUser: false, forMember: false, isPublic: false, expiresAt: new Date() })
+    fetchCoupons()
+  }
 
-    const fetchCoupons = async () => {
-        setCoupons(couponDummyData)
-    }
+  const handleChange = (e) => {
+    setNewCoupon({ ...newCoupon, [e.target.name]: e.target.value })
+  }
 
-    const handleAddCoupon = async (e) => {
-        e.preventDefault()
-        // Logic to add a coupon
+  const deleteCoupon = async (code) => {
+    const res = await fetch(`/api/admin/coupons?code=${encodeURIComponent(code)}`, { method: "DELETE" })
+    const data = await res.json()
+    if (!res.ok) throw new Error(data.error || "Failed")
+    fetchCoupons()
+    return data
+  }
 
-
-    }
-
-    const handleChange = (e) => {
-        setNewCoupon({ ...newCoupon, [e.target.name]: e.target.value })
-    }
-
-    const deleteCoupon = async (code) => {
-        // Logic to delete a coupon
-
-
-    }
-
-    useEffect(() => {
-        fetchCoupons();
-    }, [])
+  useEffect(() => {
+    fetchCoupons();
+  }, [])
 
     return (
         <div className="text-slate-500 mb-40">
@@ -122,7 +141,7 @@ export default function AdminCoupons() {
                                     <td className="py-3 px-4 text-slate-800">{coupon.forNewUser ? 'Yes' : 'No'}</td>
                                     <td className="py-3 px-4 text-slate-800">{coupon.forMember ? 'Yes' : 'No'}</td>
                                     <td className="py-3 px-4 text-slate-800">
-                                        <DeleteIcon onClick={() => toast.promise(deleteCoupon(coupon.code), { loading: "Deleting coupon..." })} className="w-5 h-5 text-red-500 hover:text-red-800 cursor-pointer" />
+                                        <Trash2 onClick={() => toast.promise(deleteCoupon(coupon.code), { loading: "Deleting coupon..." })} className="w-5 h-5 text-red-500 hover:text-red-800 cursor-pointer" />
                                     </td>
                                 </tr>
                             ))}

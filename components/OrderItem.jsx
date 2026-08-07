@@ -82,6 +82,13 @@ const OrderItem = ({ order }) => {
                                     <p className="text-xs text-slate-400 mt-1">
                                         Ordered: {order.createdAt ? new Date(order.createdAt).toDateString() : "N/A"}
                                     </p>
+                                    {item.product?.type === 'IN_PERSON_SESSION' || item.product?.type === 'LIVE_STREAM_EVENT' ? (
+                                        <p className="text-[11px] text-amber-600 mt-1">Event ticket + access created</p>
+                                    ) : item.product?.type === 'SUBSCRIPTION' ? (
+                                        <p className="text-[11px] text-emerald-600 mt-1">Subscription access activated</p>
+                                    ) : item.product?.downloadUrl ? (
+                                        <p className="text-[11px] text-blue-600 mt-1">Digital access available in your dashboard</p>
+                                    ) : null}
                                     
                                     {/* Ratings Engine Section */}
                                     <div className="mt-2">

@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic'
 
 export async function GET(request, { params }) {
   try {
-    const { id } = params || {}
+    const { id } = await params || {};
     if (!id) return NextResponse.json({ error: 'Missing store id' }, { status: 400 })
 
     const { searchParams } = new URL(request.url)

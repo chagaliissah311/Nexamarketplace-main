@@ -7,6 +7,7 @@ import { invalidateCacheTag } from "@/lib/cache";
 import logger from "@/lib/logger";
 import imagekit from "@/configs/imageKit";
 import { validateUploadFile } from "@/lib/mediaUploadValidation";
+import { createEventForProduct } from "@/services/entertainmentFlow";
 
 const log = logger.child({ route: "/api/admin/products" });
 const PAGE_SIZE = 50;
@@ -55,6 +56,16 @@ export async function POST(request) {
       type,
       subCategory,
       eventDate,
+      eventVenue,
+      ticketTierName,
+      ticketTierPrice,
+      ticketTierCapacity,
+      allowWaitlist,
+      allowCancellation,
+      cancellationPolicy,
+      refundPolicy,
+      reminderEnabled,
+      calendarIntegration,
     } = formValues;
 
     if (!name || price === undefined) {
@@ -145,6 +156,24 @@ export async function POST(request) {
         downloadUrl: downloadUrl || null,
       },
     });
+
+    if ((type || "DIGITAL_DOWNLOAD") === "IN_PERSON_SESSION" || (type || "DIGITAL_DOWNLOAD") === "LIVE_STREAM_EVENT") {
+      await createEventForProduct(product, {
+        title: name,
+        description,
+        venue: eventVenue || null,
+        ticketTierName: ticketTierName || null,
+        ticketTierPrice: ticketTierPrice !== undefined ? Number(ticketTierPrice) : null,
+        ticketTierCapacity: ticketTierCapacity !== undefined ? Number(ticketTierCapacity) : null,
+        allowWaitlist: String(allowWaitlist).toLowerCase() === "true",
+        allowCancellation: String(allowCancellation).toLowerCase() === "true",
+        cancellationPolicy: cancellationPolicy || null,
+        refundPolicy: refundPolicy || null,
+        reminderEnabled: String(reminderEnabled).toLowerCase() === "true",
+        calendarIntegration: String(calendarIntegration).toLowerCase() === "true",
+        startsAt: eventDate || new Date(),
+      });
+    }
 
     try {
       await invalidateCacheTag("cache:products:keys");

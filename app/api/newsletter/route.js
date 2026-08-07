@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { requireAdmin } from '@/lib/adminAuth'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,12 +30,16 @@ export async function POST(request) {
   }
 }
 
-export async function GET() {
+export async function GET(request) {
+  const admin = await requireAdmin(request)
+  if (!admin.authorized) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
   try {
     const subs = await prisma.newsletterSubscriber.findMany({
       orderBy: { createdAt: 'desc' },
     })
-    return NextResponse.json({ subscribers: subs.map(s => s.email), count: subs.length })
+    return NextResponse.json({ subscribers: subs.map(s => ({ email: s.email, createdAt: s.createdAt })), count: subs.length })
   } catch (err) {
     console.error('Newsletter get error:', err)
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })

@@ -6,6 +6,13 @@ import { checkRateLimit } from "@/lib/redisRateLimiter";
 
 const log = logger.child({ route: "/api/stkpush" });
 
+function normalizeMpesaPhone(phone) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (digits.startsWith("254") && digits.length >= 12) return digits.slice(0, 15);
+  if (digits.startsWith("0") && digits.length >= 10) return "254" + digits.slice(1);
+  return digits;
+}
+
 export const dynamic = "force-dynamic";
 
 export async function POST(request) {
@@ -38,6 +45,10 @@ export async function POST(request) {
     }
     
     const { amount, phone, orderId, orderIds } = await request.json();
+    const normalizedPhone = normalizeMpesaPhone(phone);
+    if (!/^254\d{9,12}$/.test(normalizedPhone)) {
+      return NextResponse.json({ success: false, error: "Invalid phone number. Use format 2547XXXXXXXX" }, { status: 400 });
+    }
 
     // Rate limit payment attempts per IP/user to prevent abuse
     const ip = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || 'global';
@@ -47,63 +58,57 @@ export async function POST(request) {
       return NextResponse.json({ success: false, error: 'Too many requests' }, { status: 429 });
     }
 
-    // 🔐 2. Server-side payment amount validation
-    const paymentOrderIds = Array.isArray(orderIds)
-      ? orderIds.filter((id) => typeof id === "string" && id.trim()).map((id) => id.trim())
-      : typeof orderId === "string" && orderId.trim()
-        ? [orderId.trim()]
-        : [];
+  // 🔐 2. Server-side payment amount validation — support both Order and Vote IDs
+  const rawOrderIds = Array.isArray(orderIds)
+    ? orderIds
+    : typeof orderId === "string" && orderId.trim()
+      ? [orderId.trim()]
+      : [];
+  const paymentOrderIds = rawOrderIds.filter((id) => typeof id === "string" && id.trim()).map((id) => id.trim());
 
-    if (paymentOrderIds.length === 0) {
-      log.warn({ userId }, "Missing orderId for payment validation");
-      return NextResponse.json({ success: false, error: "Missing orderId" }, { status: 400 });
-    }
+  if (paymentOrderIds.length === 0) {
+    log.warn({ userId }, "Missing orderId for payment validation");
+    return NextResponse.json({ success: false, error: "Missing orderId" }, { status: 400 });
+  }
 
-    // Fetch order from database to validate amount
-    const orders = await prisma.order.findMany({
-      where: { id: { in: paymentOrderIds } },
-      select: { userId: true, total: true, isPaid: true },
-    });
+  const orders = await prisma.order.findMany({
+    where: { id: { in: paymentOrderIds } },
+    select: { id: true, userId: true, total: true, isPaid: true },
+  });
 
-    if (orders.length !== paymentOrderIds.length) {
-      log.warn({ userId, orderIds: paymentOrderIds }, "Order not found for payment validation");
-      return NextResponse.json({ success: false, error: "Order not found" }, { status: 404 });
-    }
+  const voteIds = paymentOrderIds.filter((id) => !orders.find((o) => o.id === id));
+  const votes = voteIds.length > 0
+    ? await prisma.vote.findMany({ where: { id: { in: voteIds } }, select: { id: true, userId: true, totalPrice: true, paymentStatus: true } })
+    : [];
 
-    // Verify order belongs to authenticated user
-    const unauthorizedOrder = orders.find((order) => order.userId !== userId);
-    if (unauthorizedOrder) {
-      log.error({ userId, orderIds: paymentOrderIds, orderUserId: unauthorizedOrder.userId }, "User attempting to pay for another user's order");
-      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-    }
+  const paymentOrderTotal = (orders.reduce((s, o) => s + Number(o.total), 0) + votes.reduce((s, v) => s + Number(v.totalPrice) / 100, 0));
+  if (paymentOrderTotal === 0) {
+    return NextResponse.json({ success: false, error: "No valid orders or votes found" }, { status: 404 });
+  }
 
-    // Verify order not already paid
-    if (orders.some((order) => order.isPaid)) {
-      log.warn({ userId, orderIds: paymentOrderIds }, "Attempting to pay already-paid order");
-      return NextResponse.json({ success: false, error: "Order already paid" }, { status: 400 });
-    }
+  const unauthorizedOrders = orders.filter((order) => order.userId !== userId);
+  const unauthorizedVotes = votes.filter((vote) => vote.userId !== userId);
+  if (unauthorizedOrders.length > 0 || unauthorizedVotes.length > 0) {
+    log.error({ userId, orderIds: paymentOrderIds }, "User attempting to pay for another user's order/vote");
+    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+  }
 
-    // Validate client amount matches database total (with floating point tolerance)
-    const serverTotal = orders.reduce((sum, order) => sum + Number(order.total), 0);
-    const clientAmount = Number(amount);
-    const tolerance = 0.01; // Allow 0.01 variance for floating point
+  if (orders.some((order) => order.isPaid) || votes.some((vote) => vote.paymentStatus === "COMPLETED")) {
+    log.warn({ userId, orderIds: paymentOrderIds }, "Attempting to pay already-paid order/vote");
+    return NextResponse.json({ success: false, error: "Order/vote already paid" }, { status: 400 });
+  }
 
-    if (Math.abs(serverTotal - clientAmount) > tolerance) {
-      log.error(
-        { userId, orderIds: paymentOrderIds, clientAmount, serverTotal, difference: Math.abs(serverTotal - clientAmount) },
-        "Payment amount mismatch - possible tampering or fraud"
-      );
-      return NextResponse.json(
-        { success: false, error: "Payment amount mismatch" },
-        { status: 400 }
-      );
-    }
-
-    // Validate amount is positive and reasonable (less than 1M KES)
-    if (clientAmount <= 0 || clientAmount > 1000000) {
-      log.error({ userId, orderIds: paymentOrderIds, clientAmount }, "Invalid payment amount");
-      return NextResponse.json({ success: false, error: "Invalid amount" }, { status: 400 });
-    }
+  // For multi-vote purchases, clientAmount matches sum of all vote/order totals
+  const serverTotal = paymentOrderTotal;
+  const clientAmount = Number(amount);
+  const tolerance = 0.01;
+  if (Math.abs(serverTotal - clientAmount) > tolerance) {
+    log.error({ userId, orderIds: paymentOrderIds, clientAmount, serverTotal }, "Payment amount mismatch - possible tampering or fraud");
+    return NextResponse.json({ success: false, error: "Payment amount mismatch" }, { status: 400 });
+  }
+  if (clientAmount <= 0 || clientAmount > 1000000) {
+    return NextResponse.json({ success: false, error: "Invalid amount" }, { status: 400 });
+  }
 
     // ✅ 3. Fetch credentials securely from environment variables
     const shortcode = process.env.MPESA_SHORTCODE?.trim();
@@ -166,10 +171,10 @@ export async function POST(request) {
       Password: password,
       Timestamp: timestamp,
       TransactionType: "CustomerPayBillOnline",
-      Amount: Math.round(amount), 
-      PartyA: phone,              
+      Amount: Math.round(amount),
+      PartyA: normalizedPhone,
       PartyB: shortcode,
-      PhoneNumber: phone,
+      PhoneNumber: normalizedPhone,
       CallBackURL: callback,
       AccountReference: "NexaAfrica",
       TransactionDesc: "Cart Checkout Payment",
@@ -214,57 +219,64 @@ export async function POST(request) {
       return response;
     }
 
-    if (data.ResponseCode === "0") {
-      if (data.CheckoutRequestID) {
-        await prisma.order.updateMany({
-          where: { id: { in: paymentOrderIds } },
-          data: {
-            checkoutRequestId: data.CheckoutRequestID,
-            mpesaPhone: String(phone),
-          },
-        });
-      }
-
-      return NextResponse.json({ success: true, data });
-    } else {
-      return NextResponse.json(
-        { success: false, error: data.ResponseDescription || "Rejected", data },
-        { status: 400 }
-      );
-    }
-  } catch (error) {
-    log.error({ err: error }, 'STK Push failed');
-    const isDev = process.env.NODE_ENV !== 'production';
-    const safeHeaderValue = (value) =>
-      String(value ?? '')
-        .replace(/[^\x20-\x7E]/g, '')
-        .slice(0, 200);
-
-    const responseBody = {
-      success: false,
-      error: isDev && error?.message ? safeHeaderValue(error.message) : 'Payment processing failed',
-    };
-    if (isDev) {
-      responseBody.rawBody = error?.rawBody || undefined;
-      responseBody.responseStatus = error?.responseStatus || undefined;
-      responseBody.responseContentType = error?.responseContentType || undefined;
-      responseBody.source = error?.source || 'stkpush';
+  if (data.ResponseCode === "0") {
+    if (data.CheckoutRequestID) {
+      await prisma.$transaction(async (tx) => {
+        if (orders.length > 0) {
+          await tx.order.updateMany({
+            where: { id: { in: orders.map((o) => o.id) } },
+            data: { checkoutRequestId: data.CheckoutRequestID, mpesaPhone: normalizedPhone },
+          });
+        }
+        if (voteIds.length > 0) {
+          await tx.vote.updateMany({
+            where: { id: { in: voteIds } },
+            data: { checkoutRequestId: data.CheckoutRequestID },
+          });
+        }
+      });
     }
 
-    const response = NextResponse.json(responseBody, { status: 500 });
-    response.headers.set('x-node-env', process.env.NODE_ENV || 'undefined');
-    if (error?.message) {
-      response.headers.set('x-stk-error', safeHeaderValue(error.message));
-    }
-    if (error?.rawBody) {
-      response.headers.set('x-stk-raw-body', safeHeaderValue(error.rawBody));
-    }
-    if (error?.responseStatus) {
-      response.headers.set('x-stk-response-status', String(error.responseStatus));
-    }
-    if (error?.responseContentType) {
-      response.headers.set('x-stk-response-content-type', safeHeaderValue(error.responseContentType));
-    }
-    return response;
+    return NextResponse.json({ success: true, data });
+  } else {
+    return NextResponse.json(
+      { success: false, error: data.ResponseDescription || "Rejected", data },
+      { status: 400 }
+    );
   }
+} catch (error) {
+  log.error({ err: error }, 'STK Push failed');
+  const isDev = process.env.NODE_ENV !== 'production';
+  const safeHeaderValue = (value) =>
+    String(value ?? '')
+      .replace(/[^\x20-\x7E]/g, '')
+      .slice(0, 200);
+
+  const responseBody = {
+    success: false,
+    error: isDev && error?.message ? safeHeaderValue(error.message) : 'Payment processing failed',
+  };
+  if (isDev) {
+    responseBody.rawBody = error?.rawBody || undefined;
+    responseBody.responseStatus = error?.responseStatus || undefined;
+    responseBody.responseContentType = error?.responseContentType || undefined;
+    responseBody.source = error?.source || 'stkpush';
+  }
+
+  const response = NextResponse.json(responseBody, { status: 500 });
+  response.headers.set('x-node-env', process.env.NODE_ENV || 'undefined');
+  if (error?.message) {
+    response.headers.set('x-stk-error', safeHeaderValue(error.message));
+  }
+  if (error?.rawBody) {
+    response.headers.set('x-stk-raw-body', safeHeaderValue(error.rawBody));
+  }
+  if (error?.responseStatus) {
+    response.headers.set('x-stk-response-status', String(error.responseStatus));
+  }
+  if (error?.responseContentType) {
+    response.headers.set('x-stk-response-content-type', safeHeaderValue(error.responseContentType));
+  }
+  return response;
+}
 }

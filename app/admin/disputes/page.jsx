@@ -21,7 +21,7 @@ export default function AdminDisputes() {
   const fetchDisputes = async () => {
     setLoading(true)
     try {
-      const res = await fetch("/api/disputes")
+      const res = await fetch("/api/admin/disputes")
       const data = await res.json()
       setDisputes(data.disputes || [])
     } catch {
@@ -46,7 +46,7 @@ export default function AdminDisputes() {
         status: resolutionStatus,
         resolution: resolution.text,
       }
-      const res = await fetch("/api/disputes", {
+      const res = await fetch("/api/admin/disputes", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),

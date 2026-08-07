@@ -6,6 +6,7 @@ import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
 import { invalidateCacheTag } from '@/lib/cache';
 import { validateUploadFile } from "@/lib/mediaUploadValidation";
+import { createEventForProduct } from "@/services/entertainmentFlow";
 
 const log = logger.child({ route: "/api/store/product" });
 const PAGE_SIZE = 20;
@@ -62,8 +63,18 @@ export async function POST(request) {
     const rawAvailable = formData.get("isAvailable");
     const isAvailable = rawAvailable == null ? true : String(rawAvailable).toLowerCase() !== "false";
     const eventDate = formData.get("eventDate");
+    const eventVenue = formData.get("eventVenue") || null;
     const maxCapacity = formData.get("maxCapacity") ? parseInt(formData.get("maxCapacity")) : null;
     const downloadUrl = formData.get("downloadUrl") || null;
+    const ticketTierName = formData.get("ticketTierName")?.toString() || null;
+    const ticketTierPrice = formData.get("ticketTierPrice") ? parseFloat(formData.get("ticketTierPrice")) : null;
+    const ticketTierCapacity = formData.get("ticketTierCapacity") ? parseInt(formData.get("ticketTierCapacity")) : null;
+    const allowWaitlist = formData.get("allowWaitlist") === "true";
+    const allowCancellation = formData.get("allowCancellation") === "true";
+    const cancellationPolicy = formData.get("cancellationPolicy")?.toString() || null;
+    const refundPolicy = formData.get("refundPolicy")?.toString() || null;
+    const reminderEnabled = formData.get("reminderEnabled") === "true";
+    const calendarIntegration = formData.get("calendarIntegration") === "true";
 
     const imageFiles = [];
     const videoPreviewFiles = [];
@@ -162,6 +173,24 @@ export async function POST(request) {
             storeId: store.id
         }
     });
+
+    if (type === "IN_PERSON_SESSION" || type === "LIVE_STREAM_EVENT") {
+      await createEventForProduct(product, {
+        title: name,
+        description,
+        venue: eventVenue,
+        ticketTierName,
+        ticketTierPrice,
+        ticketTierCapacity,
+        allowWaitlist,
+        allowCancellation,
+        cancellationPolicy,
+        refundPolicy,
+        reminderEnabled,
+        calendarIntegration,
+        startsAt: eventDate || new Date(),
+      });
+    }
 
     log.info({ userId, storeId: store.id, productId: product.id }, "Product created");
     // Invalidate product listing caches so new product appears promptly

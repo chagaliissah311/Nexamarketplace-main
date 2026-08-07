@@ -264,7 +264,7 @@ export default function AdminContributorsPage() {
                             <FileText size={16} className="text-slate-400" />
                             <div>
                               <p className="font-medium text-slate-900">{contribution.title}</p>
-                              <p className="text-xs text-slate-500">{contribution.institution || contribution.contributor?.contributorProfile?.institution || "Not set"}</p>
+                              <p className="text-xs text-slate-500">{contribution.institution || contribution.contributor?.ContributorProfile?.institution || "Not set"}</p>
                             </div>
                           </div>
                         </td>
@@ -278,7 +278,7 @@ export default function AdminContributorsPage() {
                               <button onClick={() => handleContributionStatus(contribution.id, "APPROVED")} disabled={actionId === contribution.id} className="p-1.5 hover:bg-green-50 text-green-600 rounded" title="Approve material"><CheckCircle size={16} /></button>
                               <button onClick={() => handleContributionStatus(contribution.id, "REJECTED")} disabled={actionId === contribution.id} className="p-1.5 hover:bg-red-50 text-red-600 rounded" title="Reject material"><XCircle size={16} /></button>
                             </div>
-                          ) : <span className="text-xs text-slate-500">{contribution.contributor?.contributorProfile?.role || "Contributor"}</span>}
+                          ) : <span className="text-xs text-slate-500">{contribution.contributor?.ContributorProfile?.role || "Contributor"}</span>}
                         </td>
                       </tr>
                     ))}

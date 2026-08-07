@@ -6,6 +6,17 @@ import { useAuth } from "@clerk/nextjs"
 import toast from "react-hot-toast"
 import { GraduationCap, Users, Award, Clock, CheckCircle, XCircle } from "lucide-react"
 
+async function parseJsonSafely(response) {
+  const text = await response.text()
+  if (!text) return {}
+  try {
+    return JSON.parse(text)
+  } catch (err) {
+    console.warn("Failed to parse JSON response", { status: response.status, statusText: response.statusText, text })
+    return { _parseError: true, _rawText: text }
+  }
+}
+
 export default function ContributorApplyPage() {
   const router = useRouter()
   const { userId } = useAuth()
@@ -16,8 +27,12 @@ export default function ContributorApplyPage() {
   const [applicationStatus, setApplicationStatus] = useState(null)
   const [profile, setProfile] = useState(null)
   const [statusLoading, setStatusLoading] = useState(true)
-  useEffect(() => { setMounted(true) }, [])
   const [redirecting, setRedirecting] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
   const [formData, setFormData] = useState({
     role: "CLASS_REP",
     institution: "__institutions_loading__",
@@ -50,12 +65,25 @@ export default function ContributorApplyPage() {
         const res = await fetch("/api/contributor/profile")
         const data = await res.json()
         if (res.ok) {
-          setApplicationStatus(data.profile?.applicationStatus || null)
+          const profileStatus = data.profile?.applicationStatus
           setProfile(data.profile || null)
-          if (data.profile?.verified) {
+
+          if (data.profile?.verified || profileStatus === "APPROVED") {
+            if (typeof window !== "undefined") {
+              window.localStorage.removeItem("contributorApplicationStatus")
+            }
             setRedirecting(true)
-            router.push("/contributor/dashboard")
+            router.replace("/contributor/dashboard")
             return
+          }
+
+          if (typeof profileStatus === "string") {
+            setApplicationStatus(profileStatus)
+            if (typeof window !== "undefined") {
+              window.localStorage.setItem("contributorApplicationStatus", profileStatus)
+            }
+          } else {
+            setApplicationStatus(null)
           }
         }
       } catch (err) {
@@ -80,7 +108,7 @@ export default function ContributorApplyPage() {
     }
   }, [userId, router, applicationStatus])
 
-   const handleSubmit = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     if (!mounted) return
     setLoading(true)
@@ -92,29 +120,37 @@ export default function ContributorApplyPage() {
         body: JSON.stringify(formData),
       })
 
-      const text = await res.text()
-      let data = {}
-      try {
-        data = text ? JSON.parse(text) : {}
-      } catch {}
+      const data = await parseJsonSafely(res)
 
-      if (res.ok) {
+      if (res.ok && !data._parseError) {
         toast.success("Application submitted! Awaiting approval.")
         setApplicationStatus("PENDING")
+        if (typeof window !== "undefined") {
+          window.localStorage.setItem("contributorApplicationStatus", "PENDING")
+        }
       } else {
         if (data.applicationStatus === "PENDING") {
           setApplicationStatus("PENDING")
+          if (typeof window !== "undefined") {
+            window.localStorage.setItem("contributorApplicationStatus", "PENDING")
+          }
           toast.success("Your application is already pending approval.")
         } else if (data.applicationStatus === "APPROVED") {
           toast.success("Your contributor account is already approved.")
+          if (typeof window !== "undefined") {
+            window.localStorage.removeItem("contributorApplicationStatus")
+          }
           setRedirecting(true)
-          router.push("/contributor/dashboard")
+          router.replace("/contributor/dashboard")
           return
         } else if (data.applicationStatus === "REJECTED") {
           setApplicationStatus("REJECTED")
+          if (typeof window !== "undefined") {
+            window.localStorage.setItem("contributorApplicationStatus", "REJECTED")
+          }
           toast.error(data.error || "Previous application was rejected. Submit again.")
         } else {
-          toast.error(`${data.error || "Application failed"}${res.status ? ` (${res.status})` : ""}`)
+          toast.error("Application failed. Please try again.")
         }
       }
     } catch (err) {

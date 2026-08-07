@@ -2,10 +2,11 @@ import { serve } from "inngest/next";
 import { inngest } from "../../../inngest/client"; 
 import { 
   syncUserCreation, 
-  syncUserUpdation, 
+  syncUserUpdation,
   syncUserDeletion,
   nightlyPriceAlertsEngine,
   expireUnpaidMpesaOrders,
+  expireStaleVotes,
 } from "../../../inngest/functions"; 
 
 // Forces Next.js App Router to process every incoming Clerk/Inngest sync as dynamic execution
@@ -19,5 +20,6 @@ export const { GET, POST, PUT } = serve({
     syncUserDeletion,
     nightlyPriceAlertsEngine,
     expireUnpaidMpesaOrders,
+    expireStaleVotes,
   ],
 });
