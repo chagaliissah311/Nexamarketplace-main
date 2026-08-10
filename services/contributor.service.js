@@ -261,6 +261,7 @@ export async function createContribution(userId, data, file) {
       watermarkFileId: watermarkFileId,
       price: data.price || 0,
       isFree: data.isFree || false,
+      status: "APPROVED",
     },
   });
 
