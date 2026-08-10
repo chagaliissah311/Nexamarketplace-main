@@ -36,8 +36,11 @@ export async function GET(request) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
 
-    const [contributionsData, courseUnits] = await Promise.all([
-      getContributions({
+    let contributionsData = { items: [], page: 1, pageSize: 12, total: 0, hasMore: false }
+    let courseUnits = []
+
+    try {
+      contributionsData = await getContributions({
         status: "APPROVED",
         search: query || undefined,
         courseCode: courseCode || undefined,
@@ -45,8 +48,13 @@ export async function GET(request) {
         isFree: freeOnly ? true : undefined,
         page: String(page),
         pageSize: "50",
-      }),
-      prisma.courseUnit.findMany({
+      })
+    } catch (error) {
+      log.error({ err: error, message: error.message, stack: error.stack }, "Failed to fetch contributions for study search")
+    }
+
+    try {
+      courseUnits = await prisma.courseUnit.findMany({
         where: {
           OR: query
             ? [
@@ -79,8 +87,10 @@ export async function GET(request) {
           },
         },
         orderBy: { updatedAt: "desc" },
-      }),
-    ]);
+      })
+    } catch (error) {
+      log.error({ err: error, message: error.message, stack: error.stack }, "Failed to fetch course units for study search")
+    }
 
     const contributionItems = (contributionsData.items || []).map((item) => ({
       id: `contribution-${item.id}`,

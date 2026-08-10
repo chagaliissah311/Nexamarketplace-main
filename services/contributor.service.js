@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { withDbRetry } from "@/lib/prisma";
 import { uploadPdfToR2, deleteR2Object, isR2FileId, parseR2FileId } from "@/lib/r2.js";
 import { createNotification } from "./notification.service";
 import logger from "@/lib/logger";
@@ -307,16 +308,18 @@ export async function getContributions(filters = {}) {
   const pageSize = Math.min(Math.max(Number(filters.pageSize) || 24, 1), 100);
 
   const [items, total] = await Promise.all([
-    prisma.contribution.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize + 1,
-      include: {
-        contributor: { select: { name: true, image: true } },
-      },
-    }),
-    prisma.contribution.count({ where }),
+    withDbRetry(() =>
+      prisma.contribution.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize + 1,
+        include: {
+          contributor: { select: { name: true, image: true, role: true } },
+        },
+      })
+    ),
+    withDbRetry(() => prisma.contribution.count({ where })),
   ]);
 
   const hasMore = items.length > pageSize;

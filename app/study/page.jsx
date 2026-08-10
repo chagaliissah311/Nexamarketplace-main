@@ -27,11 +27,12 @@ function StudyHubContent() {
   const [total, setTotal] = useState(0)
   const [showFilters, setShowFilters] = useState(false)
 
-  const search = useCallback(async (pageNum = 1) => {
+  const search = useCallback(async (pageNum = 1, searchQuery) => {
     setLoading(true)
     try {
       const params = new URLSearchParams()
-      if (q) params.set("q", q)
+      const effectiveQ = searchQuery ?? q
+      if (effectiveQ) params.set("q", effectiveQ)
       if (courseCode) params.set("courseCode", courseCode)
       if (institution) params.set("institution", institution)
       if (freeOnly) params.set("freeOnly", "true")
@@ -106,17 +107,17 @@ function StudyHubContent() {
               </button>
               <div className="flex flex-wrap gap-2">
                 {quickSearches.map((item) => (
-                  <button
-                    key={item.label}
-                    type="button"
-                    onClick={() => {
-                      setQ(item.q)
-                      search(1)
-                    }}
-                    className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    {item.label}
-                  </button>
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => {
+                        setQ(item.q)
+                        search(1, item.q)
+                      }}
+                      className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      {item.label}
+                    </button>
                 ))}
               </div>
               <div className="ml-auto">
