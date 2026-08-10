@@ -210,6 +210,10 @@ export async function createContribution(userId, data, file) {
   const key = `contributions/${userId}/${Date.now()}-${(file.name || "contribution").replace(/[^a-zA-Z0-9._-]/g, "_")}`;
   const buffer = Buffer.from(await file.arrayBuffer());
 
+  if (!buffer || buffer.length < 5 || buffer.toString("utf8", 0, 5) !== "%PDF-") {
+    throw new Error("Uploaded file does not appear to be a valid PDF");
+  }
+
   let finalBuffer = buffer
   let watermarkFileId = null
   let watermarkPdfUrl = null
