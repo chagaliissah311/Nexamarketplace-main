@@ -87,6 +87,20 @@ export default function VotePage() {
 
   useEffect(() => {
     if (!isSignedIn || !userId) return;
+    const hasPending = userVotes.some((v) => v.paymentStatus === "PENDING" || v.paymentStatus === "PROCESSING");
+    if (!hasPending) return;
+    const interval = setInterval(() => {
+      fetch("/api/votes?history=me")
+        .then((r) => r.json())
+        .then((res) => {
+          if (res.success) setUserVotes(res.data || []);
+        });
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [isSignedIn, userId, userVotes]);
+
+  useEffect(() => {
+    if (!isSignedIn || !userId) return;
     fetch("/api/user/profile")
       .then((r) => r.json())
       .then((res) => { if (res.success) setUserPhone(res.phoneNumber || ""); });

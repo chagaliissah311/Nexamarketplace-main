@@ -159,7 +159,12 @@ async function processCallback(callbackData, resultCode) {
   const phone = items.find((i) => i.Name === "PhoneNumber")?.Value;
   const callbackAmount = items.find((i) => i.Name === "Amount")?.Value;
 
-  const voteResult = await handleVotePaymentSuccess({ checkoutRequestId: checkoutId, mpesaReceipt: receipt });
+  const voteResult = await handleVotePaymentSuccess({
+    checkoutRequestId: checkoutId,
+    mpesaReceipt: receipt,
+    callbackAmount,
+    callbackPhone: phone,
+  });
   if (voteResult.success) {
     return { alreadyProcessed: voteResult.alreadyProcessed || false, handled: "vote" };
   }

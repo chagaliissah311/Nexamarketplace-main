@@ -336,12 +336,33 @@ export async function linkVoteTransaction(voteId, gatewayResponse = {}) {
   return transaction;
 }
 
-export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt, gatewayResponse = {} }) {
+export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt, gatewayResponse = {}, callbackAmount, callbackPhone }) {
   const now = new Date();
-  const vote = await prisma.vote.findUnique({
+  let vote = await prisma.vote.findFirst({
     where: { checkoutRequestId },
     include: { option: true, transaction: true },
   });
+  if (!vote) {
+    const normalizedPhone = String(callbackPhone || "").replace(/\D/g, "");
+    const normalizedPhone254 = normalizedPhone.startsWith("254") ? normalizedPhone : normalizedPhone.replace(/^0/, "254");
+    const amountCents = callbackAmount ? Math.round(Number(callbackAmount) * 100) : 0;
+    const fifteenMinutesAgo = new Date(now.getTime() - 15 * 60 * 1000);
+    const fallbackCandidates = await prisma.vote.findMany({
+      where: {
+        paymentStatus: "PENDING",
+        createdAt: { gte: fifteenMinutesAgo },
+        ...(amountCents > 0 ? { totalPrice: amountCents } : {}),
+        ...(normalizedPhone || normalizedPhone254 ? { phoneNumber: { in: [normalizedPhone, normalizedPhone254] } } : {}),
+      },
+      include: { option: true, transaction: true },
+      orderBy: { createdAt: "desc" },
+      take: 1,
+    });
+    vote = fallbackCandidates[0] || null;
+    if (vote) {
+      await prisma.vote.update({ where: { id: vote.id }, data: { checkoutRequestId: checkoutRequestId || undefined } });
+    }
+  }
   if (!vote) {
     return { success: false, reason: "Vote record not found" };
   }
