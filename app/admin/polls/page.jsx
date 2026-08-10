@@ -60,6 +60,25 @@ export default function AdminPolls() {
 
   useEffect(() => { fetchPolls() }, [fetchPolls])
 
+  const formatLocalDatetime = (value) => {
+    if (!value) return ""
+    const d = new Date(value)
+    const pad = (n) => String(n).padStart(2, "0")
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+  }
+
+  const toIsoWithTimezone = (value) => {
+    if (!value) return null
+    const d = new Date(value)
+    const offset = -d.getTimezoneOffset()
+    const pad = (n) => String(n).padStart(2, "0")
+    const sign = offset >= 0 ? "+" : "-"
+    const absOffset = Math.abs(offset)
+    const offsetHours = Math.floor(absOffset / 60)
+    const offsetMinutes = absOffset % 60
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${sign}${pad(offsetHours)}:${pad(offsetMinutes)}`
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     const validOptions = form.optionNames.map((n) => n.trim()).filter(Boolean)
@@ -71,15 +90,21 @@ export default function AdminPolls() {
     setSubmitting(true)
     try {
       const method = editingId ? "PATCH" : "POST"
-      const url = editingId ? `/api/votes/polls` : `/api/votes/polls`
+      const url = `/api/votes/polls`
       const body = editingId
         ? { id: editingId, ...form, optionNames: validOptions }
         : { ...form, optionNames: validOptions, optionImages: form.optionImages }
 
+      const payload = {
+        ...body,
+        startsAt: toIsoWithTimezone(body.startsAt),
+        endsAt: toIsoWithTimezone(body.endsAt),
+      }
+
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify(payload),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || "Failed")
@@ -96,12 +121,18 @@ export default function AdminPolls() {
 
   const startEdit = async (poll) => {
     setEditingId(poll.id)
+    const formatLocalDatetime = (value) => {
+      if (!value) return ""
+      const d = new Date(value)
+      const pad = (n) => String(n).padStart(2, "0")
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+    }
     setForm({
       title: poll.title,
       description: poll.description || "",
       category: poll.category,
-      startsAt: poll.startsAt ? new Date(poll.startsAt).toISOString().slice(0, 16) : "",
-      endsAt: poll.endsAt ? new Date(poll.endsAt).toISOString().slice(0, 16) : "",
+      startsAt: formatLocalDatetime(poll.startsAt),
+      endsAt: formatLocalDatetime(poll.endsAt),
       optionNames: poll.options?.map((o) => o.name) || ["", ""],
       optionImages: poll.options?.map((o) => o.imageUrl || "") || ["", ""],
       isActive: poll.isActive,
@@ -155,8 +186,8 @@ export default function AdminPolls() {
   }
 
   const updateSchedule = async (id) => {
-    const startsAt = form.startsAt ? new Date(form.startsAt).toISOString() : null
-    const endsAt = form.endsAt ? new Date(form.endsAt).toISOString() : null
+    const startsAt = toIsoWithTimezone(form.startsAt)
+    const endsAt = toIsoWithTimezone(form.endsAt)
     await toast.promise(
       fetch(`/api/votes/polls`, {
         method: "PATCH",

@@ -49,11 +49,11 @@ export async function GET(request) {
       const profile = contributorProfiles[item.contributorId]
       return {
         ...item,
-        contributor: {
+        contributor: item.contributor ? {
           ...item.contributor,
           role: profile?.role,
           verified: profile?.verified || false,
-        }
+        } : null,
       }
     })
 

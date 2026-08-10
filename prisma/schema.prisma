@@ -973,6 +973,14 @@ model Institution {
   name        String
   slug        String               @unique
   description String?
+  address     String?
+  contact     String?
+  website     String?
+  image       String?
+  location    String?
+  established String?
+  type        String?
+  highlights  String?  // Storing as JSON string or comma-separated for simplicity
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @updatedAt
 

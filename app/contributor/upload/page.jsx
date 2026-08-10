@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import toast from "react-hot-toast"
 import { Upload as UploadIcon, X, FileText } from "lucide-react"
@@ -24,7 +24,7 @@ export default function ContributorUploadPage() {
     isFree: true,
   })
 
-  useState(() => {
+  useEffect(() => {
     if (profile?.institution && !formData.institution) {
       setFormData((prev) => ({ ...prev, institution: profile.institution || "" }))
     }
