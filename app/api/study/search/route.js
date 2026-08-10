@@ -140,7 +140,7 @@ export async function GET(request) {
       hasMore: start + pageSize < filtered.length,
     });
   } catch (error) {
-    log.error({ err: error }, "Study search failed");
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    log.error({ err: error, message: error.message, stack: error.stack }, "Study search failed")
+    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 })
   }
 }
