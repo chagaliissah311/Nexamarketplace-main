@@ -55,11 +55,11 @@ export async function GET(request) {
                 { slug: { contains: query, mode: "insensitive" } },
               ]
             : undefined,
-          Course: {
+          course: {
             ...(courseCode ? { title: { contains: courseCode, mode: "insensitive" } } : {}),
             ...(institution
               ? {
-                  Institution: {
+                  institution: {
                     OR: [
                       { name: { contains: institution, mode: "insensitive" } },
                       { slug: { contains: institution, mode: "insensitive" } },
