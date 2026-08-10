@@ -70,9 +70,9 @@ export async function GET(request) {
           },
         },
         include: {
-          Course: {
+          course: {
             include: {
-              Institution: {
+              institution: {
                 select: { id: true, name: true, slug: true },
               },
             },
