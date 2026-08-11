@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import imagekit from "@/configs/imageKit";
 import { uploadPdfToR2, deleteR2Object, isR2FileId, parseR2FileId } from "@/lib/r2.js";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/admin/education" });
@@ -110,18 +111,21 @@ export async function POST(request) {
     }
 
     if (type === "unit") {
-      const existing = typeof prisma?.courseUnit?.findUnique === "function"
-        ? await prisma.courseUnit.findUnique({
-            where: { id },
-            select: { pdfFileId: true },
-          })
-        : null;
+      const hasCourseUnitModel = typeof prisma?.courseUnit?.findUnique === "function";
+      if (!hasCourseUnitModel) {
+        return NextResponse.json({ error: "Course unit model not available" }, { status: 500 });
+      }
 
-      if (existing === false || existing === undefined) {
-        if (typeof prisma?.courseUnit?.findUnique === "function") {
-          return NextResponse.json({ error: "Course unit not found" }, { status: 404 });
-        }
-      } else if (existing?.pdfFileId) {
+      const existing = await prisma.courseUnit.findUnique({
+        where: { id },
+        select: { pdfFileId: true },
+      });
+
+      if (!existing) {
+        return NextResponse.json({ error: "Course unit not found" }, { status: 404 });
+      }
+
+      if (existing.pdfFileId) {
         await deleteOldFile(existing.pdfFileId);
       }
 
@@ -140,18 +144,21 @@ export async function POST(request) {
     }
 
     if (type === "document") {
-      const existing = typeof prisma?.institutionDocument?.findUnique === "function"
-        ? await prisma.institutionDocument.findUnique({
-            where: { id },
-            select: { pdfFileId: true },
-          })
-        : null;
+      const hasInstitutionDocumentModel = typeof prisma?.institutionDocument?.findUnique === "function";
+      if (!hasInstitutionDocumentModel) {
+        return NextResponse.json({ error: "Institution document model not available" }, { status: 500 });
+      }
 
-      if (existing === false || existing === undefined) {
-        if (typeof prisma?.institutionDocument?.findUnique === "function") {
-          return NextResponse.json({ error: "Document not found" }, { status: 404 });
-        }
-      } else if (existing?.pdfFileId) {
+      const existing = await prisma.institutionDocument.findUnique({
+        where: { id },
+        select: { pdfFileId: true },
+      });
+
+      if (!existing) {
+        return NextResponse.json({ error: "Document not found" }, { status: 404 });
+      }
+
+      if (existing.pdfFileId) {
         await deleteOldFile(existing.pdfFileId);
       }
 
@@ -170,6 +177,6 @@ export async function POST(request) {
     }
   } catch (error) {
     log.error({ error: { message: error?.message, stack: error?.stack } }, "Education PDF update failed");
-    return NextResponse.json({ error: error?.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
   }
 }

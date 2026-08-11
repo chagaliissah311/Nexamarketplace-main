@@ -10,6 +10,15 @@ export async function GET(request, { params }) {
     const { id } = await params || {};
     if (!id) return NextResponse.json({ error: 'Missing store id' }, { status: 400 })
 
+    const store = await prisma.store.findUnique({
+      where: { id },
+      select: { status: true, isActive: true },
+    });
+
+    if (!store || store.status !== 'approved' || !store.isActive) {
+      return NextResponse.json({ error: 'Store not found or not available' }, { status: 404 })
+    }
+
     const { searchParams } = new URL(request.url)
     const cursor = searchParams.get('cursor')
     const take = Math.min(parseInt(searchParams.get('limit') || String(PAGE_SIZE), 10), 100)

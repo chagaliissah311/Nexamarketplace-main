@@ -489,33 +489,37 @@ export async function markContributionOrderPaid(orderId, mpesaReceipt) {
 }
 
 export async function requestPayout(userId, amount) {
-  const profile = await prisma.contributorProfile.findFirst({
-    where: { userId, verified: true },
+  const result = await prisma.$transaction(async (tx) => {
+    const profile = await tx.contributorProfile.findFirst({
+      where: { userId, verified: true },
+    });
+
+    if (!profile) throw new Error("Contributor profile not found or not verified");
+
+    const currentBalance = profile.totalEarnings;
+    if (amount > currentBalance) throw new Error("Insufficient earnings balance");
+
+    const fee = 50;
+    const netAmount = Math.round((amount - fee) * 100) / 100;
+
+    const payout = await tx.contributorPayout.create({
+      data: {
+        userId,
+        amount,
+        fee,
+        netAmount,
+      },
+    });
+
+    await tx.contributorProfile.update({
+      where: { userId },
+      data: { totalEarnings: { decrement: amount } },
+    });
+
+    return payout;
   });
 
-  if (!profile) throw new Error("Contributor profile not found or not verified");
-
-  const currentBalance = profile.totalEarnings;
-  if (amount > currentBalance) throw new Error("Insufficient earnings balance");
-
-  const fee = 50;
-  const netAmount = Math.round((amount - fee) * 100) / 100;
-
-  const payout = await prisma.contributorPayout.create({
-    data: {
-      userId,
-      amount,
-      fee,
-      netAmount,
-    },
-  });
-
-  await prisma.contributorProfile.update({
-    where: { userId },
-    data: { totalEarnings: { decrement: amount } },
-  });
-
-  return payout;
+  return result;
 }
 
 export async function flagContribution(contributionId, reportedBy, reason) {

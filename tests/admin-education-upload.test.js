@@ -4,6 +4,7 @@ const requireAdminMock = vi.hoisted(() => vi.fn());
 const checkRateLimitMock = vi.hoisted(() => vi.fn());
 const imagekitUploadMock = vi.hoisted(() => vi.fn());
 const imagekitUrlMock = vi.hoisted(() => vi.fn());
+const courseUnitFindUniqueMock = vi.hoisted(() => vi.fn());
 const courseUnitUpdateMock = vi.hoisted(() => vi.fn());
 const uploadPdfToR2Mock = vi.hoisted(() => vi.fn());
 
@@ -34,6 +35,7 @@ vi.mock('@/configs/imageKit', () => ({
 vi.mock('@/lib/prisma', () => ({
   default: {
     courseUnit: {
+      findUnique: courseUnitFindUniqueMock,
       update: courseUnitUpdateMock,
     },
   },
@@ -65,6 +67,7 @@ describe('admin education unit PDF upload', () => {
     checkRateLimitMock.mockResolvedValue({ allowed: true, resetAt: Date.now() + 60_000 });
     imagekitUploadMock.mockResolvedValue({ filePath: '/education/units/test.pdf' });
     imagekitUrlMock.mockReturnValue('https://example.com/education/units/test.pdf');
+    courseUnitFindUniqueMock.mockResolvedValue({ id: 'unit-1', pdfFileId: null });
     courseUnitUpdateMock.mockResolvedValue({ id: 'unit-1', pdfUrl: 'https://example.com/r2/education/unit-1-test.pdf' });
     uploadPdfToR2Mock.mockResolvedValue('https://example.com/r2/education/unit-1-test.pdf');
   });

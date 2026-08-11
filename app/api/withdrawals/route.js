@@ -11,15 +11,15 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request) {
   try {
+    const { userId } = await auth();
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
     const ip = request.headers.get("x-forwarded-for") || "global";
-    const limit = await checkRateLimit(`withdrawal:${ip}`, 5, 60000);
+    const limit = await checkRateLimit(`withdrawal:${userId}:${ip}`, 5, 60000);
     if (!limit.allowed) {
       const retryAfterSeconds = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000));
       return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } });
     }
-
-    const { userId } = await auth();
-    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { amount, phoneNumber, note } = await request.json();
 

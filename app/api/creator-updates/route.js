@@ -36,6 +36,14 @@ export async function POST(request) {
       return NextResponse.json({ error: "Creator, title, and body are required" }, { status: 400 });
     }
 
+    if (creatorId !== userId) {
+      const clerkAuth = await (await import("@clerk/nextjs/server")).auth();
+      const isAdmin = clerkAuth.sessionClaims?.email === process.env.ADMIN_EMAIL;
+      if (!isAdmin) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    }
+
     const update = await prisma.creatorUpdate.create({
       data: {
         creatorId,

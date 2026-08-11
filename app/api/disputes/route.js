@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { findDisputes, createDispute, transitionDispute } from "@/services/dispute.service";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/disputes" });
@@ -21,17 +22,31 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status");
 
-    const where = status ? { status: status.toUpperCase() } : {};
-    const raw = await prisma.dispute.findMany({ where, orderBy: { createdAt: "desc" } });
+    const where = {
+      OR: [
+        { openedBy: userId },
+        { order: { userId: userId } },
+        { order: { store: { userId: userId } } },
+      ],
+      ...(status ? { status: status.toUpperCase() } : {}),
+    };
 
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, store: { select: { userId: true } } } });
+    const disputes = await prisma.dispute.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      include: {
+        order: {
+          include: {
+            store: {
+              select: { userId: true, name: true },
+            },
+          },
+        },
+      },
+    });
 
-    const filtered = raw.filter(
-      (d) => d.openedBy === userId || d.order.userId === userId || d.order.store?.userId === userId
-    );
-
-    log.info({ userId, count: filtered.length, status: status || "all" }, "Disputes fetched");
-    return NextResponse.json({ disputes: filtered }, { headers: { "Cache-Control": `private, max-age=${CACHE_TTL}` } });
+    log.info({ userId, count: disputes.length, status: status || "all" }, "Disputes fetched");
+    return NextResponse.json({ disputes }, { headers: { "Cache-Control": `private, max-age=${CACHE_TTL}` } });
   } catch (error) {
     log.error({ error: { message: error.message, stack: error.stack } }, "Disputes GET error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
@@ -55,7 +70,7 @@ export async function POST(request) {
     return NextResponse.json({ dispute }, { status: 201 });
   } catch (error) {
     log.error({ error: { message: error.message, stack: error.stack } }, "Dispute POST error");
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -91,6 +106,6 @@ export async function PATCH(request) {
     return NextResponse.json({ dispute: updated }, { status: 200 });
   } catch (error) {
     log.error({ error: { message: error.message, stack: error.stack } }, "Dispute PATCH error");
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
   }
 }

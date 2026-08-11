@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { createNotification } from "@/services/notification.service";
 import { sanitizeText } from "@/lib/sanitize";
+import prisma from "@/lib/prisma";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/notifications" });
@@ -23,6 +24,36 @@ export async function POST(request) {
 
     const body = await request.json();
     const { type, recipientId, data } = body;
+
+    if (recipientId === userId) {
+      return NextResponse.json({ error: "Cannot send notification to yourself" }, { status: 400 });
+    }
+
+    const recipient = await prisma.user.findUnique({
+      where: { id: recipientId },
+      select: { id: true },
+    });
+
+    if (!recipient) {
+      return NextResponse.json({ error: "Recipient not found" }, { status: 404 });
+    }
+
+    const hasRelationship = await prisma.conversation.findFirst({
+      where: {
+        OR: [
+          { buyerId: userId, vendorId: recipientId },
+          { buyerId: recipientId, vendorId: userId },
+        ],
+      },
+      select: { id: true },
+    });
+
+    const isAdmin = (process.env.ADMIN_EMAIL || "").toLowerCase() ===
+      (await (await import("@clerk/nextjs/server")).auth()).sessionClaims?.email?.toLowerCase();
+
+    if (!isAdmin && !hasRelationship) {
+      return NextResponse.json({ error: "You can only notify users you have transacted with" }, { status: 403 });
+    }
 
     const notification = await createNotification({
       userId: recipientId,

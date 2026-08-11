@@ -6,7 +6,7 @@ import crypto from "crypto";
 import { invalidateCacheTag } from '@/lib/cache';
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { validateJsonRequest } from "@/lib/requestValidation";
-import { handleVotePaymentSuccess } from "@/services/voting.service";
+import { handleVotePaymentSuccess, handleVotePaymentFailure } from "@/services/voting.service";
 import { selectCallbackOrderCandidates } from "@/lib/mpesaCallbackMatching";
 
 const log = logger.child({ route: "/api/mpesa-callback" });
@@ -159,14 +159,24 @@ async function processCallback(callbackData, resultCode) {
   const phone = items.find((i) => i.Name === "PhoneNumber")?.Value;
   const callbackAmount = items.find((i) => i.Name === "Amount")?.Value;
 
-  const voteResult = await handleVotePaymentSuccess({
-    checkoutRequestId: checkoutId,
-    mpesaReceipt: receipt,
-    callbackAmount,
-    callbackPhone: phone,
-  });
-  if (voteResult.success) {
-    return { alreadyProcessed: voteResult.alreadyProcessed || false, handled: "vote" };
+  if (isSuccess) {
+    const voteResult = await handleVotePaymentSuccess({
+      checkoutRequestId: checkoutId,
+      mpesaReceipt: receipt,
+      callbackAmount,
+      callbackPhone: phone,
+    });
+    if (voteResult.success) {
+      return { alreadyProcessed: voteResult.alreadyProcessed || false, handled: "vote" };
+    }
+  } else {
+    const voteResult = await handleVotePaymentFailure({
+      checkoutRequestId: checkoutId,
+      reason: callbackData.ResultDesc || "Payment cancelled or failed",
+    });
+    if (voteResult.success) {
+      return { handled: "vote" };
+    }
   }
 
   const now = new Date();

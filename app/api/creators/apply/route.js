@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import imagekit from '@/configs/imageKit'
 import { validateUploadFile } from '@/lib/mediaUploadValidation'
+import { sanitizeText } from '@/lib/sanitize'
 
 async function uploadPhotos(files) {
   const urls = []
@@ -49,10 +50,10 @@ export async function POST(request) {
     }
 
     const formData = await request.formData()
-    const name = formData.get('name')?.toString().trim()
-    const email = formData.get('email')?.toString().trim()
-    const phone = formData.get('phone')?.toString().trim() || null
-    const bio = formData.get('bio')?.toString().trim() || null
+    const name = sanitizeText(formData.get('name')?.toString())
+    const email = sanitizeText(formData.get('email')?.toString()).toLowerCase()
+    const phone = sanitizeText(formData.get('phone')?.toString()) || null
+    const bio = sanitizeText(formData.get('bio')?.toString()) || null
     const photoFiles = formData.getAll('photos').filter((file) => file instanceof File)
 
     if (!name || !email) return NextResponse.json({ error: 'Name and email required' }, { status: 400 })
