@@ -26,9 +26,9 @@ export default function ContributorUploadPage() {
 
   useEffect(() => {
     if (profile?.institution && !formData.institution) {
-      setFormData((prev) => ({ ...prev, institution: profile.institution || "" }))
+      setFormData((prev) => ({ ...prev, institution: prev.institution || profile.institution || "" }))
     }
-  }, [profile])
+  }, [profile?.institution, formData.institution])
 
   const handleFileChange = (e) => {
     const selected = e.target.files?.[0]

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
@@ -11,9 +12,11 @@ function ImageWithFallback({ src, alt, className }) {
     return <div className={`${className} bg-slate-100 rounded flex items-center justify-center text-slate-400 text-xs`}>?</div>;
   }
   return (
-    <img
+    <Image
       src={src}
       alt={alt || ""}
+      width={128}
+      height={128}
       className={className}
       onError={() => setBroken(true)}
     />

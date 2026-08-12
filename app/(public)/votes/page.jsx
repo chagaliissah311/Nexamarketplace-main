@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@clerk/nextjs";
 import useSWR from "swr";
@@ -24,9 +25,11 @@ function ImageWithFallback({ src, alt, className }) {
     return <div className={`${className} bg-slate-100 rounded flex items-center justify-center text-slate-400 text-xs`}>?</div>;
   }
   return (
-    <img
+    <Image
       src={src}
       alt={alt || ""}
+      width={128}
+      height={128}
       className={className}
       onError={() => setBroken(true)}
     />
@@ -253,7 +256,7 @@ export default function VotePage() {
                         className={`w-full flex items-center gap-3 p-2 rounded-lg border transition text-left ${selectedOption === o.id ? "border-red-500 bg-red-50" : "border-gray-200 hover:border-red-300"}`}
                       >
                         {o.imageUrl ? (
-                          <img src={o.imageUrl} alt={o.name} className="h-14 w-14 rounded-full object-cover" />
+                          <Image src={o.imageUrl} alt={o.name} width={56} height={56} className="h-14 w-14 rounded-full object-cover" />
                         ) : (
                           <div className="h-14 w-14 rounded-full bg-gray-200 flex items-center justify-center text-xs text-gray-500">?</div>
                         )}

@@ -21,6 +21,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:ci": "vitest run --pool=threads --maxWorkers=1",
     "test:mpesa-flow": "node scripts/test-mpesa-flow.js",
     "test:mpesa-flow:no-db": "node scripts/test-mpesa-flow.js --no-db"
   },

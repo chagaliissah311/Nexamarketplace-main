@@ -1,5 +1,6 @@
 'use client'
 
+import Image from "next/image"
 import React, { useEffect, useState, useCallback } from "react"
 import clientLogger from '@/lib/clientLogger'
 import toast from "react-hot-toast"
@@ -459,7 +460,7 @@ export default function AdminPolls() {
                   />
                 </label>
                 {form.optionImages[idx] && (
-                  <img src={form.optionImages[idx]} alt="" className="h-10 w-10 rounded object-cover" />
+                  <Image src={form.optionImages[idx]} alt="" width={40} height={40} className="h-10 w-10 rounded object-cover" />
                 )}
                 {form.optionNames.length > 2 && (
                   <button
@@ -674,7 +675,7 @@ export default function AdminPolls() {
                                     />
                                     {optionForm.imageUrl && (
                                       <div className="mt-2">
-                                        <img src={optionForm.imageUrl} alt="Preview" className="h-20 w-20 rounded object-cover" />
+                                        <Image src={optionForm.imageUrl} alt="Preview" width={80} height={80} className="h-20 w-20 rounded object-cover" />
                                         <p className="text-xs text-green-600 mt-1">Image selected</p>
                                       </div>
                                     )}
@@ -716,7 +717,7 @@ export default function AdminPolls() {
                                       <tr key={opt.id} className="hover:bg-white">
                                         <td className="p-2 border-b border-slate-100">
                                           {opt.imageUrl ? (
-                                            <img src={opt.imageUrl} alt={opt.name} className="h-16 w-16 rounded object-cover" />
+                                            <Image src={opt.imageUrl} alt={opt.name} width={64} height={64} className="h-16 w-16 rounded object-cover" />
                                           ) : (
                                             <div className="h-16 w-16 rounded bg-slate-100 flex items-center justify-center text-xs text-slate-400">No image</div>
                                           )}

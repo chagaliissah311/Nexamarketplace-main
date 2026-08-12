@@ -1,5 +1,6 @@
 'use client'
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import Loading from "@/components/Loading";
 import PageTitle from "@/components/PageTitle";
@@ -73,7 +74,7 @@ export default function AccessPage() {
                     </div>
                     {ticket.qrCode && (
                       <div className="mt-3 rounded-lg border border-dashed border-slate-300 bg-white p-3">
-                        <img src={ticket.qrCode} alt="QR code" className="h-24 w-24 rounded" />
+                        <Image src={ticket.qrCode} alt="QR code" width={96} height={96} className="rounded" />
                       </div>
                     )}
                   </div>
