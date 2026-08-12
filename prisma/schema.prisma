@@ -51,6 +51,7 @@ model User {
   contributionDownloads   ContributionDownload[]   @relation("ContributionDownloadUser")
   contributorPayouts      ContributorPayout[]
   contributorReports      ContributorReport[]      @relation("ContributorReportReporter")
+  resources               Resource[]
   votes                   Vote[]
   voteAuditLogs           VoteAuditLog[]
 }
@@ -869,6 +870,21 @@ model ContributorApplication {
   user User? @relation("ContributorApplicationUser", fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([status])
+}
+
+model Resource {
+  id        String    @id @default(cuid())
+  title     String
+  content   String?
+  url       String?
+  tags      String[]  @default([])
+  authorId  String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  author User? @relation(fields: [authorId], references: [id], onDelete: NoAction)
+
+  @@index([authorId])
 }
 
 model Contribution {
