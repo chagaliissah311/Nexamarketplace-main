@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs/server";
 import {
   createPoll,
   getPollById,
@@ -10,6 +9,7 @@ import {
   getActivePoll,
 } from "@/services/voting.service";
 import logger from "@/lib/logger";
+import { requireAdmin } from "@/lib/adminAuth";
 
 const log = logger.child({ route: "/api/votes/polls" });
 
@@ -49,9 +49,9 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const { userId } = await auth();
-    if (!userId) {
-      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    const admin = await requireAdmin(request);
+    if (!admin.authorized) {
+      return NextResponse.json({ success: false, error: admin.reason }, { status: 403 });
     }
 
     const body = await request.json();
@@ -62,6 +62,9 @@ export async function POST(request) {
         { success: false, error: "title, category, and at least 2 optionNames are required" },
         { status: 400 }
       );
+    }
+    if (!startsAt || !endsAt) {
+      return NextResponse.json({ success: false, error: "startsAt and endsAt are required" }, { status: 400 });
     }
 
     const poll = await createPoll({
@@ -83,9 +86,9 @@ export async function POST(request) {
 
 export async function PATCH(request) {
   try {
-    const { userId } = await auth();
-    if (!userId) {
-      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    const admin = await requireAdmin(request);
+    if (!admin.authorized) {
+      return NextResponse.json({ success: false, error: admin.reason }, { status: 403 });
     }
 
     const body = await request.json();

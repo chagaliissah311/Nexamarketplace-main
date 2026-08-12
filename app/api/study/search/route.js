@@ -8,18 +8,6 @@ const log = logger.child({ route: "/api/study/search" });
 
 export const dynamic = 'force-dynamic';
 
-function normalizeInstitutionName(name) {
-  return String(name || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()
-}
-
-function matchInsensitive(candidate, query) {
-  if (!candidate || !query) return false
-  return normalizeInstitutionName(candidate).includes(normalizeInstitutionName(query))
-}
-
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -27,8 +15,8 @@ export async function GET(request) {
     const courseCode = (searchParams.get("courseCode") || "").trim();
     const institution = (searchParams.get("institution") || "").trim();
     const freeOnly = searchParams.get("freeOnly") === "true";
-    const page = Number(searchParams.get("page") || "1");
-    const pageSize = Number(searchParams.get("pageSize") || "12");
+    const page = Math.max(1, Number(searchParams.get("page") || "1") || 1);
+    const pageSize = Math.min(Math.max(Number(searchParams.get("pageSize") || "12") || 12, 1), 50);
 
     const ip = request.headers.get("x-forwarded-for") || "global";
     const limit = await checkRateLimit(`study-search:${ip}`, 180, 60000);
@@ -46,9 +34,24 @@ export async function GET(request) {
         courseCode: courseCode || undefined,
         institution: institution || undefined,
         isFree: freeOnly ? true : undefined,
-        page: String(page),
-        pageSize: "50",
+        page: "1",
+        pageSize: "100",
       })
+      const totalPages = Math.ceil(contributionsData.total / contributionsData.pageSize)
+      if (totalPages > 1) {
+        const remainingPages = await Promise.all(
+          Array.from({ length: totalPages - 1 }, (_, index) => getContributions({
+            status: "APPROVED",
+            search: query || undefined,
+            courseCode: courseCode || undefined,
+            institution: institution || undefined,
+            isFree: freeOnly ? true : undefined,
+            page: String(index + 2),
+            pageSize: "100",
+          }))
+        )
+        contributionsData.items.push(...remainingPages.flatMap((result) => result.items))
+      }
     } catch (error) {
       log.error({ err: error, message: error.message, stack: error.stack }, "Failed to fetch contributions for study search")
     }
@@ -104,7 +107,8 @@ export async function GET(request) {
       downloads: item.downloads,
       currentVersion: item.currentVersion,
       isFree: item.isFree,
-      fileUrl: item.fileUrl,
+      fileUrl: item.isFree ? item.fileUrl : null,
+      downloadUrl: item.isFree ? `/api/contributor/downloads/${item.id}?download=1` : null,
       createdAt: item.createdAt,
       source: "contribution",
       contributor: {
@@ -127,24 +131,26 @@ export async function GET(request) {
       currentVersion: 1,
       isFree: true,
       fileUrl: unit.pdfUrl,
+      downloadUrl: unit.pdfUrl ? `/api/study/course-units/${unit.id}/download?download=1` : null,
       createdAt: unit.createdAt,
       source: "courseunit",
       contributor: null,
     }));
 
-    const merged = [...contributionItems, ...courseUnitItems];
+    const merged = [...contributionItems, ...courseUnitItems]
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
     const filtered = merged.filter((item) => {
       if (freeOnly && item.isFree !== true) return false
       return true
     })
 
-    const start = (Math.max(1, page) - 1) * pageSize;
+    const start = (page - 1) * pageSize;
     const paged = filtered.slice(start, start + pageSize);
 
     return NextResponse.json({
       items: paged,
-      page: Math.max(1, page),
+      page,
       pageSize,
       total: filtered.length,
       hasMore: start + pageSize < filtered.length,

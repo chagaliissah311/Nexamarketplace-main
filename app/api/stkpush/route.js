@@ -16,6 +16,7 @@ function normalizeMpesaPhone(phone) {
 export const dynamic = "force-dynamic";
 
 export async function POST(request) {
+  let claimedVoteId = null;
   try {
     // ✅ 1. App Router Authentication (allow trusted internal calls)
     let userId;
@@ -26,18 +27,8 @@ export async function POST(request) {
       // Trusted server-to-server call
       userId = forwardedUserId;
     } else {
-      // Development fallback: if INTERNAL_SERVICE_SECRET is not configured and we're on localhost,
-      // allow an internal call signing via forwarded user id. This helps local testing only.
-      const isDev = process.env.NODE_ENV !== 'production';
-      const host = request.headers.get('host') || '';
-      const fwdFor = request.headers.get('x-forwarded-for') || '';
-      if (!process.env.INTERNAL_SERVICE_SECRET && isDev && forwardedUserId && (host.includes('localhost') || fwdFor.includes('127.0.0.1') || fwdFor.includes('::1'))) {
-        log.warn({ forwardedUserId, host, fwdFor }, 'Development fallback: accepting forwarded user id for /api/stkpush (set INTERNAL_SERVICE_SECRET for production)');
-        userId = forwardedUserId;
-      } else {
-        const authRes = await auth();
-        userId = authRes.userId;
-      }
+      const authRes = await auth();
+      userId = authRes.userId;
     }
 
     if (!userId) {
@@ -66,9 +57,9 @@ export async function POST(request) {
       : [];
   const paymentOrderIds = rawOrderIds.filter((id) => typeof id === "string" && id.trim()).map((id) => id.trim());
 
-  if (paymentOrderIds.length === 0) {
+  if (paymentOrderIds.length === 0 || paymentOrderIds.length > 10 || new Set(paymentOrderIds).size !== paymentOrderIds.length) {
     log.warn({ userId }, "Missing orderId for payment validation");
-    return NextResponse.json({ success: false, error: "Missing orderId" }, { status: 400 });
+    return NextResponse.json({ success: false, error: "Provide between 1 and 10 unique payment IDs" }, { status: 400 });
   }
 
   const orders = await prisma.order.findMany({
@@ -78,8 +69,17 @@ export async function POST(request) {
 
   const voteIds = paymentOrderIds.filter((id) => !orders.find((o) => o.id === id));
   const votes = voteIds.length > 0
-    ? await prisma.vote.findMany({ where: { id: { in: voteIds } }, select: { id: true, userId: true, totalPrice: true, paymentStatus: true } })
+    ? await prisma.vote.findMany({ where: { id: { in: voteIds } }, select: { id: true, userId: true, totalPrice: true, paymentStatus: true, paymentExpiresAt: true } })
     : [];
+
+  if (orders.length + votes.length !== paymentOrderIds.length) {
+    return NextResponse.json({ success: false, error: "One or more payment records were not found" }, { status: 404 });
+  }
+  // A vote is settled by one callback. Do not mix it with orders or other votes,
+  // otherwise a single payment could be applied only partially.
+  if (votes.length > 0 && (votes.length !== 1 || orders.length !== 0)) {
+    return NextResponse.json({ success: false, error: "Pay each vote in a separate transaction" }, { status: 400 });
+  }
 
   const paymentOrderTotal = (orders.reduce((s, o) => s + Number(o.total), 0) + votes.reduce((s, v) => s + Number(v.totalPrice) / 100, 0));
   if (paymentOrderTotal === 0) {
@@ -93,21 +93,33 @@ export async function POST(request) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   }
 
-  if (orders.some((order) => order.isPaid) || votes.some((vote) => vote.paymentStatus === "COMPLETED")) {
+  const now = new Date();
+  if (orders.some((order) => order.isPaid) || votes.some((vote) => vote.paymentStatus !== "PENDING" || !vote.paymentExpiresAt || vote.paymentExpiresAt <= now)) {
     log.warn({ userId, orderIds: paymentOrderIds }, "Attempting to pay already-paid order/vote");
-    return NextResponse.json({ success: false, error: "Order/vote already paid" }, { status: 400 });
+    return NextResponse.json({ success: false, error: "Order/vote is not available for payment" }, { status: 400 });
   }
 
   // For multi-vote purchases, clientAmount matches sum of all vote/order totals
   const serverTotal = paymentOrderTotal;
   const clientAmount = Number(amount);
   const tolerance = 0.01;
-  if (Math.abs(serverTotal - clientAmount) > tolerance) {
+  if (!Number.isFinite(clientAmount) || Math.abs(serverTotal - clientAmount) > tolerance) {
     log.error({ userId, orderIds: paymentOrderIds, clientAmount, serverTotal }, "Payment amount mismatch - possible tampering or fraud");
     return NextResponse.json({ success: false, error: "Payment amount mismatch" }, { status: 400 });
   }
   if (clientAmount <= 0 || clientAmount > 1000000) {
     return NextResponse.json({ success: false, error: "Invalid amount" }, { status: 400 });
+  }
+
+  if (votes.length === 1) {
+    const claim = await prisma.vote.updateMany({
+      where: { id: votes[0].id, userId, paymentStatus: "PENDING", paymentExpiresAt: { gt: now } },
+      data: { paymentStatus: "PROCESSING" },
+    });
+    if (claim.count !== 1) {
+      return NextResponse.json({ success: false, error: "Vote is already being processed" }, { status: 409 });
+    }
+    claimedVoteId = votes[0].id;
   }
 
     // ✅ 3. Fetch credentials securely from environment variables
@@ -151,9 +163,9 @@ export async function POST(request) {
     const access_token = tokenData.access_token;
 
     // ✅ 6. Reliable Timestamp Generator
-    const now = new Date();
+    const mpesaNow = new Date();
     const eatOffset = 3 * 60 * 60 * 1000; // EAT is UTC+3
-    const eatDate = new Date(now.getTime() + eatOffset);
+    const eatDate = new Date(mpesaNow.getTime() + eatOffset);
     
     const timestamp = eatDate.getUTCFullYear().toString() +
       (eatDate.getUTCMonth() + 1).toString().padStart(2, '0') +
@@ -230,21 +242,32 @@ export async function POST(request) {
         }
         if (voteIds.length > 0) {
           await tx.vote.updateMany({
-            where: { id: { in: voteIds } },
+            where: { id: { in: voteIds }, paymentStatus: "PROCESSING" },
             data: { checkoutRequestId: data.CheckoutRequestID },
           });
         }
       });
     }
+    if (!data.CheckoutRequestID) {
+      throw new Error("Payment provider did not return a checkout request ID");
+    }
+    claimedVoteId = null;
 
     return NextResponse.json({ success: true, data });
   } else {
+    if (claimedVoteId) {
+      await prisma.vote.updateMany({ where: { id: claimedVoteId, paymentStatus: "PROCESSING", checkoutRequestId: null }, data: { paymentStatus: "PENDING" } });
+      claimedVoteId = null;
+    }
     return NextResponse.json(
       { success: false, error: data.ResponseDescription || "Rejected", data },
       { status: 400 }
     );
   }
 } catch (error) {
+  if (claimedVoteId) {
+    await prisma.vote.updateMany({ where: { id: claimedVoteId, paymentStatus: "PROCESSING", checkoutRequestId: null }, data: { paymentStatus: "PENDING" } });
+  }
   log.error({ err: error }, 'STK Push failed');
   const isDev = process.env.NODE_ENV !== 'production';
   const safeHeaderValue = (value) =>

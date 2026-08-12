@@ -35,8 +35,8 @@ export async function POST(request) {
       return NextResponse.json({ error: "Vote already refunded" }, { status: 400 });
     }
 
-    if (vote.paymentStatus === "PENDING") {
-      return NextResponse.json({ error: "Cannot refund pending vote. Cancel the STK push or wait for expiry." }, { status: 400 });
+    if (vote.paymentStatus !== "COMPLETED") {
+      return NextResponse.json({ error: "Only completed votes can be refunded" }, { status: 400 });
     }
 
     const now = new Date();

@@ -8,6 +8,7 @@ import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { validateJsonRequest } from "@/lib/requestValidation";
 import { handleVotePaymentSuccess, handleVotePaymentFailure } from "@/services/voting.service";
 import { selectCallbackOrderCandidates } from "@/lib/mpesaCallbackMatching";
+import { verifyStkPayment } from "@/lib/mpesaStkQuery";
 
 const log = logger.child({ route: "/api/mpesa-callback" });
 
@@ -149,10 +150,19 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
   return { handled: true };
 }
 
-async function processCallback(callbackData, resultCode) {
+async function processCallback(callbackData, resultCode, { verifyWithProvider = false } = {}) {
   const { MerchantRequestID, CheckoutRequestID } = callbackData;
   const checkoutId = CheckoutRequestID || MerchantRequestID;
   const isSuccess = String(resultCode) === "0";
+
+  if (verifyWithProvider) {
+    // An unsigned failure callback must not let an attacker cancel another user's vote.
+    if (!isSuccess) return { handled: false, ignoredUnsignedFailure: true };
+    const verification = await verifyStkPayment(checkoutId);
+    if (!verification.verified) {
+      throw new Error("M-Pesa STK query did not confirm callback payment");
+    }
+  }
 
   const items = callbackData.CallbackMetadata?.Item || [];
   const receipt = items.find((i) => i.Name === "MpesaReceiptNumber")?.Value;
@@ -215,7 +225,7 @@ export async function POST(request) {
         return NextResponse.json({ ResultCode: 1, ResultDesc: "Invalid signature" }, { status: 401 });
       }
     } else {
-      log.warn({}, "MPESA_CALLBACK_SECRET not configured - signature verification skipped");
+      log.warn({}, "MPESA_CALLBACK_SECRET not configured - verifying callback with M-Pesa STK query");
     }
 
     let body;
@@ -232,7 +242,7 @@ export async function POST(request) {
       return NextResponse.json({ ResultCode: 1, ResultDesc: "Missing ResultCode" }, { status: 400 });
     }
 
-    await processCallback(callbackData, String(resultCodeVal));
+    await processCallback(callbackData, String(resultCodeVal), { verifyWithProvider: !hasConfiguredSecret });
     return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });
   } catch (error) {
     log.error({ errorType: error?.name, message: error?.message }, 'M-Pesa callback processing failed');
@@ -267,7 +277,7 @@ export async function PUT(request) {
         return NextResponse.json({ ResultCode: 1, ResultDesc: "Invalid signature" }, { status: 401 });
       }
     } else {
-      log.warn({}, "MPESA_CALLBACK_SECRET not configured - PUT signature verification skipped");
+      log.warn({}, "MPESA_CALLBACK_SECRET not configured - verifying callback with M-Pesa STK query");
     }
 
     let body;
@@ -282,7 +292,7 @@ export async function PUT(request) {
     const { CheckoutRequestID } = callbackData;
     if (!CheckoutRequestID) return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });
 
-    await processCallback(callbackData, callbackData.ResultCode);
+    await processCallback(callbackData, callbackData.ResultCode, { verifyWithProvider: !hasConfiguredSecret });
     return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });
   } catch (error) {
     log.error({ errorType: error?.name, message: error?.message }, 'M-Pesa PUT idempotency handler failed');

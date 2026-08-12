@@ -11,8 +11,19 @@ function normalizeMpesaPhone(phone) {
 }
 
 export async function calculateVoteTotal(voteCount) {
-  const qty = Math.max(1, Math.floor(Number(voteCount) || 1));
+  const qty = parseVoteCount(voteCount);
   return qty * UNIT_PRICE_CENTS;
+}
+
+function parseVoteCount(value) {
+  const qty = typeof value === "number" ? value : Number(value);
+  if (!Number.isSafeInteger(qty) || qty < 1) {
+    throw new Error("voteCount must be a positive whole number");
+  }
+  if (qty > 1000) {
+    throw new Error("Maximum 1000 votes per transaction");
+  }
+  return qty;
 }
 
 export async function getActiveOptions(category, pollId) {
@@ -82,7 +93,17 @@ export async function getVoteCatalog(pollId) {
 export async function getOptionById(id) {
   return prisma.voteOption.findUnique({
     where: { id },
-    select: { id: true, pollId: true, name: true, category: true, isActive: true, isArchived: false },
+    select: {
+      id: true,
+      pollId: true,
+      name: true,
+      category: true,
+      isActive: true,
+      isArchived: true,
+      poll: {
+        select: { id: true, status: true, isActive: true, isArchived: true, startsAt: true, endsAt: true },
+      },
+    },
   });
 }
 
@@ -95,14 +116,19 @@ export async function createPoll({
   optionNames = [],
   optionImages = [],
 }) {
+  const start = startsAt ? new Date(startsAt) : null;
+  const end = endsAt ? new Date(endsAt) : null;
+  if (!start || !end || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start >= end) {
+    throw new Error("Poll start and end times are required and the end time must be after the start time");
+  }
   const poll = await prisma.poll.create({
     data: {
       title,
       description,
       category,
-      status: startsAt && new Date(startsAt) > new Date() ? "DRAFT" : "OPEN",
-      startsAt: startsAt ? new Date(startsAt) : null,
-      endsAt: endsAt ? new Date(endsAt) : null,
+      status: start > new Date() ? "DRAFT" : "OPEN",
+      startsAt: start,
+      endsAt: end,
       options: {
         create: optionNames.map((name, idx) => ({ name, category, imageUrl: optionImages[idx] || null })),
       },
@@ -155,9 +181,16 @@ export async function updatePollStatus(id, status) {
 }
 
 export async function updatePollSchedule(id, { startsAt, endsAt, status }) {
+  const existing = await prisma.poll.findUnique({ where: { id }, select: { startsAt: true, endsAt: true } });
+  if (!existing) throw new Error("Poll not found");
   const data = {};
   if (startsAt !== undefined) data.startsAt = startsAt ? new Date(startsAt) : null;
   if (endsAt !== undefined) data.endsAt = endsAt ? new Date(endsAt) : null;
+  const nextStart = startsAt !== undefined ? data.startsAt : existing.startsAt;
+  const nextEnd = endsAt !== undefined ? data.endsAt : existing.endsAt;
+  if (!nextStart || !nextEnd || Number.isNaN(nextStart.getTime()) || Number.isNaN(nextEnd.getTime()) || nextStart >= nextEnd) {
+    throw new Error("Poll start and end times are required and the end time must be after the start time");
+  }
   if (status) data.status = status;
   if (startsAt && new Date(startsAt) > new Date() && (!status || status === "DRAFT")) {
     data.status = "DRAFT";
@@ -170,21 +203,30 @@ export async function updatePollSchedule(id, { startsAt, endsAt, status }) {
 }
 
 export async function updatePoll(id, data) {
-  const { optionNames = [], optionImages = [], ...pollData } = data;
-  const validOptions = optionNames.map((n) => String(n || "").trim()).filter(Boolean);
+  const { optionNames, optionImages = [], ...pollData } = data;
+  const validOptions = optionNames === undefined ? null : optionNames.map((n) => String(n || "").trim()).filter(Boolean);
+  if (validOptions && validOptions.length < 2) {
+    throw new Error("A poll must have at least two options");
+  }
+  const existing = await prisma.poll.findUnique({ where: { id }, select: { category: true } });
+  if (!existing) throw new Error("Poll not found");
+  const category = pollData.category || existing.category;
+  const updateData = Object.fromEntries(Object.entries(pollData).filter(([, value]) => value !== undefined));
+  if (validOptions) {
+    // Never delete options here: Vote has a cascading relation to VoteOption and
+    // deleting an option would erase the underlying paid-vote evidence.
+    updateData.options = {
+      updateMany: { where: { isArchived: false }, data: { isActive: false, isArchived: true } },
+      create: validOptions.map((name, idx) => ({
+        name,
+        category,
+        imageUrl: optionImages[idx] || null,
+      })),
+    };
+  }
   return prisma.poll.update({
     where: { id },
-    data: {
-      ...pollData,
-      options: {
-        deleteMany: {},
-        create: validOptions.map((name, idx) => ({
-          name,
-          category: pollData.category,
-          imageUrl: optionImages[idx] || null,
-        })),
-      },
-    },
+    data: updateData,
     include: { options: true },
   });
 }
@@ -212,14 +254,21 @@ export async function createVoteRecord(userId, optionId, voteCount, phoneNumber,
   if (!optionId || typeof optionId !== "string") {
     throw new Error("optionId is required");
   }
-  const qty = Math.max(1, Math.floor(Number(voteCount) || 1));
-  if (qty > 1000) {
-    throw new Error("Maximum 1000 votes per transaction");
+  const qty = parseVoteCount(voteCount);
+  if (paymentMethod !== "MPESA") {
+    throw new Error("Unsupported payment method");
   }
   const totalPrice = qty * UNIT_PRICE_CENTS;
   const option = await getOptionById(optionId);
-  if (!option) {
-    throw new Error("Invalid voting option");
+  const now = new Date();
+  if (!option || !option.isActive || option.isArchived) {
+    throw new Error("Voting option is unavailable");
+  }
+  if (!option.pollId || !option.poll || option.poll.status !== "OPEN" || !option.poll.isActive || option.poll.isArchived || !option.poll.startsAt || !option.poll.endsAt || option.poll.startsAt > now || option.poll.endsAt < now) {
+    throw new Error("Voting is not open for this option");
+  }
+  if (pollId && pollId !== option.pollId) {
+    throw new Error("Voting option does not belong to the selected poll");
   }
 
   const normalizedPhone = normalizeMpesaPhone(phoneNumber);
@@ -227,15 +276,17 @@ export async function createVoteRecord(userId, optionId, voteCount, phoneNumber,
     throw new Error("Invalid phone number. Use format 2547XXXXXXXX");
   }
 
-  const now = new Date();
   const fifteenMinutesAgo = new Date(now.getTime() - VOTE_PAYMENT_TTL_MS);
 
   const existingPendingVote = await prisma.vote.findFirst({
     where: {
       userId,
       optionId,
-      paymentStatus: "PENDING",
+      paymentStatus: { in: ["PENDING", "PROCESSING"] },
       createdAt: { gte: fifteenMinutesAgo },
+      phoneNumber: normalizedPhone,
+      voteCount: qty,
+      pollId: option.pollId,
     },
     orderBy: { createdAt: "desc" },
   });
@@ -245,7 +296,7 @@ export async function createVoteRecord(userId, optionId, voteCount, phoneNumber,
       voteId: existingPendingVote.id,
       userId,
       optionId,
-      pollId: pollId || option.pollId || null,
+      pollId: option.pollId,
       action: "VOTE_IDEMPOTENT_RETURN",
       phoneNumber: normalizedPhone,
       ipAddress,
@@ -268,10 +319,10 @@ export async function createVoteRecord(userId, optionId, voteCount, phoneNumber,
   const blockingFlags = fraudFlags.filter((f) => blockedFraudTypes.includes(f.type));
   if (blockingFlags.length > 0) {
     await createVoteAuditLog({
-      voteId: "pending",
+      voteId: null,
       userId,
       optionId,
-      pollId: pollId || option.pollId || null,
+      pollId: option.pollId,
       action: "VOTE_BLOCKED_FRAUD",
       phoneNumber: normalizedPhone,
       ipAddress,
@@ -288,14 +339,14 @@ export async function createVoteRecord(userId, optionId, voteCount, phoneNumber,
     data: {
       userId,
       optionId,
-      pollId: pollId || option.pollId || null,
+      pollId: option.pollId,
       voteCount: qty,
       unitPrice: UNIT_PRICE_CENTS,
       totalPrice,
       phoneNumber: normalizedPhone,
       checkoutRequestId: null,
       paymentStatus: "PENDING",
-      paymentMethod: paymentMethod || "MPESA",
+      paymentMethod: "MPESA",
       paymentExpiresAt,
     },
     select: { id: true, totalPrice: true, voteCount: true, transactionId: true, paymentExpiresAt: true },
@@ -305,7 +356,7 @@ export async function createVoteRecord(userId, optionId, voteCount, phoneNumber,
     voteId: vote.id,
     userId,
     optionId,
-    pollId: pollId || option.pollId || null,
+    pollId: option.pollId,
     action: "VOTE_CREATED",
     phoneNumber: normalizedPhone,
     ipAddress: ipAddress,
@@ -338,49 +389,49 @@ export async function linkVoteTransaction(voteId, gatewayResponse = {}) {
 
 export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt, gatewayResponse = {}, callbackAmount, callbackPhone }) {
   const now = new Date();
-  let vote = await prisma.vote.findFirst({
+  if (!checkoutRequestId || typeof checkoutRequestId !== "string" || !mpesaReceipt) {
+    return { success: false, reason: "Missing payment confirmation details" };
+  }
+  const matchedVotes = await prisma.vote.findMany({
     where: { checkoutRequestId },
     include: { option: true, transaction: true },
+    take: 2,
   });
-  if (!vote) {
-    const normalizedPhone = String(callbackPhone || "").replace(/\D/g, "");
-    const normalizedPhone254 = normalizedPhone.startsWith("254") ? normalizedPhone : normalizedPhone.replace(/^0/, "254");
-    const amountCents = callbackAmount ? Math.round(Number(callbackAmount) * 100) : 0;
-    const fifteenMinutesAgo = new Date(now.getTime() - 15 * 60 * 1000);
-    const fallbackCandidates = await prisma.vote.findMany({
-      where: {
-        paymentStatus: "PENDING",
-        createdAt: { gte: fifteenMinutesAgo },
-        ...(amountCents > 0 ? { totalPrice: amountCents } : {}),
-        ...(normalizedPhone || normalizedPhone254 ? { phoneNumber: { in: [normalizedPhone, normalizedPhone254] } } : {}),
-      },
-      include: { option: true, transaction: true },
-      orderBy: { createdAt: "desc" },
-      take: 1,
-    });
-    vote = fallbackCandidates[0] || null;
-    if (vote) {
-      await prisma.vote.update({ where: { id: vote.id }, data: { checkoutRequestId: checkoutRequestId || undefined } });
-    }
-  }
-  if (!vote) {
+  if (matchedVotes.length !== 1) {
     return { success: false, reason: "Vote record not found" };
   }
+  const vote = matchedVotes[0];
   if (vote.paymentStatus === "COMPLETED") {
     return { success: true, alreadyProcessed: true };
   }
-  await prisma.$transaction(async (tx) => {
-    await tx.vote.update({
-      where: { id: vote.id },
+  const callbackAmountCents = Math.round(Number(callbackAmount) * 100);
+  const normalizedCallbackPhone = normalizeMpesaPhone(callbackPhone);
+  if (!Number.isSafeInteger(callbackAmountCents) || callbackAmountCents !== vote.totalPrice || normalizedCallbackPhone !== vote.phoneNumber) {
+    await createVoteAuditLog({
+      voteId: vote.id, userId: vote.userId, optionId: vote.optionId, pollId: vote.pollId,
+      action: "PAYMENT_VALIDATION_FAILED", paymentStatus: vote.paymentStatus,
+      amount: vote.totalPrice, voteCount: vote.voteCount,
+      metadata: { checkoutRequestId, callbackAmount: callbackAmount ?? null, callbackPhone: normalizedCallbackPhone || null },
+    });
+    return { success: false, reason: "Payment details did not match the vote" };
+  }
+  if (!vote.paymentExpiresAt || vote.paymentExpiresAt < now) {
+    return { success: false, reason: "Vote payment has expired" };
+  }
+  const result = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.vote.updateMany({
+      where: { id: vote.id, paymentStatus: { in: ["PENDING", "PROCESSING"] }, paymentExpiresAt: { gte: now } },
       data: {
         paymentStatus: "COMPLETED",
         paymentRef: mpesaReceipt,
         confirmedAt: now,
       },
     });
+    if (claimed.count === 0) return { alreadyProcessed: true };
     if (!vote.transactionId) {
-      const txn = await tx.voteTransaction.create({
-        data: {
+      const txn = await tx.voteTransaction.upsert({
+        where: { voteId: vote.id },
+        create: {
           voteId: vote.id,
           gateway: "MPESA",
           amount: vote.totalPrice,
@@ -389,6 +440,7 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
           gatewayResponse,
           processedAt: now,
         },
+        update: { status: "COMPLETED", processedAt: now, gatewayResponse },
       });
       await tx.vote.update({
         where: { id: vote.id },
@@ -420,8 +472,9 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
         metadata: { mpesaReceipt, gatewayResponse },
       },
     });
+    return { alreadyProcessed: false };
   });
-  return { success: true, voteCountAdded: vote.voteCount };
+  return { success: true, alreadyProcessed: result.alreadyProcessed, voteCountAdded: result.alreadyProcessed ? 0 : vote.voteCount };
 }
 
 export async function handleVotePaymentFailure({ checkoutRequestId, reason }) {
@@ -432,11 +485,15 @@ export async function handleVotePaymentFailure({ checkoutRequestId, reason }) {
   if (!vote) {
     return { success: false, reason: "Vote record not found" };
   }
+  if (["COMPLETED", "REFUNDED"].includes(vote.paymentStatus)) {
+    return { success: true, alreadyProcessed: true };
+  }
   await prisma.$transaction(async (tx) => {
-    await tx.vote.update({
-      where: { id: vote.id },
+    const failed = await tx.vote.updateMany({
+      where: { id: vote.id, paymentStatus: { in: ["PENDING", "PROCESSING"] } },
       data: { paymentStatus: "FAILED" },
     });
+    if (failed.count === 0) return;
     if (vote.transactionId) {
       await tx.voteTransaction.update({
         where: { id: vote.transactionId },
@@ -693,4 +750,3 @@ export async function getRevenueDashboard() {
 
   return { categoryRevenue, totalRevenue, totalVotes, topNominees, dailyRevenue };
 }
-

@@ -262,7 +262,7 @@ export const expireStaleVotes = inngest.createFunction(
       const now = new Date();
       const staleVotes = await prisma.vote.findMany({
         where: {
-          paymentStatus: "PENDING",
+          paymentStatus: { in: ["PENDING", "PROCESSING"] },
           paymentExpiresAt: { lte: now },
         },
         select: { id: true, optionId: true, voteCount: true, totalPrice: true, userId: true, pollId: true, phoneNumber: true },
@@ -273,7 +273,7 @@ export const expireStaleVotes = inngest.createFunction(
       }
 
       await prisma.vote.updateMany({
-        where: { id: { in: staleVotes.map((v) => v.id) } },
+        where: { id: { in: staleVotes.map((v) => v.id) }, paymentStatus: { in: ["PENDING", "PROCESSING"] } },
         data: { paymentStatus: "EXPIRED", updatedAt: now },
       });
 

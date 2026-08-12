@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import prisma from "@/lib/prisma";
+import { requireAdmin } from "@/lib/adminAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -36,10 +37,17 @@ export async function POST(request) {
       return NextResponse.json({ error: "Creator, title, and body are required" }, { status: 400 });
     }
 
-    if (creatorId !== userId) {
-      const clerkAuth = await (await import("@clerk/nextjs/server")).auth();
-      const isAdmin = clerkAuth.sessionClaims?.email === process.env.ADMIN_EMAIL;
-      if (!isAdmin) {
+    const application = await prisma.creatorApplication.findUnique({
+      where: { id: creatorId },
+      select: { userId: true, status: true },
+    });
+    if (!application || application.status !== "approved") {
+      return NextResponse.json({ error: "Creator not found" }, { status: 404 });
+    }
+
+    if (application.userId !== userId) {
+      const adminResult = await requireAdmin(request);
+      if (!adminResult.authorized) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
     }

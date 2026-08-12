@@ -20,8 +20,8 @@ export async function GET(request, { params }) {
     const { searchParams } = new URL(request.url);
     const download = searchParams.get("download") === "1";
 
-    const contribution = await prisma.contribution.findUnique({
-      where: { id },
+    const contribution = await prisma.contribution.findFirst({
+      where: { id, status: "APPROVED", isArchived: false },
     });
 
     if (!contribution) {

@@ -4,8 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import toast from "react-hot-toast"
-import { Search, Download, FileText, ExternalLink, Filter } from "lucide-react"
-import { buildPdfProxyUrl } from "@/lib/pdfProxy"
+import { Search, Download, FileText, Filter } from "lucide-react"
 
 const PAGE_SIZE = 12
 
@@ -43,7 +42,7 @@ function StudyHubContent() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || "Search failed")
 
-      setItems(data.items || [])
+      setItems((previous) => pageNum === 1 ? (data.items || []) : [...previous, ...(data.items || [])])
       setHasMore(data.hasMore || false)
       setPage(data.page || pageNum)
       setTotal(data.total || 0)
@@ -193,9 +192,9 @@ function StudyHubContent() {
                       >
                         View
                       </Link>
-                      {item.fileUrl && (
+                      {item.downloadUrl && (
                         <a
-                          href={buildPdfProxyUrl(item.fileUrl, item.title, true)}
+                          href={item.downloadUrl}
                           target="_blank"
                           rel="noreferrer noopener"
                           className="inline-flex items-center justify-center gap-1 border border-slate-300 bg-white px-3 py-2 rounded-xl text-xs font-semibold text-slate-800 hover:bg-slate-50"
