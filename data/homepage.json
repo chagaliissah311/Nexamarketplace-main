@@ -114,14 +114,15 @@
     "buttonText": "Subscribe"
   },
   "services": [
-    "Modern dance",
-    "Play",
-    "Choral verse",
-    "Film",
-    "Solo verse",
-    "Narative",
-    "Mime",
-    "Cultural creative dance"
+    "CREATIVE",
+    "ENTERTAINMENT",
+    "BUSINESS",
+    "RENTALS",
+    "EVENTS/EVENTS PROMOTION",
+    "PHOTOGRAPHY AND VIDEOGRAPHY",
+    "MARKETING BEAUTY AND WELLNESS",
+    "PROFESSIONAL SERVICES",
+    "EDUCATION AND TRAINING"
   ],
   "footer": {
     "brandName": "NexaAfrica",
