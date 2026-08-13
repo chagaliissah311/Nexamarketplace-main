@@ -83,6 +83,14 @@ export async function POST(request) {
     return NextResponse.json({ ok: true, id: app.id })
   } catch (err) {
     console.error('Creator apply error', err)
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
+    const message = err instanceof Error && err.message
+      ? err.message
+      : 'Unable to submit creator application right now.'
+
+    return NextResponse.json({
+      error: message.includes('ImageKit') || message.includes('database') || message.includes('timeout')
+        ? 'The creator application service is temporarily unavailable. Please try again later.'
+        : 'Unable to submit creator application right now.'
+    }, { status: 500 })
   }
 }

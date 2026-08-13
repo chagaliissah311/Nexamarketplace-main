@@ -37,13 +37,23 @@ export default function CreatorForm() {
         method: 'POST',
         body: formData,
       })
-      const data = await res.json()
+
+      let data = null
+      try {
+        data = await res.json()
+      } catch {
+        const fallbackText = await res.text().catch(() => '')
+        data = { error: fallbackText || `Submission failed (${res.status})` }
+      }
+
       if (res.ok) {
         setStatus('Application submitted — we will be in touch.')
         setName(''); setEmail(''); setPhone(''); setBio(''); setPhotos([null, null, null, null])
-      } else setStatus(data.error || 'Submission failed')
+      } else {
+        setStatus(data?.error || `Submission failed (${res.status})`)
+      }
     } catch (err) {
-      setStatus('Network error')
+      setStatus(err instanceof Error ? err.message : 'Network error')
     } finally { setIsSubmitting(false) }
   }
 
