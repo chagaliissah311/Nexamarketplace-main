@@ -38,7 +38,7 @@ export async function POST(request) {
 		const city = sanitize(formData.get("city"));
 		const subCounty = sanitize(formData.get("subCounty"));
 		const contact = sanitize(formData.get("contact"));
-		const username = sanitize(formData.get("username")).toLowerCase();
+		const username = sanitize(formData.get("username"));
 		const storeType = sanitize(formData.get("storeType")) || "GENERAL";
 
 		if (!name || !description || !email || !address || !contact || !username || !town || !city || !subCounty || !rawImage) {
@@ -60,9 +60,9 @@ export async function POST(request) {
 			);
 		}
 
-		if (username.length < 3 || username.length > 30 || !/^[a-z0-9_]+$/.test(username)) {
+		if (username.length < 3 || username.length > 100) {
 			return NextResponse.json(
-				{ error: "Username must be 3-30 chars, lowercase letters, numbers or underscores only" },
+				{ error: "Username must be 3-100 characters" },
 				{ status: 400 }
 			);
 		}
@@ -79,7 +79,9 @@ export async function POST(request) {
 			return NextResponse.json({ status: existingStore.status }, { status: 200 });
 		}
 
-		const isUsernameTaken = await prisma.store.findFirst({ where: { username } });
+		const isUsernameTaken = await prisma.store.findFirst({
+			where: { username: { equals: username, mode: "insensitive" } },
+		});
 		if (isUsernameTaken) {
 			return NextResponse.json({ error: "Username is already taken" }, { status: 400 });
 		}

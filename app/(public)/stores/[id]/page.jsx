@@ -8,10 +8,29 @@ export const dynamic = 'force-dynamic'
 
 export default async function StorePage({ params }) {
   const { id } = await params
-  if (!id) return notFound()
+  if (!id) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-20 text-center">
+        <p className="text-lg font-medium text-slate-700">Store details are unavailable.</p>
+        <Link href="/stores" className="mt-4 inline-block text-sm font-medium text-violet-600 hover:text-violet-500">
+          ← Back to stores
+        </Link>
+      </div>
+    )
+  }
 
   const store = await findPublicStoreById(id)
-  if (!store || !store.isActive || store.status !== 'approved') return notFound()
+  if (!store || !store.isActive || store.status !== 'approved') {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-20 text-center">
+        <h1 className="text-3xl font-semibold text-slate-900">Store unavailable</h1>
+        <p className="mt-3 text-slate-600">This store isn’t available right now or it hasn’t been approved yet.</p>
+        <Link href="/stores" className="mt-6 inline-block rounded bg-slate-900 px-5 py-2 text-sm font-medium text-white hover:bg-slate-700">
+          Browse stores
+        </Link>
+      </div>
+    )
+  }
 
   const services = await findPublicStoreServices(id)
 
