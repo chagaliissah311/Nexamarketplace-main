@@ -20,11 +20,11 @@ export default async function StorePage({ params }) {
   }
 
   const store = await findPublicStoreById(id)
-  if (!store || !store.isActive || store.status !== 'approved') {
+  if (!store) {
     return (
       <div className="mx-auto max-w-xl px-4 py-20 text-center">
         <h1 className="text-3xl font-semibold text-slate-900">Store unavailable</h1>
-        <p className="mt-3 text-slate-600">This store isn’t available right now or it hasn’t been approved yet.</p>
+        <p className="mt-3 text-slate-600">This store record could not be loaded right now.</p>
         <Link href="/stores" className="mt-6 inline-block rounded bg-slate-900 px-5 py-2 text-sm font-medium text-white hover:bg-slate-700">
           Browse stores
         </Link>
