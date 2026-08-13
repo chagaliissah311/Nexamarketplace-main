@@ -2,6 +2,9 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { findFeaturedStores } from '@/services/store.service'
 
+export const dynamic = 'force-dynamic'
+export const revalidate = 0
+
 const StoresSection = async () => {
   const stores = await findFeaturedStores()
 
