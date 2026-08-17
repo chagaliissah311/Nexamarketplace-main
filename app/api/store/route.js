@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import cache from "@/lib/cache";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import logger from '@/lib/logger'
@@ -14,16 +15,68 @@ export async function GET(request) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        const store = await prisma.store.findFirst({
-            where: { userId: userId, status: "approved" },
-            include: {
-                _count: {
-                    select: { products: true, orders: true }
+        // Use cache for store dashboard (will be invalidated on updates)
+        const store = await cache.getCachedStoreDashboard(userId, async () => {
+            const storeData = await prisma.store.findFirst({
+                where: { userId: userId, status: "approved" },
+                include: {
+                    _count: {
+                        select: { 
+                            products: true, 
+                            orders: true,
+                            conversations: true 
+                        }
+                    }
                 }
-            }
+            });
+
+            if (!storeData) return null;
+
+            // Fetch key metrics in parallel for dashboard
+            const [totalRevenue, pendingOrders, activeProducts] = await Promise.all([
+                // Total revenue from completed orders
+                prisma.order.aggregate({
+                    where: { 
+                        storeId: storeData.id,
+                        status: 'COMPLETED',
+                        isPaid: true
+                    },
+                    _sum: { totalPrice: true }
+                }),
+                // Count of orders awaiting action
+                prisma.order.count({
+                    where: {
+                        storeId: storeData.id,
+                        status: { in: ['ORDER_PLACED', 'BOOKING_REQUESTED', 'CONFIRMED'] }
+                    }
+                }),
+                // Count of active products available for sale
+                prisma.product.count({
+                    where: {
+                        storeId: storeData.id,
+                        isAvailable: true
+                    }
+                })
+            ]);
+
+            return {
+                ...storeData,
+                metrics: {
+                    totalRevenue: totalRevenue._sum.totalPrice || 0,
+                    pendingOrders,
+                    activeProducts
+                }
+            };
         });
 
-        return NextResponse.json({ store: store ?? null }, { status: 200 });
+        return NextResponse.json({ 
+            store: store ?? null
+        }, { 
+            status: 200,
+            headers: {
+                'Cache-Control': 'private, max-age=300'
+            }
+        });
     } catch (error) {
         log.error({ err: error }, 'Store fetch failed');
         return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

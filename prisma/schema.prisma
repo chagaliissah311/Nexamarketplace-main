@@ -102,6 +102,8 @@ model Product {
   @@index([type])
   @@index([category, isAvailable])
   @@index([storeId, isAvailable])
+  @@index([storeId, createdAt]) // Store product listings
+  @@index([name]) // Product search by name
 }
 
 model Order {
@@ -148,6 +150,10 @@ model Order {
   @@index([checkoutRequestId])
   @@index([isPaid])
   @@index([paymentExpiresAt]) // Index for TTL cleanup queries
+  @@index([userId, createdAt]) // User order history queries
+  @@index([storeId, createdAt]) // Store order fulfillment
+  @@index([status, createdAt]) // Order status filtering by time
+  @@index([isPaid, paymentExpiresAt]) // Payment status queries
 }
 
 model OrderItem {
@@ -175,6 +181,8 @@ model Rating {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, productId, orderId])
+  @@index([productId, rating]) // Product rating aggregation
+  @@index([userId, createdAt]) // User rating history
 }
 
 model Review {
@@ -192,6 +200,8 @@ model Review {
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, productId])
+  @@index([productId, verified]) // Product reviews filtering
+  @@index([userId, createdAt]) // User reviews history
 }
 
 model Coupon {
@@ -234,6 +244,8 @@ model Store {
   subscriptionPlans     SubscriptionPlan[]
 
   @@index([name])
+  @@index([isActive, createdAt]) // Active stores listing
+  @@index([userId]) // User store lookup
 }
 
 model SavedSearch {
@@ -244,6 +256,8 @@ model SavedSearch {
   lastChecked DateTime @default(now())
   createdAt   DateTime @default(now())
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId]) // User saved searches
 }
 
 model VendorBalance {
@@ -307,6 +321,8 @@ model Conversation {
 
   @@index([buyerId])
   @@index([vendorId])
+  @@index([buyerId, createdAt]) // User conversation history
+  @@index([vendorId, createdAt]) // Vendor conversation history
 }
 
 model Message {
@@ -323,6 +339,9 @@ model Message {
 
   @@index([conversationId])
   @@index([senderId])
+  @@index([conversationId, createdAt]) // Load conversation history
+  @@index([senderId, createdAt]) // User message history
+  @@index([read]) // Unread message queries
 }
 
 model Dispute {
@@ -375,6 +394,9 @@ model Notification {
   createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId, read]) // User unread notifications
+  @@index([userId, createdAt]) // User notification history
 }
 
 model Favorite {
@@ -386,6 +408,7 @@ model Favorite {
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([userId, productId])
+  @@index([userId]) // User favorites list
 }
 
 model Address {
@@ -405,6 +428,8 @@ model Address {
   updatedAt  DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId, isDefault]) // User addresses with default
 }
 
 model Cart {
@@ -434,6 +459,7 @@ model CartItem {
 
   @@index([cartId])
   @@index([productId])
+  @@index([cartId, createdAt]) // Load cart items with pagination
 }
 
 model CheckoutSession {
@@ -465,6 +491,9 @@ model Refund {
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([status, createdAt]) // Refund processing queue
+  @@index([userId]) // User refunds
 }
 
 model OrderEvent {

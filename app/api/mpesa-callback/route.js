@@ -9,6 +9,12 @@ import { validateJsonRequest } from "@/lib/requestValidation";
 import { handleVotePaymentSuccess, handleVotePaymentFailure } from "@/services/voting.service";
 import { selectCallbackOrderCandidates } from "@/lib/mpesaCallbackMatching";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
+import { 
+  generateIdempotencyKey, 
+  isCallbackProcessed, 
+  markCallbackProcessed, 
+  validateCallbackData 
+} from "@/lib/mpesaIdempotency";
 
 const log = logger.child({ route: "/api/mpesa-callback" });
 
@@ -155,6 +161,21 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
   const checkoutId = CheckoutRequestID || MerchantRequestID;
   const isSuccess = String(resultCode) === "0";
 
+  // ✅ 1. Check data integrity first
+  const validation = validateCallbackData(callbackData);
+  if (!validation.valid) {
+    log.error({ errors: validation.errors }, 'Invalid callback data');
+    throw new Error(`Validation failed: ${validation.errors.join(', ')}`);
+  }
+
+  // ✅ 2. Generate and check idempotency key
+  const idempotencyKey = generateIdempotencyKey(callbackData);
+  const alreadyProcessed = await isCallbackProcessed(idempotencyKey);
+  if (alreadyProcessed) {
+    log.warn({ checkoutId, idempotencyKey }, 'Duplicate callback — already processed via idempotency key');
+    return { handled: false, alreadyProcessed: true, idempotencyKey };
+  }
+
   if (verifyWithProvider) {
     // An unsigned failure callback must not let an attacker cancel another user's vote.
     if (!isSuccess) return { handled: false, ignoredUnsignedFailure: true };
@@ -177,6 +198,8 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
       callbackPhone: phone,
     });
     if (voteResult.success) {
+      // Mark as processed after successful handling
+      await markCallbackProcessed(idempotencyKey, { type: 'vote', checkoutId });
       return { alreadyProcessed: voteResult.alreadyProcessed || false, handled: "vote" };
     }
   } else {
@@ -185,6 +208,8 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
       reason: callbackData.ResultDesc || "Payment cancelled or failed",
     });
     if (voteResult.success) {
+      // Mark as processed after successful handling
+      await markCallbackProcessed(idempotencyKey, { type: 'vote-failure', checkoutId });
       return { handled: "vote" };
     }
   }
@@ -195,7 +220,12 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
     { isolationLevel: "Serializable" }
   );
 
-  return { ...result, alreadyProcessed: false };
+  // ✅ 3. Mark callback as processed in Redis after successful database commit
+  if (result.handled) {
+    await markCallbackProcessed(idempotencyKey, { type: 'order', checkoutId, result });
+  }
+
+  return { ...result, alreadyProcessed: false, idempotencyKey };
 }
 
 export async function POST(request) {

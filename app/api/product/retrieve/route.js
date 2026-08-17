@@ -1,7 +1,9 @@
-import prisma from "@/lib/prisma";
+import { getProductWithDetails } from "@/lib/queries";
+import cache from "@/lib/cache";
 import { NextResponse } from "next/server";
 import logger from '@/lib/logger'
 import { buildAvailabilityCalendar } from '@/lib/availability'
+import prisma from "@/lib/prisma";
 
 const log = logger.child({ route: '/api/product/retrieve' })
 
@@ -19,45 +21,42 @@ export async function GET(request) {
       return NextResponse.json({ product: null }, { status: 200 });
     }
 
-    const product = await prisma.product.findUnique({
-      where: { id: productId },
-      include: {
-        store: true,
-        bookingSlots: {
-          orderBy: { startDate: 'asc' },
-        },
-        rating: {
-          select: {
-            id: true,
-            rating: true,
-            review: true,
-            user: { select: { name: true, image: true } },
-            createdAt: true,
-          },
-        },
-      },
-    });
+    // Use optimized query with caching
+    const product = await cache.getCachedProductDetails(productId, () => 
+      getProductWithDetails(productId)
+    );
 
     if (!product) {
       return NextResponse.json({ product: null }, { status: 404 });
     }
 
-    if (product.store) {
-      product.store = {
-        ...product.store,
-        userId: product.store.userId,
-        user: undefined,
-      };
-    }
+    // Fetch booking slots separately for availability calendar
+    const bookingSlots = await prisma.bookingSlot.findMany({
+      where: { productId },
+      orderBy: { startDate: 'asc' },
+    });
 
+    // Build availability calendar from booking slots
     const availability = buildAvailabilityCalendar({
-      availabilityBlocks: (product.bookingSlots || []).filter((slot) => slot.note === 'availability:busy').map((slot) => ({ date: slot.startDate, isBusy: true, note: slot.note })),
-      bookingSlots: product.bookingSlots || [],
+      availabilityBlocks: bookingSlots
+        .filter((slot) => slot.note === 'availability:busy')
+        .map((slot) => ({ date: slot.startDate, isBusy: true, note: slot.note })),
+      bookingSlots,
       startDate,
       days,
     });
 
-    return NextResponse.json({ product: { ...product, availability } }, { status: 200 });
+    // Set cache headers for HTTP caching too
+    return NextResponse.json(
+      { product: { ...product, availability } }, 
+      { 
+        status: 200,
+        headers: {
+          'Cache-Control': 'public, max-age=300, s-maxage=600',
+          'Vary': 'Accept-Encoding'
+        }
+      }
+    );
   } catch (error) {
     log.error({ err: error }, 'Product fetch failed');
     return NextResponse.json({ product: null }, { status: 500 });

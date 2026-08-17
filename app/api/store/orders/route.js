@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { getStoreOrdersForFulfillment } from "@/lib/queries";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import logger from '@/lib/logger'
@@ -27,16 +28,14 @@ export async function GET(request) {
             return NextResponse.json({ orders: [] }, { status: 200 });
         }
 
-        const orders = await prisma.order.findMany({
-            where: { storeId: store.id },
-            include: {
-                orderItems: {
-                    include: { product: true }
-                },
-                user: true
-            },
-            orderBy: { createdAt: "desc" }
-        });
+        // Get query parameters for pagination and filtering
+        const { searchParams } = new URL(request.url);
+        const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10));
+        const limit = Math.min(parseInt(searchParams.get('limit') || '20', 10), 100);
+        const status = searchParams.get('status');
+
+        // Use optimized query for orders with all related data
+        const orders = await getStoreOrdersForFulfillment(store.id, status, page, limit);
 
         return NextResponse.json({ orders }, { status: 200 });
     } catch (error) {

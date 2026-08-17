@@ -29,14 +29,25 @@ export async function findConversationsForUser(userId) {
   });
 }
 
-export async function findConversationWithMessages(conversationId, userId) {
+export async function findConversationWithMessages(conversationId, userId, { page = 1, limit = 50 } = {}) {
+  const resolvedLimit = Math.min(Math.max(limit, 10), 100);
+  const skip = (page - 1) * resolvedLimit;
+
   const conversation = await prisma.conversation.findUnique({
     where: { id: conversationId },
     include: {
       buyer: { select: { id: true, name: true, image: true } },
       vendor: { select: { id: true, name: true, image: true } },
       store: { select: { id: true, name: true } },
-      messages: { orderBy: { createdAt: "asc" }, include: { sender: { select: { id: true, name: true, image: true } } } },
+      messages: { 
+        orderBy: { createdAt: "asc" },
+        skip,
+        take: resolvedLimit,
+        include: { sender: { select: { id: true, name: true, image: true } } } 
+      },
+      _count: {
+        select: { messages: true }
+      }
     },
   });
 
@@ -48,5 +59,14 @@ export async function findConversationWithMessages(conversationId, userId) {
     data: { read: true },
   }).catch(() => {});
 
-  return conversation;
+  return {
+    ...conversation,
+    pagination: {
+      page,
+      limit: resolvedLimit,
+      total: conversation._count.messages,
+      hasMore: skip + resolvedLimit < conversation._count.messages
+    },
+    _count: undefined  // Remove the internal count from response
+  };
 }
