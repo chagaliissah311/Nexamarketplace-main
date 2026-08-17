@@ -61,14 +61,14 @@ export async function POST(request) {
     return NextResponse.json({ ok: true, id: app.id }, { status: 201 });
   } catch (error) {
     log.error({ err: error }, "Contributor application failed");
-    const message = String(error?.message || "Internal Server Error");
-    if (message.includes("already pending")) {
+    const errMsg = String(error?.message || "");
+    if (errMsg.includes("already pending")) {
       return NextResponse.json({ error: "Application already pending", applicationStatus: "PENDING" }, { status: 409 });
     }
-    if (message.includes("Already approved as contributor")) {
+    if (errMsg.includes("Already approved as contributor")) {
       return NextResponse.json({ error: "Application already approved", applicationStatus: "APPROVED" }, { status: 409 });
     }
-    if (message.includes("rejected")) {
+    if (errMsg.includes("rejected")) {
       return NextResponse.json({ error: "Application rejected", applicationStatus: "REJECTED" }, { status: 409 });
     }
     return NextResponse.json(
