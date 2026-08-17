@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import prisma from "@/lib/prisma";
 import logger from "@/lib/logger";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 import { createVoteAuditLog } from "@/services/voting.service";
 
 const log = logger.child({ route: "/api/admin/votes/refund" });
@@ -96,6 +97,6 @@ export async function POST(request) {
     });
   } catch (error) {
     log.error({ err: error }, "Vote refund failed");
-    return NextResponse.json({ error: error?.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
   }
 }

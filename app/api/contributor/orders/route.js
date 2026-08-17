@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { createContributionOrder } from "@/services/contributor.service";
 import logger from "@/lib/logger";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/contributor/orders" });
 
@@ -34,6 +35,6 @@ export async function POST(request) {
     return NextResponse.json({ order }, { status: 201 });
   } catch (error) {
     log.error({ err: error }, "Contribution order creation failed");
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
   }
 }

@@ -8,6 +8,7 @@ import logger from "@/lib/logger";
 import imagekit from "@/configs/imageKit";
 import { validateUploadFile } from "@/lib/mediaUploadValidation";
 import { createEventForProduct } from "@/services/entertainmentFlow";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/admin/products" });
 const PAGE_SIZE = 50;
@@ -188,7 +189,7 @@ export async function POST(request) {
     return NextResponse.json({ product }, { status: 201 });
   } catch (error) {
     log.error({ error: { message: error.message, stack: error.stack } }, "Products POST error");
-    return NextResponse.json({ error: error?.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -217,7 +218,7 @@ export async function GET(request) {
     return NextResponse.json(result, { status: 200 });
   } catch (error) {
     log.error({ error: { message: error.message, stack: error.stack } }, "Products GET error");
-    return NextResponse.json({ error: error?.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -257,7 +258,7 @@ export async function PATCH(request) {
     return NextResponse.json({ product: updatedProduct }, { status: 200 });
   } catch (error) {
     log.error({ error: { message: error.message, stack: error.stack } }, "Products PATCH error");
-    return NextResponse.json({ error: error?.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -298,6 +299,6 @@ export async function DELETE(request) {
     return NextResponse.json({ message: "Product deleted" }, { status: 200 });
   } catch (error) {
     log.error({ error: { message: error.message, stack: error.stack } }, "Products DELETE error");
-    return NextResponse.json({ error: error?.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
   }
 }

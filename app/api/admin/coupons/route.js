@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/admin/coupons" });
 
@@ -59,7 +60,7 @@ export async function POST(request) {
     return NextResponse.json({ coupon: created }, { status: 201 });
   } catch (error) {
     log.error({ err: error }, "Coupon POST failed");
-    const msg = error?.code === "P2002" ? "A coupon with this code already exists" : error?.message || "Internal Server Error";
+    const msg = error?.code === "P2002" ? "A coupon with this code already exists" : sanitizeErrorMessage(error);
     return NextResponse.json({ error: msg }, { status: 400 });
   }
 }
@@ -80,6 +81,6 @@ export async function DELETE(request) {
     return NextResponse.json({ success: true });
   } catch (error) {
     log.error({ err: error }, "Coupon DELETE failed");
-    return NextResponse.json({ error: error?.message || "Internal Server Error" }, { status: 400 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 400 });
   }
 }

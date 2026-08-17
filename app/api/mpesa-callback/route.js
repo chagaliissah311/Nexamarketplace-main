@@ -2,36 +2,39 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { v4 as uuidv4 } from "uuid";
 import logger from "@/lib/logger";
-import crypto from "crypto";
 import { invalidateCacheTag } from '@/lib/cache';
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { validateJsonRequest } from "@/lib/requestValidation";
 import { handleVotePaymentSuccess, handleVotePaymentFailure } from "@/services/voting.service";
 import { selectCallbackOrderCandidates } from "@/lib/mpesaCallbackMatching";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
-import { 
-  generateIdempotencyKey, 
-  isCallbackProcessed, 
-  markCallbackProcessed, 
-  validateCallbackData 
+import {
+  verifyMpesaToken,
+  extractClientIp,
+  validateCallbackTimestamp,
+  isMpesaIpAllowed,
+} from "@/lib/mpesaSecurity";
+import {
+  generateIdempotencyKey,
+  isCallbackProcessed,
+  markCallbackProcessed,
+  validateCallbackData
 } from "@/lib/mpesaIdempotency";
+import { createAuditLog } from "@/lib/auditLog";
 
 const log = logger.child({ route: "/api/mpesa-callback" });
 
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
 
-function verifyMpesaToken(requestBody, signature) {
-  const callbackSecret = process.env.MPESA_CALLBACK_SECRET || "";
-  if (!callbackSecret) {
-    log.error({}, "MPESA_CALLBACK_SECRET not configured");
-    return false;
+async function verifyCallbackSecurity(request, rawBody, signature) {
+  const clientIp = extractClientIp(request);
+
+  if (!isMpesaIpAllowed(clientIp)) {
+    log.warn({ clientIp }, "Rejected M-Pesa callback from unauthorized IP");
+    return { allowed: false, reason: "IP not allowed" };
   }
-  const bodyString = typeof requestBody === "string" ? requestBody : JSON.stringify(requestBody);
-  const expectedSignature = crypto.createHmac("sha256", callbackSecret).update(bodyString).digest("hex");
-  const signatureBuffer = Buffer.from((signature || "").trim().toLowerCase(), "utf8");
-  const expectedBuffer = Buffer.from(expectedSignature.toLowerCase(), "utf8");
-  if (signatureBuffer.length !== expectedBuffer.length) return false;
-  return crypto.timingSafeEqual(signatureBuffer, expectedBuffer);
+
+  return { allowed: true, clientIp };
 }
 
 async function generateUniqueInvoiceCode(year, tx) {
@@ -161,14 +164,12 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
   const checkoutId = CheckoutRequestID || MerchantRequestID;
   const isSuccess = String(resultCode) === "0";
 
-  // ✅ 1. Check data integrity first
   const validation = validateCallbackData(callbackData);
   if (!validation.valid) {
     log.error({ errors: validation.errors }, 'Invalid callback data');
     throw new Error(`Validation failed: ${validation.errors.join(', ')}`);
   }
 
-  // ✅ 2. Generate and check idempotency key
   const idempotencyKey = generateIdempotencyKey(callbackData);
   const alreadyProcessed = await isCallbackProcessed(idempotencyKey);
   if (alreadyProcessed) {
@@ -177,7 +178,6 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
   }
 
   if (verifyWithProvider) {
-    // An unsigned failure callback must not let an attacker cancel another user's vote.
     if (!isSuccess) return { handled: false, ignoredUnsignedFailure: true };
     const verification = await verifyStkPayment(checkoutId);
     if (!verification.verified) {
@@ -198,7 +198,6 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
       callbackPhone: phone,
     });
     if (voteResult.success) {
-      // Mark as processed after successful handling
       await markCallbackProcessed(idempotencyKey, { type: 'vote', checkoutId });
       return { alreadyProcessed: voteResult.alreadyProcessed || false, handled: "vote" };
     }
@@ -208,7 +207,6 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
       reason: callbackData.ResultDesc || "Payment cancelled or failed",
     });
     if (voteResult.success) {
-      // Mark as processed after successful handling
       await markCallbackProcessed(idempotencyKey, { type: 'vote-failure', checkoutId });
       return { handled: "vote" };
     }
@@ -220,7 +218,6 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
     { isolationLevel: "Serializable" }
   );
 
-  // ✅ 3. Mark callback as processed in Redis after successful database commit
   if (result.handled) {
     await markCallbackProcessed(idempotencyKey, { type: 'order', checkoutId, result });
   }
@@ -230,7 +227,7 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
 
 export async function POST(request) {
   try {
-    const clientIp = request.headers.get("x-forwarded-for") || request.headers.get("x-real-ip") || "unknown";
+    const clientIp = extractClientIp(request);
     const rl = await checkRateLimit(`mpesa_callback:${clientIp}`, 100, 60 * 1000);
     if (!rl.allowed) {
       return NextResponse.json({ ResultCode: 1, ResultDesc: "Too many requests" }, { status: 429, headers: { "Retry-After": String(Math.ceil((rl.resetAt - Date.now()) / 1000)) } });
@@ -246,18 +243,6 @@ export async function POST(request) {
       return NextResponse.json({ ResultCode: 1, ResultDesc: validation.error }, { status: validation.status });
     }
 
-    const hasConfiguredSecret = process.env.MPESA_CALLBACK_SECRET && process.env.MPESA_CALLBACK_SECRET !== 'replace_with_strong_random_32_char_value_using_openssl_rand';
-    if (hasConfiguredSecret) {
-      if (!signature) {
-        return NextResponse.json({ ResultCode: 1, ResultDesc: "Missing signature" }, { status: 401 });
-      }
-      if (!verifyMpesaToken(rawBody, signature)) {
-        return NextResponse.json({ ResultCode: 1, ResultDesc: "Invalid signature" }, { status: 401 });
-      }
-    } else {
-      log.warn({}, "MPESA_CALLBACK_SECRET not configured - verifying callback with M-Pesa STK query");
-    }
-
     let body;
     try { body = JSON.parse(rawBody); }
     catch { return NextResponse.json({ ResultCode: 1, ResultDesc: "Malformed JSON" }, { status: 400 }); }
@@ -265,6 +250,31 @@ export async function POST(request) {
     const callbackData = body?.Body?.stkCallback;
     if (!callbackData) {
       return NextResponse.json({ ResultCode: 1, ResultDesc: "Invalid callback data" }, { status: 400 });
+    }
+
+    const timestampCheck = validateCallbackTimestamp(callbackData);
+    if (!timestampCheck.valid) {
+      log.warn({ clientIp, reason: timestampCheck.reason }, "Callback timestamp validation failed");
+      return NextResponse.json({ ResultCode: 1, ResultDesc: "Invalid callback timestamp" }, { status: 400 });
+    }
+
+    const securityCheck = await verifyCallbackSecurity(request, rawBody, signature);
+    if (!securityCheck.allowed) {
+      return NextResponse.json({ ResultCode: 1, ResultDesc: securityCheck.reason }, { status: 403 });
+    }
+
+    const callbackSecret = process.env.MPESA_CALLBACK_SECRET || "";
+    const hasConfiguredSecret = Boolean(callbackSecret) && callbackSecret !== 'replace_with_strong_random_32_char_value_using_openssl_rand';
+    if (hasConfiguredSecret) {
+      if (!signature) {
+        return NextResponse.json({ ResultCode: 1, ResultDesc: "Missing signature" }, { status: 401 });
+      }
+      if (!verifyMpesaToken(rawBody, signature, callbackSecret)) {
+        log.warn({ clientIp }, "M-Pesa callback signature verification failed");
+        return NextResponse.json({ ResultCode: 1, ResultDesc: "Invalid signature" }, { status: 401 });
+      }
+    } else {
+      log.warn({}, "MPESA_CALLBACK_SECRET not configured - verifying callback with M-Pesa STK query");
     }
 
     const { ResultCode: resultCodeVal } = callbackData;
@@ -272,9 +282,35 @@ export async function POST(request) {
       return NextResponse.json({ ResultCode: 1, ResultDesc: "Missing ResultCode" }, { status: 400 });
     }
 
-    await processCallback(callbackData, String(resultCodeVal), { verifyWithProvider: !hasConfiguredSecret });
+    const result = await processCallback(callbackData, String(resultCodeVal), { verifyWithProvider: !hasConfiguredSecret });
+    
+    if (result.handled === "vote") {
+      await createAuditLog({
+        entityType: "MPESA_CALLBACK",
+        entityId: checkoutId,
+        action: "MPESA_VOTE_CALLBACK_PROCESSED",
+        ipAddress: clientIp,
+        details: { resultCode: String(resultCodeVal), idempotencyKey: result.idempotencyKey },
+      });
+    } else if (result.handled === true) {
+      await createAuditLog({
+        entityType: "MPESA_CALLBACK",
+        entityId: checkoutId,
+        action: "MPESA_ORDER_CALLBACK_PROCESSED",
+        ipAddress: clientIp,
+        details: { resultCode: String(resultCodeVal), flaggedForReview: result.flaggedForReview || false, idempotencyKey: result.idempotencyKey },
+      });
+    }
+    
     return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });
   } catch (error) {
+    await createAuditLog({
+      entityType: "MPESA_CALLBACK",
+      entityId: "unknown",
+      action: "MPESA_CALLBACK_ERROR",
+      ipAddress: clientIp,
+      details: { error: error?.message, errorType: error?.name },
+    });
     log.error({ errorType: error?.name, message: error?.message }, 'M-Pesa callback processing failed');
     return NextResponse.json({ ResultCode: 1, ResultDesc: "Server Error" }, { status: 500 });
   }
@@ -282,7 +318,7 @@ export async function POST(request) {
 
 export async function PUT(request) {
   try {
-    const clientIp = request.headers.get("x-forwarded-for") || request.headers.get("x-real-ip") || "unknown";
+    const clientIp = extractClientIp(request);
     const rl = await checkRateLimit(`mpesa_callback:${clientIp}`, 100, 60 * 1000);
     if (!rl.allowed) {
       return NextResponse.json({ ResultCode: 1, ResultDesc: "Too many requests" }, { status: 429, headers: { "Retry-After": String(Math.ceil((rl.resetAt - Date.now()) / 1000)) } });
@@ -298,18 +334,6 @@ export async function PUT(request) {
       return NextResponse.json({ ResultCode: 1, ResultDesc: validation.error }, { status: validation.status });
     }
 
-    const hasConfiguredSecret = process.env.MPESA_CALLBACK_SECRET && process.env.MPESA_CALLBACK_SECRET !== 'replace_with_strong_random_32_char_value_using_openssl_rand';
-    if (hasConfiguredSecret) {
-      if (!signature) {
-        return NextResponse.json({ ResultCode: 1, ResultDesc: "Missing signature" }, { status: 401 });
-      }
-      if (!verifyMpesaToken(rawBody, signature)) {
-        return NextResponse.json({ ResultCode: 1, ResultDesc: "Invalid signature" }, { status: 401 });
-      }
-    } else {
-      log.warn({}, "MPESA_CALLBACK_SECRET not configured - verifying callback with M-Pesa STK query");
-    }
-
     let body;
     try { body = JSON.parse(rawBody); }
     catch { return NextResponse.json({ ResultCode: 1, ResultDesc: "Malformed JSON" }, { status: 400 }); }
@@ -319,12 +343,65 @@ export async function PUT(request) {
       return NextResponse.json({ ResultCode: 1, ResultDesc: "Invalid callback data" }, { status: 400 });
     }
 
+    const timestampCheck = validateCallbackTimestamp(callbackData);
+    if (!timestampCheck.valid) {
+      log.warn({ clientIp, reason: timestampCheck.reason }, "Callback timestamp validation failed");
+      return NextResponse.json({ ResultCode: 1, ResultDesc: "Invalid callback timestamp" }, { status: 400 });
+    }
+
+    const securityCheck = await verifyCallbackSecurity(request, rawBody, signature);
+    if (!securityCheck.allowed) {
+      return NextResponse.json({ ResultCode: 1, ResultDesc: securityCheck.reason }, { status: 403 });
+    }
+
+    const callbackSecret = process.env.MPESA_CALLBACK_SECRET || "";
+    const hasConfiguredSecret = Boolean(callbackSecret) && callbackSecret !== 'replace_with_strong_random_32_char_value_using_openssl_rand';
+    if (hasConfiguredSecret) {
+      if (!signature) {
+        await createAuditLog({
+          entityType: "MPESA_CALLBACK",
+          entityId: "unknown",
+          action: "MPESA_SIGNATURE_MISSING",
+          ipAddress: clientIp,
+          details: { reason: "Missing signature header", method: "PUT" },
+        });
+        return NextResponse.json({ ResultCode: 1, ResultDesc: "Missing signature" }, { status: 401 });
+      }
+      if (!verifyMpesaToken(rawBody, signature, callbackSecret)) {
+        await createAuditLog({
+          entityType: "MPESA_CALLBACK",
+          entityId: "unknown",
+          action: "MPESA_SIGNATURE_INVALID",
+          ipAddress: clientIp,
+          details: { reason: "Signature verification failed", method: "PUT" },
+        });
+        log.warn({ clientIp }, "M-Pesa callback signature verification failed");
+        return NextResponse.json({ ResultCode: 1, ResultDesc: "Invalid signature" }, { status: 401 });
+      }
+    } else {
+      log.warn({}, "MPESA_CALLBACK_SECRET not configured - verifying callback with M-Pesa STK query");
+    }
+
     const { CheckoutRequestID } = callbackData;
     if (!CheckoutRequestID) return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });
 
-    await processCallback(callbackData, callbackData.ResultCode, { verifyWithProvider: !hasConfiguredSecret });
+    const putResult = await processCallback(callbackData, callbackData.ResultCode, { verifyWithProvider: !hasConfiguredSecret });
+    await createAuditLog({
+      entityType: "MPESA_CALLBACK",
+      entityId: CheckoutRequestID,
+      action: "MPESA_CALLBACK_PUT_PROCESSED",
+      ipAddress: clientIp,
+      details: { resultCode: String(callbackData.ResultCode), handled: putResult.handled, idempotencyKey: putResult.idempotencyKey },
+    });
     return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });
   } catch (error) {
+    await createAuditLog({
+      entityType: "MPESA_CALLBACK",
+      entityId: "unknown",
+      action: "MPESA_CALLBACK_PUT_ERROR",
+      ipAddress: clientIp,
+      details: { error: error?.message, errorType: error?.name },
+    });
     log.error({ errorType: error?.name, message: error?.message }, 'M-Pesa PUT idempotency handler failed');
     return NextResponse.json({ ResultCode: 1, ResultDesc: "Server Error" }, { status: 500 });
   }

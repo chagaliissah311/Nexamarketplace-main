@@ -4,6 +4,7 @@ import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { requireAdmin } from "@/lib/adminAuth";
 import { findAdminOrders, updateOrderStatus } from "@/services/adminOrder.service";
 import logger from "@/lib/logger";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/admin/orders" });
 const CACHE_TTL = 15;
@@ -56,6 +57,6 @@ export async function PATCH(request) {
     return NextResponse.json({ success: true, order: updated }, { status: 200 });
   } catch (error) {
     log.error({ error: { message: error.message, stack: error.stack } }, "Admin orders PATCH error");
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
   }
 }

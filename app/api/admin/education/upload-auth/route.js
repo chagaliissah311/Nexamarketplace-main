@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import logger from "@/lib/logger";
 import crypto from "crypto";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/admin/education/upload-auth" });
 
@@ -48,7 +49,7 @@ export async function GET(request) {
   } catch (error) {
     log.error({ err: error }, "Failed to generate ImageKit upload auth");
     return NextResponse.json(
-      { error: error?.message || "Internal Server Error" },
+      { error: sanitizeErrorMessage(error) },
       { status: 500 }
     );
   }

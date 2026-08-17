@@ -12,6 +12,7 @@ import prisma from "@/lib/prisma";
 import { uploadPdfToR2 } from "@/lib/r2.js";
 import { withDbRetry } from "@/lib/prisma";
 import logger from "@/lib/logger";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/admin/contributors" });
 
@@ -92,7 +93,7 @@ export async function GET(request) {
     return NextResponse.json({ applications: filtered, profiles: profilesWithCounts, contributions });
   } catch (error) {
     log.error({ err: error }, "Admin contributors fetch failed");
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -143,7 +144,7 @@ export async function POST(request) {
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
   } catch (error) {
     log.error({ err: error }, "Admin contributor action failed");
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
   }
 }
 

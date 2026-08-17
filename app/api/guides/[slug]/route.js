@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { findGuideBySlug } from "@/services/guide.service";
 import logger from "@/lib/logger";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/guides/[slug]" });
 
@@ -23,6 +24,6 @@ export async function GET(request, { params }) {
     return NextResponse.json({ guide }, { status: 200 });
   } catch (error) {
     log.error({ error: { message: error?.message, stack: error?.stack } }, "Guide fetch failed");
-    return NextResponse.json({ error: error?.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
   }
 }

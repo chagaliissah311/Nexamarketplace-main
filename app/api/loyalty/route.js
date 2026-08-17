@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/loyalty" });
 export const dynamic = "force-dynamic";
@@ -66,6 +67,6 @@ export async function POST(request) {
     return NextResponse.json({ balance: updated.balance });
   } catch (error) {
     log.error({ err: error }, "Loyalty POST failed");
-    return NextResponse.json({ error: error?.message || "Internal Server Error" }, { status: 400 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 400 });
   }
 }

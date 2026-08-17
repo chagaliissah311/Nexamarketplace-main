@@ -7,6 +7,7 @@ import {
 } from "@/services/contributor.service";
 import logger from "@/lib/logger";
 import prisma from "@/lib/prisma";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/contributor/apply" });
 
@@ -62,16 +63,16 @@ export async function POST(request) {
     log.error({ err: error }, "Contributor application failed");
     const message = String(error?.message || "Internal Server Error");
     if (message.includes("already pending")) {
-      return NextResponse.json({ error: message, applicationStatus: "PENDING" }, { status: 409 });
+      return NextResponse.json({ error: "Application already pending", applicationStatus: "PENDING" }, { status: 409 });
     }
     if (message.includes("Already approved as contributor")) {
-      return NextResponse.json({ error: message, applicationStatus: "APPROVED" }, { status: 409 });
+      return NextResponse.json({ error: "Application already approved", applicationStatus: "APPROVED" }, { status: 409 });
     }
     if (message.includes("rejected")) {
-      return NextResponse.json({ error: message, applicationStatus: "REJECTED" }, { status: 409 });
+      return NextResponse.json({ error: "Application rejected", applicationStatus: "REJECTED" }, { status: 409 });
     }
     return NextResponse.json(
-      { error: message },
+      { error: sanitizeErrorMessage(error) },
       { status: 500 }
     );
   }

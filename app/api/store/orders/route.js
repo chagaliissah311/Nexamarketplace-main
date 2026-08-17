@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import logger from '@/lib/logger'
 import { invalidateCacheTag } from '@/lib/cache';
 import { notifyRentalBookingDecided } from '@/services/notification.service';
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: '/api/store/orders' })
 
@@ -40,7 +41,7 @@ export async function GET(request) {
         return NextResponse.json({ orders }, { status: 200 });
     } catch (error) {
         log.error({ err: error }, 'Store orders fetch failed');
-        return NextResponse.json({ orders: [] }, { status: 500 });
+        return NextResponse.json({ error: sanitizeErrorMessage(error), orders: [] }, { status: 500 });
     }
 }
 
@@ -227,6 +228,6 @@ export async function PATCH(request) {
             return NextResponse.json({ error: "Cannot restore order: Event seating/ticket capacity is fully booked!" }, { status: 409 });
         }
 
-        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+        return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
     }
 }

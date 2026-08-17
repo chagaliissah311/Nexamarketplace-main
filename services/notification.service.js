@@ -16,7 +16,7 @@ export async function createNotification({ userId, type, title, body }) {
     throw new Error(`Notification recipient not found: ${userId}`);
   }
 
-  const validTypes = ["ORDER_PLACED", "ORDER_COMPLETED", "ORDER_CANCELLED", "PAYOUT_SENT", "REVIEW_RECEIVED", "BOOKING_REQUESTED", "BOOKING_APPROVED", "BOOKING_REJECTED", "BOOKING_CONFIRMED", "CONTRIBUTOR_APPROVED", "CONTRIBUTOR_REJECTED", "CONTRIBUTION_APPROVED", "CONTRIBUTION_REJECTED"];
+  const validTypes = ["ORDER_PLACED", "ORDER_COMPLETED", "ORDER_CANCELLED", "PAYOUT_SENT", "REVIEW_RECEIVED", "BOOKING_REQUESTED", "BOOKING_APPROVED", "BOOKING_REJECTED", "BOOKING_CONFIRMED", "BOOKING_CANCELLED", "CONTRIBUTOR_APPROVED", "CONTRIBUTOR_REJECTED", "CONTRIBUTION_APPROVED", "CONTRIBUTION_REJECTED"];
   if (!type || !validTypes.includes(type)) throw new Error(`type must be one of: ${validTypes.join(", ")}`);
 
   return prisma.notification.create({
@@ -79,6 +79,25 @@ export async function notifyRentalBookingDecided(orderId, buyerId, storeId, deci
       type,
       title: `Booking ${approved ? "Approved" : "Rejected"}`,
       body: `You ${approved ? "approved" : "rejected"} a viewing request from ${buyerId === store.userId ? "yourself" : (actor?.name || "a user")}.`,
+    });
+  }
+}
+
+export async function notifyRentalBookingCancelled(orderId, buyerId, storeId, cancelledByUserId, reason) {
+  await createNotification({
+    userId: buyerId,
+    type: "BOOKING_CANCELLED",
+    title: "Booking Cancelled",
+    body: `Your viewing request has been cancelled${reason ? `: ${reason}` : ""}.`,
+  });
+
+  const store = await prisma.store.findUnique({ where: { id: storeId }, include: { user: true } });
+  if (store) {
+    await createNotification({
+      userId: store.userId,
+      type: "BOOKING_CANCELLED",
+      title: "Booking Cancelled",
+      body: `A viewing request was cancelled by ${cancelledByUserId === store.userId ? "you" : "the buyer"}${reason ? `: ${reason}` : ""}.`,
     });
   }
 }

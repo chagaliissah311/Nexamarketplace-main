@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/referral" });
 export const dynamic = "force-dynamic";
@@ -76,6 +77,6 @@ export async function POST(request) {
     return NextResponse.json({ referral: created }, { status: 201 });
   } catch (error) {
     log.error({ err: error }, "Referral POST failed");
-    return NextResponse.json({ error: error?.message || "Internal Server Error" }, { status: 400 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 400 });
   }
 }

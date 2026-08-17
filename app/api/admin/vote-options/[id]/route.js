@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/admin/vote-options/[id]" });
 
@@ -64,7 +65,7 @@ export async function PATCH(request, { params }) {
     return NextResponse.json({ option: updated }, { status: 200 });
   } catch (error) {
     log.error({ err: error }, "VoteOption PATCH failed");
-    const msg = error?.code === "P2025" ? "Option not found" : error?.message || "Internal Server Error";
+    const msg = error?.code === "P2025" ? "Option not found" : sanitizeErrorMessage(error);
     return NextResponse.json({ error: msg }, { status: 400 });
   }
 }
@@ -97,6 +98,6 @@ export async function DELETE(request, { params }) {
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error) {
     log.error({ err: error }, "VoteOption DELETE failed");
-    return NextResponse.json({ error: error?.message || "Internal Server Error" }, { status: 400 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 400 });
   }
 }

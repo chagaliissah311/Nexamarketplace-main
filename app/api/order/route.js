@@ -3,6 +3,8 @@ import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { placeOrder } from "@/services/checkout.service";
 import logger from "@/lib/logger";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
+import { createAuditLog } from "@/lib/auditLog";
 
 const log = logger.child({ route: "/api/order" });
 const checkoutValidationMessages = new Set([
@@ -65,14 +67,21 @@ export async function POST(request) {
     });
 
     log.info({ userId, orderCount: orders.length }, "Order placed successfully");
+    await createAuditLog({
+      userId,
+      entityType: "ORDER",
+      entityId: orders.map((o) => o.id).join(","),
+      action: "ORDER_CREATED",
+      details: { orderCount: orders.length, paymentMethod: body.paymentMethod },
+    });
     return NextResponse.json({ message: "Orders created successfully", orders }, { status: 201 });
   } catch (error) {
     if (isCheckoutValidationError(error)) {
       log.warn({ error: { message: error.message } }, "Order validation failed");
-      return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 400 });
     }
 
     log.error({ error: { message: error.message, stack: error.stack } }, "Order creation error");
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
   }
 }

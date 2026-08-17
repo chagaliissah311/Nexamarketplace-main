@@ -3,6 +3,8 @@ import { auth } from "@clerk/nextjs/server";
 import prisma from "@/lib/prisma";
 import logger from "@/lib/logger";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
+import { createAuditLog } from "@/lib/auditLog";
 
 const log = logger.child({ route: "/api/stkpush" });
 
@@ -247,6 +249,14 @@ export async function POST(request) {
           });
         }
       });
+      
+      await createAuditLog({
+        userId,
+        entityType: "MPESA_STK_PUSH",
+        entityId: data.CheckoutRequestID,
+        action: "MPESA_STK_INITIATED",
+        details: { amount: Number(amount), phone: normalizedPhone, orderIds: paymentOrderIds, voteIds },
+      });
     }
     if (!data.CheckoutRequestID) {
       throw new Error("Payment provider did not return a checkout request ID");
@@ -269,36 +279,24 @@ export async function POST(request) {
     await prisma.vote.updateMany({ where: { id: claimedVoteId, paymentStatus: "PROCESSING", checkoutRequestId: null }, data: { paymentStatus: "PENDING" } });
   }
   log.error({ err: error }, 'STK Push failed');
-  const isDev = process.env.NODE_ENV !== 'production';
-  const safeHeaderValue = (value) =>
-    String(value ?? '')
-      .replace(/[^\x20-\x7E]/g, '')
-      .slice(0, 200);
-
   const responseBody = {
     success: false,
-    error: isDev && error?.message ? safeHeaderValue(error.message) : 'Payment processing failed',
+    error: sanitizeErrorMessage(error, 'Payment processing failed'),
   };
-  if (isDev) {
+
+  if (process.env.NODE_ENV === 'development') {
     responseBody.rawBody = error?.rawBody || undefined;
     responseBody.responseStatus = error?.responseStatus || undefined;
     responseBody.responseContentType = error?.responseContentType || undefined;
-    responseBody.source = error?.source || 'stkpush';
   }
 
   const response = NextResponse.json(responseBody, { status: 500 });
-  response.headers.set('x-node-env', process.env.NODE_ENV || 'undefined');
-  if (error?.message) {
-    response.headers.set('x-stk-error', safeHeaderValue(error.message));
-  }
-  if (error?.rawBody) {
-    response.headers.set('x-stk-raw-body', safeHeaderValue(error.rawBody));
-  }
-  if (error?.responseStatus) {
-    response.headers.set('x-stk-response-status', String(error.responseStatus));
-  }
-  if (error?.responseContentType) {
-    response.headers.set('x-stk-response-content-type', safeHeaderValue(error.responseContentType));
+  if (process.env.NODE_ENV === 'development') {
+    response.headers.set('x-node-env', 'development');
+    if (error?.message) response.headers.set('x-stk-error', String(error.message).slice(0, 200));
+    if (error?.rawBody) response.headers.set('x-stk-raw-body', String(error.rawBody).slice(0, 200));
+    if (error?.responseStatus) response.headers.set('x-stk-response-status', String(error.responseStatus));
+    if (error?.responseContentType) response.headers.set('x-stk-response-content-type', String(error.responseContentType).slice(0, 200));
   }
   return response;
 }

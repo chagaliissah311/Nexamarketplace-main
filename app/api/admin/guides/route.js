@@ -5,6 +5,7 @@ import imagekit from "@/configs/imageKit";
 import { uploadPdfToR2 } from "@/lib/r2.js";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/admin/guides" });
 
@@ -75,7 +76,7 @@ export async function POST(request) {
     return NextResponse.json({ guide }, { status: 201 });
   } catch (error) {
     log.error({ error: { message: error?.message, stack: error?.stack } }, "Admin guide upload failed");
-    return NextResponse.json({ error: error?.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -92,6 +93,6 @@ export async function GET(request) {
     return NextResponse.json({ guides }, { status: 200 });
   } catch (error) {
     log.error({ error: { message: error?.message, stack: error?.stack } }, "Admin guide list failed");
-    return NextResponse.json({ error: error?.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
   }
 }

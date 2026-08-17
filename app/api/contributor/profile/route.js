@@ -8,6 +8,7 @@ import {
 } from "@/services/contributor.service";
 import { isDbConnectionError } from "@/lib/prisma";
 import logger from "@/lib/logger";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/contributor/profile" });
 
@@ -78,6 +79,6 @@ export async function POST(request) {
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
   } catch (error) {
     log.error({ err: error }, "Contributor profile update failed");
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
   }
 }

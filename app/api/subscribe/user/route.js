@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
 import logger from "@/lib/logger";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/subscribe/user" });
 export const dynamic = "force-dynamic";
@@ -64,6 +65,6 @@ export async function POST(request) {
     return NextResponse.json({ subscription: created }, { status: 201 });
   } catch (error) {
     log.error({ err: error }, "Subscribe POST failed");
-    return NextResponse.json({ error: error?.message || "Internal Server Error" }, { status: 400 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 400 });
   }
 }

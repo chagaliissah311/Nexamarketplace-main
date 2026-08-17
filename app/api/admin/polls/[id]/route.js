@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import prisma from "@/lib/prisma";
 import logger from "@/lib/logger";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/admin/polls/[id]" });
 
@@ -42,6 +43,6 @@ export async function DELETE(request, { params }) {
     return NextResponse.json({ success: true, message: "Poll and its options deleted" });
   } catch (error) {
     log.error({ err: error }, "Poll DELETE failed");
-    return NextResponse.json({ error: error?.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
   }
 }

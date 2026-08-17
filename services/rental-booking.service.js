@@ -22,6 +22,24 @@ export async function createViewingRequest(userId, rentalId, phone, preferredDat
   const store = await findStore(rental.storeId);
   if (!store || store.userId === userId) throw new Error("You cannot book your own property");
 
+  const activeBooking = await prisma.order.findFirst({
+    where: {
+      userId,
+      status: { in: ["BOOKING_REQUESTED", "VIEWING_SCHEDULED", "VIEWING_COMPLETED", "CONFIRMED"] },
+      orderItems: { some: { productId: rentalId } },
+    },
+    include: { bookingSlots: true },
+  });
+
+  if (activeBooking) {
+    const activeStatus = activeBooking.status;
+    const activeSlot = activeBooking.bookingSlots?.[0];
+    const hasOverlap = activeSlot && preferredDate && new Date(preferredDate).getTime() <= new Date(activeSlot.endDate).getTime() && new Date(preferredDate).getTime() >= new Date(activeSlot.startDate).getTime();
+    if (hasOverlap || !preferredDate) {
+      throw new Error("You already have an active viewing request for this property");
+    }
+  }
+
   const viewingFee = Number(rental.viewingFee || 200);
   const startDate = preferredDate ? new Date(preferredDate) : new Date();
   const endDate = new Date(startDate.getTime() + 60 * 60 * 1000);
@@ -69,5 +87,61 @@ export async function cancelOrder(orderId) {
   return prisma.order.update({
     where: { id: orderId },
     data: { status: "CANCELLED" },
+  });
+}
+
+export async function cancelOrderWithRefund(orderId, reason = "Buyer cancelled") {
+  return prisma.$transaction(async (tx) => {
+    const order = await tx.order.findUnique({
+      where: { id: orderId },
+      include: { refunds: true, bookingSlots: true, orderItems: true },
+    });
+
+    if (!order) throw new Error("Order not found");
+    if (["CANCELLED", "REFUNDED", "COMPLETED"].includes(order.status)) {
+      throw new Error(`Order cannot be cancelled from status: ${order.status}`);
+    }
+
+    await tx.order.update({
+      where: { id: orderId },
+      data: { status: "CANCELLED" },
+    });
+
+    await tx.bookingSlot.updateMany({
+      where: { orderId, status: { not: "CANCELLED" } },
+      data: { status: "CANCELLED" },
+    });
+
+    if (order.isPaid) {
+      const existingPendingRefund = order.refunds.find((r) => r.status === "PENDING" || r.status === "PROCESSING");
+      if (!existingPendingRefund) {
+        await tx.refund.create({
+          data: {
+            orderId,
+            userId: order.userId,
+            amount: order.total,
+            reason,
+            status: "PENDING",
+          },
+        });
+      }
+    }
+
+    return order;
+  });
+}
+
+export async function findActiveBookingForUserProduct(userId, productId, excludeOrderId = null) {
+  const where = {
+    userId,
+    status: { in: ["BOOKING_REQUESTED", "VIEWING_SCHEDULED", "VIEWING_COMPLETED", "CONFIRMED"] },
+    orderItems: { some: { productId } },
+  };
+  if (excludeOrderId) {
+    where.id = { not: excludeOrderId };
+  }
+  return prisma.order.findFirst({
+    where,
+    include: { bookingSlots: true },
   });
 }

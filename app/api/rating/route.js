@@ -1,9 +1,9 @@
-import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { sanitizeText } from "@/lib/sanitize";
+import prisma from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: '/api/rating' })
 
@@ -86,7 +86,6 @@ export async function POST(request) {
     }
   } catch (error) {
     log.error({ err: error }, 'Rating handler failed');
-    const message = error?.message || "Internal Server Error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
   }
 }

@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { requireAdmin } from "@/lib/adminAuth";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/subscribe/plans" });
 export const dynamic = "force-dynamic";
@@ -60,6 +61,6 @@ export async function POST(request) {
     return NextResponse.json({ plan: created }, { status: 201 });
   } catch (error) {
     log.error({ err: error }, "Plan POST failed");
-    return NextResponse.json({ error: error?.message || "Internal Server Error" }, { status: 400 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 400 });
   }
 }

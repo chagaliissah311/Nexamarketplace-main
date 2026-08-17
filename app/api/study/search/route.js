@@ -3,6 +3,7 @@ import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { getContributions } from "@/services/contributor.service";
 import prisma from "@/lib/prisma";
 import logger from "@/lib/logger";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/study/search" });
 
@@ -157,6 +158,6 @@ export async function GET(request) {
     });
   } catch (error) {
     log.error({ err: error, message: error.message, stack: error.stack }, "Study search failed")
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 })
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 })
   }
 }
