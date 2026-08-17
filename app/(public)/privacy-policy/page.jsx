@@ -1,6 +1,6 @@
 export const metadata = {
-  title: "Privacy Policy | NexaAfrica",
-  description: "Privacy Policy for NexaAfrica - how we collect, use, and protect your personal information.",
+  title: "Privacy Policy | NexaAfriqa",
+  description: "Privacy Policy for NexaAfriqa - how we collect, use, and protect your personal information.",
 };
 
 export default function PrivacyPolicyPage() {

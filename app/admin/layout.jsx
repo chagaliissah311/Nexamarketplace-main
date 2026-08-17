@@ -5,8 +5,8 @@ import clientLogger from '@/lib/clientLogger'
 import { isUserAdmin } from "@/services/admin.service";
 
 export const metadata = {
-    title: "NexaAfrica. - Admin",
-    description: "NexaAfrica. - Admin",
+    title: "NexaAfriqa. - Admin",
+    description: "NexaAfriqa. - Admin",
 };
 
 export default async function AdminRootLayout({ children }) {

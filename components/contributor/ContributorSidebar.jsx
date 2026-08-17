@@ -40,7 +40,7 @@ const ContributorSidebar = ({ user, role, collapsed, onToggle }) => {
         <div className="relative shrink-0">
           <Image
             src={assets.NEXA_LOGO}
-            alt="NexaAfrica"
+            alt="NexaAfriqa"
             width={36}
             height={36}
             className="rounded-lg"
@@ -48,7 +48,7 @@ const ContributorSidebar = ({ user, role, collapsed, onToggle }) => {
         </div>
         {!collapsed && (
           <div className="leading-tight">
-            <p className="font-bold text-slate-900 text-sm">NexaAfrica</p>
+            <p className="font-bold text-slate-900 text-sm">NexaAfriqa</p>
             <p className="text-[10px] font-semibold text-green-600">Contributor Portal</p>
           </div>
         )}

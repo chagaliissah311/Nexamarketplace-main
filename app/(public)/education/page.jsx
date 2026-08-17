@@ -4,7 +4,7 @@ import { getEducationInstitutions } from '@/lib/educationPrisma'
 import { educationInstitutions as staticEducationInstitutions } from '@/lib/educationInstitutions'
 
 export const metadata = {
-  title: 'Education - NexaAfrica',
+  title: 'Education - NexaAfriqa',
   description: 'Education vertical for courses, institutions, and training.',
 }
 

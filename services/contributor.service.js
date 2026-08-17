@@ -162,7 +162,7 @@ export async function approveContributorApplication(applicationId, reviewedBy) {
     userId: app.userId,
     type: "CONTRIBUTOR_APPROVED",
     title: "Contributor Application Approved",
-    body: `Welcome to the NexaAfrica Contributor Portal! You can now upload study materials.`,
+    body: `Welcome to the NexaAfriqa Contributor Portal! You can now upload study materials.`,
   });
 
   // Keep the Education directory in step with approved contributor accounts.
@@ -222,7 +222,7 @@ export async function createContribution(userId, data, file) {
   if (!data.isFree && profile.role === "CLASS_REP") {
     try {
       const { addWatermarkToPdf } = await import("./pdfWatermark.service.js")
-      const watermarked = await addWatermarkToPdf(buffer, `NexaAfrica - ${profile.user?.name || "Contributor"}`)
+      const watermarked = await addWatermarkToPdf(buffer, `NexaAfriqa - ${profile.user?.name || "Contributor"}`)
       finalBuffer = watermarked
       watermarkFileId = `r2:${key}`
       try {
@@ -361,7 +361,7 @@ export async function updateContributionStatus(id, status, rejectionReason, revi
     type: notificationType,
     title: status === "APPROVED" ? "Contribution Approved" : "Contribution Update",
     body: status === "APPROVED"
-      ? `"${contribution.title}" is now live on NexaAfrica.`
+      ? `"${contribution.title}" is now live on NexaAfriqa.`
       : rejectionReason || `Your contribution "${contribution.title}" was not approved.`,
   });
 

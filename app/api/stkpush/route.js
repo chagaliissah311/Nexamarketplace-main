@@ -188,7 +188,7 @@ export async function POST(request) {
       PartyB: shortcode,
       PhoneNumber: normalizedPhone,
       CallBackURL: callback,
-      AccountReference: "NexaAfrica",
+      AccountReference: "NexaAfriqa",
       TransactionDesc: "Cart Checkout Payment",
     };
 

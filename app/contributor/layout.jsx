@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { getContributorProfile } from "@/services/contributor.service";
 
 export const metadata = {
-  title: "Contributor Portal - NexaAfrica",
-  description: "NexaAfrica Contributor Portal",
+  title: "Contributor Portal - NexaAfriqa",
+  description: "NexaAfriqa Contributor Portal",
 };
 
 // Serialize Decimal and Date objects for client component

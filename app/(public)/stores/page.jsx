@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
 export const metadata = {
-  title: 'Stores - NexaAfrica',
+  title: 'Stores - NexaAfriqa',
   description: 'Business directory of verified stores and local businesses.'
 }
 

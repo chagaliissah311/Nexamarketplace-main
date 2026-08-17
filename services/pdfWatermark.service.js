@@ -6,7 +6,7 @@ function isValidPdf(buffer) {
   return buffer.length >= 5 && buffer.toString("utf8", 0, 5) === "%PDF-";
 }
 
-export async function addWatermarkToPdf(buffer, watermarkText = "NexaAfrica") {
+export async function addWatermarkToPdf(buffer, watermarkText = "NexaAfriqa") {
   if (!isValidPdf(buffer)) {
     return buffer;
   }

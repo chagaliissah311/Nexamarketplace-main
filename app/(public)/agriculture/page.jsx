@@ -1,5 +1,5 @@
 export const metadata = {
-  title: 'Agriculture - NexaAfrica',
+  title: 'Agriculture - NexaAfriqa',
   description: 'Agriculture vertical for produce, inputs, and services.'
 }
 

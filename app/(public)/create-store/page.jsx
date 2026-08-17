@@ -36,7 +36,14 @@ export default function CreateStore() {
     if (!isPolling) setLoading(true)
     try {
       const res = await fetch("/api/store/create")
-      const data = await res.json()
+      const text = await res.text()
+      let data = {}
+      try {
+        data = text ? JSON.parse(text) : {}
+      } catch (err) {
+        clientLogger.error('Status check error: Invalid JSON from /api/store/create', text)
+      }
+
       if (res.ok && data.status && data.status !== "not registered") {
         setAlreadySubmitted(true)
         setStatus(data.status)
@@ -95,14 +102,20 @@ export default function CreateStore() {
         method: "POST",
         body: formData,
       })
-      const data = await res.json()
+      const text = await res.text()
+      let data = {}
+      try {
+        data = text ? JSON.parse(text) : {}
+      } catch (err) {
+        clientLogger.error('Submit error: Invalid JSON from /api/store/create', text)
+      }
       if (res.ok) {
         toast.success(data.message || "Store application submitted")
         setAlreadySubmitted(true)
         setStatus("pending")
         setMessage("Your store application is pending approval. We will notify you once it's reviewed.")
       } else {
-        toast.error(data.error || "Failed to submit")
+        toast.error(data.error || `Failed to submit (status: ${res.status})`)
       }
     } catch (error) {
       toast.error("Something went wrong")
@@ -144,7 +157,7 @@ export default function CreateStore() {
                 Add Your <span className="text-slate-800 font-medium">Store</span>
               </h1>
               <p className="max-w-lg">
-                To become a seller on NexaAfrica, submit your store details for review. Your store will be activated after admin verification.
+                To become a seller on NexaAfriqa, submit your store details for review. Your store will be activated after admin verification.
               </p>
             </div>
 

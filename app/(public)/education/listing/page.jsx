@@ -3,7 +3,7 @@ import Image from 'next/image'
 import { educationInstitutions } from '@/lib/educationInstitutions'
 
 export const metadata = {
-  title: 'Education Institutions - NexaAfrica',
+  title: 'Education Institutions - NexaAfriqa',
   description: 'Browse education institutions and view documents for each institution.',
 }
 

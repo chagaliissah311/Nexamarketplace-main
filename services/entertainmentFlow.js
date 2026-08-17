@@ -124,7 +124,7 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
 
       for (let index = 0; index < quantity; index += 1) {
         const ticketCode = randomUUID().slice(0, 12).toUpperCase();
-        const qrPayload = `https://nexaafrica.com/check-in/${ticketCode}`;
+        const qrPayload = `https://nexafriqa.com/check-in/${ticketCode}`;
         const qrCode = await qrcode.toDataURL(qrPayload);
         const ticket = await prisma.ticket.create({
           data: {

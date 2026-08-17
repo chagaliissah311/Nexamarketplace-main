@@ -1,6 +1,6 @@
 export const metadata = {
-  title: "Terms of Service | NexaAfrica",
-  description: "Terms of Service for NexaAfrica.",
+  title: "Terms of Service | NexaAfriqa",
+  description: "Terms of Service for NexaAfriqa.",
 };
 
 export default function TermsOfServicePage() {
@@ -15,7 +15,7 @@ export default function TermsOfServicePage() {
 
         <div className="prose prose-slate max-w-none space-y-6">
           <p className="text-slate-600 leading-relaxed">
-            By accessing or using NexaAfrica, you agree to these Terms of Service. Our platform connects buyers with vendors for events, media, rentals, coaching, and related creative services.
+            By accessing or using NexaAfriqa, you agree to these Terms of Service. Our platform connects buyers with vendors for events, media, rentals, coaching, and related creative services.
           </p>
           <h2 className="text-xl font-semibold text-slate-800 mb-3">1. Accounts</h2>
           <p className="text-slate-600 leading-relaxed">

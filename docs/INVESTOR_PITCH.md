@@ -1,4 +1,4 @@
-# NexaAfrica Investor Pitch — Point Form
+# NexaAfriqa Investor Pitch — Point Form
 
 ## 1. The Problem (30 seconds)
 
@@ -15,7 +15,7 @@
 
 ## 2. Our Solution (30 seconds)
 
-- NexaAfrica is the operating system for service providers and service buyers.
+- NexaAfriqa is the operating system for service providers and service buyers.
 - We give providers:
   - A verified storefront (not a Facebook page).
   - Scheduling, booking slots, and cart/checkout.
@@ -31,7 +31,7 @@
 
 ### Scenario A: The DJ
 - David DJs weddings in Nairobi. Today he posts reels, takes calls, negotiates via WhatsApp, and chases payments for 2 weeks.
-- On NexaAfrica:
+- On NexaAfriqa:
   - He creates a store, uploads a portfolio, sets packages (MC, full DJ, sound hire).
   - A bride books him, pays M-Pesa, and a booking slot is locked instantly.
   - After the event, she leaves a verified review attached to a real order.
@@ -39,7 +39,7 @@
 - The principle: David now runs a real business, not a side hustle.
 
 ### Scenario B: The Landlord / Rental Seeker
-- Mary owns a bedsitter in Eldoret. She lists it on NexaAfrica with viewing slots and a KES 200 viewing fee.
+- Mary owns a bedsitter in Eldoret. She lists it on NexaAfriqa with viewing slots and a KES 200 viewing fee.
 - A student from Nairobi wants to see it before signing a lease.
 - She books a viewing slot, pays M-Pesa STK Push, and shows up at a confirmed time.
 - Mary approves the viewing, the fee releases, and later the student books the unit through the same platform.
@@ -47,7 +47,7 @@
 
 ### Scenario C: The Education Buyer
 - A parent in Kisumu wants Form 4 Math past papers and a revision tutor for their child.
-- On NexaAfrica:
+- On NexaAfriqa:
   - They browse institutions, open a course page, and find contributor-uploaded materials.
   - They add a tutoring session to cart, check out with M-Pesa, and download the PDF instantly through our secure proxy.
   - The contributor earns a split automatically.
@@ -59,7 +59,7 @@
   - Catering (store products)
   - Transport (rental category)
   - Venue (rental category)
-- They buy all four on NexaAfrica in one checkout, track one order ID, and file one dispute if anything goes wrong.
+  - They buy all four on NexaAfriqa in one checkout, track one order ID, and file one dispute if anything goes wrong.
 - The principle: B2B services get the same checkout experience as B2C.
 
 ## 4. What We Built (Tech + Operations)
@@ -89,7 +89,7 @@
 - **Insurance micro-products**: “book with confidence” add-on so buyers are covered if a vendor no-shows.
 - **Vendor analytics dashboard**: conversion rate, booking source, earnings trend, repeat-customer rate.
 - **Multi-city expansion engine**: admin tool to onboard city moderators, localized promos per county.
-- **API + webhooks**: let wedding planners, corporate buyers, and affiliates embed NexaAfrica into their own sites.
+- **API + webhooks**: let wedding planners, corporate buyers, and affiliates embed NexaAfriqa into their own sites.
 
 ## 5. Business Model
 

@@ -54,7 +54,7 @@ export default function Page() {
           <a
             target="_blank"
             rel="noopener"
-            href="https://nexaafrica.sentry.io/issues/?project=4511581390700544"
+            href="https://nexafriqa.sentry.io/issues/?project=4511581390700544"
           >
             Issues Page
           </a>
