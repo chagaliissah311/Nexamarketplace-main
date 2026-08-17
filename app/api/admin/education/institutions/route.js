@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/adminAuth';
 import prisma from '@/lib/prisma';
+import { sanitizeErrorMessage } from '@/lib/sanitize';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,6 +33,6 @@ export async function GET(request) {
 
     return NextResponse.json({ institutions }, { status: 200 });
   } catch (error) {
-    return NextResponse.json({ error: error?.message || 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
   }
 }

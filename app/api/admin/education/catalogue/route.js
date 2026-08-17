@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/adminAuth'
 import prisma from '@/lib/prisma'
+import { sanitizeErrorMessage } from '@/lib/sanitize'
 
 const models = {
   institution: prisma.institution,
@@ -36,7 +37,7 @@ export async function POST(request) {
           : await models.document.create({ data: { ...common, institutionId: parentId } })
     return NextResponse.json({ record }, { status: 201 })
   } catch (error) {
-    return NextResponse.json({ error: error.message || 'Unable to create item' }, { status: 400 })
+    return NextResponse.json({ error: sanitizeErrorMessage(error) || 'Unable to create item' }, { status: 400 })
   }
 }
 
@@ -52,7 +53,7 @@ export async function PATCH(request) {
       : { title: clean(name), slug: clean(suppliedSlug) || makeSlug(name), description: clean(description) || null }
     return NextResponse.json({ record: await models[type].update({ where: { id }, data }) })
   } catch (error) {
-    return NextResponse.json({ error: error.message || 'Unable to update item' }, { status: 400 })
+    return NextResponse.json({ error: sanitizeErrorMessage(error) || 'Unable to update item' }, { status: 400 })
   }
 }
 
@@ -80,6 +81,6 @@ export async function DELETE(request) {
     }
     return NextResponse.json({ ok: true })
   } catch (error) {
-    return NextResponse.json({ error: error.message || 'Unable to delete item' }, { status: 400 })
+    return NextResponse.json({ error: sanitizeErrorMessage(error) || 'Unable to delete item' }, { status: 400 })
   }
 }

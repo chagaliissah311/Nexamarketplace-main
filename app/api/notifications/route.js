@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { createNotification } from "@/services/notification.service";
-import { sanitizeText } from "@/lib/sanitize";
+import { sanitizeText, sanitizeErrorMessage } from "@/lib/sanitize";
 import prisma from "@/lib/prisma";
 import logger from "@/lib/logger";
 
@@ -65,7 +65,7 @@ export async function POST(request) {
     log.info({ actor: userId, recipientId, type }, "Notification created");
     return NextResponse.json({ notification }, { status: 201 });
   } catch (error) {
-    if (error.message.includes("type must be one of")) return NextResponse.json({ error: error.message }, { status: 400 });
+    if (error.message && error.message.includes("type must be one of")) return NextResponse.json({ error: "Invalid notification type" }, { status: 400 });
     log.error({ error: { message: error.message, stack: error.stack } }, "Notification POST error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }

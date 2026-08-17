@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { findUserWithdrawals, createWithdrawal } from "@/services/withdrawal.service";
 import logger from "@/lib/logger";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/withdrawals" });
 const CACHE_TTL = 15;
@@ -32,7 +33,7 @@ export async function POST(request) {
     log.info({ userId, withdrawalId: withdrawal.id, amount }, "Withdrawal created");
     return NextResponse.json({ withdrawal }, { status: 201 });
   } catch (error) {
-    if (error.message === "Insufficient balance") return NextResponse.json({ error: error.message, available: null }, { status: 400 });
+    if (error.message === "Insufficient balance") return NextResponse.json({ error: "Insufficient balance", available: null }, { status: 400 });
     log.error({ error: { message: error.message, stack: error.stack } }, "Withdrawal POST error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }

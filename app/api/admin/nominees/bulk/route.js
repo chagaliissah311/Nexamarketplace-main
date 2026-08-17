@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/adminAuth";
 import prisma from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
+import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/admin/nominees/bulk" });
 
@@ -79,6 +80,6 @@ export async function POST(request) {
     return NextResponse.json({ success: true, results, imported: results.filter((r) => r.status === "created").length });
   } catch (error) {
     log.error({ err: error }, "Bulk nominee upload failed");
-    return NextResponse.json({ error: error?.message || "Failed to upload nominees" }, { status: 400 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 400 });
   }
 }
