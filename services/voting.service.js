@@ -392,20 +392,46 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
   if (!checkoutRequestId || typeof checkoutRequestId !== "string" || !mpesaReceipt) {
     return { success: false, reason: "Missing payment confirmation details" };
   }
-  const matchedVotes = await prisma.vote.findMany({
+
+  const callbackAmountCents = Math.round(Number(callbackAmount) * 100);
+  const normalizedCallbackPhone = normalizeMpesaPhone(callbackPhone);
+
+  let matchedVotes = await prisma.vote.findMany({
     where: { checkoutRequestId },
     include: { option: true, transaction: true },
     take: 2,
   });
+
+  if (matchedVotes.length === 0) {
+    const recentPendingVotes = await prisma.vote.findMany({
+      where: {
+        paymentStatus: { in: ["PENDING", "PROCESSING"] },
+        paymentExpiresAt: { gte: now },
+        phoneNumber: normalizedCallbackPhone,
+        totalPrice: callbackAmountCents,
+      },
+      include: { option: true, transaction: true },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    });
+
+    matchedVotes = recentPendingVotes.filter((vote) => {
+      if (!vote || !vote.phoneNumber || !vote.totalPrice) return false;
+      const samePhone = normalizeMpesaPhone(vote.phoneNumber) === normalizedCallbackPhone;
+      const sameAmount = Number(vote.totalPrice) === callbackAmountCents;
+      return samePhone && sameAmount;
+    });
+  }
+
   if (matchedVotes.length !== 1) {
     return { success: false, reason: "Vote record not found" };
   }
+
   const vote = matchedVotes[0];
   if (vote.paymentStatus === "COMPLETED") {
     return { success: true, alreadyProcessed: true };
   }
-  const callbackAmountCents = Math.round(Number(callbackAmount) * 100);
-  const normalizedCallbackPhone = normalizeMpesaPhone(callbackPhone);
+
   if (!Number.isSafeInteger(callbackAmountCents) || callbackAmountCents !== vote.totalPrice || normalizedCallbackPhone !== vote.phoneNumber) {
     await createVoteAuditLog({
       voteId: vote.id, userId: vote.userId, optionId: vote.optionId, pollId: vote.pollId,
@@ -415,9 +441,11 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
     });
     return { success: false, reason: "Payment details did not match the vote" };
   }
+
   if (!vote.paymentExpiresAt || vote.paymentExpiresAt < now) {
     return { success: false, reason: "Vote payment has expired" };
   }
+
   const result = await prisma.$transaction(async (tx) => {
     const claimed = await tx.vote.updateMany({
       where: { id: vote.id, paymentStatus: { in: ["PENDING", "PROCESSING"] }, paymentExpiresAt: { gte: now } },
@@ -425,9 +453,12 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
         paymentStatus: "COMPLETED",
         paymentRef: mpesaReceipt,
         confirmedAt: now,
+        checkoutRequestId: checkoutRequestId || vote.checkoutRequestId,
       },
     });
+
     if (claimed.count === 0) return { alreadyProcessed: true };
+
     if (!vote.transactionId) {
       const txn = await tx.voteTransaction.upsert({
         where: { voteId: vote.id },
@@ -452,6 +483,7 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
         data: { status: "COMPLETED", processedAt: now, gatewayResponse },
       });
     }
+
     await tx.voteOption.update({
       where: { id: vote.optionId },
       data: {
@@ -459,6 +491,7 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
         totalRevenue: { increment: vote.totalPrice },
       },
     });
+
     await tx.voteAuditLog.create({
       data: {
         voteId: vote.id,
@@ -469,11 +502,13 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
         paymentStatus: "COMPLETED",
         amount: vote.totalPrice,
         voteCount: vote.voteCount,
-        metadata: { mpesaReceipt, gatewayResponse },
+        metadata: { mpesaReceipt, gatewayResponse, checkoutRequestId },
       },
     });
+
     return { alreadyProcessed: false };
   });
+
   return { success: true, alreadyProcessed: result.alreadyProcessed, voteCountAdded: result.alreadyProcessed ? 0 : vote.voteCount };
 }
 

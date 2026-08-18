@@ -2,8 +2,37 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/prisma", () => ({
   default: {
-    vote: { findMany: vi.fn() },
-    voteAuditLog: { create: vi.fn() },
+    vote: {
+      findMany: vi.fn(),
+      updateMany: vi.fn(),
+      update: vi.fn(),
+    },
+    voteTransaction: {
+      upsert: vi.fn(),
+      update: vi.fn(),
+    },
+    voteOption: {
+      update: vi.fn(),
+    },
+    voteAuditLog: {
+      create: vi.fn(),
+    },
+    $transaction: vi.fn(async (fn) => fn({
+      vote: {
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        update: vi.fn().mockResolvedValue({}),
+      },
+      voteTransaction: {
+        upsert: vi.fn().mockResolvedValue({ id: "txn_1" }),
+        update: vi.fn().mockResolvedValue({}),
+      },
+      voteOption: {
+        update: vi.fn().mockResolvedValue({}),
+      },
+      voteAuditLog: {
+        create: vi.fn().mockResolvedValue({}),
+      },
+    })),
   },
 }));
 
@@ -36,5 +65,33 @@ describe("voting service payment safeguards", () => {
     expect(prisma.voteAuditLog.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ action: "PAYMENT_VALIDATION_FAILED" }),
     }));
+  });
+
+  it("matches a recent pending vote by amount and phone when checkout ids drift", async () => {
+    prisma.vote.findMany.mockResolvedValue([]);
+    prisma.vote.updateMany.mockResolvedValue({ count: 1 });
+    prisma.voteTransaction.upsert.mockResolvedValue({ id: "txn_1" });
+    prisma.voteOption.update.mockResolvedValue({});
+    prisma.voteAuditLog.create.mockResolvedValue({});
+
+    const fetchFallback = async () => [{
+      id: "vote_2", userId: "user_2", optionId: "option_2", pollId: "poll_2",
+      phoneNumber: "254712345678", totalPrice: 1000, voteCount: 1,
+      paymentStatus: "PENDING", paymentExpiresAt: new Date(Date.now() + 60_000),
+      transaction: null,
+      option: { id: "option_2" },
+    }];
+
+    prisma.vote.findMany.mockImplementationOnce(() => Promise.resolve([])).mockImplementationOnce(() => fetchFallback());
+
+    const result = await handleVotePaymentSuccess({
+      checkoutRequestId: "checkout_drifted", mpesaReceipt: "receipt_2",
+      callbackAmount: 10, callbackPhone: "254712345678",
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.alreadyProcessed).toBe(false);
+    expect(result.voteCountAdded).toBe(1);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
   });
 });
