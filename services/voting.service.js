@@ -375,7 +375,20 @@ export async function linkVoteTransaction(voteId, gatewayResponse = {}) {
 
 export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt, gatewayResponse = {}, callbackAmount, callbackPhone }) {
   const now = new Date();
+  logger.info({
+    checkpoint: "handleVotePaymentSuccess_start",
+    checkoutRequestId,
+    mpesaReceipt: mpesaReceipt?.slice ? mpesaReceipt.slice(-6) : "***",
+    callbackAmount,
+    callbackPhone: callbackPhone ? callbackPhone.toString().slice(-4) : "***",
+  });
+
   if (!checkoutRequestId || typeof checkoutRequestId !== "string" || !mpesaReceipt) {
+    logger.warn({
+      checkpoint: "handleVotePaymentSuccess_missing_details",
+      checkoutRequestId,
+      hasReceipt: !!mpesaReceipt,
+    });
     return { success: false, reason: "Missing payment confirmation details" };
   }
 
@@ -386,6 +399,12 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
     where: { checkoutRequestId },
     include: { option: true, transaction: true },
     take: 2,
+  });
+
+  logger.info({
+    checkpoint: "handleVotePaymentSuccess_exact_match",
+    checkoutRequestId,
+    foundByExactMatch: matchedVotes.length,
   });
 
   if (matchedVotes.length === 0) {
@@ -401,15 +420,32 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
       take: 10,
     });
 
+    logger.info({
+      checkpoint: "handleVotePaymentSuccess_fallback_search",
+      recentPendingFound: recentPendingVotes.length,
+      callbackAmountCents,
+      normalizedCallbackPhone: normalizedCallbackPhone.slice(-4),
+    });
+
     matchedVotes = recentPendingVotes.filter((vote) => {
       if (!vote || !vote.phoneNumber || !vote.totalPrice) return false;
       const samePhone = normalizeMpesaPhone(vote.phoneNumber) === normalizedCallbackPhone;
       const sameAmount = Number(vote.totalPrice) === callbackAmountCents;
       return samePhone && sameAmount;
     });
+
+    logger.info({
+      checkpoint: "handleVotePaymentSuccess_fallback_filtered",
+      matchedAfterFilter: matchedVotes.length,
+    });
   }
 
   if (matchedVotes.length !== 1) {
+    logger.error({
+      checkpoint: "handleVotePaymentSuccess_no_match",
+      matchedCount: matchedVotes.length,
+      checkoutRequestId,
+    });
     return { success: false, reason: "Vote record not found" };
   }
 

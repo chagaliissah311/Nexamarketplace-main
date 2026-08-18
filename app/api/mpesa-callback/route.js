@@ -197,6 +197,12 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
       callbackAmount,
       callbackPhone: phone,
     });
+    log.info({
+      checkpoint: "processCallback_vote_result",
+      checkoutId,
+      voteSuccess: voteResult.success,
+      voteReason: voteResult.reason || voteResult.alreadyProcessed ? "already_processed" : "unknown",
+    });
     if (voteResult.success) {
       await markCallbackProcessed(idempotencyKey, { type: 'vote', checkoutId });
       return { alreadyProcessed: voteResult.alreadyProcessed || false, handled: "vote" };
@@ -205,6 +211,11 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
     const voteResult = await handleVotePaymentFailure({
       checkoutRequestId: checkoutId,
       reason: callbackData.ResultDesc || "Payment cancelled or failed",
+    });
+    log.info({
+      checkpoint: "processCallback_vote_failure_result",
+      checkoutId,
+      voteFailureSuccess: voteResult.success,
     });
     if (voteResult.success) {
       await markCallbackProcessed(idempotencyKey, { type: 'vote-failure', checkoutId });
@@ -277,17 +288,33 @@ export async function POST(request) {
       log.warn({}, "MPESA_CALLBACK_SECRET not configured - verifying callback with M-Pesa STK query");
     }
 
-    const { ResultCode: resultCodeVal } = callbackData;
+    const { ResultCode: resultCodeVal, CheckoutRequestID, MerchantRequestID } = callbackData;
+    const checkoutId = CheckoutRequestID || MerchantRequestID;
+    
+    log.info({
+      checkpoint: "POST_callback_received",
+      checkoutId,
+      resultCode: resultCodeVal,
+      clientIp,
+    });
+
     if (resultCodeVal === undefined || resultCodeVal === null) {
       return NextResponse.json({ ResultCode: 1, ResultDesc: "Missing ResultCode" }, { status: 400 });
     }
 
     const result = await processCallback(callbackData, String(resultCodeVal), { verifyWithProvider: !hasConfiguredSecret });
     
+    log.info({
+      checkpoint: "POST_callback_processed",
+      checkoutId,
+      handled: result.handled,
+      alreadyProcessed: result.alreadyProcessed,
+    });
+    
     if (result.handled === "vote") {
       await createAuditLog({
         entityType: "MPESA_CALLBACK",
-        entityId: checkoutId,
+        entityId: checkoutId || "unknown",
         action: "MPESA_VOTE_CALLBACK_PROCESSED",
         ipAddress: clientIp,
         details: { resultCode: String(resultCodeVal), idempotencyKey: result.idempotencyKey },
@@ -295,7 +322,7 @@ export async function POST(request) {
     } else if (result.handled === true) {
       await createAuditLog({
         entityType: "MPESA_CALLBACK",
-        entityId: checkoutId,
+        entityId: checkoutId || "unknown",
         action: "MPESA_ORDER_CALLBACK_PROCESSED",
         ipAddress: clientIp,
         details: { resultCode: String(resultCodeVal), flaggedForReview: result.flaggedForReview || false, idempotencyKey: result.idempotencyKey },
