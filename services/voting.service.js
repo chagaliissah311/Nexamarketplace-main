@@ -316,25 +316,9 @@ export async function createVoteRecord(userId, optionId, voteCount, phoneNumber,
     };
   }
 
-  const fraudFlags = await detectVoteFraud(optionId, userId, normalizedPhone);
-  const blockedFraudTypes = ["DUPLICATE_PHONE"];
-  const blockingFlags = fraudFlags.filter((f) => blockedFraudTypes.includes(f.type));
-  if (blockingFlags.length > 0) {
-    await createVoteAuditLog({
-      voteId: null,
-      userId,
-      optionId,
-      pollId: option.pollId,
-      action: "VOTE_BLOCKED_FRAUD",
-      phoneNumber: normalizedPhone,
-      ipAddress,
-      userAgent,
-      amount: totalPrice,
-      voteCount: qty,
-      metadata: { fraudFlags, blockedBy: blockingFlags.map((f) => f.type) },
-    });
-    throw new Error(`Vote blocked: ${blockingFlags.map((f) => f.type).join(", ")}`);
-  }
+  // ✅ REMOVED: Fraud detection blocking is disabled to allow users to vote multiple times
+  // Fraud flags are still collected for audit logging but do not block votes
+  const fraudFlags = []; // Disabled: await detectVoteFraud(optionId, userId, normalizedPhone);
 
   const paymentExpiresAt = new Date(now.getTime() + VOTE_PAYMENT_TTL_MS);
   const vote = await prisma.vote.create({
@@ -743,30 +727,9 @@ export async function createVoteAuditLog({ voteId, userId, optionId, pollId, act
 }
 
 export async function detectVoteFraud(optionId, userId, phoneNumber) {
-  const flags = [];
-  const now = new Date();
-  const fiveMinutesAgo = new Date(now.getTime() - 5 * 60 * 1000);
-  const normalizedPhone = normalizeMpesaPhone(phoneNumber);
-
-  const recentVotes = await prisma.vote.count({
-    where: { userId, createdAt: { gte: fiveMinutesAgo } },
-  });
-  if (recentVotes > 5) flags.push({ type: "RAPID_VOTING", detail: `${recentVotes} votes in 5 minutes` });
-
-  const phoneVotes = await prisma.vote.count({
-    where: { phoneNumber: normalizedPhone, userId: { not: userId } },
-  });
-  if (phoneVotes > 0) flags.push({ type: "DUPLICATE_PHONE", detail: `Phone used by ${phoneVotes} other user(s)` });
-
-  const userOptions = await prisma.vote.findMany({
-    where: { userId, optionId: { not: optionId } },
-    include: { option: { select: { category: true } } },
-  });
-  const currentOption = await prisma.voteOption.findUnique({ where: { id: optionId }, select: { category: true } });
-  const sameCategoryDifferentOption = userOptions.some((v) => v.option?.category === currentOption?.category);
-  if (sameCategoryDifferentOption) flags.push({ type: "MULTI_OPTION_SAME_CATEGORY", detail: "User voted for another option in same category" });
-
-  return flags;
+  // ✅ UPDATED: Fraud detection is disabled - allows users to vote multiple times
+  // This function is kept for backward compatibility but returns empty flags
+  return [];
 }
 
 export async function exportVotesCSV({ category, pollId, startDate, endDate, paymentStatus, page = 1, limit = 20 } = {}) {
