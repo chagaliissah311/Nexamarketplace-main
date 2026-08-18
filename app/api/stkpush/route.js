@@ -5,6 +5,8 @@ import logger from "@/lib/logger";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 import { createAuditLog } from "@/lib/auditLog";
+import { verifyStkPayment } from "@/lib/mpesaStkQuery";
+import { handleVotePaymentSuccess } from "@/services/voting.service";
 
 const log = logger.child({ route: "/api/stkpush" });
 
@@ -96,6 +98,46 @@ export async function POST(request) {
   }
 
   const now = new Date();
+
+  const staleProcessingVotes = await prisma.vote.findMany({
+    where: {
+      userId,
+      paymentStatus: "PROCESSING",
+      checkoutRequestId: { not: null },
+      paymentExpiresAt: { gte: now },
+    },
+    select: { id: true, checkoutRequestId: true, phoneNumber: true, totalPrice: true, paymentStatus: true },
+  });
+
+  for (const vote of staleProcessingVotes) {
+    if (!vote.checkoutRequestId) continue;
+    try {
+      const verification = await verifyStkPayment(vote.checkoutRequestId);
+      if (!verification.verified || !verification.result?.CallbackMetadata?.Item) continue;
+
+      const items = verification.result.CallbackMetadata.Item || [];
+      const receipt = items.find((item) => item.Name === "MpesaReceiptNumber")?.Value;
+      const phone = items.find((item) => item.Name === "PhoneNumber")?.Value;
+      const amount = items.find((item) => item.Name === "Amount")?.Value;
+      if (!receipt || !amount || !phone) continue;
+
+      const reconciliation = await handleVotePaymentSuccess({
+        checkoutRequestId: vote.checkoutRequestId,
+        mpesaReceipt: receipt,
+        callbackAmount: amount,
+        callbackPhone: phone,
+        gatewayResponse: verification.result,
+      });
+
+      if (reconciliation.success) {
+        log.warn({ userId, voteId: vote.id, checkoutRequestId: vote.checkoutRequestId }, "Recovered a stale processing vote that was already paid");
+        return NextResponse.json({ success: false, error: "This vote was already paid and confirmed. Please refresh the page." }, { status: 409 });
+      }
+    } catch (error) {
+      log.warn({ err: error, voteId: vote.id, checkoutRequestId: vote.checkoutRequestId }, "Failed to reconcile stale processing vote");
+    }
+  }
+
   if (orders.some((order) => order.isPaid) || votes.some((vote) => vote.paymentStatus !== "PENDING" || !vote.paymentExpiresAt || vote.paymentExpiresAt <= now)) {
     log.warn({ userId, orderIds: paymentOrderIds }, "Attempting to pay already-paid order/vote");
     return NextResponse.json({ success: false, error: "Order/vote is not available for payment" }, { status: 400 });
