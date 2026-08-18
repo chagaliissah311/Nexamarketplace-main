@@ -20,9 +20,14 @@ export async function GET(request) {
     const pageSize = Math.min(Math.max(Number(searchParams.get("pageSize") || "12") || 12, 1), 50);
 
     const ip = request.headers.get("x-forwarded-for") || "global";
-    const limit = await checkRateLimit(`study-search:${ip}`, 180, 60000);
-    if (!limit.allowed) {
-      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    
+    try {
+      const limit = await checkRateLimit(`study-search:${ip}`, 180, 60000);
+      if (!limit.allowed) {
+        return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+      }
+    } catch (rateLimitError) {
+      log.warn({ err: rateLimitError }, "Rate limit check failed, proceeding without rate limit");
     }
 
     let contributionsData = { items: [], page: 1, pageSize: 12, total: 0, hasMore: false }
@@ -38,26 +43,47 @@ export async function GET(request) {
         page: "1",
         pageSize: "100",
       })
+      
       const totalPages = Math.ceil(contributionsData.total / contributionsData.pageSize)
       if (totalPages > 1) {
         const remainingPages = await Promise.all(
-          Array.from({ length: totalPages - 1 }, (_, index) => getContributions({
-            status: "APPROVED",
-            search: query || undefined,
-            courseCode: courseCode || undefined,
-            institution: institution || undefined,
-            isFree: freeOnly ? true : undefined,
-            page: String(index + 2),
-            pageSize: "100",
-          }))
+          Array.from({ length: totalPages - 1 }, (_, index) => 
+            getContributions({
+              status: "APPROVED",
+              search: query || undefined,
+              courseCode: courseCode || undefined,
+              institution: institution || undefined,
+              isFree: freeOnly ? true : undefined,
+              page: String(index + 2),
+              pageSize: "100",
+            }).catch(err => {
+              log.error({ err, page: index + 2 }, "Failed to fetch contributions page");
+              return { items: [], page: index + 2, pageSize: 100, total: 0, hasMore: false };
+            })
+          )
         )
-        contributionsData.items.push(...remainingPages.flatMap((result) => result.items))
+        contributionsData.items.push(...remainingPages.flatMap((result) => result.items || []))
       }
     } catch (error) {
       log.error({ err: error, message: error.message, stack: error.stack }, "Failed to fetch contributions for study search")
     }
 
     try {
+      const courseWhere = {};
+      
+      if (courseCode) {
+        courseWhere.title = { contains: courseCode, mode: "insensitive" };
+      }
+      
+      if (institution) {
+        courseWhere.institution = {
+          OR: [
+            { name: { contains: institution, mode: "insensitive" } },
+            { slug: { contains: institution, mode: "insensitive" } },
+          ],
+        };
+      }
+
       const courseUnitWhere = {
         ...(query && {
           OR: [
@@ -66,19 +92,7 @@ export async function GET(request) {
             { slug: { contains: query, mode: "insensitive" } },
           ],
         }),
-        course: {
-          ...(courseCode ? { title: { contains: courseCode, mode: "insensitive" } } : {}),
-          ...(institution
-            ? {
-                institution: {
-                  OR: [
-                    { name: { contains: institution, mode: "insensitive" } },
-                    { slug: { contains: institution, mode: "insensitive" } },
-                  ],
-                },
-              }
-            : {}),
-        },
+        ...(Object.keys(courseWhere).length > 0 && { course: courseWhere }),
       };
 
       courseUnits = await prisma.courseUnit.findMany({
