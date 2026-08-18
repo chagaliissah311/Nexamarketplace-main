@@ -838,3 +838,80 @@ export async function getRevenueDashboard() {
 
   return { categoryRevenue, totalRevenue, totalVotes, topNominees, dailyRevenue };
 }
+
+/**
+ * ✅ CRITICAL FIX: Finalize completed votes that were marked COMPLETED but never processed through callback
+ * This ensures voteCount gets incremented for all completed votes
+ */
+export async function finalizeCompletedVotes(limit = 100) {
+  const uncountedVotes = await prisma.vote.findMany({
+    where: {
+      paymentStatus: "COMPLETED",
+      OR: [
+        { paymentRef: null },
+        { confirmedAt: null },
+      ],
+    },
+    include: { option: true },
+    take: limit,
+  });
+
+  logger.info({ count: uncountedVotes.length }, "Finalizing uncounted completed votes");
+
+  const results = [];
+  for (const vote of uncountedVotes) {
+    try {
+      await prisma.$transaction(async (tx) => {
+        // Increment voteCount for this option
+        await tx.voteOption.update({
+          where: { id: vote.optionId },
+          data: {
+            voteCount: { increment: vote.voteCount },
+            totalRevenue: { increment: vote.totalPrice },
+          },
+        });
+
+        // Mark vote as finalized
+        await tx.vote.update({
+          where: { id: vote.id },
+          data: {
+            confirmedAt: vote.confirmedAt || new Date(),
+            paymentRef: vote.paymentRef || `FINALIZED_${vote.id.slice(0, 8)}`,
+          },
+        });
+
+        // Audit log
+        await tx.voteAuditLog.create({
+          data: {
+            voteId: vote.id,
+            userId: vote.userId,
+            optionId: vote.optionId,
+            pollId: vote.pollId,
+            action: "PAYMENT_FINALIZED",
+            paymentStatus: "COMPLETED",
+            amount: vote.totalPrice,
+            voteCount: vote.voteCount,
+            metadata: { reason: "Completed vote finalized - voteCount incremented" },
+          },
+        });
+      });
+
+      results.push({
+        voteId: vote.id,
+        status: "success",
+        voteCount: vote.voteCount,
+      });
+
+      logger.info({ voteId: vote.id, voteCount: vote.voteCount }, "Vote finalized");
+    } catch (error) {
+      logger.error({ voteId: vote.id, error: error.message }, "Failed to finalize vote");
+      results.push({
+        voteId: vote.id,
+        status: "error",
+        error: error.message,
+      });
+    }
+  }
+
+  return results;
+}
