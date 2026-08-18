@@ -58,29 +58,31 @@ export async function GET(request) {
     }
 
     try {
-      courseUnits = await prisma.courseUnit.findMany({
-        where: {
-          OR: query
-            ? [
-                { title: { contains: query, mode: "insensitive" } },
-                { description: { contains: query, mode: "insensitive" } },
-                { slug: { contains: query, mode: "insensitive" } },
-              ]
-            : undefined,
-          course: {
-            ...(courseCode ? { title: { contains: courseCode, mode: "insensitive" } } : {}),
-            ...(institution
-              ? {
-                  institution: {
-                    OR: [
-                      { name: { contains: institution, mode: "insensitive" } },
-                      { slug: { contains: institution, mode: "insensitive" } },
-                    ],
-                  },
-                }
-              : {}),
-          },
+      const courseUnitWhere = {
+        ...(query && {
+          OR: [
+            { title: { contains: query, mode: "insensitive" } },
+            { description: { contains: query, mode: "insensitive" } },
+            { slug: { contains: query, mode: "insensitive" } },
+          ],
+        }),
+        course: {
+          ...(courseCode ? { title: { contains: courseCode, mode: "insensitive" } } : {}),
+          ...(institution
+            ? {
+                institution: {
+                  OR: [
+                    { name: { contains: institution, mode: "insensitive" } },
+                    { slug: { contains: institution, mode: "insensitive" } },
+                  ],
+                },
+              }
+            : {}),
         },
+      };
+
+      courseUnits = await prisma.courseUnit.findMany({
+        where: courseUnitWhere,
         include: {
           course: {
             include: {
