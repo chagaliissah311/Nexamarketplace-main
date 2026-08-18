@@ -10,6 +10,7 @@ import {
   getPollById,
   listPolls,
   getVoteCatalog,
+  reconcilePendingVoteStatusForUser,
 } from "@/services/voting.service";
 
 const log = logger.child({ route: "/api/votes" });
@@ -65,6 +66,8 @@ export async function GET(request) {
       if (!userId) {
         return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
       }
+
+      await reconcilePendingVoteStatusForUser(userId);
       const historyItems = await getUserVoteHistory(userId);
       return NextResponse.json({ success: true, data: historyItems, formatKes });
     }

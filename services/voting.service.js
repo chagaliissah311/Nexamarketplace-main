@@ -1,4 +1,6 @@
 import prisma from "@/lib/prisma";
+import logger from "@/lib/logger";
+import { verifyStkPayment } from "@/lib/mpesaStkQuery";
 
 const UNIT_PRICE_CENTS = 1000;
 const VOTE_PAYMENT_TTL_MS = 15 * 60 * 1000; // 15 minutes
@@ -599,6 +601,58 @@ export async function getUserVoteHistory(userId, limit = 50) {
     orderBy: { createdAt: "desc" },
     take: limit,
   });
+}
+
+export async function reconcilePendingVoteStatusForUser(userId) {
+  const pendingVotes = await prisma.vote.findMany({
+    where: {
+      userId,
+      paymentStatus: "PROCESSING",
+      checkoutRequestId: { not: null },
+      paymentExpiresAt: { gte: new Date() },
+    },
+    include: { option: true, transaction: true },
+    orderBy: { createdAt: "desc" },
+    take: 20,
+  });
+
+  const reconciled = [];
+
+  for (const vote of pendingVotes) {
+    if (!vote.checkoutRequestId) continue;
+
+    try {
+      const verification = await verifyStkPayment(vote.checkoutRequestId);
+      if (!verification.verified || !verification.result?.CallbackMetadata?.Item) {
+        continue;
+      }
+
+      const items = verification.result.CallbackMetadata.Item || [];
+      const receipt = items.find((item) => item.Name === "MpesaReceiptNumber")?.Value;
+      const phone = items.find((item) => item.Name === "PhoneNumber")?.Value;
+      const amount = items.find((item) => item.Name === "Amount")?.Value;
+
+      if (!receipt || !amount || !phone) {
+        continue;
+      }
+
+      const result = await handleVotePaymentSuccess({
+        checkoutRequestId: vote.checkoutRequestId,
+        mpesaReceipt: receipt,
+        callbackAmount: amount,
+        callbackPhone: phone,
+        gatewayResponse: verification.result,
+      });
+
+      if (result.success) {
+        reconciled.push({ voteId: vote.id, result });
+      }
+    } catch (error) {
+      logger.warn({ err: error, voteId: vote.id, checkoutRequestId: vote.checkoutRequestId }, "Failed to reconcile pending vote status");
+    }
+  }
+
+  return reconciled;
 }
 
 export async function getVoteTransaction(voteId) {
