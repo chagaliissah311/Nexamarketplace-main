@@ -195,35 +195,43 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
   const callbackAmount = items.find((i) => i.Name === "Amount")?.Value;
 
   if (isSuccess) {
-    const voteResult = await handleVotePaymentSuccess({
-      checkoutRequestId: checkoutId,
-      mpesaReceipt: receipt,
-      callbackAmount,
-      callbackPhone: phone,
-    });
-    log.info({
-      checkpoint: "processCallback_vote_result",
-      checkoutId,
-      voteSuccess: voteResult.success,
-      voteReason: voteResult.reason || voteResult.alreadyProcessed ? "already_processed" : "unknown",
-    });
-    if (voteResult.success) {
-      await markCallbackProcessed(idempotencyKey, { type: 'vote', checkoutId });
-      return { alreadyProcessed: voteResult.alreadyProcessed || false, handled: "vote" };
+    try {
+      const voteResult = await handleVotePaymentSuccess({
+        checkoutRequestId: checkoutId,
+        mpesaReceipt: receipt,
+        callbackAmount,
+        callbackPhone: phone,
+      });
+      log.info({
+        checkpoint: "processCallback_vote_result",
+        checkoutId,
+        voteSuccess: voteResult.success,
+        voteReason: voteResult.reason || voteResult.alreadyProcessed ? "already_processed" : "unknown",
+      });
+      if (voteResult.success) {
+        await markCallbackProcessed(idempotencyKey, { type: 'vote', checkoutId });
+        return { alreadyProcessed: voteResult.alreadyProcessed || false, handled: "vote" };
+      }
+    } catch (error) {
+      log.warn({ err: error, checkoutId }, "Vote reconciliation failed; continuing with order reconciliation");
     }
   } else {
-    const voteResult = await handleVotePaymentFailure({
-      checkoutRequestId: checkoutId,
-      reason: callbackData.ResultDesc || "Payment cancelled or failed",
-    });
-    log.info({
-      checkpoint: "processCallback_vote_failure_result",
-      checkoutId,
-      voteFailureSuccess: voteResult.success,
-    });
-    if (voteResult.success) {
-      await markCallbackProcessed(idempotencyKey, { type: 'vote-failure', checkoutId });
-      return { handled: "vote" };
+    try {
+      const voteResult = await handleVotePaymentFailure({
+        checkoutRequestId: checkoutId,
+        reason: callbackData.ResultDesc || "Payment cancelled or failed",
+      });
+      log.info({
+        checkpoint: "processCallback_vote_failure_result",
+        checkoutId,
+        voteFailureSuccess: voteResult.success,
+      });
+      if (voteResult.success) {
+        await markCallbackProcessed(idempotencyKey, { type: 'vote-failure', checkoutId });
+        return { handled: "vote" };
+      }
+    } catch (error) {
+      log.warn({ err: error, checkoutId }, "Vote failure reconciliation failed; continuing with order reconciliation");
     }
   }
 
