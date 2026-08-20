@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { selectCallbackOrderCandidates } from '../lib/mpesaCallbackMatching.js';
+import { validateCallbackData } from '../lib/mpesaIdempotency.js';
 
 describe('selectCallbackOrderCandidates', () => {
   it('matches recent unpaid MPESA orders by amount when checkoutRequestId lookup misses', () => {
@@ -34,5 +35,19 @@ describe('selectCallbackOrderCandidates', () => {
     const result = selectCallbackOrderCandidates(orders, "", 100, now);
 
     expect(result.map((order) => order.id)).toEqual(['order-1']);
+  });
+});
+
+describe('validateCallbackData', () => {
+  it('accepts the amount in Safaricom callback metadata', () => {
+    const result = validateCallbackData({
+      CheckoutRequestID: 'ws_CO_123',
+      ResultCode: 0,
+      CallbackMetadata: {
+        Item: [{ Name: 'Amount', Value: 100 }],
+      },
+    });
+
+    expect(result.valid).toBe(true);
   });
 });
