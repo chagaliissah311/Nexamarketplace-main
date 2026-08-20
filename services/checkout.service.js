@@ -1,7 +1,7 @@
 import prisma from "@/lib/prisma";
 import { createPurchaseEntitlements } from "./entertainmentFlow.js";
 
-const allowedPaymentMethods = ["STRIPE", "PAYPAL", "CREDIT_CARD", "MPESA"];
+const supportedPaymentMethods = ["MPESA"];
 
 function isValidItem(item) {
   if (!item || typeof item !== "object") return false;
@@ -15,6 +15,10 @@ function isValidItem(item) {
 export async function placeOrder(userId, { items, paymentMethod, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, checkoutRequestId }) {
   if (!Array.isArray(items) || items.length === 0) {
     throw new Error("Invalid items");
+  }
+
+  if (!supportedPaymentMethods.includes(paymentMethod)) {
+    throw new Error(`Payment method ${paymentMethod || "UNKNOWN"} is not supported`);
   }
 
   const sanitizedItems = items
@@ -113,7 +117,7 @@ export async function placeOrder(userId, { items, paymentMethod, deliveryType, p
           userId,
           storeId,
           total: storeTotal,
-          paymentMethod: allowedPaymentMethods.includes(paymentMethod) ? paymentMethod : "STRIPE",
+          paymentMethod,
           checkoutRequestId: checkoutRequestId || undefined,
           deliveryType,
           pickupLocation,

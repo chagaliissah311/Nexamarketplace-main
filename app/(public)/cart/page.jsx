@@ -24,7 +24,7 @@ export default function Cart() {
   const [loading, setLoading] = useState(false);
 
   // ➕ New States for M-Pesa Integration
-  const [paymentMethod, setPaymentMethod] = useState("COD"); // default choice
+  const [paymentMethod, setPaymentMethod] = useState("MPESA");
   const [mpesaPhone, setMpesaPhone] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
 

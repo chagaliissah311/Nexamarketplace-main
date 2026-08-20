@@ -73,17 +73,6 @@ const OrderSummary = ({
             
             <p className='text-slate-400 text-xs my-4'>Payment Method</p>
             
-            <div className='flex gap-2 items-center'>
-                <input type="radio" id="COD" onChange={() => setPaymentMethod('COD')} checked={paymentMethod === 'COD'} className='accent-gray-500' />
-                <label htmlFor="COD" className='cursor-pointer'>COD</label>
-            </div>
-            
-            <div className='flex gap-2 items-center mt-1'>
-                <input type="radio" id="STRIPE" name='payment' onChange={() => setPaymentMethod('STRIPE')} checked={paymentMethod === 'STRIPE'} className='accent-gray-500' />
-                <label htmlFor="STRIPE" className='cursor-pointer'>Stripe Payment</label>
-            </div>
-
-            {/* ➕ Added M-Pesa Radio Button Choice */}
             <div className='flex gap-2 items-center mt-1'>
                 <input type="radio" id="MPESA" name='payment' onChange={() => setPaymentMethod('MPESA')} checked={paymentMethod === 'MPESA'} className='accent-gray-500' />
                 <label htmlFor="MPESA" className='cursor-pointer font-medium text-green-600'>M-Pesa Payment</label>

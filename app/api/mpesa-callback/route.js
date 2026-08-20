@@ -123,7 +123,8 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
     const invoiceNumber = row?.invoiceNumber ?? row?.last_number ?? matchedOrders.length;
 
     let nextStatus = targetOrder.status;
-    if (targetOrder.status === 'BOOKING_REQUESTED') nextStatus = 'VIEWING_SCHEDULED';
+    if (targetOrder.status === 'ORDER_PLACED') nextStatus = 'CONFIRMED';
+    else if (targetOrder.status === 'BOOKING_REQUESTED') nextStatus = 'VIEWING_SCHEDULED';
     else if (targetOrder.status === 'VIEWING_SCHEDULED') nextStatus = 'CONFIRMED';
 
     await tx.order.updateMany({
@@ -137,6 +138,7 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
         invoiceCode,
         invoiceNumber,
         generatedAt: now,
+        paymentExpiresAt: null,
         mpesaCallbackProcessedAt: now,
       },
     });

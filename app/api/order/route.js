@@ -24,7 +24,8 @@ function isCheckoutValidationError(error) {
     message.startsWith("You cannot order your own products.") ||
     message.includes("missing storeId") ||
     message.includes("not configured for ticket sales") ||
-    message.startsWith("Not enough tickets available")
+    message.startsWith("Not enough tickets available") ||
+    message.startsWith("Payment method ")
   );
 }
 
