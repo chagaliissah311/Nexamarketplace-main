@@ -59,8 +59,8 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
       where: {
         paymentMethod: "MPESA",
         isPaid: false,
-        status: { not: "CANCELLED" },
-        createdAt: { gte: new Date(Date.now() - 15 * 60 * 1000) },
+        status: { notIn: ["CANCELLED", "REFUNDED", "REQUIRES_REVIEW"] },
+        createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
       },
       include: { orderItems: true },
       orderBy: { createdAt: "desc" },

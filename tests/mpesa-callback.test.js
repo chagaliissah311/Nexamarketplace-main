@@ -36,6 +36,32 @@ describe('selectCallbackOrderCandidates', () => {
 
     expect(result.map((order) => order.id)).toEqual(['order-1']);
   });
+
+  it('matches unpaid MPESA orders that are slightly older but still within the payment reconciliation window', () => {
+    const now = new Date('2026-07-02T12:00:00.000Z');
+    const orders = [
+      {
+        id: 'order-stale',
+        total: 150,
+        createdAt: new Date('2026-07-02T10:00:00.000Z'),
+        paymentMethod: 'MPESA',
+        isPaid: false,
+        status: 'ORDER_PLACED',
+      },
+      {
+        id: 'order-other',
+        total: 400,
+        createdAt: new Date('2026-07-02T11:45:00.000Z'),
+        paymentMethod: 'MPESA',
+        isPaid: false,
+        status: 'ORDER_PLACED',
+      },
+    ];
+
+    const result = selectCallbackOrderCandidates(orders, "", 150, now);
+
+    expect(result.map((order) => order.id)).toEqual(['order-stale']);
+  });
 });
 
 describe('validateCallbackData', () => {

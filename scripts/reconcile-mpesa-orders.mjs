@@ -54,6 +54,9 @@ async function verifyStkPayment(checkoutRequestId) {
 
   const result = await queryResponse.json().catch(() => ({}));
   const verified = String(result.CheckoutRequestID || '') === checkoutRequestId && String(result.ResultCode) === '0';
+  if (!verified) {
+    console.log(`VERIFY DEBUG: checkoutRequestId=${checkoutRequestId}, response=${JSON.stringify(result)}`);
+  }
   return { verified, result };
 }
 
@@ -78,6 +81,7 @@ async function reconcile() {
   });
 
   console.log(`Found ${orders.length} unpaid MPESA orders to reconcile`);
+  console.log(`Environment: ${process.env.MPESA_ENVIRONMENT || 'sandbox (default)'}`);
 
   for (const order of orders) {
     if (!order.checkoutRequestId) continue;
@@ -86,6 +90,7 @@ async function reconcile() {
       const result = await verifyStkPayment(order.checkoutRequestId);
       if (!result.verified) {
         console.log(`SKIP ${order.id}: checkoutRequestId=${order.checkoutRequestId} not verified`);
+        console.log(`  API response:`, JSON.stringify(result.result || {}));
         continue;
       }
 
