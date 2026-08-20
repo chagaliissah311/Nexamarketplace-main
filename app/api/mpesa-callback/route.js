@@ -79,8 +79,10 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
 
   if (isSuccess) {
     const targetOrder = matchedOrders[0];
-    const expectedAmount = targetOrder.total;
-    const amountMismatch = callbackAmount && String(callbackAmount) !== String(expectedAmount);
+    const expectedAmount = matchedOrders.reduce((sum, order) => sum + Number(order.total || 0), 0);
+    const receivedAmount = callbackAmount == null ? null : Number(callbackAmount);
+    const amountMismatch = receivedAmount != null &&
+      (!Number.isFinite(receivedAmount) || Math.abs(receivedAmount - expectedAmount) > 0.01);
 
     if (amountMismatch) {
       await tx.order.updateMany({
