@@ -25,7 +25,7 @@ const StoresSection = async () => {
           {stores.map((store) => (
             <Link
               key={store.id}
-              href={`/stores/${store.id}`}
+              href={`/stores/${store.id}#products`}
               className="group block p-4 bg-white rounded shadow hover:shadow-md transition"
             >
               <div className="flex items-center gap-3">

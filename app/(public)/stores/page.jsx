@@ -31,7 +31,7 @@ export default async function StoresPage() {
             </div>
             <div className="mt-4 flex items-center justify-between gap-4">
               <span className="text-sm text-slate-500">{s._count.products} product{s._count.products === 1 ? '' : 's'}</span>
-              <Link href={`/stores/${s.id}`} className="text-sm text-purple-600 hover:underline">View products</Link>
+              <Link href={`/stores/${s.id}#products`} className="text-sm text-purple-600 hover:underline">View products</Link>
             </div>
           </div>
         ))}

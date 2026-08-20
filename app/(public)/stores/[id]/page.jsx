@@ -48,7 +48,7 @@ export default async function StorePage({ params }) {
 
       <p className="mt-6 text-slate-700">{store.description}</p>
 
-      <h2 className="text-xl font-semibold mt-8 mb-4">Services & Products</h2>
+      <h2 id="products" className="text-xl font-semibold mt-8 mb-4">Products from this store</h2>
       {services.length ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {services.map(p => (
