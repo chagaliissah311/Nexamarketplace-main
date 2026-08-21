@@ -169,7 +169,8 @@ export async function POST(request) {
     // ✅ 3. Fetch credentials securely from environment variables
     const shortcode = process.env.MPESA_SHORTCODE?.trim();
     const passkey   = process.env.MPESA_PASSKEY?.trim();
-    const callback = new URL("/api/mpesa-callback", request.url).toString();
+    const configuredCallback = process.env.MPESA_CALLBACK_URL?.trim();
+    const callback = configuredCallback || new URL("/api/mpesa-callback", request.url).toString();
     const consumerKey    = process.env.MPESA_CONSUMER_KEY?.trim();
     const consumerSecret = process.env.MPESA_CONSUMER_SECRET?.trim();
 
