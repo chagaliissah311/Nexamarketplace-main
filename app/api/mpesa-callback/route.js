@@ -288,16 +288,9 @@ export async function POST(request) {
 
     const callbackSecret = process.env.MPESA_CALLBACK_SECRET || "";
     const hasConfiguredSecret = Boolean(callbackSecret) && callbackSecret !== 'replace_with_strong_random_32_char_value_using_openssl_rand';
-    if (hasConfiguredSecret) {
-      if (!signature) {
-        return NextResponse.json({ ResultCode: 1, ResultDesc: "Missing signature" }, { status: 401 });
-      }
-      if (!verifyMpesaToken(rawBody, signature, callbackSecret)) {
-        log.warn({ clientIp }, "M-Pesa callback signature verification failed");
-        return NextResponse.json({ ResultCode: 1, ResultDesc: "Invalid signature" }, { status: 401 });
-      }
-    } else {
-      log.warn({}, "MPESA_CALLBACK_SECRET not configured - verifying callback with M-Pesa STK query");
+    if (signature && hasConfiguredSecret && !verifyMpesaToken(rawBody, signature, callbackSecret)) {
+      log.warn({ clientIp }, "M-Pesa callback signature verification failed");
+      return NextResponse.json({ ResultCode: 1, ResultDesc: "Invalid signature" }, { status: 401 });
     }
 
     const { ResultCode: resultCodeVal, CheckoutRequestID, MerchantRequestID } = callbackData;
@@ -314,7 +307,7 @@ export async function POST(request) {
       return NextResponse.json({ ResultCode: 1, ResultDesc: "Missing ResultCode" }, { status: 400 });
     }
 
-    const result = await processCallback(callbackData, String(resultCodeVal), { verifyWithProvider: !hasConfiguredSecret });
+    const result = await processCallback(callbackData, String(resultCodeVal), { verifyWithProvider: true });
     
     log.info({
       checkpoint: "POST_callback_processed",
@@ -395,18 +388,7 @@ export async function PUT(request) {
 
     const callbackSecret = process.env.MPESA_CALLBACK_SECRET || "";
     const hasConfiguredSecret = Boolean(callbackSecret) && callbackSecret !== 'replace_with_strong_random_32_char_value_using_openssl_rand';
-    if (hasConfiguredSecret) {
-      if (!signature) {
-        await createAuditLog({
-          entityType: "MPESA_CALLBACK",
-          entityId: "unknown",
-          action: "MPESA_SIGNATURE_MISSING",
-          ipAddress: clientIp,
-          details: { reason: "Missing signature header", method: "PUT" },
-        });
-        return NextResponse.json({ ResultCode: 1, ResultDesc: "Missing signature" }, { status: 401 });
-      }
-      if (!verifyMpesaToken(rawBody, signature, callbackSecret)) {
+    if (signature && hasConfiguredSecret && !verifyMpesaToken(rawBody, signature, callbackSecret)) {
         await createAuditLog({
           entityType: "MPESA_CALLBACK",
           entityId: "unknown",
@@ -416,15 +398,12 @@ export async function PUT(request) {
         });
         log.warn({ clientIp }, "M-Pesa callback signature verification failed");
         return NextResponse.json({ ResultCode: 1, ResultDesc: "Invalid signature" }, { status: 401 });
-      }
-    } else {
-      log.warn({}, "MPESA_CALLBACK_SECRET not configured - verifying callback with M-Pesa STK query");
     }
 
     const { CheckoutRequestID } = callbackData;
     if (!CheckoutRequestID) return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });
 
-    const putResult = await processCallback(callbackData, callbackData.ResultCode, { verifyWithProvider: !hasConfiguredSecret });
+    const putResult = await processCallback(callbackData, callbackData.ResultCode, { verifyWithProvider: true });
     await createAuditLog({
       entityType: "MPESA_CALLBACK",
       entityId: CheckoutRequestID,
