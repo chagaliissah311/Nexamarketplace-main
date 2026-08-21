@@ -9,6 +9,7 @@ const RatingModal = ({ ratingModal, setRatingModal }) => {
   const [rating, setRating] = useState(0)
   const [review, setReview] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
 
   if (!ratingModal?.productId) {
     return null
@@ -51,6 +52,24 @@ const RatingModal = ({ ratingModal, setRatingModal }) => {
     return { ok: true, data }
   }
 
+  const submitRating = async (event) => {
+    event.preventDefault()
+    if (submitting) return
+    setSubmitError('')
+    setSubmitting(true)
+    try {
+      const result = await handleSubmit()
+      if (!result.ok) {
+        setSubmitError(result.error)
+        toast.error(result.error)
+      } else {
+        toast.success('Rating submitted successfully')
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   return (
     <div className='fixed inset-0 z-120 flex items-center justify-center bg-black/10'>
       <div className='bg-white p-8 rounded-lg shadow-lg w-96 relative'>
@@ -58,7 +77,8 @@ const RatingModal = ({ ratingModal, setRatingModal }) => {
           <XIcon size={20} />
         </button>
         <h2 className='text-xl font-medium text-slate-600 mb-4'>Rate Product</h2>
-        <div className='flex items-center justify-center mb-4'>
+        <form onSubmit={submitRating}>
+        <div className='flex items-center justify-center mb-4' role='group' aria-label='Product rating'>
           {Array.from({ length: 5 }, (_, i) => (
             <Star
               key={i}
@@ -75,26 +95,14 @@ const RatingModal = ({ ratingModal, setRatingModal }) => {
           onChange={(e) => setReview(e.target.value)}
         />
         <button
-          type='button'
+          type='submit'
           disabled={submitting}
-          onClick={async (e) => {
-            e.preventDefault()
-            setSubmitting(true)
-            try {
-              const result = await handleSubmit()
-              if (!result.ok) {
-                toast.error(result.error)
-              } else {
-                toast.success('Rating submitted successfully')
-              }
-            } finally {
-              setSubmitting(false)
-            }
-          }}
           className='w-full bg-green-500 text-white py-2 rounded-md hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed transition'
         >
           {submitting ? 'Submitting...' : 'Submit Rating'}
         </button>
+        {submitError && <p role='alert' className='mt-3 text-sm text-red-600'>{submitError}</p>}
+        </form>
       </div>
     </div>
   )
