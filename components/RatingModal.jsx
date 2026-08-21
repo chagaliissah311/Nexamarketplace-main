@@ -22,18 +22,24 @@ const RatingModal = ({ ratingModal, setRatingModal }) => {
       return { ok: false, error: 'Write a short review' }
     }
 
-    const res = await fetch('/api/rating', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        orderId: ratingModal.orderId,
-        productId: ratingModal.productId,
-        rating,
-        review: review.trim(),
-      }),
-    })
+    let res
+    try {
+      res = await fetch('/api/rating', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: ratingModal.orderId,
+          productId: ratingModal.productId,
+          rating,
+          review: review.trim(),
+        }),
+      })
+    } catch {
+      return { ok: false, error: 'Network error. Please check your connection and try again.' }
+    }
 
-    const data = await res.json()
+    const data = await res.json().catch(() => ({}))
     if (!res.ok) {
       return { ok: false, error: data.error || 'Failed to submit rating' }
     }
