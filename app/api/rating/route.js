@@ -3,7 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import prisma from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
-import { sanitizeErrorMessage } from "@/lib/sanitize";
+import { sanitizeErrorMessage, sanitizeText } from "@/lib/sanitize";
 
 const log = logger.child({ route: '/api/rating' })
 
