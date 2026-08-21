@@ -28,6 +28,39 @@ export default function Cart() {
   const [mpesaPhone, setMpesaPhone] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
 
+  const handlePesapalCheckout = async (orderData = {}) => {
+    setIsProcessing(true);
+    try {
+      const orderDataResult = await handleCreateOrder(undefined, { ...orderData, paymentMethod: "PESAPAL" }, {
+        redirectOnSuccess: false,
+        clearCartOnSuccess: false,
+        successMessage: "",
+        manageProcessing: false,
+      });
+      const orders = orderDataResult?.orders || [];
+      if (orders.length === 0) return;
+
+      const response = await fetch("/api/pesapal/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderIds: orders.map((order) => order.id) }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.redirectUrl) {
+        toast.error(result.error || "Pesapal checkout could not be started.");
+        return;
+      }
+
+      dispatch(clearCart());
+      window.location.assign(result.redirectUrl);
+    } catch (error) {
+      clientLogger.error("Pesapal checkout error:", error);
+      toast.error("A server communication error occurred.");
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
    const createCartArray = useCallback(async () => {
      if (Object.keys(cartItems).length === 0) {
        setCartArray([]);
@@ -277,6 +310,7 @@ export default function Cart() {
             setMpesaPhone={setMpesaPhone}
             isProcessing={isProcessing}
             onMpesaPay={handleMpesaCheckout}
+            onPesapalPay={handlePesapalCheckout}
             onCreateOrder={handleCreateOrder}
           />
         </div>

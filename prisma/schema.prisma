@@ -120,6 +120,9 @@ model Order {
   mpesaCallbackProcessedAt DateTime?
   paymentMethod            PaymentMethod
   checkoutRequestId        String?
+  pesapalTrackingId        String?
+  pesapalMerchantReference String?
+  paymentRedirectUrl       String?
   mpesaReceipt             String?
   mpesaPhone               String?
   paymentInitiatedAt       DateTime? // When payment was initiated (for TTL tracking)
@@ -148,6 +151,7 @@ model Order {
   @@index([storeId])
   @@index([status])
   @@index([checkoutRequestId])
+  @@index([pesapalTrackingId])
   @@index([isPaid])
   @@index([paymentExpiresAt]) // Index for TTL cleanup queries
   @@index([userId, createdAt]) // User order history queries
@@ -1164,6 +1168,7 @@ enum PaymentMethod {
   PAYPAL // PayGate stub: route handler not yet implemented
   CREDIT_CARD // PayGate stub: route handler not yet implemented
   MPESA
+  PESAPAL
 }
 
 enum Role {

@@ -1,7 +1,7 @@
 import prisma from "@/lib/prisma";
 import { createPurchaseEntitlements } from "./entertainmentFlow.js";
 
-const supportedPaymentMethods = ["MPESA"];
+const supportedPaymentMethods = ["MPESA", "PESAPAL"];
 
 function isValidItem(item) {
   if (!item || typeof item !== "object") return false;
@@ -79,7 +79,7 @@ export async function placeOrder(userId, { items, paymentMethod, deliveryType, p
 
   const transactionActions = [];
   
-  // ⏱️ PAYMENT TTL: 15 minutes for MPESA payments
+  // ⏱️ PAYMENT TTL: 15 minutes for pending gateway payments
   const paymentTTL = 15 * 60 * 1000; // 15 minutes in milliseconds
   const now = new Date();
   const paymentExpiresAt = new Date(now.getTime() + paymentTTL);
@@ -124,8 +124,8 @@ export async function placeOrder(userId, { items, paymentMethod, deliveryType, p
           eventLocation,
           eventDate: eventDate ? new Date(eventDate) : undefined,
           buyerNotes,
-          paymentInitiatedAt: paymentMethod === "MPESA" ? now : undefined,
-          paymentExpiresAt: paymentMethod === "MPESA" ? paymentExpiresAt : undefined,
+          paymentInitiatedAt: ["MPESA", "PESAPAL"].includes(paymentMethod) ? now : undefined,
+          paymentExpiresAt: ["MPESA", "PESAPAL"].includes(paymentMethod) ? paymentExpiresAt : undefined,
           orderItems: { create: orderItemsCreate },
         },
         include: { orderItems: true },

@@ -13,6 +13,7 @@ const OrderSummary = ({
     setMpesaPhone,
     isProcessing,
     onMpesaPay,
+    onPesapalPay,
     onCreateOrder
 }) => {
 
@@ -64,6 +65,11 @@ const OrderSummary = ({
             return;
         }
 
+        if (paymentMethod === 'PESAPAL') {
+            onPesapalPay(orderData);
+            return;
+        }
+
         await onCreateOrder(undefined, orderData);
     };
 
@@ -76,6 +82,11 @@ const OrderSummary = ({
             <div className='flex gap-2 items-center mt-1'>
                 <input type="radio" id="MPESA" name='payment' onChange={() => setPaymentMethod('MPESA')} checked={paymentMethod === 'MPESA'} className='accent-gray-500' />
                 <label htmlFor="MPESA" className='cursor-pointer font-medium text-green-600'>M-Pesa Payment</label>
+            </div>
+
+            <div className='flex gap-2 items-center mt-3'>
+                <input type="radio" id="PESAPAL" name='payment' onChange={() => setPaymentMethod('PESAPAL')} checked={paymentMethod === 'PESAPAL'} className='accent-gray-500' />
+                <label htmlFor="PESAPAL" className='cursor-pointer font-medium text-slate-700'>Pesapal Payment</label>
             </div>
 
             {/* ➕ Conditional M-Pesa Input Field */}
@@ -224,7 +235,7 @@ const OrderSummary = ({
                 disabled={isProcessing}
                 className={`w-full text-white py-2.5 rounded active:scale-95 transition-all ${isProcessing ? 'bg-slate-400 cursor-not-allowed' : 'bg-slate-700 hover:bg-slate-900'}`}
             >
-                {isProcessing ? 'Sending STK Push...' : 'Place Order'}
+                {isProcessing ? (paymentMethod === 'MPESA' ? 'Sending STK Push...' : 'Opening Pesapal...') : 'Place Order'}
             </button>
 
             {showAddressModal && <AddressModal setShowAddressModal={setShowAddressModal} />}
