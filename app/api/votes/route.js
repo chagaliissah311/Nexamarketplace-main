@@ -32,9 +32,12 @@ export async function POST(request) {
       return NextResponse.json({ success: false, error: "Too many requests" }, { status: 429 });
     }
     const body = await request.json();
-    const { optionId, voteCount, phoneNumber, paymentMethod = "MPESA", pollId } = body;
+    const { optionId, voteCount, phoneNumber, paymentMethod = "PESAPAL", pollId } = body;
     if (!optionId || !voteCount || !phoneNumber) {
       return NextResponse.json({ success: false, error: "optionId, voteCount and phoneNumber are required" }, { status: 400 });
+    }
+    if (paymentMethod !== "PESAPAL") {
+      return NextResponse.json({ success: false, error: "Voting payments must use Pesapal" }, { status: 400 });
     }
     const result = await createVoteRecord(userId, optionId, voteCount, phoneNumber, paymentMethod, pollId, ip, userAgent);
     return NextResponse.json({ success: true, ...result }, { status: 201 });

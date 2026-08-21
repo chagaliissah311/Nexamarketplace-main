@@ -56,7 +56,7 @@ const OrderSummary = ({
             orderData.buyerNotes = buyerNotes.trim();
         }
 
-        if (paymentMethod === 'MPESA' || paymentMethod === 'PESAPAL') {
+        if (paymentMethod === 'MPESA') {
             if (!mpesaPhone) {
                 toast.error("Please enter your payment phone number!");
                 return;
