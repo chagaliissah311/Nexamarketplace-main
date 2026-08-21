@@ -21,6 +21,7 @@ import {
   validateCallbackData
 } from "@/lib/mpesaIdempotency";
 import { createAuditLog } from "@/lib/auditLog";
+import { settleMpesaContribution } from "@/lib/mpesaContributionSettlement";
 
 const log = logger.child({ route: "/api/mpesa-callback" });
 
@@ -215,6 +216,8 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
     } catch (error) {
       log.warn({ err: error, checkoutId }, "Vote reconciliation failed; continuing with order reconciliation");
     }
+    const contributionResult = await settleMpesaContribution(checkoutId, callbackAmount, receipt, phone);
+    if (contributionResult.settled) return { ...contributionResult, handled: "contribution", idempotencyKey };
   } else {
     try {
       const voteResult = await handleVotePaymentFailure({

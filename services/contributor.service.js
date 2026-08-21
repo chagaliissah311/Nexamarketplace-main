@@ -481,6 +481,23 @@ export async function createContributionOrder(contributionId, userId, paymentMet
   return order;
 }
 
+export async function createPendingContributionOrder(contributionId, userId, paymentMethod) {
+  const contribution = await prisma.contribution.findFirst({
+    where: { id: contributionId, status: "APPROVED", isArchived: false, isFree: false },
+  });
+  if (!contribution) throw new Error("Paid contribution not found");
+  const amount = Number(contribution.price);
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error("Contribution price is invalid");
+  const profile = contribution.contributorId
+    ? await prisma.contributorProfile.findFirst({ where: { userId: contribution.contributorId } })
+    : null;
+  if (!profile) throw new Error("Contributor profile required");
+  const contributorEarning = Math.round((amount * 0.90 + Math.min(10, Math.max(5, Math.round(amount * 0.05 * 100) / 100))) * 100) / 100;
+  return prisma.contributionOrder.create({
+    data: { contributionId, userId, amount, platformFee: Math.round(amount * 0.10 * 100) / 100, contributorEarning, paymentMethod },
+  });
+}
+
 export async function markContributionOrderPaid(orderId, mpesaReceipt) {
   return prisma.contributionOrder.update({
     where: { id: orderId },

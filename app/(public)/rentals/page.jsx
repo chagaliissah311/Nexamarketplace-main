@@ -11,7 +11,7 @@ import clientLogger from '@/lib/clientLogger'
 export default function RentalsPage() {
   const [rentals, setRentals] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [booking, setBooking] = useState({ loading: false, error: "", phone: "", preferredDate: "", notes: "" });
+  const [booking, setBooking] = useState({ loading: false, error: "", phone: "", preferredDate: "", notes: "", paymentMethod: "MPESA" });
   const [bookingHouseId, setBookingHouseId] = useState(null);
 
   const openBooking = (house) => setBookingHouseId(house.id);
@@ -25,13 +25,20 @@ export default function RentalsPage() {
       const res = await fetch("/api/store/rentals/book", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rentalId: house.id, phone: booking.phone, preferredDate: booking.preferredDate || undefined, notes: booking.notes || undefined }),
+        body: JSON.stringify({ rentalId: house.id, phone: booking.phone, paymentMethod: booking.paymentMethod, preferredDate: booking.preferredDate || undefined, notes: booking.notes || undefined }),
       });
       const data = await res.json();
       if (res.ok) {
-        // If booking created, try to trigger STK push so buyer gets MPESA prompt immediately.
+        // Start the selected gateway after the viewing request is created.
         if (data?.order && Number(data.order.total) > 0) {
           try {
+            if (booking.paymentMethod === 'PESAPAL') {
+              const pesapalRes = await fetch('/api/pesapal/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderIds: [data.order.id] }) });
+              const pesapalData = await pesapalRes.json();
+              if (pesapalRes.ok && pesapalData.redirectUrl) window.location.assign(pesapalData.redirectUrl);
+              else alert(pesapalData.error || 'Pesapal checkout failed');
+              return;
+            }
             const stkRes = await fetch('/api/stkpush', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -52,7 +59,7 @@ export default function RentalsPage() {
           alert(data.requiresApproval ? "Booking request sent! Awaiting landlord confirmation." : "Viewing booked! No payment required.");
         }
         closeBooking();
-        setBooking({ loading: false, error: "", phone: "", preferredDate: "", notes: "" });
+        setBooking({ loading: false, error: "", phone: "", preferredDate: "", notes: "", paymentMethod: "MPESA" });
       } else {
         setBooking((p) => ({ ...p, loading: false, error: data.error || "Booking failed" }));
       }
@@ -137,7 +144,11 @@ export default function RentalsPage() {
               <button onClick={closeBooking} className="text-slate-400 hover:text-slate-600"><X size={20} /></button>
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">M-Pesa Phone Number <span className="text-red-500">*</span></label>
+              <div className="flex gap-4 mb-3 text-sm font-semibold text-slate-700">
+                <label><input type="radio" checked={booking.paymentMethod === 'MPESA'} onChange={() => setBooking((p) => ({ ...p, paymentMethod: 'MPESA' }))} /> M-Pesa</label>
+                <label><input type="radio" checked={booking.paymentMethod === 'PESAPAL'} onChange={() => setBooking((p) => ({ ...p, paymentMethod: 'PESAPAL' }))} /> Pesapal</label>
+              </div>
+              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Payment phone number <span className="text-red-500">*</span></label>
               <input type="tel" value={booking.phone} onChange={(e) => setBooking((p) => ({ ...p, phone: e.target.value }))} placeholder="2547..." className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400" />
             </div>
             <div>

@@ -56,9 +56,9 @@ const OrderSummary = ({
             orderData.buyerNotes = buyerNotes.trim();
         }
 
-        if (paymentMethod === 'MPESA') {
+        if (paymentMethod === 'MPESA' || paymentMethod === 'PESAPAL') {
             if (!mpesaPhone) {
-                toast.error("Please enter your M-Pesa phone number!");
+                toast.error("Please enter your payment phone number!");
                 return;
             }
             onMpesaPay(orderData);
@@ -90,9 +90,9 @@ const OrderSummary = ({
             </div>
 
             {/* ➕ Conditional M-Pesa Input Field */}
-            {paymentMethod === 'MPESA' && (
+            {(paymentMethod === 'MPESA' || paymentMethod === 'PESAPAL') && (
                 <div className='mt-2 animate-fadeIn'>
-                    <label className='text-xs text-slate-400 block mb-1'>M-Pesa Phone Number</label>
+                    <label className='text-xs text-slate-400 block mb-1'>Payment Phone Number</label>
                     <input 
                         type="tel" 
                         placeholder="e.g. 0712345678" 

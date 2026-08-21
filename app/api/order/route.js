@@ -48,7 +48,7 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
     }
 
-    const { items, paymentMethod, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, checkoutRequestId } = body;
+    const { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, checkoutRequestId } = body;
     if (!Array.isArray(items) || items.length === 0) {
       return NextResponse.json({ error: 'Invalid items' }, { status: 400 });
     }
@@ -59,6 +59,7 @@ export async function POST(request) {
     const orders = await placeOrder(userId, {
       items,
       paymentMethod,
+      paymentPhone,
       deliveryType,
       pickupLocation,
       eventLocation,

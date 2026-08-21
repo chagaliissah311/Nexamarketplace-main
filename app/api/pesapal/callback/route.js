@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { settlePesapalPayment } from "@/lib/pesapalSettlement";
+import { settlePesapalVote } from "@/lib/pesapalVoteSettlement";
+import { settlePesapalContribution } from "@/lib/pesapalContributionSettlement";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/pesapal/callback" });
@@ -21,7 +23,13 @@ async function handleCallback(request, { redirect }) {
   }
 
   try {
-    const result = await settlePesapalPayment(trackingId);
+    let result = await settlePesapalPayment(trackingId);
+    if (!result.settled && result.reason === "Order not found") {
+      result = await settlePesapalVote(trackingId);
+    }
+    if (!result.settled && result.reason === "Vote not found") {
+      result = await settlePesapalContribution(trackingId);
+    }
     if (redirect) {
       const destination = result.settled || result.alreadyPaid ? "/orders?payment=success" : "/orders?payment=pending";
       return NextResponse.redirect(new URL(destination, request.url));
@@ -35,8 +43,7 @@ async function handleCallback(request, { redirect }) {
 }
 
 export async function GET(request) {
-  const url = new URL(request.url);
-  return handleCallback(request, { redirect: url.searchParams.has("OrderMerchantReference") || url.searchParams.has("orderMerchantReference") });
+  return handleCallback(request, { redirect: true });
 }
 
 export async function POST(request) {

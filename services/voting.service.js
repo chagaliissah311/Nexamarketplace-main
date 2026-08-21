@@ -257,7 +257,7 @@ export async function createVoteRecord(userId, optionId, voteCount, phoneNumber,
     throw new Error("optionId is required");
   }
   const qty = parseVoteCount(voteCount);
-  if (paymentMethod !== "MPESA") {
+  if (!['MPESA', 'PESAPAL'].includes(paymentMethod)) {
     throw new Error("Unsupported payment method");
   }
   const totalPrice = qty * UNIT_PRICE_CENTS;
@@ -332,7 +332,7 @@ export async function createVoteRecord(userId, optionId, voteCount, phoneNumber,
       phoneNumber: normalizedPhone,
       checkoutRequestId: null,
       paymentStatus: "PENDING",
-      paymentMethod: "MPESA",
+      paymentMethod,
       paymentExpiresAt,
     },
     select: { id: true, totalPrice: true, voteCount: true, transactionId: true, paymentExpiresAt: true },

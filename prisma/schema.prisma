@@ -119,6 +119,7 @@ model Order {
   generatedAt              DateTime?
   mpesaCallbackProcessedAt DateTime?
   paymentMethod            PaymentMethod
+  paymentPhone             String?
   checkoutRequestId        String?
   pesapalTrackingId        String?
   pesapalMerchantReference String?
@@ -1004,6 +1005,9 @@ model ContributionOrder {
   platformFee        Decimal  @default(0.00) @db.Decimal(10, 2)
   paymentMethod      String
   checkoutRequestId  String?
+  mpesaPhone         String?
+  pesapalTrackingId  String?
+  pesapalMerchantReference String?
   mpesaReceipt       String?
   isPaid             Boolean  @default(false)
   createdAt          DateTime @default(now())
@@ -1359,6 +1363,8 @@ model Vote {
   phoneNumber       String
   paymentRef        String?           @unique
   checkoutRequestId String?           @unique
+  pesapalTrackingId String?           @unique
+  pesapalMerchantReference String?
   transactionId     String?           @unique
   paymentStatus     VotePaymentStatus @default(PENDING)
   paymentMethod     String?
@@ -1377,6 +1383,7 @@ model Vote {
   @@index([optionId])
   @@index([paymentStatus])
   @@index([checkoutRequestId])
+  @@index([pesapalTrackingId])
   @@index([transactionId])
   @@index([createdAt])
   @@index([pollId])

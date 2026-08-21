@@ -31,7 +31,7 @@ export default function Cart() {
   const handlePesapalCheckout = async (orderData = {}) => {
     setIsProcessing(true);
     try {
-      const orderDataResult = await handleCreateOrder(undefined, { ...orderData, paymentMethod: "PESAPAL" }, {
+      const orderDataResult = await handleCreateOrder(undefined, { ...orderData, paymentMethod: "PESAPAL", paymentPhone: mpesaPhone }, {
         redirectOnSuccess: false,
         clearCartOnSuccess: false,
         successMessage: "",
@@ -43,7 +43,7 @@ export default function Cart() {
       const response = await fetch("/api/pesapal/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderIds: orders.map((order) => order.id) }),
+        body: JSON.stringify({ orderIds: orders.map((order) => order.id), phone: mpesaPhone }),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.redirectUrl) {
@@ -122,8 +122,8 @@ export default function Cart() {
       manageProcessing = true,
     } = options;
 
-    if (!mpesaPhone && paymentMethod === "MPESA") {
-      toast.error("Please enter your M-Pesa phone number.");
+    if (!mpesaPhone && ["MPESA", "PESAPAL"].includes(paymentMethod)) {
+      toast.error("Please enter your payment phone number.");
       return null;
     }
 
@@ -137,6 +137,7 @@ export default function Cart() {
       const basePayload = {
         items: orderItems,
         paymentMethod: paymentMethod,
+        paymentPhone: mpesaPhone || undefined,
         checkoutRequestId: checkoutRequestId || undefined,
         ...orderDataOverrides,
       };

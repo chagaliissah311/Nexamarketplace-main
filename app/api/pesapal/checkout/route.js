@@ -18,6 +18,7 @@ export async function POST(request) {
     if (!limit.allowed) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
 
     const body = await request.json();
+    const paymentPhone = typeof body?.phone === "string" ? body.phone.trim() : "";
     const orderIds = Array.isArray(body?.orderIds)
       ? [...new Set(body.orderIds.filter((id) => typeof id === "string" && id.trim()).map((id) => id.trim()))]
       : [];
@@ -52,7 +53,10 @@ export async function POST(request) {
       callback_url: callbackUrl,
       cancellation_url: cancellationUrl,
       notification_id: ipnId,
-      billing_address: { email_address: (await prisma.user.findUnique({ where: { id: userId }, select: { email: true } }))?.email || "" },
+      billing_address: {
+        email_address: (await prisma.user.findUnique({ where: { id: userId }, select: { email: true } }))?.email || "",
+        phone_number: paymentPhone || undefined,
+      },
     });
 
     if (!result.order_tracking_id || !result.redirect_url) {

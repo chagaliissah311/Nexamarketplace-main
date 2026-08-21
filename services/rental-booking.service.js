@@ -14,7 +14,8 @@ export async function findStore(storeId) {
   });
 }
 
-export async function createViewingRequest(userId, rentalId, phone, preferredDate, notes) {
+export async function createViewingRequest(userId, rentalId, phone, preferredDate, notes, paymentMethod = "MPESA") {
+  if (!['MPESA', 'PESAPAL'].includes(paymentMethod)) throw new Error("Unsupported payment method");
   const rental = await findRental(rentalId);
   if (!rental || rental.category !== "KENYAN_RENTAL_HOUSES") throw new Error("Rental not found");
   if (!rental.isAvailable) throw new Error("This rental is not available for viewing");
@@ -51,8 +52,11 @@ export async function createViewingRequest(userId, rentalId, phone, preferredDat
         storeId: rental.storeId,
         total: viewingFee,
         status: "BOOKING_REQUESTED",
-        paymentMethod: "MPESA",
+        paymentMethod,
+        paymentPhone: phone,
         mpesaPhone: phone,
+        paymentInitiatedAt: new Date(),
+        paymentExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
         orderItems: { create: { productId: rental.id, quantity: 1, price: viewingFee } },
       },
       include: { orderItems: true },

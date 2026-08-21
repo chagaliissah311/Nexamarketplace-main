@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getContributionById } from '@/services/contributor.service'
 import prisma from '@/lib/prisma'
+import StudyPaymentButton from '@/components/StudyPaymentButton'
 
 export const dynamic = 'force-dynamic'
 
@@ -35,6 +36,7 @@ async function getStudyMaterial(id) {
       downloads: 0,
       currentVersion: 1,
       contributor: null,
+      price: 0,
     }
   }
 
@@ -112,9 +114,9 @@ export default async function StudyMaterialPage({ params }) {
               </div>
             </div>
           ) : (
-            <p className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-600">
-              No PDF has been uploaded for this material yet.
-            </p>
+            material.source === 'contribution' && !material.isFree
+              ? <StudyPaymentButton contributionId={material.id} price={material.price} />
+              : <p className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-600">No PDF has been uploaded for this material yet.</p>
           )}
         </div>
       </div>

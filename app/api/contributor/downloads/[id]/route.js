@@ -28,8 +28,11 @@ export async function GET(request, { params }) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
-    if (!contribution.isFree) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+    const paidOrder = !contribution.isFree
+      ? await prisma.contributionOrder.findFirst({ where: { contributionId: id, userId, isPaid: true } })
+      : null;
+    if (!contribution.isFree && !paidOrder) {
+      return NextResponse.json({ error: "Payment required" }, { status: 402 });
     }
 
     const ip = request.headers.get("x-forwarded-for") || "global";
@@ -46,9 +49,10 @@ export async function GET(request, { params }) {
       data: {
         contributionId: id,
         userId,
-        amountPaid: 0,
-        contributorEarning: 0,
-        paymentMethod: "FREE",
+        amountPaid: paidOrder ? paidOrder.amount : 0,
+        contributorEarning: paidOrder ? paidOrder.contributorEarning : 0,
+        paymentMethod: paidOrder ? paidOrder.paymentMethod : "FREE",
+        orderId: paidOrder?.id,
       },
     });
 

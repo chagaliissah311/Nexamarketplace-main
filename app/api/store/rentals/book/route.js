@@ -20,11 +20,11 @@ export async function POST(request) {
     if (!limit.allowed) return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429 });
 
     const body = await request.json();
-    const { rentalId, phone, preferredDate, notes } = body;
+    const { rentalId, phone, preferredDate, notes, paymentMethod = "MPESA" } = body;
 
     if (!rentalId || !phone) return NextResponse.json({ error: "rentalId and phone are required" }, { status: 400 });
 
-    const { order, viewingFee } = await createViewingRequest(userId, rentalId, phone, preferredDate, notes);
+    const { order, viewingFee } = await createViewingRequest(userId, rentalId, phone, preferredDate, notes, paymentMethod);
     await notifyRentalBookingCreated(order.id, userId, order.storeId);
 
     /*
