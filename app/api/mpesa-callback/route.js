@@ -307,7 +307,7 @@ export async function POST(request) {
       return NextResponse.json({ ResultCode: 1, ResultDesc: "Missing ResultCode" }, { status: 400 });
     }
 
-    const result = await processCallback(callbackData, String(resultCodeVal), { verifyWithProvider: true });
+    const result = await processCallback(callbackData, String(resultCodeVal));
     
     log.info({
       checkpoint: "POST_callback_processed",
@@ -403,7 +403,7 @@ export async function PUT(request) {
     const { CheckoutRequestID } = callbackData;
     if (!CheckoutRequestID) return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });
 
-    const putResult = await processCallback(callbackData, callbackData.ResultCode, { verifyWithProvider: true });
+    const putResult = await processCallback(callbackData, callbackData.ResultCode);
     await createAuditLog({
       entityType: "MPESA_CALLBACK",
       entityId: CheckoutRequestID,
