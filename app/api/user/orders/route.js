@@ -28,7 +28,12 @@ export async function GET(request) {
     const result = await findOrdersForUser(userId, { cursor, take });
 
     log.info({ userId, count: result.orders.length, hasMore: result.hasMore });
-    return NextResponse.json(result, { headers: { "Cache-Control": `private, max-age=${CACHE_TTL}` } });
+    return NextResponse.json(result, {
+      headers: {
+        "Cache-Control": "private, no-store, max-age=0",
+        "Vary": "Cookie",
+      },
+    });
   } catch (error) {
     log.error({ error: { message: error.message, stack: error.stack } }, "User orders error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

@@ -9,21 +9,32 @@ import clientLogger from '@/lib/clientLogger'
 export default function Orders() {
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
     const [activeTab, setActiveTab] = useState("all"); // Options: "all", "products", "viewings"
 
     const fetchOrders = async () => {
         setLoading(true)
+        setError('')
         try {
-            const res = await fetch("/api/user/orders")
+            const res = await fetch("/api/user/orders", {
+                credentials: "include",
+                cache: "no-store",
+            })
             const text = await res.text()
+            if (!res.ok) {
+                let message = 'Unable to load your order history'
+                try { message = JSON.parse(text).error || message } catch {}
+                throw new Error(message)
+            }
             try {
                 const data = JSON.parse(text)
                 setOrders(data.orders || [])
             } catch {
-                clientLogger.error("Invalid JSON response")
+                throw new Error('The order history response was invalid')
             }
         } catch (error) {
             clientLogger.error("Orders fetch error:", error)
+            setError(error.message || 'Unable to load your order history')
         } finally {
             setLoading(false)
         }
@@ -34,6 +45,16 @@ export default function Orders() {
     }, []);
 
     if (loading) return <Loading />
+
+    if (error) return (
+        <div className="min-h-[60vh] flex flex-col items-center justify-center text-center gap-3 px-4">
+            <h1 className="text-xl sm:text-2xl font-medium text-slate-700">Order history unavailable</h1>
+            <p className="text-sm text-slate-500">{error}</p>
+            <button onClick={fetchOrders} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+                Try again
+            </button>
+        </div>
+    )
 
     const getPrimaryAccessHint = (order) => {
         const orderItems = Array.isArray(order?.orderItems) ? order.orderItems : [];
