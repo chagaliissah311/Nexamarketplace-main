@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { buildWhatsAppLink } from '@/lib/whatsapp-link';
 
-export function RentalFlowDashboard({
+export default function RentalFlowDashboard({
   bookings = [],
   currentUserRole = 'CLIENT',
   userPhone,
