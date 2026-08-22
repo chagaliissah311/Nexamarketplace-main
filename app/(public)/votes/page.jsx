@@ -56,7 +56,9 @@ export default function VotePage() {
   const [pendingVote, setPendingVote] = useState(null);
   const [receiptNumber, setReceiptNumber] = useState("");
   const [userPhone, setUserPhone] = useState("");
-  const [activePoll, setActivePoll] = useState(null);
+  const [activePolls, setActivePolls] = useState([]);
+  const [selectedPollId, setSelectedPollId] = useState("");
+  const activePoll = activePolls.find((poll) => poll.id === selectedPollId) || activePolls[0] || null;
   const [pollState, setPollState] = useState({ isLive: false, isUpcoming: false, isEnded: false });
 
   const { data: leaderboardData, mutate: mutateLeaderboard } = useSWR(
@@ -66,21 +68,33 @@ export default function VotePage() {
   );
 
   useEffect(() => {
-    fetch("/api/votes?catalog=true")
+    fetch("/api/votes/polls?active=all")
       .then((r) => r.json())
       .then((res) => {
-        if (res.success) setCatalog(res.data || []);
+        if (res.success) {
+          const polls = res.data || [];
+          setActivePolls(polls);
+          setSelectedPollId((current) => current || polls[0]?.id || "");
+        }
       })
-      .catch(() => {})
-      .finally(() => setLoadingCatalog(false));
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
-    fetch("/api/votes/polls?active=true")
+    if (!selectedPollId) {
+      setCatalog([]);
+      setLoadingCatalog(false);
+      return;
+    }
+    setLoadingCatalog(true);
+    setSelectedCategory("");
+    setSelectedOption(null);
+    fetch(`/api/votes?catalog=true&pollId=${encodeURIComponent(selectedPollId)}`)
       .then((r) => r.json())
-      .then((res) => { if (res.success) setActivePoll(res.data || null); })
-      .catch(() => {});
-  }, []);
+      .then((res) => { if (res.success) setCatalog(res.data || []); })
+      .catch(() => {})
+      .finally(() => setLoadingCatalog(false));
+  }, [selectedPollId]);
 
   useEffect(() => {
     if (!isSignedIn || !userId) return;
@@ -210,6 +224,14 @@ export default function VotePage() {
       <p className="text-center text-gray-500 mb-8">Pick your favorite. 1 vote = KES 10. Multiply your voice.</p>
 
       <div className="mb-8">
+        {activePolls.length > 1 && (
+          <label className="block max-w-md mx-auto mb-4 text-sm font-medium text-gray-700">
+            Voting contest
+            <select value={selectedPollId} onChange={(e) => setSelectedPollId(e.target.value)} className="mt-1 w-full border rounded-lg px-3 py-2 bg-white">
+              {activePolls.map((poll) => <option key={poll.id} value={poll.id}>{poll.title}</option>)}
+            </select>
+          </label>
+        )}
         <VotingCountdown poll={activePoll} onStateChange={setPollState} />
       </div>
 

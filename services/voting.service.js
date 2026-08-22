@@ -252,6 +252,26 @@ export async function getActivePoll() {
   });
 }
 
+export async function getActivePolls() {
+  const now = new Date();
+  return prisma.poll.findMany({
+    where: {
+      isActive: true,
+      isArchived: false,
+      status: "OPEN",
+      startsAt: { lte: now },
+      endsAt: { gte: now },
+    },
+    orderBy: { createdAt: "desc" },
+    include: {
+      options: {
+        where: { isArchived: false },
+        orderBy: { voteCount: "desc" },
+      },
+    },
+  });
+}
+
 export async function createVoteRecord(userId, optionId, voteCount, phoneNumber, paymentMethod, pollId, ipAddress, userAgent) {
   if (!optionId || typeof optionId !== "string") {
     throw new Error("optionId is required");

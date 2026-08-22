@@ -7,6 +7,7 @@ import {
   updatePollSchedule,
   updatePoll,
   getActivePoll,
+  getActivePolls,
 } from "@/services/voting.service";
 import logger from "@/lib/logger";
 import { requireAdmin } from "@/lib/adminAuth";
@@ -44,6 +45,11 @@ export async function GET(request) {
     if (active === "true") {
       const poll = await getActivePoll();
       return NextResponse.json({ success: true, data: poll });
+    }
+
+    if (active === "all") {
+      const polls = await getActivePolls();
+      return NextResponse.json({ success: true, data: polls });
     }
 
     const result = await listPolls({ category, status, page, limit, includeOptions });

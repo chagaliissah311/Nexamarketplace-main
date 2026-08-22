@@ -25,9 +25,6 @@ export async function createNotification({ userId, type, title, body, message, l
       type,
       title: title || type,
       body: body || message || '',
-      message: message || body || '',
-      link: link || null,
-      isRead,
       read: isRead,
     },
   }).then(async (n) => {
@@ -42,6 +39,7 @@ export async function notifyRentalBookingCreated(orderId, buyerId, storeId) {
       user: true,
       store: { include: { user: true } },
       orderItems: { include: { product: { select: { name: true } } } },
+      bookingSlots: { select: { startDate: true } },
     },
   });
   if (!order) return;
