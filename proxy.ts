@@ -1,4 +1,4 @@
-import { clerkMiddleware } from '@clerk/nextjs/server'
+import { clerkMiddleware, type ClerkMiddlewareAuth } from '@clerk/nextjs/server'
 import { NextResponse, type NextRequest } from 'next/server'
 import logger from './lib/logger'
 import { ensureAuthenticatedUser } from '@/lib/ensureAuthenticatedUser'
@@ -107,7 +107,7 @@ function buildCsp() {
   ].join('; ')
 }
 
-export default clerkMiddleware(async (auth, req) => {
+async function proxyHandler(auth: ClerkMiddlewareAuth, req: NextRequest) {
   const { userId } = await auth()
 
   // Preserve links to the former contributor application URL. The application
@@ -195,4 +195,14 @@ export default clerkMiddleware(async (auth, req) => {
   }
 
   return response
-})
+}
+
+const hasClerkPublishableKey = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY)
+
+export default hasClerkPublishableKey
+  ? clerkMiddleware(proxyHandler)
+  : process.env.CI === 'true'
+    ? (req: NextRequest) => NextResponse.next()
+    : (() => {
+        throw new Error('Missing NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY')
+      })
