@@ -19,6 +19,7 @@
     "seed:education": "node scripts/seed-education-catalogue.mjs",
     "build": "prisma generate && node scripts/build.js",
     "start": "next start",
+    "postinstall": "prisma generate",
     "lint": "eslint .",
     "test": "vitest run",
     "test:ci": "vitest run --pool=threads --maxWorkers=1",

@@ -1,5 +1,5 @@
 {
   "framework": "nextjs",
-  "buildCommand": "npx prisma generate && node scripts/build.js",
+  "buildCommand": "npx prisma generate --schema=prisma/schema.prisma && node scripts/build.js",
   "installCommand": "npm ci"
 }
