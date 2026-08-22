@@ -54,26 +54,6 @@ export default function RentalBookingPage() {
       const data = await res.json()
   if (res.ok) {
   setLastOrderId(data.order?.id || null)
-  if (data.order?.id && paymentMethod === "PESAPAL") {
-    const paymentRes = await fetch("/api/pesapal/checkout", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderIds: [data.order.id] }),
-    })
-    const paymentData = await paymentRes.json().catch(() => ({}))
-    if (!paymentRes.ok || !paymentData.redirectUrl) throw new Error(paymentData.error || "Pesapal checkout failed")
-    window.location.assign(paymentData.redirectUrl)
-    return
-  }
-  if (data.order?.id && paymentMethod === "MPESA") {
-    const paymentRes = await fetch("/api/stkpush", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ amount: Number(data.order.total), phone: phoneNumber, orderId: data.order.id }),
-    })
-    const paymentData = await paymentRes.json().catch(() => ({}))
-    if (!paymentRes.ok || !paymentData.success) throw new Error(paymentData.error || "M-Pesa payment prompt failed")
-  }
   setRequiresApproval(!!data.requiresApproval)
   setBookingStatus("success")
   } else {
@@ -98,7 +78,7 @@ export default function RentalBookingPage() {
         <p className="text-sm text-slate-500 mb-6">
           {requiresApproval
             ? "Your request has been submitted. The landlord will review and approve it before payment can proceed."
-            : `${paymentMethod === "MPESA" ? "An M-Pesa STK push" : "A Pesapal payment page"} has been started. Complete payment to lock in your slot.`
+            : "Your payment window is open. Complete payment to lock in your slot."
           }
         </p>
 

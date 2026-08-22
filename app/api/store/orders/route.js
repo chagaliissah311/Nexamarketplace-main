@@ -163,6 +163,14 @@ export async function PATCH(request) {
                 if (status === "VIEWING_COMPLETED" && priorStatus === "VIEWING_SCHEDULED") {
                         try {
                             const orderRecord = await prisma.order.findUnique({ where: { id: orderId } });
+                            if (orderRecord && !orderRecord.isPaid) {
+                                const now = new Date();
+                                const paymentTTL = 15 * 60 * 1000;
+                                await prisma.order.update({
+                                    where: { id: orderRecord.id },
+                                    data: { paymentInitiatedAt: now, paymentExpiresAt: new Date(now.getTime() + paymentTTL) },
+                                });
+                            }
                             if (orderRecord && orderRecord.paymentMethod === 'MPESA' && !orderRecord.isPaid && orderRecord.mpesaPhone) {
                                 const stkUrl = new URL("/api/stkpush", request.url);
                                 const stkRes = await fetch(stkUrl.toString(), {

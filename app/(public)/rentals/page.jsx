@@ -29,35 +29,7 @@ export default function RentalsPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        // Start the selected gateway after the viewing request is created.
-        if (data?.order && Number(data.order.total) > 0) {
-          try {
-            if (booking.paymentMethod === 'PESAPAL') {
-              const pesapalRes = await fetch('/api/pesapal/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderIds: [data.order.id] }) });
-              const pesapalData = await pesapalRes.json();
-              if (pesapalRes.ok && pesapalData.redirectUrl) window.location.assign(pesapalData.redirectUrl);
-              else alert(pesapalData.error || 'Pesapal checkout failed');
-              return;
-            }
-            const stkRes = await fetch('/api/stkpush', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ amount: data.order.total, phone: booking.phone, orderId: data.order.id }),
-            });
-            const stkData = await stkRes.json();
-            if (stkRes.ok && stkData?.success) {
-              alert('Viewing booked! Complete payment on your phone.');
-            } else {
-              console.warn('STK push failed', stkData);
-              alert(data.requiresApproval ? "Booking request sent! Awaiting landlord confirmation." : "Viewing booked — STK push failed. Please try again later.");
-            }
-          } catch (e) {
-            console.warn('STK request error', e);
-            alert(data.requiresApproval ? "Booking request sent! Awaiting landlord confirmation." : "Viewing booked — STK push failed. Please try again later.");
-          }
-        } else {
-          alert(data.requiresApproval ? "Booking request sent! Awaiting landlord confirmation." : "Viewing booked! No payment required.");
-        }
+        alert("Booking request sent! Awaiting landlord confirmation.");
         closeBooking();
         setBooking({ loading: false, error: "", phone: "", preferredDate: "", notes: "", paymentMethod: "MPESA" });
       } else {

@@ -216,7 +216,7 @@ export const expireUnpaidMpesaOrders = inngest.createFunction(
         paymentExpiresAt: { lt: now },
         status: { in: ["ORDER_PLACED", "BOOKING_REQUESTED", "VIEWING_SCHEDULED"] },
       },
-      include: { bookingSlot: true }
+      include: { bookingSlots: true }
     });
 
     if (expiredOrders.length === 0) {
@@ -233,10 +233,10 @@ export const expireUnpaidMpesaOrders = inngest.createFunction(
         },
       });
 
-      await tx.bookingSlots.updateMany({
+      await tx.bookingSlot.updateMany({
         where: {
           orderId: { in: expiredOrderIds },
-          status: "PENDING",
+          status: { in: ["PENDING", "CONFIRMED"] },
         },
         data: {
           status: "CANCELLED",
