@@ -419,6 +419,7 @@ enum PaymentMethod {
   PAYPAL
   CREDIT_CARD
   MPESA
+  PESAPAL
 }
 
 enum Role {
