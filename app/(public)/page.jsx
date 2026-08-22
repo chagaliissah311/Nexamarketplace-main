@@ -1,33 +1,28 @@
-import dynamic from 'next/dynamic';
-import BestSelling from "@/components/BestSelling";
-import Hero from "@/components/Hero";
-import { getHomepageConfig } from "@/services/homepageConfig";
+import Hero from '@/components/Hero'
+import BestSelling from '@/components/BestSelling'
+import CommunityResources from '@/components/CommunityResources'
+import HowItWorks from '@/components/HowItWorks'
+import Newsletter from '@/components/Newsletter'
+import StoresSection from '@/components/StoresSection'
+import CreatorsSection from '@/components/CreatorsSection'
+import AgricultureSection from '@/components/AgricultureSection'
+import EducationSection from '@/components/EducationSection'
+import HomepageLiveVoting from '@/components/HomepageLiveVoting'
 
-const EntertainmentGenres = dynamic(() => import('@/components/EntertainmentGenres'), {
-  loading: () => <div className="h-40" />,
-  ssr: true,
-});
-
-const OurSpecs = dynamic(() => import('@/components/OurSpec'), {
-  loading: () => <div className="h-40" />,
-  ssr: true,
-});
-
-const Newsletter = dynamic(() => import('@/components/Newsletter'), {
-  loading: () => <div className="h-40" />,
-  ssr: true,
-});
-
-export default async function Home() {
-  const config = await getHomepageConfig();
+export default function Home() {
 
   return (
-    <div>
-      <Hero config={config} />
-      <EntertainmentGenres />
-      <BestSelling config={config} />
-      <OurSpecs />
+    <main>
+      <Hero />
+      <CreatorsSection />
+      <HomepageLiveVoting />
+      <BestSelling />
+      <CommunityResources />
+      <StoresSection />
+      <AgricultureSection />
+      <EducationSection />
+      <HowItWorks />
       <Newsletter />
-    </div>
+    </main>
   );
 }
