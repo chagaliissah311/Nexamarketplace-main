@@ -299,6 +299,7 @@ export async function getContributions(filters = {}) {
     where.OR = [
       { title: { contains: filters.search, mode: "insensitive" } },
       { description: { contains: filters.search, mode: "insensitive" } },
+      { fileName: { contains: filters.search, mode: "insensitive" } },
       { courseCode: { contains: filters.search, mode: "insensitive" } },
       { courseName: { contains: filters.search, mode: "insensitive" } },
     ];
