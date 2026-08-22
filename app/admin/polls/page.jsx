@@ -77,7 +77,7 @@ export default function AdminPolls() {
     const absOffset = Math.abs(offset)
     const offsetHours = Math.floor(absOffset / 60)
     const offsetMinutes = absOffset % 60
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${sign}${pad(offsetHours)}:${pad(offsetMinutes)}`
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00${sign}${pad(offsetHours)}:${pad(offsetMinutes)}`
   }
 
   const handleSubmit = async (e) => {

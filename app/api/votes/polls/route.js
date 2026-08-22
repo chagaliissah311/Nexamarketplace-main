@@ -15,6 +15,13 @@ const log = logger.child({ route: "/api/votes/polls" });
 
 export const dynamic = "force-dynamic";
 
+function normalizePollDate(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const normalized = value.trim().replace(/T(\d{2}:\d{2}):([+-]\d{2}:\d{2})$/, "T$1:00$2");
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -67,12 +74,18 @@ export async function POST(request) {
       return NextResponse.json({ success: false, error: "startsAt and endsAt are required" }, { status: 400 });
     }
 
+    const normalizedStartsAt = normalizePollDate(startsAt);
+    const normalizedEndsAt = normalizePollDate(endsAt);
+    if (!normalizedStartsAt || !normalizedEndsAt) {
+      return NextResponse.json({ success: false, error: "Invalid poll start or end time" }, { status: 400 });
+    }
+
     const poll = await createPoll({
       title,
       description,
       category,
-      startsAt,
-      endsAt,
+      startsAt: normalizedStartsAt,
+      endsAt: normalizedEndsAt,
       optionNames,
       optionImages,
     });
