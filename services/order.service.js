@@ -8,7 +8,7 @@ export async function findOrdersForUser(userId, { cursor, take = 20 } = {}) {
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     orderBy: { createdAt: "desc" },
     include: {
-      orderItems: { include: { product: { select: { id: true, name: true, images: true, type: true, eventDate: true, downloadUrl: true, maxCapacity: true } } } },
+      orderItems: { include: { product: { select: { id: true, name: true, images: true, type: true, category: true, eventDate: true, downloadUrl: true, maxCapacity: true } } } },
       store: { select: { id: true, name: true, username: true } },
     },
   });

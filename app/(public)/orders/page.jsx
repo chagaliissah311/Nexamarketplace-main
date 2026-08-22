@@ -112,6 +112,11 @@ export default function Orders() {
         return expiresAt && expiresAt > new Date() && ['BOOKING_REQUESTED', 'ORDER_PLACED', 'VIEWING_SCHEDULED', 'VIEWING_COMPLETED'].includes(order.status)
     }
 
+    const isViewingPaymentDue = (order) => {
+        if (!order || order.isPaid || order.status !== 'VIEWING_COMPLETED') return false
+        return order.orderItems?.some((item) => item.product?.category === 'KENYAN_RENTAL_HOUSES') || isViewingOrder(order)
+    }
+
     const isExpiredOrder = (order) => {
         if (!order) return false
         const expiresAt = order.paymentExpiresAt ? new Date(order.paymentExpiresAt) : null
@@ -155,7 +160,7 @@ export default function Orders() {
         return true; // "all"
     });
 
-    const clientFlowState = filteredOrders.find(order => isAwaitingPayment(order) || isExpiredOrder(order)) || null;
+    const paymentOrders = filteredOrders.filter(order => isAwaitingPayment(order) || isExpiredOrder(order) || isViewingPaymentDue(order));
 
     return (
         <div className="min-h-[70vh] px-4 sm:px-6">
@@ -202,31 +207,28 @@ export default function Orders() {
                         </div>
                     </div>
 
-                    {clientFlowState && (
+                    {paymentOrders.length > 0 && (
                         <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                            <p className="text-xs font-medium uppercase tracking-[0.2em] text-slate-400">Client portal status</p>
-                            <div className="mt-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                                <div>
-                                    <h3 className="text-lg font-semibold text-slate-800">
-                                        {isExpiredOrder(clientFlowState) ? 'Retry payment' : 'Complete payment'}
-                                    </h3>
-                                    <p className="mt-1 text-sm text-slate-500">
-                                        {isExpiredOrder(clientFlowState)
-                                            ? 'Your payment window expired. Start a new payment attempt to continue.'
-                                            : 'Complete payment to finalize this order or rental viewing.'}
-                                    </p>
-                                </div>
-
-                                {(isAwaitingPayment(clientFlowState) || isExpiredOrder(clientFlowState)) && (
-                                    <button
-                                        type="button"
-                                        className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600"
-                                        disabled={processingOrderId === clientFlowState.id}
-                                        onClick={() => startPayment(clientFlowState)}
-                                    >
-                                        {processingOrderId === clientFlowState.id ? 'Starting payment...' : 'Pay now'}
-                                    </button>
-                                )}
+                            <p className="text-xs font-medium uppercase tracking-[0.2em] text-slate-400">Payment required</p>
+                            <h3 className="mt-2 text-lg font-semibold text-slate-800">Complete your booking fee payment</h3>
+                            <p className="mt-1 text-sm text-slate-500">Your viewing was marked successful. Pay the fee below to finalize moving into the house.</p>
+                            <div className="mt-4 space-y-3">
+                                {paymentOrders.map((order) => (
+                                    <div key={`payment-${order.id}`} className="flex flex-col gap-3 rounded-lg border border-indigo-100 bg-indigo-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                                        <div>
+                                            <p className="text-sm font-semibold text-slate-800">Booking #{order.id?.slice(-8).toUpperCase()}</p>
+                                            <p className="text-sm text-slate-600">Amount due: <strong>KES {Number(order.total || 0).toLocaleString()}</strong></p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
+                                            disabled={processingOrderId === order.id}
+                                            onClick={() => startPayment(order)}
+                                        >
+                                            {processingOrderId === order.id ? 'Starting payment...' : isExpiredOrder(order) ? 'Retry payment' : 'Pay booking fee'}
+                                        </button>
+                                    </div>
+                                ))}
                             </div>
                         </div>
                     )}
@@ -279,7 +281,7 @@ export default function Orders() {
                                                 <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase ${badge.className}`}>
                                                     {badge.text}
                                                 </span>
-                                                {isAwaitingPayment(order) && (
+                                                {(isAwaitingPayment(order) || isViewingPaymentDue(order)) && (
                                                     <p className="mt-2 text-[11px] text-indigo-600/80 max-w-[180px]">Please complete MPESA payment to finalize this booking.</p>
                                                 )}
                                                 {isExpiredOrder(order) && (
@@ -289,7 +291,7 @@ export default function Orders() {
                                         )
                                     })()}
                                 </div>
-                                {(isAwaitingPayment(order) || isExpiredOrder(order)) && (
+                                {(isAwaitingPayment(order) || isExpiredOrder(order) || isViewingPaymentDue(order)) && (
                                     <div className="mt-3 flex flex-wrap justify-end gap-2">
                                         <button
                                             type="button"
@@ -297,7 +299,7 @@ export default function Orders() {
                                             onClick={() => startPayment(order)}
                                             className="rounded-md bg-slate-900 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
                                         >
-                                            {processingOrderId === order.id ? 'Working...' : isExpiredOrder(order) ? 'Retry payment' : 'Pay now'}
+                                            {processingOrderId === order.id ? 'Working...' : isExpiredOrder(order) ? 'Retry payment' : isViewingPaymentDue(order) ? 'Pay booking fee' : 'Pay now'}
                                         </button>
                                         {canCancelOrder(order) && <button
                                             type="button"
