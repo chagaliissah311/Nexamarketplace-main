@@ -37,6 +37,8 @@ model User {
   contributorPayouts      ContributorPayout[]
   contributorReports      ContributorReport[]      @relation("ContributorReportReporter")
   resources               Resource[]
+  votes                   Vote[]
+  voteAuditLogs           VoteAuditLog[]
 }
 
 model Product {
@@ -647,6 +649,159 @@ enum ContributionStatus {
   APPROVED
   REJECTED
   ARCHIVED
+  FLAGGED
+}
+
+enum VoteCategory {
+  MUSIC_GENRE
+  MOVIE_GENRE
+  COMEDY_GENRE
+  MODELING_CATEGORY
+  DANCE_GENRE
+  TV_SHOW_GENRE
+  PODCAST_CATEGORY
+}
+
+enum VotePaymentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  EXPIRED
+  REFUNDED
+}
+
+enum PollStatus {
+  DRAFT
+  OPEN
+  CLOSED
+  ARCHIVED
+}
+
+model Poll {
+  id          String     @id @default(cuid())
+  title       String
+  description String?
+  category    VoteCategory
+  status      PollStatus @default(DRAFT)
+  isActive    Boolean    @default(true)
+  isArchived  Boolean    @default(false)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  options VoteOption[]
+  votes Vote[]
+  @@index([category, status])
+  @@index([status, createdAt])
+  @@index([startsAt])
+  @@index([endsAt])
+}
+
+model VoteOption {
+  id           String       @id @default(cuid())
+  pollId       String?
+  name         String
+  category     VoteCategory
+  bio          String?
+  imageUrl     String?
+  voteCount    Int          @default(0)
+  totalRevenue Int          @default(0)
+  isActive     Boolean      @default(true)
+  isArchived   Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  poll Poll? @relation(fields: [pollId], references: [id], onDelete: SetNull)
+  votes Vote[]
+  @@index([category, isActive])
+  @@index([voteCount])
+  @@index([pollId])
+}
+
+model Vote {
+  id                String            @id @default(cuid())
+  userId            String
+  pollId            String?
+  optionId          String
+  voteCount         Int               @default(1)
+  unitPrice         Int               @default(100)
+  totalPrice        Int
+  phoneNumber       String
+  paymentRef        String?           @unique
+  checkoutRequestId String?           @unique
+  pesapalTrackingId String?           @unique
+  pesapalMerchantReference String?
+  transactionId     String?           @unique
+  paymentStatus     VotePaymentStatus @default(PENDING)
+  paymentMethod     String?
+  confirmedAt       DateTime?
+  paymentExpiresAt  DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  option VoteOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  poll Poll? @relation(fields: [pollId], references: [id], onDelete: SetNull)
+  transaction VoteTransaction?
+  auditLogs VoteAuditLog[]
+  @@index([userId])
+  @@index([optionId])
+  @@index([paymentStatus])
+  @@index([checkoutRequestId])
+  @@index([pesapalTrackingId])
+  @@index([transactionId])
+  @@index([createdAt])
+  @@index([pollId])
+  @@index([paymentExpiresAt])
+}
+
+model VoteTransaction {
+  id              String            @id @default(cuid())
+  voteId          String            @unique
+  gateway         String?           @default("MPESA")
+  amount          Int
+  currency        String            @default("KES")
+  status          VotePaymentStatus @default(PENDING)
+  gatewayResponse Json?             @default("{}")
+  receiptUrl      String?
+  failureReason   String?
+  processedAt     DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  vote Vote @relation(fields: [voteId], references: [id], onDelete: Cascade)
+  @@index([status])
+  @@index([createdAt])
+}
+
+model VoteAuditLog {
+  id            String   @id @default(cuid())
+  voteId        String?
+  userId        String
+  optionId      String
+  pollId        String?
+  action        String
+  paymentStatus String?
+  phoneNumber   String?
+  ipAddress     String?
+  userAgent     String?
+  amount        Int?
+  voteCount     Int?
+  metadata      Json?    @default("{}")
+  createdAt     DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vote Vote? @relation(fields: [voteId], references: [id], onDelete: Cascade)
+  @@index([voteId])
+  @@index([userId])
+  @@index([optionId])
+  @@index([paymentStatus])
+  @@index([createdAt])
+}
+
+model VoteCategoryAdmin {
+  id          String       @id @default(cuid())
+  category    VoteCategory
+  description String?
+  isActive    Boolean      @default(true)
+  @@unique([category])
 }
 
 enum MainCategory {
