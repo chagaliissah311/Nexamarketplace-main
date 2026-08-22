@@ -3,6 +3,8 @@ import Image from "next/image"
 import { CircleDollarSignIcon, ShoppingBasketIcon, StarIcon, TagsIcon, Wallet, MessageCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
 import useSWR from 'swr'
+import RentalFlowDashboard from '@/components/RentalFlowDashboard'
+import VendorOrdersBoard from '@/components/VendorOrdersBoard'
 
 const fetcher = async (url) => {
   const res = await fetch(url)
@@ -74,6 +76,24 @@ export default function Dashboard() {
     { title: 'Request Payment', value: 'Withdraw', icon: Wallet, href: '/store/withdrawals' },
   ]
 
+  const rentalBookings = currentOrders
+    .filter((order) => order.orderItems?.some((item) => item.product?.category === 'KENYAN_RENTAL_HOUSES'))
+    .map((order) => ({
+      ...order,
+      client: order.user,
+      unit: { property: { name: order.orderItems?.[0]?.product?.name || 'Rental property' } },
+    }))
+
+  const vendorOrders = currentOrders
+    .filter((order) => !rentalBookings.some((booking) => booking.id === order.id))
+    .map((order) => ({
+      ...order,
+      serviceName: order.orderItems?.map((item) => item.product?.name).filter(Boolean).join(', ') || 'Marketplace order',
+      notes: order.buyerNotes || 'No customer notes',
+      client: order.user,
+      vendor: null,
+    }))
+
   return (
     <div className="text-slate-500 mb-28">
       <h1 className="text-2xl">Seller <span className="text-slate-800 font-medium">Dashboard</span></h1>
@@ -103,6 +123,28 @@ export default function Dashboard() {
             </CardWrapper>
           )
         })}
+      </div>
+
+      <div className="mt-10 space-y-8">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-[0.2em] text-slate-400">Landlord workflow</p>
+              <h2 className="text-xl font-semibold text-slate-800">Viewing management</h2>
+            </div>
+          </div>
+          <RentalFlowDashboard bookings={rentalBookings} currentUserRole="LANDLORD" />
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-[0.2em] text-slate-400">Vendor orders</p>
+              <h2 className="text-xl font-semibold text-slate-800">Incoming entertainment orders</h2>
+            </div>
+          </div>
+          <VendorOrdersBoard orders={vendorOrders} />
+        </section>
       </div>
 
       <h2 className="text-lg font-medium text-slate-800 mb-4">Total Reviews</h2>

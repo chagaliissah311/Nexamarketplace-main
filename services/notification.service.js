@@ -1,7 +1,7 @@
 import prisma from "@/lib/prisma";
 import { ensureAuthenticatedUser } from "@/lib/ensureAuthenticatedUser";
 
-export async function createNotification({ userId, type, title, body }) {
+export async function createNotification({ userId, type, title, body, message, link, isRead = false }) {
   if (!userId) {
     throw new Error("Notification recipient userId is required");
   }
@@ -24,10 +24,13 @@ export async function createNotification({ userId, type, title, body }) {
       userId,
       type,
       title: title || type,
-      body,
+      body: body || message || '',
+      message: message || body || '',
+      link: link || null,
+      isRead,
+      read: isRead,
     },
   }).then(async (n) => {
-    // publish to DB-poll SSE consumers implicitly via created row; nothing extra required here
     return n;
   });
 }

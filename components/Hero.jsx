@@ -202,8 +202,8 @@ const Hero = ({ config }) => {
                 ) : null}
 
                 <div className="text-slate-800 text-sm font-medium mt-4 sm:mt-8">
-                  <p>A DIGITAL FUTURE FOR OPORTUNITIES</p>
-                  <p className="text-3xl">Rise, NEXA, rise! Africa</p>
+                  <p>Kiongozi wa vijanaa</p>
+                  <p className="text-3xl">Tuko Kadi #TUTAM</p>
                 </div>
 
                 <Link

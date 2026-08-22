@@ -2,9 +2,8 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getInstitutionBySlug } from '@/lib/educationInstitutions'
 
-export default async function InstitutionCoursesPage({ params }) {
-  const { slug } = await params
-  const institution = getInstitutionBySlug(slug)
+export default function InstitutionCoursesPage({ params }) {
+  const institution = getInstitutionBySlug(params.slug)
   if (!institution) return notFound()
 
   const courses = [

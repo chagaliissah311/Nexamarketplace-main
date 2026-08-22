@@ -11,6 +11,7 @@ export default function Orders() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [activeTab, setActiveTab] = useState("all"); // Options: "all", "products", "viewings"
+    const [processingOrderId, setProcessingOrderId] = useState(null);
 
     const fetchOrders = async () => {
         setLoading(true)
@@ -43,6 +44,43 @@ export default function Orders() {
     useEffect(() => {
         fetchOrders()
     }, []);
+
+    const startPayment = async (order) => {
+        setProcessingOrderId(order.id)
+        try {
+            const response = await fetch(`/api/orders/${order.id}/pay`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ paymentMethod: order.paymentMethod, phone: order.paymentPhone || order.mpesaPhone }),
+            })
+            const data = await response.json()
+            if (!response.ok) throw new Error(data.error || 'Payment could not be started')
+            if (data.redirectUrl) window.location.assign(data.redirectUrl)
+            else await fetchOrders()
+        } catch (paymentError) {
+            setError(paymentError.message || 'Payment could not be started')
+        } finally {
+            setProcessingOrderId(null)
+        }
+    }
+
+    const cancelOrder = async (order) => {
+        setProcessingOrderId(order.id)
+        try {
+            const response = await fetch(`/api/orders/${order.id}/cancel`, {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reason: 'Buyer cancelled from order history' }),
+            })
+            const data = await response.json()
+            if (!response.ok) throw new Error(data.error || 'Order cancellation failed')
+            await fetchOrders()
+        } catch (cancelError) {
+            setError(cancelError.message || 'Order cancellation failed')
+        } finally {
+            setProcessingOrderId(null)
+        }
+    }
 
     if (loading) return <Loading />
 
@@ -80,6 +118,8 @@ export default function Orders() {
         return order.status === 'EXPIRED' || (!order.isPaid && expiresAt && expiresAt < new Date())
     }
 
+    const canCancelOrder = (order) => ['BOOKING_REQUESTED', 'VIEWING_SCHEDULED', 'VIEWING_COMPLETED', 'ORDER_PLACED'].includes(order?.status)
+
     const getOrderStatusBadge = (order) => {
         if (isAwaitingPayment(order)) return { text: 'Awaiting payment', className: 'bg-indigo-100 text-indigo-700 border border-indigo-200' }
         if (isExpiredOrder(order)) return { text: 'Expired', className: 'bg-red-100 text-red-700 border border-red-200' }
@@ -114,6 +154,8 @@ export default function Orders() {
         if (activeTab === "viewings") return isViewingOrder(order);
         return true; // "all"
     });
+
+    const clientFlowState = filteredOrders.find(order => isAwaitingPayment(order) || isExpiredOrder(order)) || null;
 
     return (
         <div className="min-h-[70vh] px-4 sm:px-6">
@@ -159,6 +201,35 @@ export default function Orders() {
                             </div>
                         </div>
                     </div>
+
+                    {clientFlowState && (
+                        <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                            <p className="text-xs font-medium uppercase tracking-[0.2em] text-slate-400">Client portal status</p>
+                            <div className="mt-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                                <div>
+                                    <h3 className="text-lg font-semibold text-slate-800">
+                                        {isExpiredOrder(clientFlowState) ? 'Retry payment' : 'Complete payment'}
+                                    </h3>
+                                    <p className="mt-1 text-sm text-slate-500">
+                                        {isExpiredOrder(clientFlowState)
+                                            ? 'Your payment window expired. Start a new payment attempt to continue.'
+                                            : 'Complete payment to finalize this order or rental viewing.'}
+                                    </p>
+                                </div>
+
+                                {(isAwaitingPayment(clientFlowState) || isExpiredOrder(clientFlowState)) && (
+                                    <button
+                                        type="button"
+                                        className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600"
+                                        disabled={processingOrderId === clientFlowState.id}
+                                        onClick={() => startPayment(clientFlowState)}
+                                    >
+                                        {processingOrderId === clientFlowState.id ? 'Starting payment...' : 'Pay now'}
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    )}
 
                     {/* ✅ FIXED: DEDICATED TAB SWITCHER NAVIGATION */}
                     <div className="flex border-b border-slate-200 mt-8 mb-6 gap-6">
@@ -218,6 +289,26 @@ export default function Orders() {
                                         )
                                     })()}
                                 </div>
+                                {(isAwaitingPayment(order) || isExpiredOrder(order)) && (
+                                    <div className="mt-3 flex flex-wrap justify-end gap-2">
+                                        <button
+                                            type="button"
+                                            disabled={processingOrderId === order.id}
+                                            onClick={() => startPayment(order)}
+                                            className="rounded-md bg-slate-900 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
+                                        >
+                                            {processingOrderId === order.id ? 'Working...' : isExpiredOrder(order) ? 'Retry payment' : 'Pay now'}
+                                        </button>
+                                        {canCancelOrder(order) && <button
+                                            type="button"
+                                            disabled={processingOrderId === order.id}
+                                            onClick={() => cancelOrder(order)}
+                                            className="rounded-md border border-red-200 px-3 py-1.5 text-[11px] font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                                        >
+                                            Cancel
+                                        </button>}
+                                    </div>
+                                )}
                             </div>
                         ))}
                     </div>

@@ -21,7 +21,7 @@ export async function findAdminOrders({ cursor, take = 50, where = {} } = {}) {
 export async function updateOrderStatus(orderId, status) {
   if (!orderId || !status) throw new Error("orderId and status are required");
   const normalized = String(status).toUpperCase();
-  const allowed = ["ORDER_PLACED", "CONFIRMED", "COMPLETED", "CANCELLED", "VIEWING_SCHEDULED", "VIEWING_COMPLETED", "DISPUTED", "REFUNDED", "DELIVERED"];
+  const allowed = ["ORDER_PLACED", "BOOKING_REQUESTED", "CONFIRMED", "COMPLETED", "CANCELLED", "VIEWING_SCHEDULED", "VIEWING_COMPLETED", "DISPUTED", "REFUNDED", "DELIVERED", "REQUIRES_REVIEW", "EXPIRED"];
   if (!allowed.includes(normalized)) throw new Error(`Invalid status: ${status}`);
 
   return prisma.order.update({

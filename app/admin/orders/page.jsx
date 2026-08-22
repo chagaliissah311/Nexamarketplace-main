@@ -170,11 +170,11 @@ export default function AdminOrdersManagement() {
                                 <span className="block text-xs font-semibold text-gray-400 uppercase mb-2">Set Live Status</span>
                                 <div className="flex flex-wrap gap-2">
                                     <button 
-                                        disabled={updatingStatus || selectedOrder?.status === 'PENDING'}
-                                        onClick={() => handleUpdateStatus(selectedOrder.id, 'PENDING')}
+                                        disabled={updatingStatus || selectedOrder?.status === 'ORDER_PLACED'}
+                                        onClick={() => handleUpdateStatus(selectedOrder.id, 'ORDER_PLACED')}
                                         className="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 disabled:opacity-40 font-semibold rounded text-xs transition-colors"
                                     >
-                                        Mark Pending
+                                        Mark Order Placed
                                     </button>
                                     <button 
                                         disabled={updatingStatus || selectedOrder?.status === 'VIEWING_SCHEDULED'}

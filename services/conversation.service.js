@@ -6,7 +6,7 @@ export async function findConversationsForUser(userId) {
     select: { role: true, store: { select: { id: true, userId: true } } },
   });
 
-  if (user?.role === "VENDOR" && user.store) {
+  if (user?.role === "VENDOR") {
     return prisma.conversation.findMany({
       where: { vendorId: userId },
       include: {

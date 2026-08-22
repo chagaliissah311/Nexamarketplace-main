@@ -5,7 +5,6 @@ import { findRentalsForStore, createRental, updateRentalAvailability } from "@/s
 import imagekit from "@/configs/imageKit";
 import prisma from "@/lib/prisma";
 import logger from "@/lib/logger";
-import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/store/rentals" });
 
@@ -128,7 +127,7 @@ export async function POST(request) {
   } catch (error) {
     logger.error({ err: { message: error.message, stack: error.stack } }, 'Create rental error');
     if (error.message && error.message.includes('Active store manager')) {
-      return NextResponse.json({ error: 'Active store manager already exists' }, { status: 403 });
+      return NextResponse.json({ error: error.message }, { status: 403 });
     }
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }

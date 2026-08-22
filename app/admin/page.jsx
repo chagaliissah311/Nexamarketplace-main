@@ -7,7 +7,6 @@ import Image from 'next/image'
 import Loading from "@/components/Loading"
 import OrdersAreaChart from "@/components/OrdersAreaChart"
 import TicketSalesTracker from "@/components/admin/TicketSalesTracker"
-import EntertainmentAnalytics from "@/components/admin/EntertainmentAnalytics"
 import clientLogger from '@/lib/clientLogger'
 import { CircleDollarSignIcon,  ShoppingBasketIcon, StoreIcon, TagsIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -431,8 +430,6 @@ const handleSaveAllChanges = async () => {
       </div>
 
       <OrdersAreaChart allOrders={dashboardData.allOrders} />
-
-      <EntertainmentAnalytics />
 
       <TicketSalesTracker events={products.filter((p) => p.type === "IN_PERSON_SESSION")} />
 

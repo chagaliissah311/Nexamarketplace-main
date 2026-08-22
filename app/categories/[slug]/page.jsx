@@ -22,7 +22,7 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }) {
-  const { slug } = await params
+  const slug = params?.slug || 'category'
   const formattedSlug =
     typeof slug === 'string'
       ? slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
@@ -35,15 +35,14 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function CategoryPage({ params }) {
-  const { slug } = await params
-  const products = await getProductsByCategory(slug)
+  const products = await getProductsByCategory(params.slug)
   if (products.length === 0) return notFound()
 
   return (
     <div className="max-w-7xl mx-auto px-6 py-16">
       <h1 className="text-3xl font-bold text-slate-800 mb-8 capitalize">
-        {slug
-          ? slug.replace(/-/g, ' ')
+        {params?.slug
+          ? params.slug.replace(/-/g, ' ')
           : 'Category'}
       </h1>
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">

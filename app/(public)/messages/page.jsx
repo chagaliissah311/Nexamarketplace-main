@@ -8,7 +8,7 @@ import { format } from "date-fns"
 import { useUser } from "@clerk/nextjs"
 
 export default function Messages() {
-  const { user } = useUser()
+  const { user, isLoaded } = useUser()
   const currentUserId = user?.id
   const [conversations, setConversations] = useState([])
   const [active, setActive] = useState(null)
@@ -21,11 +21,14 @@ export default function Messages() {
 
   const fetchConversations = async () => {
     setLoading(true)
+    setLoadError("")
     try {
       const res = await fetch("/api/messages")
       const data = await res.json()
+      if (!res.ok) throw new Error(data?.error || `Failed to load conversations (${res.status})`)
       setConversations(data.conversations || [])
-    } catch {
+    } catch (error) {
+      setLoadError(error.message || "Failed to load conversations")
       clientLogger.error("Failed to load conversations")
     } finally {
       setLoading(false)
@@ -78,8 +81,12 @@ export default function Messages() {
         const data = await res.json()
         setMessages((prev) => [...prev, data.message])
         setText("")
+      } else {
+        const data = await res.json().catch(() => ({}))
+        setLoadError(data?.error || `Failed to send message (${res.status})`)
       }
-    } catch {
+    } catch (error) {
+      setLoadError(error.message || "Network error while sending message")
       clientLogger.error("Failed to send message")
     } finally {
       setSending(false)
@@ -89,10 +96,32 @@ export default function Messages() {
   useEffect(() => {
     if (currentUserId) {
       fetchConversations()
+    } else if (isLoaded) {
+      setLoading(false)
     }
-  }, [currentUserId])
+  }, [currentUserId, isLoaded])
 
   if (loading) return <Loading />
+
+  if (!currentUserId) return (
+    <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 px-6 text-center">
+      <h1 className="text-xl font-semibold text-slate-800">Sign in to view messages</h1>
+      <p className="text-sm text-slate-500">Contact vendors and manage your conversations from one inbox.</p>
+      <button onClick={() => router.push("/sign-in")} className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+        Sign in
+      </button>
+    </div>
+  )
+
+  if (loadError && conversations.length === 0) return (
+    <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 px-6 text-center">
+      <h1 className="text-xl font-semibold text-slate-800">Messages unavailable</h1>
+      <p className="text-sm text-red-600">{loadError}</p>
+      <button onClick={fetchConversations} className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+        Try again
+      </button>
+    </div>
+  )
 
   return (
     <div className="min-h-[70vh] mx-6">
@@ -199,6 +228,7 @@ export default function Messages() {
                   </div>
 
                   <div className="p-4 border-t border-slate-200 bg-white">
+                    {loadError && <p className="mb-2 text-xs text-red-600">{loadError}</p>}
                     <div className="flex gap-2">
                       <input
                         type="text"
