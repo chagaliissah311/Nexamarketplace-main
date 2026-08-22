@@ -185,9 +185,9 @@ export async function POST(request) {
       throw new Error(`❌ Missing these specific variables: ${missingVars.join(", ")}`);
     }
 
-    const environment = process.env.MPESA_ENVIRONMENT || "sandbox";
+    const environment = (process.env.MPESA_ENVIRONMENT || "sandbox").trim().toLowerCase();
     const baseUrl =
-      environment === "production"
+      ["production", "prod", "live"].includes(environment)
         ? "https://api.safaricom.co.ke"
         : "https://sandbox.safaricom.co.ke";
 

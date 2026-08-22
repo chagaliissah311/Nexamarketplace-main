@@ -29,7 +29,8 @@ export async function POST(request) {
     const consumerKey = process.env.MPESA_CONSUMER_KEY?.trim();
     const consumerSecret = process.env.MPESA_CONSUMER_SECRET?.trim();
     if (!shortcode || !passkey || !consumerKey || !consumerSecret) throw new Error("M-Pesa credentials are not configured");
-    const baseUrl = process.env.MPESA_ENVIRONMENT === "production" ? "https://api.safaricom.co.ke" : "https://sandbox.safaricom.co.ke";
+    const environment = (process.env.MPESA_ENVIRONMENT || "sandbox").trim().toLowerCase();
+    const baseUrl = ["production", "prod", "live"].includes(environment) ? "https://api.safaricom.co.ke" : "https://sandbox.safaricom.co.ke";
     const tokenResponse = await fetch(`${baseUrl}/oauth/v1/generate?grant_type=client_credentials`, { headers: { Authorization: `Basic ${Buffer.from(`${consumerKey}:${consumerSecret}`).toString("base64")}` } });
     const token = await tokenResponse.json();
     const now = new Date(Date.now() + 3 * 60 * 60 * 1000);
@@ -37,7 +38,7 @@ export async function POST(request) {
     const response = await fetch(`${baseUrl}/mpesa/stkpush/v1/processrequest`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token.access_token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ BusinessShortCode: shortcode, Password: Buffer.from(`${shortcode}${passkey}${timestamp}`).toString("base64"), Timestamp: timestamp, TransactionType: "CustomerPayBillOnline", Amount: Math.round(Number(order.amount)), PartyA: normalizedPhone, PartyB: shortcode, PhoneNumber: normalizedPhone, CallBackURL: process.env.MPESA_CALLBACK_URL?.trim(), AccountReference: `Study-${contributionId}`, TransactionDesc: "Study material payment" }),
+      body: JSON.stringify({ BusinessShortCode: shortcode, Password: Buffer.from(`${shortcode}${passkey}${timestamp}`).toString("base64"), Timestamp: timestamp, TransactionType: "CustomerPayBillOnline", Amount: Math.round(Number(order.amount)), PartyA: normalizedPhone, PartyB: shortcode, PhoneNumber: normalizedPhone, CallBackURL: process.env.MPESA_CALLBACK_URL?.trim() || new URL("/api/mpesa-callback", request.url).toString(), AccountReference: `Study-${contributionId}`, TransactionDesc: "Study material payment" }),
     });
     const result = await response.json();
     if (!response.ok || result.ResponseCode !== "0" || !result.CheckoutRequestID) throw new Error(result.errorMessage || result.ResponseDescription || "M-Pesa STK push failed");
