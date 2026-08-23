@@ -484,11 +484,10 @@ export async function createContributionOrder(contributionId, userId, paymentMet
 
 export async function createPendingContributionOrder(contributionId, userId, paymentMethod) {
   const contribution = await prisma.contribution.findFirst({
-    where: { id: contributionId, status: "APPROVED", isArchived: false, isFree: false },
+    where: { id: contributionId, status: "APPROVED", isArchived: false },
   });
-  if (!contribution) throw new Error("Paid contribution not found");
-  const amount = Number(contribution.price);
-  if (!Number.isFinite(amount) || amount <= 0) throw new Error("Contribution price is invalid");
+  if (!contribution) throw new Error("Study material not found");
+  const amount = 10;
   const profile = contribution.contributorId
     ? await prisma.contributorProfile.findFirst({ where: { userId: contribution.contributorId } })
     : null;

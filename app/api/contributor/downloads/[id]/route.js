@@ -28,10 +28,8 @@ export async function GET(request, { params }) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
-    const paidOrder = !contribution.isFree
-      ? await prisma.contributionOrder.findFirst({ where: { contributionId: id, userId, isPaid: true } })
-      : null;
-    if (!contribution.isFree && !paidOrder) {
+    const paidOrder = await prisma.contributionOrder.findFirst({ where: { contributionId: id, userId, isPaid: true }, orderBy: { createdAt: "desc" } });
+    if (!paidOrder) {
       return NextResponse.json({ error: "Payment required" }, { status: 402 });
     }
 

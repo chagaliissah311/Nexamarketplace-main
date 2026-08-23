@@ -24,7 +24,7 @@ export default function Cart() {
   const [loading, setLoading] = useState(false);
 
   // ➕ New States for M-Pesa Integration
-  const [paymentMethod, setPaymentMethod] = useState("MPESA");
+  const [paymentMethod, setPaymentMethod] = useState("PESAPAL");
   const [mpesaPhone, setMpesaPhone] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -122,7 +122,7 @@ export default function Cart() {
       manageProcessing = true,
     } = options;
 
-    if (!mpesaPhone && ["MPESA", "PESAPAL"].includes(paymentMethod)) {
+    if (!mpesaPhone && paymentMethod === "PESAPAL") {
       toast.error("Please enter your payment phone number.");
       return null;
     }
@@ -173,65 +173,6 @@ export default function Cart() {
       return null;
     } finally {
       if (manageProcessing) setIsProcessing(false);
-    }
-  };
-
-  const handleMpesaCheckout = async (orderDataOverrides = {}) => {
-    if (!mpesaPhone) {
-      toast.error("Please enter your M-Pesa phone number.");
-      return;
-    }
-
-    setIsProcessing(true);
-    try {
-      const orderData = await handleCreateOrder(undefined, { ...orderDataOverrides, paymentMethod: "MPESA" }, {
-        redirectOnSuccess: false,
-        clearCartOnSuccess: false,
-        successMessage: "",
-        manageProcessing: false,
-      });
-
-      const orders = orderData?.orders || [];
-      if (orders.length === 0) {
-        return;
-      }
-
-      const res = await fetch("/api/stkpush", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          phone: mpesaPhone,
-          amount: Math.round(totalPrice),
-          orderIds: orders.map((order) => order.id),
-        }),
-      });
-
-      let result = {};
-      try {
-        const text = await res.text();
-        if (!text) {
-          result = { success: false, error: "No response from payment service." };
-        } else {
-          result = JSON.parse(text);
-        }
-      } catch (err) {
-        clientLogger.error("Failed to parse STK response:", err);
-        toast.error("Invalid STK response from server.");
-        return;
-      }
-
-      if (result.success) {
-        toast.success("Prompt sent! Check your phone to enter your M-Pesa PIN.");
-        dispatch(clearCart());
-        router.push("/orders");
-      } else {
-        toast.error(result.error || "STK Push initialization failed. Check your API logs.");
-      }
-    } catch (error) {
-      clientLogger.error("M-Pesa error:", error);
-      toast.error("A server communication error occurred.");
-    } finally {
-      setIsProcessing(false);
     }
   };
 
@@ -310,7 +251,6 @@ export default function Cart() {
             mpesaPhone={mpesaPhone}
             setMpesaPhone={setMpesaPhone}
             isProcessing={isProcessing}
-            onMpesaPay={handleMpesaCheckout}
             onPesapalPay={handlePesapalCheckout}
             onCreateOrder={handleCreateOrder}
           />

@@ -28,8 +28,8 @@ export async function POST(request, { params }) {
     }
 
     const paymentMethod = requestedMethod || order.paymentMethod;
-    if (!["MPESA", "PESAPAL"].includes(paymentMethod)) {
-      return NextResponse.json({ error: "Unsupported payment method" }, { status: 400 });
+    if (paymentMethod !== "PESAPAL") {
+      return NextResponse.json({ error: "Only Pesapal payments are supported" }, { status: 400 });
     }
 
     const paymentPhone = phone || order.paymentPhone || order.mpesaPhone || "";
@@ -40,7 +40,7 @@ export async function POST(request, { params }) {
       data: {
         paymentMethod,
         paymentPhone: paymentPhone || undefined,
-        mpesaPhone: paymentPhone || undefined,
+        mpesaPhone: undefined,
         paymentInitiatedAt: new Date(),
         paymentExpiresAt,
         ...(order.status === "EXPIRED" ? { status: isRental ? "BOOKING_REQUESTED" : "ORDER_PLACED" } : {}),
@@ -58,13 +58,7 @@ export async function POST(request, { params }) {
       return NextResponse.json(result, { status: response.status });
     }
 
-    const response = await fetch(`${origin}/api/stkpush`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", cookie: request.headers.get("cookie") || "" },
-      body: JSON.stringify({ orderId: order.id, amount: Number(order.total), phone: paymentPhone }),
-    });
-    const result = await response.json();
-    return NextResponse.json(result, { status: response.status });
+    return NextResponse.json({ error: "Only Pesapal payments are supported" }, { status: 400 });
   } catch (error) {
     return NextResponse.json({ error: error.message || "Payment could not be started" }, { status: 500 });
   }

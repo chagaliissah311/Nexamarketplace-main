@@ -14,8 +14,8 @@ async function getStudyMaterial(id) {
       ...contribution,
       id: contribution.id,
       source: 'contribution',
-      // Paid files are delivered only after a completed purchase flow is available.
-      fileUrl: contribution.isFree ? contribution.fileUrl : null,
+      // All contributor PDFs require the fixed study-material access fee.
+      fileUrl: null,
     }
   }
 
@@ -36,7 +36,7 @@ async function getStudyMaterial(id) {
       downloads: 0,
       currentVersion: 1,
       contributor: null,
-      price: 0,
+      price: 10,
     }
   }
 
@@ -114,7 +114,7 @@ export default async function StudyMaterialPage({ params }) {
               </div>
             </div>
           ) : (
-            material.source === 'contribution' && !material.isFree
+            material.source === 'contribution'
               ? <StudyPaymentButton contributionId={material.id} price={material.price} />
               : <p className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-600">No PDF has been uploaded for this material yet.</p>
           )}

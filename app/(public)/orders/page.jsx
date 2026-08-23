@@ -1,19 +1,21 @@
 'use client'
 import PageTitle from "@/components/PageTitle"
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import OrderItem from "@/components/OrderItem";
 import Loading from "@/components/Loading";
 import { ShoppingBagIcon, CalendarDaysIcon, CheckCircle2Icon, LayersIcon } from "lucide-react";
 import clientLogger from '@/lib/clientLogger'
+import { useAuth } from '@clerk/nextjs';
 
 export default function Orders() {
+    const { userId } = useAuth();
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [activeTab, setActiveTab] = useState("all"); // Options: "all", "products", "viewings"
     const [processingOrderId, setProcessingOrderId] = useState(null);
 
-    const fetchOrders = async () => {
+    const fetchOrders = useCallback(async () => {
         setLoading(true)
         setError('')
         try {
@@ -29,7 +31,7 @@ export default function Orders() {
             }
             try {
                 const data = JSON.parse(text)
-                setOrders(data.orders || [])
+                setOrders((data.orders || []).filter((order) => order.userId === userId))
             } catch {
                 throw new Error('The order history response was invalid')
             }
@@ -39,11 +41,11 @@ export default function Orders() {
         } finally {
             setLoading(false)
         }
-    }
+    }, [userId])
 
     useEffect(() => {
         fetchOrders()
-    }, []);
+    }, [fetchOrders]);
 
     const startPayment = async (order) => {
         setProcessingOrderId(order.id)
@@ -113,7 +115,7 @@ export default function Orders() {
     }
 
     const isViewingPaymentDue = (order) => {
-        if (!order || order.isPaid || order.status !== 'VIEWING_COMPLETED') return false
+        if (!order || order.userId !== userId || order.isPaid || order.status !== 'VIEWING_COMPLETED') return false
         return order.orderItems?.some((item) => item.product?.category === 'KENYAN_RENTAL_HOUSES') || isViewingOrder(order)
     }
 
@@ -282,7 +284,7 @@ export default function Orders() {
                                                     {badge.text}
                                                 </span>
                                                 {(isAwaitingPayment(order) || isViewingPaymentDue(order)) && (
-                                                    <p className="mt-2 text-[11px] text-indigo-600/80 max-w-[180px]">Please complete MPESA payment to finalize this booking.</p>
+                                                    <p className="mt-2 text-[11px] text-indigo-600/80 max-w-[180px]">Please complete Pesapal payment to finalize this booking.</p>
                                                 )}
                                                 {isExpiredOrder(order) && (
                                                     <p className="mt-2 text-[11px] text-red-600/80 max-w-[180px]">This booking payment has expired.</p>

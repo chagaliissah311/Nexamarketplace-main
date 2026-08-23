@@ -158,8 +158,7 @@ export async function PATCH(request) {
             return updatedOrder;
         });
 
-                // Trigger payment prompt only after the vendor marks the viewing complete
-                // (move MPESA STK initiation from approval -> completion)
+                // Mark the payment window when the viewing is completed.
                 if (status === "VIEWING_COMPLETED" && priorStatus === "VIEWING_SCHEDULED") {
                         try {
                             const orderRecord = await prisma.order.findUnique({ where: { id: orderId } });
@@ -171,46 +170,15 @@ export async function PATCH(request) {
                                     data: { paymentInitiatedAt: now, paymentExpiresAt: new Date(now.getTime() + paymentTTL) },
                                 });
                             }
-                            if (orderRecord && orderRecord.paymentMethod === 'MPESA' && !orderRecord.isPaid && orderRecord.mpesaPhone) {
-                                const stkUrl = new URL("/api/stkpush", request.url);
-                                const stkRes = await fetch(stkUrl.toString(), {
-                                    method: "POST",
-                                    headers: {
-                                        "Content-Type": "application/json",
-                                        "x-service-secret": process.env.INTERNAL_SERVICE_SECRET || "",
-                                        "x-user-id": orderRecord.userId,
-                                    },
-                                    body: JSON.stringify({ amount: Number(orderRecord.total), phone: orderRecord.mpesaPhone, orderId: orderRecord.id }),
-                                });
-
-                                let stkJson = null;
-                                if (stkRes.ok) {
-                                    try { stkJson = await stkRes.json(); } catch (e) { stkJson = null; }
-                                }
-
-                                if (stkRes.ok && stkJson?.success) {
-                                    // persist payment initiation timestamps and checkout id
-                                    const now = new Date();
-                                    const paymentTTL = 15 * 60 * 1000; // 15 minutes
-                                    const expiresAt = new Date(now.getTime() + paymentTTL);
-                                    await prisma.order.update({
-                                        where: { id: orderRecord.id },
-                                        data: {
-                                            paymentInitiatedAt: now,
-                                            paymentExpiresAt: expiresAt,
-                                            checkoutRequestId: stkJson.data?.CheckoutRequestID || stkJson?.CheckoutRequestID || null,
-                                            mpesaPhone: String(orderRecord.mpesaPhone),
-                                        }
-                                    });
-                                } else {
-                                    log.warn({ orderId, status, stkStatus: stkRes.status, body: stkJson }, "STK push after viewing completed failed");
-                                }
-                            }
                         } catch (pushError) {
-                            log.error({ orderId, err: pushError }, 'Failed to initiate STK push after viewing completed');
+                            log.error({ orderId, err: pushError }, 'Failed to update rental payment window');
                         }
                         const orderRecordPost = await prisma.order.findUnique({ where: { id: orderId } });
-                        await notifyRentalBookingDecided(orderId, orderRecordPost?.userId || userId, store.id, userId, true);
+                        if (orderRecordPost?.userId) {
+                            await notifyRentalBookingDecided(orderId, orderRecordPost.userId, store.id, userId, true);
+                        } else {
+                            log.error({ orderId }, 'Cannot notify rental requester because the order was not found');
+                        }
                 }
         if (status === "CANCELLED" && priorStatus === "BOOKING_REQUESTED") {
             const orderRecord = await prisma.order.findUnique({ where: { id: orderId } });

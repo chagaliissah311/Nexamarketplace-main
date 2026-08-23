@@ -12,7 +12,6 @@ const OrderSummary = ({
     mpesaPhone,
     setMpesaPhone,
     isProcessing,
-    onMpesaPay,
     onPesapalPay,
     onCreateOrder
 }) => {
@@ -56,15 +55,6 @@ const OrderSummary = ({
             orderData.buyerNotes = buyerNotes.trim();
         }
 
-        if (paymentMethod === 'MPESA') {
-            if (!mpesaPhone) {
-                toast.error("Please enter your payment phone number!");
-                return;
-            }
-            onMpesaPay(orderData);
-            return;
-        }
-
         if (paymentMethod === 'PESAPAL') {
             onPesapalPay(orderData);
             return;
@@ -80,17 +70,12 @@ const OrderSummary = ({
             <p className='text-slate-400 text-xs my-4'>Payment Method</p>
             
             <div className='flex gap-2 items-center mt-1'>
-                <input type="radio" id="MPESA" name='payment' onChange={() => setPaymentMethod('MPESA')} checked={paymentMethod === 'MPESA'} className='accent-gray-500' />
-                <label htmlFor="MPESA" className='cursor-pointer font-medium text-green-600'>M-Pesa Payment</label>
-            </div>
-
-            <div className='flex gap-2 items-center mt-3'>
                 <input type="radio" id="PESAPAL" name='payment' onChange={() => setPaymentMethod('PESAPAL')} checked={paymentMethod === 'PESAPAL'} className='accent-gray-500' />
                 <label htmlFor="PESAPAL" className='cursor-pointer font-medium text-slate-700'>Pesapal Payment</label>
             </div>
 
             {/* ➕ Conditional M-Pesa Input Field */}
-            {(paymentMethod === 'MPESA' || paymentMethod === 'PESAPAL') && (
+            {paymentMethod === 'PESAPAL' && (
                 <div className='mt-2 animate-fadeIn'>
                     <label className='text-xs text-slate-400 block mb-1'>Payment Phone Number</label>
                     <input 
@@ -235,7 +220,7 @@ const OrderSummary = ({
                 disabled={isProcessing}
                 className={`w-full text-white py-2.5 rounded active:scale-95 transition-all ${isProcessing ? 'bg-slate-400 cursor-not-allowed' : 'bg-slate-700 hover:bg-slate-900'}`}
             >
-                {isProcessing ? (paymentMethod === 'MPESA' ? 'Sending STK Push...' : 'Opening Pesapal...') : 'Place Order'}
+                {isProcessing ? 'Opening Pesapal...' : 'Place Order'}
             </button>
 
             {showAddressModal && <AddressModal setShowAddressModal={setShowAddressModal} />}

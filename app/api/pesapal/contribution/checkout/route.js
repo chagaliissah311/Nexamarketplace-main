@@ -25,7 +25,7 @@ export async function POST(request) {
       currency: "KES",
       amount: Number(order.amount),
       description: `NexaAfriqa study material ${contributionId}`,
-      callback_url: process.env.PESAPAL_CALLBACK_URL?.trim() || `${origin}/api/pesapal/callback`,
+      callback_url: process.env.PESAPAL_CALLBACK_URL?.trim() || `${origin}/api/pesapal/callback?contributionId=${encodeURIComponent(contributionId)}`,
       cancellation_url: process.env.PESAPAL_CANCEL_URL?.trim() || `${origin}/study/${`contribution-${contributionId}`}?payment=cancelled`,
       notification_id: ipnId,
       billing_address: { email_address: (await prisma.user.findUnique({ where: { id: userId }, select: { email: true } }))?.email || "" },

@@ -21,7 +21,7 @@ export default function RentalBookingPage() {
   const [preferredDate, setPreferredDate] = useState("")
   const [notes, setNotes] = useState("")
   const [requiresApproval, setRequiresApproval] = useState(false)
-  const [paymentMethod, setPaymentMethod] = useState("MPESA")
+  const [paymentMethod, setPaymentMethod] = useState("PESAPAL")
 
   useEffect(() => {
     if (!rentalId) return
@@ -268,7 +268,7 @@ export default function RentalBookingPage() {
 <form onSubmit={handleBookViewing} className="space-y-4 max-w-md">
   <div>
     <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
-      M-Pesa Phone Number <span className="text-red-500">*</span>
+      Pesapal contact phone <span className="text-red-500">*</span>
     </label>
     <input
       type="tel"
@@ -310,7 +310,7 @@ export default function RentalBookingPage() {
 
   {bookingStatus === "success" && !requiresApproval && (
     <div className="bg-green-50 border border-green-200 text-green-700 rounded-xl p-3 text-xs">
-      M-Pesa STK push sent. Complete payment on your phone to confirm the booking.
+      Booking request submitted. Complete payment through Pesapal when the landlord approves the viewing.
     </div>
   )}
 
@@ -320,10 +320,7 @@ export default function RentalBookingPage() {
     </div>
   )}
 
-                <div className="flex gap-4 text-sm font-semibold text-slate-700">
-                  <label><input type="radio" checked={paymentMethod === 'MPESA'} onChange={() => setPaymentMethod('MPESA')} /> M-Pesa</label>
-                  <label><input type="radio" checked={paymentMethod === 'PESAPAL'} onChange={() => setPaymentMethod('PESAPAL')} /> Pesapal</label>
-                </div>
+                <p className="text-sm font-semibold text-slate-700">Payment method: Pesapal</p>
                 <button
                   type="submit"
                   disabled={bookingStatus === "loading"}

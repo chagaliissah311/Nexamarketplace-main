@@ -123,9 +123,9 @@ export async function GET(request) {
       year: item.year,
       downloads: item.downloads,
       currentVersion: item.currentVersion,
-      isFree: item.isFree,
-      fileUrl: item.isFree ? item.fileUrl : null,
-      downloadUrl: item.isFree ? `/api/contributor/downloads/${item.id}?download=1` : null,
+      isFree: false,
+      fileUrl: null,
+      downloadUrl: null,
       createdAt: item.createdAt,
       source: "contribution",
       contributor: {

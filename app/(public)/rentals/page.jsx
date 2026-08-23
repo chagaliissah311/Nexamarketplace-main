@@ -11,7 +11,7 @@ import clientLogger from '@/lib/clientLogger'
 export default function RentalsPage() {
   const [rentals, setRentals] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [booking, setBooking] = useState({ loading: false, error: "", phone: "", preferredDate: "", notes: "", paymentMethod: "MPESA" });
+  const [booking, setBooking] = useState({ loading: false, error: "", phone: "", preferredDate: "", notes: "", paymentMethod: "PESAPAL" });
   const [bookingHouseId, setBookingHouseId] = useState(null);
 
   const openBooking = (house) => setBookingHouseId(house.id);
@@ -31,7 +31,7 @@ export default function RentalsPage() {
       if (res.ok) {
         alert("Booking request sent! Awaiting landlord confirmation.");
         closeBooking();
-        setBooking({ loading: false, error: "", phone: "", preferredDate: "", notes: "", paymentMethod: "MPESA" });
+        setBooking({ loading: false, error: "", phone: "", preferredDate: "", notes: "", paymentMethod: "PESAPAL" });
       } else {
         setBooking((p) => ({ ...p, loading: false, error: data.error || "Booking failed" }));
       }
@@ -117,7 +117,6 @@ export default function RentalsPage() {
             </div>
             <div>
               <div className="flex gap-4 mb-3 text-sm font-semibold text-slate-700">
-                <label><input type="radio" checked={booking.paymentMethod === 'MPESA'} onChange={() => setBooking((p) => ({ ...p, paymentMethod: 'MPESA' }))} /> M-Pesa</label>
                 <label><input type="radio" checked={booking.paymentMethod === 'PESAPAL'} onChange={() => setBooking((p) => ({ ...p, paymentMethod: 'PESAPAL' }))} /> Pesapal</label>
               </div>
               <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Payment phone number <span className="text-red-500">*</span></label>
