@@ -39,13 +39,13 @@ describe("role journeys", () => {
       total: 8500,
       isPaid: false,
       status: "VIEWING_COMPLETED",
-      paymentMethod: "MPESA",
+      paymentMethod: "PESAPAL",
       paymentPhone: "254712345678",
       mpesaPhone: null,
       orderItems: [{ product: { category: "KENYAN_RENTAL_HOUSES" } }],
     });
     prisma.order.update.mockResolvedValue({ id: "order_rental_01" });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ success: true, data: { CheckoutRequestID: "ws_CO_customer_01" } }), { status: 200 })));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ success: true, redirectUrl: "https://pay.pesapal.com/checkout" }), { status: 200 })));
 
     const response = await startCustomerPayment(
       new Request("http://localhost/api/orders/order_rental_01/pay", { method: "POST", body: JSON.stringify({}) }),
@@ -54,7 +54,7 @@ describe("role journeys", () => {
 
     expect(response.status).toBe(200);
     expect(prisma.order.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "order_rental_01", userId: accounts.customer.id } }));
-    expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/stkpush"), expect.any(Object));
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/pesapal/checkout"), expect.any(Object));
   });
 
   it("lets a vendor transition only an order belonging to their store", async () => {
