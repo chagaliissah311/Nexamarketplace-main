@@ -23,7 +23,8 @@ export async function POST(request, { params }) {
     });
     if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
     if (order.isPaid) return NextResponse.json({ error: "Order is already paid" }, { status: 400 });
-    if (["CANCELLED", "REFUNDED", "COMPLETED"].includes(order.status)) {
+    const isRental = order.orderItems.some((item) => item.product?.category === "KENYAN_RENTAL_HOUSES");
+    if (["CANCELLED", "REFUNDED"].includes(order.status) || (order.status === "COMPLETED" && !isRental)) {
       return NextResponse.json({ error: "Order is not available for payment" }, { status: 400 });
     }
 
@@ -34,7 +35,6 @@ export async function POST(request, { params }) {
 
     const paymentPhone = phone || order.paymentPhone || order.mpesaPhone || "";
     const paymentExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
-    const isRental = order.orderItems.some((item) => item.product?.category === "KENYAN_RENTAL_HOUSES");
     await prisma.order.update({
       where: { id: order.id },
       data: {

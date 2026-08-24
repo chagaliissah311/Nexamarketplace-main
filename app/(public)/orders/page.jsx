@@ -115,8 +115,9 @@ export default function Orders() {
     }
 
     const isViewingPaymentDue = (order) => {
-        if (!order || order.userId !== userId || order.isPaid || !['VIEWING_SCHEDULED', 'VIEWING_COMPLETED'].includes(order.status)) return false
-        return order.orderItems?.some((item) => item.product?.category === 'KENYAN_RENTAL_HOUSES') || isViewingOrder(order)
+        if (!order || order.userId !== userId || order.isPaid) return false
+        const isRental = order.orderItems?.some((item) => item.product?.category === 'KENYAN_RENTAL_HOUSES')
+        return isRental && ['VIEWING_SCHEDULED', 'VIEWING_COMPLETED', 'COMPLETED'].includes(order.status)
     }
 
     const isExpiredOrder = (order) => {
