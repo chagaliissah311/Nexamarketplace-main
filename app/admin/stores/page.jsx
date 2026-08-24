@@ -100,6 +100,13 @@ export default function AdminStores() {
                                         </span>
                                     </div>
                                     {store.landlordVerification ? (
+                                        <>
+                                        <div className="mt-3 space-y-1 text-xs text-slate-700">
+                                            <p><strong>Landlord:</strong> {store.landlordVerification.landlordFullName || "Not provided"}</p>
+                                            <p><strong>National ID:</strong> {store.landlordVerification.nationalIdNumber || "Not provided"}</p>
+                                            <p><strong>Property:</strong> {store.landlordVerification.propertyName || "Not provided"}</p>
+                                            <p><strong>Ownership details:</strong> {store.landlordVerification.ownershipDetails || "Not provided"}</p>
+                                        </div>
                                         <div className="mt-3 flex flex-wrap gap-2">
                                             {[['idFront', 'ID front'], ['idBack', 'ID back'], ['propertyPhoto', 'Property photo'], ['ownership', 'Ownership PDF']].map(([type, label]) => (
                                                 <a key={type} href={`/api/admin/landlord-verification/${store.id}?type=${type}`} target="_blank" rel="noreferrer" className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
@@ -107,6 +114,7 @@ export default function AdminStores() {
                                                 </a>
                                             ))}
                                         </div>
+                                        </>
                                     ) : <p className="mt-2 text-red-700">No verification documents submitted.</p>}
                                     <div className="mt-3 flex gap-2">
                                         <button onClick={() => toast.promise(updateVerification(store.id, "approved"), { loading: "Approving documents..." })} disabled={!store.landlordVerification} className="rounded bg-green-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Approve documents</button>

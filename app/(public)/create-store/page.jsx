@@ -30,6 +30,10 @@ export default function CreateStore() {
     nationalIdBack: null,
     propertyPhoto: null,
     ownershipDocument: null,
+    landlordFullName: "",
+    nationalIdNumber: "",
+    propertyName: "",
+    ownershipDetails: "",
   })
 
   const onChangeHandler = (e) => {
@@ -81,7 +85,7 @@ export default function CreateStore() {
       !storeInfo.town ||
       !storeInfo.storeType || // 🏷️ Validate type selection
       !storeInfo.image ||
-      (storeInfo.storeType === "RENTALS" && (!storeInfo.nationalIdFront || !storeInfo.nationalIdBack || !storeInfo.propertyPhoto || !storeInfo.ownershipDocument))
+      (storeInfo.storeType === "RENTALS" && (!storeInfo.landlordFullName || !storeInfo.nationalIdNumber || !storeInfo.propertyName || !storeInfo.ownershipDetails || !storeInfo.nationalIdFront || !storeInfo.nationalIdBack || !storeInfo.propertyPhoto || !storeInfo.ownershipDocument))
     ) {
       toast.error("All fields are required")
       return
@@ -107,6 +111,10 @@ export default function CreateStore() {
       formData.append("nationalIdBack", storeInfo.nationalIdBack)
       formData.append("propertyPhoto", storeInfo.propertyPhoto)
       formData.append("ownershipDocument", storeInfo.ownershipDocument)
+      formData.append("landlordFullName", storeInfo.landlordFullName)
+      formData.append("nationalIdNumber", storeInfo.nationalIdNumber)
+      formData.append("propertyName", storeInfo.propertyName)
+      formData.append("ownershipDetails", storeInfo.ownershipDetails)
     }
 
     try {
@@ -334,6 +342,10 @@ export default function CreateStore() {
               <fieldset className="mt-6 w-full max-w-lg space-y-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
                 <legend className="px-1 font-semibold text-slate-800">Landlord verification documents</legend>
                 <p className="text-xs text-slate-600">Required for rental listings. ID photos are stored in ImageKit and the ownership PDF is stored securely in Cloudflare R2.</p>
+                <input name="landlordFullName" value={storeInfo.landlordFullName} onChange={onChangeHandler} placeholder="Landlord full legal name" className="w-full rounded border border-slate-300 bg-white p-2" required />
+                <input name="nationalIdNumber" value={storeInfo.nationalIdNumber} onChange={onChangeHandler} placeholder="Kenyan national ID number" inputMode="numeric" className="w-full rounded border border-slate-300 bg-white p-2" required />
+                <input name="propertyName" value={storeInfo.propertyName} onChange={onChangeHandler} placeholder="Property name or estate" className="w-full rounded border border-slate-300 bg-white p-2" required />
+                <textarea name="ownershipDetails" value={storeInfo.ownershipDetails} onChange={onChangeHandler} placeholder="Explain your ownership or authority to list this property" rows={3} className="w-full rounded border border-slate-300 bg-white p-2" required />
                 <label className="block text-sm">Kenyan national ID photo (front)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setStoreInfo({ ...storeInfo, nationalIdFront: e.target.files[0] })} className="mt-1 block w-full text-xs" required /></label>
                 <label className="block text-sm">Kenyan national ID photo (back)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setStoreInfo({ ...storeInfo, nationalIdBack: e.target.files[0] })} className="mt-1 block w-full text-xs" required /></label>
                 <label className="block text-sm">Property photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setStoreInfo({ ...storeInfo, propertyPhoto: e.target.files[0] })} className="mt-1 block w-full text-xs" required /></label>

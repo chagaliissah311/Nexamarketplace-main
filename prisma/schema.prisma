@@ -221,6 +221,10 @@ model Store {
 model LandlordVerification {
   id                  String   @id @default(cuid())
   storeId             String   @unique
+  landlordFullName    String
+  nationalIdNumber    String
+  propertyName        String
+  ownershipDetails    String
   nationalIdFrontUrl  String
   nationalIdBackUrl   String
   propertyPhotoUrl    String

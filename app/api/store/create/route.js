@@ -56,6 +56,10 @@ export async function POST(request) {
 		const nationalIdBack = formData.get("nationalIdBack");
 		const propertyPhoto = formData.get("propertyPhoto");
 		const ownershipDocument = formData.get("ownershipDocument");
+		const landlordFullName = sanitize(formData.get("landlordFullName"));
+		const nationalIdNumber = sanitize(formData.get("nationalIdNumber"));
+		const propertyName = sanitize(formData.get("propertyName"));
+		const ownershipDetails = sanitize(formData.get("ownershipDetails"));
 		const name = sanitize(formData.get("name"));
 		const description = sanitize(formData.get("description"));
 		const email = sanitize(formData.get("email"));
@@ -101,6 +105,9 @@ export async function POST(request) {
 		}
 
 		if (storeType === "RENTALS") {
+			if (!landlordFullName || !nationalIdNumber || !propertyName || !ownershipDetails) {
+				return NextResponse.json({ error: "Landlord and property details are required for rental stores" }, { status: 400 });
+			}
 			if (!validateFile(nationalIdFront, ["image/jpeg", "image/png", "image/webp"], 10 * 1024 * 1024) ||
 				!validateFile(nationalIdBack, ["image/jpeg", "image/png", "image/webp"], 10 * 1024 * 1024) ||
 				!validateFile(propertyPhoto, ["image/jpeg", "image/png", "image/webp"], 10 * 1024 * 1024)) {
@@ -163,6 +170,10 @@ export async function POST(request) {
 				...(verificationUploads ? {
 				landlordVerification: {
 					create: {
+						landlordFullName,
+						nationalIdNumber,
+						propertyName,
+						ownershipDetails,
 						nationalIdFrontUrl: verificationUploads[0],
 						nationalIdBackUrl: verificationUploads[1],
 						propertyPhotoUrl: verificationUploads[2],
