@@ -56,19 +56,7 @@ const OrderSummary = ({
         }
 
         if (selectedAddress) {
-            const addressText = [
-                selectedAddress.name,
-                selectedAddress.street,
-                selectedAddress.city,
-                selectedAddress.state,
-                selectedAddress.zip,
-                selectedAddress.country,
-                selectedAddress.phone,
-            ].filter(Boolean).join(', ');
-            orderData.buyerNotes = [
-                `Delivery address: ${addressText}`,
-                orderData.buyerNotes,
-            ].filter(Boolean).join('\n');
+            orderData.shippingAddress = selectedAddress;
         }
 
         if (paymentMethod === 'PESAPAL') {

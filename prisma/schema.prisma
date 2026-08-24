@@ -115,6 +115,7 @@ model Order {
   pickupLocation            String?
   eventLocation             String?
   buyerNotes                String?
+  shippingAddress           Json?
   eventDate                 DateTime?
   dispute                   Dispute?
 

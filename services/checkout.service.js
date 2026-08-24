@@ -12,7 +12,7 @@ function isValidItem(item) {
   return true;
 }
 
-export async function placeOrder(userId, { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, checkoutRequestId }) {
+export async function placeOrder(userId, { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, shippingAddress, checkoutRequestId }) {
   if (!Array.isArray(items) || items.length === 0) {
     throw new Error("Invalid items");
   }
@@ -125,6 +125,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
           eventLocation,
           eventDate: eventDate ? new Date(eventDate) : undefined,
           buyerNotes,
+          shippingAddress: shippingAddress || undefined,
           paymentInitiatedAt: paymentMethod === "PESAPAL" ? now : undefined,
           paymentExpiresAt: paymentMethod === "PESAPAL" ? paymentExpiresAt : undefined,
           orderItems: { create: orderItemsCreate },
