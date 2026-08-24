@@ -7,10 +7,13 @@ import { ArrowRightIcon } from "lucide-react"
 import SellerNavbar from "./StoreNavbar"
 import SellerSidebar from "./StoreSidebar"
 import { useAuth } from "@clerk/nextjs"
+import { usePathname, useRouter } from "next/navigation"
 
 const StoreLayout = ({ children }) => {
 
     const { userId, isLoaded } = useAuth()
+    const pathname = usePathname()
+    const router = useRouter()
     const [isSeller, setIsSeller] = useState(false)
     const [loading, setLoading] = useState(true)
     const [storeInfo, setStoreInfo] = useState(null)
@@ -66,6 +69,14 @@ const StoreLayout = ({ children }) => {
         fetchIsSeller()
     }, [fetchIsSeller])
 
+    const isRentalStore = storeInfo?.storeType === "RENTALS"
+
+    useEffect(() => {
+        if (!loading && !isRentalStore && pathname.startsWith('/store/rentals')) {
+            router.replace('/store')
+        }
+    }, [isRentalStore, loading, pathname, router])
+
     if (!isLoaded || loading) {
         return <Loading />
     }
@@ -92,8 +103,9 @@ const StoreLayout = ({ children }) => {
         )
     }
 
-    // ⚡ EXTRACT TYPE TYPE CONDITIONALS: Safe fallback fallback setup if fields aren't completely initialized yet
-    const isRentalStore = storeInfo?.storeType === "RENTALS"
+    if (!loading && !isRentalStore && pathname.startsWith('/store/rentals')) {
+        return <Loading />
+    }
 
     return (
         <div className="flex flex-col h-screen">

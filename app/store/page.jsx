@@ -28,6 +28,9 @@ export default function Dashboard() {
     shouldRetryOnError: false,
   })
 
+  const { data: storeData } = useSWR("/api/store", fetcher, { revalidateOnFocus: true })
+  const isRentalStore = storeData?.store?.storeType === "RENTALS"
+
   const currentProducts = productsData?.products || []
   const currentOrders = ordersData?.orders || []
 
@@ -126,7 +129,7 @@ export default function Dashboard() {
       </div>
 
       <div className="mt-10 space-y-8">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        {isRentalStore && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
               <p className="text-xs font-medium uppercase tracking-[0.2em] text-slate-400">Landlord workflow</p>
@@ -134,7 +137,7 @@ export default function Dashboard() {
             </div>
           </div>
           <RentalFlowDashboard bookings={rentalBookings} currentUserRole="LANDLORD" />
-        </section>
+        </section>}
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="mb-4 flex items-center justify-between gap-3">

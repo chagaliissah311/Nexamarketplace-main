@@ -13,7 +13,7 @@ const StoreSidebar = ({storeInfo}) => {
         { name: 'Add Product', href: '/store/add-product', icon: SquarePlusIcon },
         { name: 'Manage Product', href: '/store/manage-product', icon: SquarePenIcon },
         { name: 'Orders', href: '/store/orders', icon: LayoutListIcon },
-        { name: 'Rentals', href: '/store/rentals', icon: KeyRoundIcon }, // 👈 Added Rentals link
+        ...(storeInfo?.storeType === 'RENTALS' ? [{ name: 'Rentals', href: '/store/rentals', icon: KeyRoundIcon }] : []),
     ]
 
     return (

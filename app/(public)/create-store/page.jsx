@@ -24,8 +24,12 @@ export default function CreateStore() {
     town: "",
     city: "",
     subCounty: "",
-    storeType: "GENERAL", // 🏷️ Tracks choice matching schema enum options (GENERAL | RENTALS)
+    storeType: "GENERAL",
     image: null,
+    nationalIdFront: null,
+    nationalIdBack: null,
+    propertyPhoto: null,
+    ownershipDocument: null,
   })
 
   const onChangeHandler = (e) => {
@@ -76,7 +80,8 @@ export default function CreateStore() {
       !storeInfo.subCounty ||
       !storeInfo.town ||
       !storeInfo.storeType || // 🏷️ Validate type selection
-      !storeInfo.image
+      !storeInfo.image ||
+      (storeInfo.storeType === "RENTALS" && (!storeInfo.nationalIdFront || !storeInfo.nationalIdBack || !storeInfo.propertyPhoto || !storeInfo.ownershipDocument))
     ) {
       toast.error("All fields are required")
       return
@@ -96,6 +101,13 @@ export default function CreateStore() {
 
     formData.append("imageUrl", storeInfo.image)
     formData.append("image", storeInfo.image)
+
+    if (storeInfo.storeType === "RENTALS") {
+      formData.append("nationalIdFront", storeInfo.nationalIdFront)
+      formData.append("nationalIdBack", storeInfo.nationalIdBack)
+      formData.append("propertyPhoto", storeInfo.propertyPhoto)
+      formData.append("ownershipDocument", storeInfo.ownershipDocument)
+    }
 
     try {
       const res = await fetch("/api/store/create", {
@@ -317,6 +329,17 @@ export default function CreateStore() {
               className="border border-slate-300 outline-slate-400 w-full max-w-lg p-2 rounded resize-none"
               required
             />
+
+            {storeInfo.storeType === "RENTALS" && (
+              <fieldset className="mt-6 w-full max-w-lg space-y-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                <legend className="px-1 font-semibold text-slate-800">Landlord verification documents</legend>
+                <p className="text-xs text-slate-600">Required for rental listings. ID photos are stored in ImageKit and the ownership PDF is stored securely in Cloudflare R2.</p>
+                <label className="block text-sm">Kenyan national ID photo (front)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setStoreInfo({ ...storeInfo, nationalIdFront: e.target.files[0] })} className="mt-1 block w-full text-xs" required /></label>
+                <label className="block text-sm">Kenyan national ID photo (back)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setStoreInfo({ ...storeInfo, nationalIdBack: e.target.files[0] })} className="mt-1 block w-full text-xs" required /></label>
+                <label className="block text-sm">Property photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setStoreInfo({ ...storeInfo, propertyPhoto: e.target.files[0] })} className="mt-1 block w-full text-xs" required /></label>
+                <label className="block text-sm">Property ownership document (PDF)<input type="file" accept="application/pdf" onChange={(e) => setStoreInfo({ ...storeInfo, ownershipDocument: e.target.files[0] })} className="mt-1 block w-full text-xs" required /></label>
+              </fieldset>
+            )}
 
             <button className="bg-slate-800 text-white px-12 py-2 rounded mt-10 mb-40 active:scale-95 hover:bg-slate-900 transition">
               Submit Application

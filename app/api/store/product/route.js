@@ -108,6 +108,13 @@ export async function POST(request) {
       return NextResponse.json({ error: "Store not found or not approved" }, { status: 403 });
     }
 
+    if (store.storeType === "RENTALS" && category !== "KENYAN_RENTAL_HOUSES") {
+      return NextResponse.json({ error: "Rental stores can only publish rental properties" }, { status: 400 });
+    }
+    if (store.storeType !== "RENTALS" && category === "KENYAN_RENTAL_HOUSES") {
+      return NextResponse.json({ error: "General stores cannot publish rental properties" }, { status: 400 });
+    }
+
     if (imageFiles.length > MAX_IMAGE_FILES) {
       return NextResponse.json({ error: `Too many image files (max ${MAX_IMAGE_FILES})` }, { status: 400 });
     }
