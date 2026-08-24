@@ -15,7 +15,10 @@ export async function GET(request) {
 
     try {
         const stores = await prisma.store.findMany({
-            include: { user: { select: { id: true, name: true, email: true } } }
+            include: {
+                user: { select: { id: true, name: true, email: true } },
+                landlordVerification: true,
+            }
         });
 
         return NextResponse.json({ stores: stores || [] }, { status: 200 });

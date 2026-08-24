@@ -20,6 +20,18 @@ export async function PATCH(request) {
             return NextResponse.json({ error: "Invalid status" }, { status: 400 });
         }
 
+        const store = await prisma.store.findUnique({
+            where: { id: storeId },
+            select: { storeType: true },
+        });
+        if (!store) return NextResponse.json({ error: "Store not found" }, { status: 404 });
+        if (status === "approved" && store.storeType === "RENTALS") {
+            const verification = await prisma.landlordVerification.findUnique({ where: { storeId } });
+            if (verification?.status !== "approved") {
+                return NextResponse.json({ error: "Approve the landlord verification documents before approving this rental store" }, { status: 400 });
+            }
+        }
+
         const updatedStore = await prisma.store.update({
             where: { id: storeId },
             data: {

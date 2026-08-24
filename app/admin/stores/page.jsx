@@ -60,6 +60,20 @@ export default function AdminStores() {
         }
     }
 
+    const updateVerification = async (storeId, status) => {
+        const res = await fetch(`/api/admin/landlord-verification/${storeId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status }),
+        })
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(data.error || "Verification update failed")
+        setStores(prev => prev.map(store => store.id === storeId
+            ? { ...store, landlordVerification: data.verification }
+            : store))
+        toast.success(`Landlord verification ${status}`)
+    }
+
     useEffect(() => {
         fetchStores()
     }, [])
@@ -76,6 +90,30 @@ export default function AdminStores() {
                         <div key={store.id} className="bg-white border border-slate-200 rounded-lg shadow-sm p-6 flex max-md:flex-col gap-4 md:items-end max-w-4xl" >
                             {/* Store Info */}
                             <StoreInfo store={store} />
+
+                            {store.storeType === "RENTALS" && (
+                                <div className="w-full rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <h3 className="font-semibold text-slate-800">Landlord verification</h3>
+                                        <span className="rounded-full bg-white px-2 py-1 text-xs font-semibold uppercase text-amber-700">
+                                            {store.landlordVerification?.status || "missing"}
+                                        </span>
+                                    </div>
+                                    {store.landlordVerification ? (
+                                        <div className="mt-3 flex flex-wrap gap-2">
+                                            {[['idFront', 'ID front'], ['idBack', 'ID back'], ['propertyPhoto', 'Property photo'], ['ownership', 'Ownership PDF']].map(([type, label]) => (
+                                                <a key={type} href={`/api/admin/landlord-verification/${store.id}?type=${type}`} target="_blank" rel="noreferrer" className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                                                    View {label}
+                                                </a>
+                                            ))}
+                                        </div>
+                                    ) : <p className="mt-2 text-red-700">No verification documents submitted.</p>}
+                                    <div className="mt-3 flex gap-2">
+                                        <button onClick={() => toast.promise(updateVerification(store.id, "approved"), { loading: "Approving documents..." })} disabled={!store.landlordVerification} className="rounded bg-green-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Approve documents</button>
+                                        <button onClick={() => toast.promise(updateVerification(store.id, "rejected"), { loading: "Rejecting documents..." })} disabled={!store.landlordVerification} className="rounded bg-red-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Reject documents</button>
+                                    </div>
+                                </div>
+                            )}
 
                             {/* Actions */}
                             <div className="flex items-center gap-3 pt-2 flex-wrap">
