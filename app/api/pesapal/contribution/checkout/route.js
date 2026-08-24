@@ -20,12 +20,17 @@ export async function POST(request) {
     const { ipnId } = getPesapalConfig();
     const origin = new URL(request.url).origin;
     const merchantReference = `STUDY-${order.id}-${Date.now()}`;
+    const callbackUrl = new URL(
+      process.env.PESAPAL_CALLBACK_URL?.trim() || `${origin}/api/pesapal/callback`,
+      origin
+    );
+    callbackUrl.searchParams.set("contributionId", contributionId);
     const result = await submitPesapalOrder({
       id: merchantReference,
       currency: "KES",
       amount: Number(order.amount),
       description: `NexaAfriqa study material ${contributionId}`,
-      callback_url: process.env.PESAPAL_CALLBACK_URL?.trim() || `${origin}/api/pesapal/callback?contributionId=${encodeURIComponent(contributionId)}`,
+      callback_url: callbackUrl.toString(),
       cancellation_url: process.env.PESAPAL_CANCEL_URL?.trim() || `${origin}/study/${`contribution-${contributionId}`}?payment=cancelled`,
       notification_id: ipnId,
       billing_address: { email_address: (await prisma.user.findUnique({ where: { id: userId }, select: { email: true } }))?.email || "" },

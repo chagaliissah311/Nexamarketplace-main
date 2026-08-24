@@ -40,7 +40,8 @@ export default function StudyPaymentButton({ contributionId }) {
   useEffect(() => {
     if (!checkedReturn.current) {
       checkedReturn.current = true
-      if (new URLSearchParams(window.location.search).get('payment') === 'success') setWaitingForPayment(true)
+      const payment = new URLSearchParams(window.location.search).get('payment')
+      if (payment === 'success' || payment === 'pending') setWaitingForPayment(true)
     }
     if (!waitingForPayment) return undefined
     waitForPayment()
