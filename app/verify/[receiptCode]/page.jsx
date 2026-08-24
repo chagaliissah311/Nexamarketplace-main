@@ -41,7 +41,7 @@ export default async function VerifyReceiptPage({ params }) {
         <p className={`text-sm font-semibold uppercase tracking-wider ${order.isPaid ? "text-green-600" : "text-amber-600"}`}>
           {order.isPaid ? "Verified payment" : "Payment pending"}
         </p>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Nexa Marketplace receipt</h1>
+        <h1 className="mt-2 text-2xl font-semibold text-slate-900">NexaAfriqa Receipt</h1>
         <dl className="mt-6 space-y-3 text-sm text-slate-600">
           <div className="flex justify-between gap-4"><dt>Receipt code</dt><dd className="font-medium text-slate-900">{order.invoiceCode}</dd></div>
           <div className="flex justify-between gap-4"><dt>Receipt number</dt><dd className="font-medium text-slate-900">{order.invoiceNumber || "N/A"}</dd></div>
