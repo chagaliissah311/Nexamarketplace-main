@@ -6,9 +6,6 @@ import { ClerkProvider } from '@clerk/nextjs'; // ✅ Fixed import path
 initSentry(); 
 
 const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
-if (!publishableKey) {
-  throw new Error("Missing NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY");
-}
 
 export const metadata = {
   title: "NexaAfriqa. - service one click away",
@@ -17,7 +14,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <ClerkProvider publishableKey={publishableKey}>
+    <ClerkProvider {...(publishableKey ? { publishableKey } : {})}>
       <html lang="en">
         <body className="antialiased">
           <div>{children}</div>
