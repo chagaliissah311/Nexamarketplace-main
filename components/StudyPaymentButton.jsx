@@ -8,24 +8,32 @@ export default function StudyPaymentButton({ contributionId }) {
   const [waitingForPayment, setWaitingForPayment] = useState(false)
   const pollTimer = useRef(null)
   const checkedReturn = useRef(false)
+  const downloadStarted = useRef(false)
 
   const waitForPayment = useCallback(async () => {
     try {
       const response = await fetch(`/api/contributor/downloads/${contributionId}/status`, { cache: 'no-store' })
       const data = await response.json()
-      if (response.ok && data.paid) {
+      if (response.ok && data.paid && !downloadStarted.current) {
+        downloadStarted.current = true
         setWaitingForPayment(false)
-        toast.success('Payment confirmed. Download starting...')
+        const downloadResponse = await fetch(`/api/contributor/downloads/${contributionId}?download=1`)
+        if (!downloadResponse.ok) throw new Error('The PDF could not be downloaded')
+        const blob = await downloadResponse.blob()
+        const blobUrl = URL.createObjectURL(blob)
         const link = document.createElement('a')
-        link.href = `/api/contributor/downloads/${contributionId}?download=1`
-        link.download = ''
+        link.href = blobUrl
+        link.download = `study-material-${contributionId}.pdf`
         document.body.appendChild(link)
         link.click()
         link.remove()
-        return
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
+        toast.success('Payment confirmed. PDF downloaded.')
       }
-    } catch {
-      // The next poll can recover from a temporary network failure.
+    } catch (error) {
+      downloadStarted.current = false
+      setWaitingForPayment(false)
+      toast.error(error.message || 'The PDF could not be downloaded')
     }
   }, [contributionId])
 
