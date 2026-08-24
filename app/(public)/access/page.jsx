@@ -102,7 +102,7 @@ export default function AccessPage() {
                       </div>
                     </div>
                     {grant.product?.downloadUrl ? (
-                      <a href={grant.product.downloadUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-slate-700">
+                      <a href={grant.product.downloadUrl} target="_blank" rel="noreferrer" download className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-slate-700">
                         <DownloadIcon size={14} /> Open download
                       </a>
                     ) : null}

@@ -87,7 +87,20 @@ const OrderItem = ({ order }) => {
                                     ) : item.product?.type === 'SUBSCRIPTION' ? (
                                         <p className="text-[11px] text-emerald-600 mt-1">Subscription access activated</p>
                                     ) : item.product?.downloadUrl ? (
-                                        <p className="text-[11px] text-blue-600 mt-1">Digital access available in your dashboard</p>
+                                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                                            <p className="text-[11px] text-blue-600">Digital access available</p>
+                                            {order.isPaid && (
+                                                <a
+                                                    href={`/api/orders/${order.id}/download`}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    download
+                                                    className="inline-flex items-center gap-1 rounded bg-blue-50 px-2 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100"
+                                                >
+                                                    <DownloadIcon size={12} /> Download PDF
+                                                </a>
+                                            )}
+                                        </div>
                                     ) : null}
                                     
                                     {/* Ratings Engine Section */}
