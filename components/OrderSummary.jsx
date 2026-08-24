@@ -55,6 +55,22 @@ const OrderSummary = ({
             orderData.buyerNotes = buyerNotes.trim();
         }
 
+        if (selectedAddress) {
+            const addressText = [
+                selectedAddress.name,
+                selectedAddress.street,
+                selectedAddress.city,
+                selectedAddress.state,
+                selectedAddress.zip,
+                selectedAddress.country,
+                selectedAddress.phone,
+            ].filter(Boolean).join(', ');
+            orderData.buyerNotes = [
+                `Delivery address: ${addressText}`,
+                orderData.buyerNotes,
+            ].filter(Boolean).join('\n');
+        }
+
         if (paymentMethod === 'PESAPAL') {
             onPesapalPay(orderData);
             return;
@@ -93,7 +109,7 @@ const OrderSummary = ({
                 {
                     selectedAddress ? (
                         <div className='flex gap-2 items-center'>
-                            <p>{selectedAddress.name}, {selectedAddress.city}, {selectedAddress.state}, {selectedAddress.zip}</p>
+                            <p>{selectedAddress.name}, {selectedAddress.street}, {selectedAddress.city}, {selectedAddress.state}, {selectedAddress.zip}, {selectedAddress.country}</p>
                             <SquarePenIcon onClick={() => setSelectedAddress(null)} className='cursor-pointer' size={18} />
                         </div>
                     ) : (
@@ -110,7 +126,7 @@ const OrderSummary = ({
                                     </select>
                                 )
                             }
-                            <button className='flex items-center gap-1 text-slate-600 mt-1' onClick={() => setShowAddressModal(true)} >Add Address <PlusIcon size={18} /></button>
+                            <button type='button' className='flex items-center gap-1 text-slate-600 mt-1' onClick={() => setShowAddressModal(true)} >Add Address <PlusIcon size={18} /></button>
                         </div>
                     )
                 }
@@ -223,7 +239,7 @@ const OrderSummary = ({
                 {isProcessing ? 'Opening Pesapal...' : 'Place Order'}
             </button>
 
-            {showAddressModal && <AddressModal setShowAddressModal={setShowAddressModal} />}
+            {showAddressModal && <AddressModal setShowAddressModal={setShowAddressModal} onAddressAdded={setSelectedAddress} />}
 
         </div>
     )
