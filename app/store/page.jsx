@@ -17,13 +17,13 @@ export default function Dashboard() {
   const router = useRouter()
 
   const { data: productsData, error: productsErr, isValidating: productsLoading } = useSWR("/api/store/products", fetcher, {
-    refreshInterval: 10000,
+    refreshInterval: 60000,
     revalidateOnFocus: true,
     shouldRetryOnError: false,
   })
 
   const { data: ordersData, error: ordersErr, isValidating: ordersLoading } = useSWR("/api/store/orders", fetcher, {
-    refreshInterval: 10000,
+    refreshInterval: 60000,
     revalidateOnFocus: true,
     shouldRetryOnError: false,
   })
