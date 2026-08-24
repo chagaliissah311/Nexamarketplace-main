@@ -196,6 +196,35 @@ export default function StoreOrders() {
                             <h3 className="font-semibold mb-2 text-slate-800">Student Details</h3>
                             <p><span className="text-purple-700 font-medium">Name:</span> {selectedOrder?.user?.name || "N/A"}</p>
                             <p><span className="text-purple-700 font-medium">Email:</span> {selectedOrder?.user?.email || "N/A"}</p>
+                            <p><span className="text-purple-700 font-medium">Phone:</span> {selectedOrder?.user?.phoneNumber || selectedOrder?.paymentPhone || selectedOrder?.mpesaPhone || "N/A"}</p>
+                        </div>
+
+                        <div className="mb-4 grid gap-3 rounded-lg bg-slate-50 p-3 text-sm sm:grid-cols-2">
+                            <div>
+                                <h3 className="font-semibold text-slate-800">Delivery Details</h3>
+                                <p><span className="text-purple-700 font-medium">Type:</span> {selectedOrder?.deliveryType || "Digital"}</p>
+                                {selectedOrder?.pickupLocation && <p><span className="text-purple-700 font-medium">Pickup:</span> {selectedOrder.pickupLocation}</p>}
+                                {selectedOrder?.eventLocation && <p><span className="text-purple-700 font-medium">Event location:</span> {selectedOrder.eventLocation}</p>}
+                                {selectedOrder?.eventDate && <p><span className="text-purple-700 font-medium">Event date:</span> {new Date(selectedOrder.eventDate).toLocaleString()}</p>}
+                            </div>
+                            <div>
+                                <h3 className="font-semibold text-slate-800">Customer Address</h3>
+                                {selectedOrder?.shippingAddress ? (
+                                    <p>{[
+                                        selectedOrder.shippingAddress.name,
+                                        selectedOrder.shippingAddress.street,
+                                        selectedOrder.shippingAddress.city,
+                                        selectedOrder.shippingAddress.state,
+                                        selectedOrder.shippingAddress.zip,
+                                        selectedOrder.shippingAddress.country,
+                                        selectedOrder.shippingAddress.phone,
+                                    ].filter(Boolean).join(", ")}</p>
+                                ) : <p className="text-slate-500">No address provided</p>}
+                            </div>
+                            <div className="sm:col-span-2">
+                                <h3 className="font-semibold text-slate-800">Buyer Notes</h3>
+                                <p className="whitespace-pre-wrap">{selectedOrder?.buyerNotes || "No additional notes"}</p>
+                            </div>
                         </div>
 
                         <div className="mb-4">
@@ -241,6 +270,7 @@ export default function StoreOrders() {
 
                         <div className="mb-6 grid grid-cols-2 gap-2 text-xs border-t pt-3">
                             <p><span className="text-gray-500">Payment:</span> {selectedOrder?.paymentMethod || "N/A"}</p>
+                            <p><span className="text-gray-500">Payment phone:</span> {selectedOrder?.paymentPhone || selectedOrder?.mpesaPhone || "N/A"}</p>
                             <p><span className="text-gray-500">Settled:</span> {selectedOrder?.isPaid ? "✅ Completed" : "❌ Pending"}</p>
                             <p><span className="text-gray-500">Gross Total:</span> <strong className="text-slate-900">Ksh {selectedOrder?.total || 0}</strong></p>
                             <p>
