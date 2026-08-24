@@ -22,7 +22,7 @@ const OrderSummary = ({
     const [selectedAddress, setSelectedAddress] = React.useState(null);
     const [showAddressModal, setShowAddressModal] = React.useState(false);
     const [couponCodeInput, setCouponCodeInput] = React.useState('');
-    const [coupon, setCoupon] = React.useState('');
+    const [coupon, setCoupon] = React.useState(null);
     const [deliveryType, setDeliveryType] = React.useState('digital');
     const [pickupLocation, setPickupLocation] = React.useState('');
     const [eventLocation, setEventLocation] = React.useState('');
@@ -31,6 +31,24 @@ const OrderSummary = ({
 
     const handleCouponCode = async (event) => {
         event.preventDefault();
+        const code = couponCodeInput.trim();
+        if (!code) {
+            toast.error('Enter a coupon code.');
+            return;
+        }
+        try {
+            const response = await fetch('/api/coupons/validate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ code }),
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.error || 'Coupon could not be applied');
+            setCoupon(data.coupon);
+            toast.success('Coupon applied.');
+        } catch (error) {
+            toast.error(error.message);
+        }
     }
 
     const handlePlaceOrder = async (e) => {
@@ -57,6 +75,10 @@ const OrderSummary = ({
 
         if (selectedAddress) {
             orderData.shippingAddress = selectedAddress;
+        }
+
+        if (coupon) {
+            orderData.couponCode = coupon.code;
         }
 
         if (paymentMethod === 'PESAPAL') {
@@ -193,7 +215,7 @@ const OrderSummary = ({
                         {coupon && <p>Coupon:</p>}
                     </div>
                     <div className='flex flex-col gap-1 font-medium text-right'>
-                        <p>{currency}{totalPrice.toLocaleString()}</p>
+                            <p>{currency}{totalPrice.toLocaleString()}</p>
                         <p>Free</p>
                         {coupon && <p>{`-${currency}${(coupon.discount / 100 * totalPrice).toFixed(2)}`}</p>}
                     </div>

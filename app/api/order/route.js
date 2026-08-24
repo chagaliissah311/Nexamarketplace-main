@@ -25,7 +25,9 @@ function isCheckoutValidationError(error) {
     message.includes("missing storeId") ||
     message.includes("not configured for ticket sales") ||
     message.startsWith("Not enough tickets available") ||
-    message.startsWith("Payment method ")
+    message.startsWith("Payment method ") ||
+    message.startsWith("Coupon ") ||
+    message.startsWith("This coupon ")
   );
 }
 
@@ -48,7 +50,7 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
     }
 
-    const { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, shippingAddress, checkoutRequestId } = body;
+    const { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, shippingAddress, couponCode, checkoutRequestId } = body;
     if (!Array.isArray(items) || items.length === 0) {
       return NextResponse.json({ error: 'Invalid items' }, { status: 400 });
     }
@@ -66,6 +68,7 @@ export async function POST(request) {
       eventDate,
       buyerNotes,
       shippingAddress,
+      couponCode,
       checkoutRequestId,
     });
 

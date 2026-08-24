@@ -12,7 +12,7 @@ function isValidItem(item) {
   return true;
 }
 
-export async function placeOrder(userId, { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, shippingAddress, checkoutRequestId }) {
+export async function placeOrder(userId, { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, shippingAddress, couponCode, checkoutRequestId }) {
   if (!Array.isArray(items) || items.length === 0) {
     throw new Error("Invalid items");
   }
@@ -33,6 +33,15 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
   }
 
   const productIds = sanitizedItems.map((item) => item.productId);
+
+  let coupon = null;
+  if (couponCode) {
+    coupon = await prisma.coupon.findUnique({ where: { code: String(couponCode).trim().toUpperCase() } });
+    if (!coupon || !coupon.isPublic || new Date(coupon.expiresAt) <= new Date()) throw new Error("Coupon is invalid or expired");
+    if (coupon.forNewUser && await prisma.order.findFirst({ where: { userId }, select: { id: true } })) throw new Error("This coupon is for new users only");
+    const discount = Number(coupon.discount);
+    if (!Number.isFinite(discount) || discount <= 0 || discount > 100) throw new Error("Coupon discount is invalid");
+  }
 
   const [products, checkingUser] = await Promise.all([
     prisma.product.findMany({
@@ -83,6 +92,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
   const paymentTTL = 15 * 60 * 1000; // 15 minutes in milliseconds
   const now = new Date();
   const paymentExpiresAt = new Date(now.getTime() + paymentTTL);
+  const grandTotal = Object.values(itemsByStore).flat().reduce((sum, { item, product }) => sum + (Number(product.price) || 0) * item.quantity, 0);
 
   for (const storeId of Object.keys(itemsByStore)) {
     const storeGroup = itemsByStore[storeId];
@@ -111,12 +121,16 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
       });
     }
 
+    const discountRate = coupon ? Number(coupon.discount) / 100 : 0;
+    const discount = coupon && grandTotal > 0 ? storeTotal * discountRate : 0;
+    const orderTotal = Math.max(0, Math.round((storeTotal - discount) * 100) / 100);
+
     transactionActions.push(
       prisma.order.create({
         data: {
           userId,
           storeId,
-          total: storeTotal,
+          total: orderTotal,
           paymentMethod,
           paymentPhone: paymentPhone || undefined,
           checkoutRequestId: checkoutRequestId || undefined,
@@ -126,6 +140,8 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
           eventDate: eventDate ? new Date(eventDate) : undefined,
           buyerNotes,
           shippingAddress: shippingAddress || undefined,
+          isCouponUsed: Boolean(coupon),
+          coupon: coupon ? { code: coupon.code, description: coupon.description, discount: Number(coupon.discount) } : undefined,
           paymentInitiatedAt: paymentMethod === "PESAPAL" ? now : undefined,
           paymentExpiresAt: paymentMethod === "PESAPAL" ? paymentExpiresAt : undefined,
           orderItems: { create: orderItemsCreate },
