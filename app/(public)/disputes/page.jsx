@@ -71,7 +71,7 @@ export default function Disputes() {
     await fetchEligibleOrders()
     setCreateOrderId('')
     setCreateReason('')
-    setShowCreateForm(true)
+    setShowCreate(true)
   }
 
   const submitCreateDispute = async (e) => {
@@ -90,7 +90,7 @@ export default function Disputes() {
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error || 'Failed to create dispute')
       toast.success('Dispute created')
-      setShowCreateForm(false)
+      setShowCreate(false)
       setCreateOrderId('')
       setCreateReason('')
       fetchDisputes()
