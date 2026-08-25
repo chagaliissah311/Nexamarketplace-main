@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
+import prisma from "@/lib/prisma";
 import { findDisputes, createDispute, transitionDispute } from "@/services/dispute.service";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 import logger from "@/lib/logger";
