@@ -55,7 +55,7 @@ export async function createContributorApplication(userId, data) {
   });
 }
 
-export async function getContributorProfile(userId) {
+export async function getContributorProfile(userId, includeFinancials = false) {
   const profile = await prisma.contributorProfile.findUnique({
     where: { userId },
     include: { user: { select: { name: true, email: true, image: true } } },
@@ -76,7 +76,7 @@ export async function getContributorProfile(userId) {
     return {
       userId,
       applicationStatus,
-      _meta: { totalContributions: 0, totalDownloads: 0, totalEarnings: 0, totalRevenue: 0, topDownloads: [] },
+      _meta: { totalContributions: 0, totalDownloads: 0, topDownloads: [] },
     };
   }
 
@@ -96,22 +96,26 @@ export async function getContributorProfile(userId) {
     select: { id: true, title: true, downloads: true, revenue: true },
   });
 
-  // Serialize Decimal fields in topDownloads
   const serializedTopDownloads = topDownloads.map(item => ({
     ...item,
     revenue: item.revenue ? Number(item.revenue) : 0,
   }));
 
+  const meta = {
+    totalContributions: contributions,
+    totalDownloads: downloadStats._count._all,
+    topDownloads: serializedTopDownloads,
+  };
+
+  if (includeFinancials) {
+    meta.totalEarnings = downloadStats._sum.contributorEarning ? Number(downloadStats._sum.contributorEarning) : 0;
+    meta.totalRevenue = downloadStats._sum.amountPaid ? Number(downloadStats._sum.amountPaid) : 0;
+  }
+
   return {
     ...profile,
     applicationStatus,
-    _meta: {
-      totalContributions: contributions,
-      totalDownloads: downloadStats._count._all,
-      totalEarnings: downloadStats._sum.contributorEarning ? Number(downloadStats._sum.contributorEarning) : 0,
-      totalRevenue: downloadStats._sum.amountPaid ? Number(downloadStats._sum.amountPaid) : 0,
-      topDownloads: serializedTopDownloads,
-    },
+    _meta: meta,
   };
 }
 

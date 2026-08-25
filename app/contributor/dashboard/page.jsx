@@ -8,8 +8,7 @@ import {
   Upload,
   FileText,
   Download,
-  Wallet,
-  TrendingUp,
+  BookOpen,
   Clock,
   CheckCircle,
 } from "lucide-react"
@@ -33,8 +32,6 @@ export default function ContributorDashboardPage() {
   const [stats, setStats] = useState({
     contributions: profile?._meta?.totalContributions || 0,
     downloads: profile?._meta?.totalDownloads || 0,
-    earnings: Number(profile?._meta?.totalEarnings || 0),
-    revenue: Number(profile?._meta?.totalRevenue || 0),
   })
   const [topDownloads, setTopDownloads] = useState(profile?._meta?.topDownloads || [])
   const [applicationStatus, setApplicationStatus] = useState(profile?.applicationStatus || null)
@@ -50,8 +47,6 @@ export default function ContributorDashboardPage() {
           setStats({
             contributions: profileData.profile?._meta?.totalContributions || 0,
             downloads: profileData.profile?._meta?.totalDownloads || 0,
-            earnings: Number(profileData.profile?._meta?.totalEarnings || 0),
-            revenue: Number(profileData.profile?._meta?.totalRevenue || 0),
           })
           setTopDownloads(profileData.profile?._meta?.topDownloads || [])
         }
@@ -72,8 +67,6 @@ export default function ContributorDashboardPage() {
   const statCards = [
     { label: "Contributions", value: stats.contributions, icon: FileText, href: "/contributor/contributions" },
     { label: "Total Downloads", value: stats.downloads, icon: Download, href: "/contributor/contributions" },
-    { label: "Earnings", value: `Ksh ${stats.earnings.toLocaleString()}`, icon: Wallet, href: "/contributor/payouts" },
-    { label: "Revenue", value: `Ksh ${stats.revenue.toLocaleString()}`, icon: TrendingUp, href: "#" },
   ]
 
   return (
@@ -141,17 +134,10 @@ export default function ContributorDashboardPage() {
                 <p className="text-xs text-slate-500">View and manage uploads</p>
               </div>
             </Link>
-            <Link href="/contributor/payouts" className="flex items-center gap-3 p-4 rounded-lg border border-slate-100 hover:border-indigo-200 hover:bg-indigo-50 transition">
-              <Wallet className="w-5 h-5 text-indigo-600" />
-              <div>
-                <p className="font-semibold text-slate-900 text-sm">Request Payout</p>
-                <p className="text-xs text-slate-500">Withdraw your earnings</p>
-              </div>
-            </Link>
             <Link href="/study" className="flex items-center gap-3 p-4 rounded-lg border border-slate-100 hover:border-indigo-200 hover:bg-indigo-50 transition">
-              <TrendingUp className="w-5 h-5 text-indigo-600" />
+              <BookOpen className="w-5 h-5 text-indigo-600" />
               <div>
-                <p className="font-semibold text-slate-900 text-sm">Study Marketplace</p>
+                <p className="font-semibold text-slate-900 text-sm">Study Hub</p>
                 <p className="text-xs text-slate-500">Browse all verified materials</p>
               </div>
             </Link>
@@ -192,26 +178,6 @@ export default function ContributorDashboardPage() {
           </div>
         </div>
       </div>
-
-      {topDownloads.length > 0 && !isPending && (
-        <div className="mt-8 bg-white rounded-xl border border-slate-200 p-6">
-          <h2 className="text-lg font-bold text-slate-900 mb-4">Top Downloads</h2>
-          <div className="space-y-3">
-            {topDownloads.map((item, index) => (
-              <div key={item.id} className="flex items-center justify-between text-sm">
-                <div className="flex items-center gap-3">
-                  <span className="text-xs font-bold text-slate-400 w-4">#{index + 1}</span>
-                  <span className="text-slate-900 font-medium">{item.title}</span>
-                </div>
-                <div className="flex items-center gap-4 text-xs text-slate-500">
-                  <span>{item.downloads} downloads</span>
-                  <span>Ksh {Number(item.revenue).toLocaleString()}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   )
 }

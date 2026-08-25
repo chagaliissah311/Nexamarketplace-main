@@ -21,7 +21,6 @@ function serializeProfile(profile) {
   return {
     ...profile,
     commissionRate: profile.commissionRate ? Number(profile.commissionRate) : 0,
-    totalEarnings: profile.totalEarnings ? Number(profile.totalEarnings) : 0,
     createdAt: profile.createdAt ? profile.createdAt.toISOString() : null,
     updatedAt: profile.updatedAt ? profile.updatedAt.toISOString() : null,
     verifiedAt: profile.verifiedAt ? profile.verifiedAt.toISOString() : null,
@@ -29,6 +28,10 @@ function serializeProfile(profile) {
       ...profile._meta,
       totalEarnings: profile._meta.totalEarnings ? Number(profile._meta.totalEarnings) : 0,
       totalRevenue: profile._meta.totalRevenue ? Number(profile._meta.totalRevenue) : 0,
+      topDownloads: profile._meta.topDownloads ? profile._meta.topDownloads.map(item => ({
+        ...item,
+        revenue: item.revenue ? Number(item.revenue) : 0,
+      })) : [],
     } : null,
   };
 }
@@ -40,7 +43,7 @@ export async function GET(request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const profile = await getContributorProfile(userId);
+    const profile = await getContributorProfile(userId, false);
     const serializedProfile = serializeProfile(profile);
     return NextResponse.json({ profile: serializedProfile });
   } catch (error) {

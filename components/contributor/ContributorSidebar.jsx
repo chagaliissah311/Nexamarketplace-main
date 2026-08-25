@@ -7,7 +7,6 @@ import {
   LayoutDashboard,
   Upload,
   FileText,
-  Wallet,
   GraduationCap,
   BookOpen,
   LogOut,
@@ -24,7 +23,6 @@ const ContributorSidebar = ({ user, role, collapsed, onToggle }) => {
     { name: "Upload Material", href: "/contributor/upload", icon: Upload },
     { name: "My Contributions", href: "/contributor/contributions", icon: FileText },
     { name: "Study Hub", href: "/study", icon: BookOpen },
-    { name: "Payouts", href: "/contributor/payouts", icon: Wallet },
   ]
 
   const roleLabel = role === "LECTURER" ? "Lecturer" : "Class Representative"

@@ -37,7 +37,7 @@ export default async function ContributorRootLayout({ children }) {
     redirect("/sign-in");
   }
 
-  const profile = await getContributorProfile(userId).catch(() => null);
+  const profile = await getContributorProfile(userId, false).catch(() => null);
 
   if (!profile) {
     redirect("/join-contributor");
