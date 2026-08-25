@@ -24,12 +24,13 @@ export async function POST(request) {
 
     const { amount, phoneNumber, note } = await request.json();
 
-    if (!amount || amount <= 0) return NextResponse.json({ error: "Valid amount is required" }, { status: 400 });
+    const parsedAmount = Number(amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) return NextResponse.json({ error: "Valid amount is required" }, { status: 400 });
     if (!phoneNumber || !/^254\d{4,14}$/.test(String(phoneNumber).replace(/[\s-]/g, ""))) {
       return NextResponse.json({ error: "Valid Safaricom phone number is required" }, { status: 400 });
     }
 
-    const withdrawal = await createWithdrawal(userId, amount, phoneNumber, note);
+    const withdrawal = await createWithdrawal(userId, parsedAmount, phoneNumber, note);
     log.info({ userId, withdrawalId: withdrawal.id, amount }, "Withdrawal created");
     return NextResponse.json({ withdrawal }, { status: 201 });
   } catch (error) {

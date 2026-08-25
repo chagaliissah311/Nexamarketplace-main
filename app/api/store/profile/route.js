@@ -47,10 +47,17 @@ export async function GET() {
       select: { balance: true, heldAmount: true },
     });
 
+    const toNumber = (value) => {
+      const num = Number(value);
+      return Number.isFinite(num) ? num : 0;
+    };
+
     return NextResponse.json({
       store: {
         ...store,
-        vendorBalance: vendorBalance || { balance: 0, heldAmount: 0 },
+        vendorBalance: vendorBalance
+          ? { balance: toNumber(vendorBalance.balance), heldAmount: toNumber(vendorBalance.heldAmount) }
+          : { balance: 0, heldAmount: 0 },
       },
     }, { status: 200 });
   } catch (error) {
