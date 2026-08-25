@@ -2,6 +2,13 @@ import prisma from "@/lib/prisma";
 
 export async function findDisputes(openedBy, orderUserId, storeUserId) {
   const disputes = await prisma.dispute.findMany({
+    where: {
+      OR: [
+        { openedBy },
+        { order: { userId: orderUserId } },
+        { order: { store: { userId: storeUserId } } },
+      ],
+    },
     orderBy: { createdAt: "desc" },
     include: {
       order: {
@@ -14,9 +21,7 @@ export async function findDisputes(openedBy, orderUserId, storeUserId) {
     },
   });
 
-  return disputes.filter(
-    (d) => d.openedBy === openedBy || d.order.userId === orderUserId || d.order.store.userId === storeUserId
-  );
+  return disputes;
 }
 
 export async function createDispute(orderId, openedBy, reason) {
@@ -50,10 +55,28 @@ export async function createDispute(orderId, openedBy, reason) {
   });
 }
 
-export async function transitionDispute(disputeId, newStatus, resolution, dispute, orderId) {
+export async function transitionDispute(disputeId, newStatus, resolution, dispute, orderId, actorRole = "admin") {
   const normalized = String(newStatus).toUpperCase();
   const allowed = ["VENDOR_RESPONSE", "ARBITRATION", "RESOLVED_VENDOR", "RESOLVED_BUYER", "CANCELLED"];
   if (!allowed.includes(normalized)) throw new Error(`Invalid status: ${newStatus}`);
+
+  const currentStatus = String(dispute?.status || "").toUpperCase();
+  const role = String(actorRole).toLowerCase();
+
+  if (role !== "admin") {
+    if (normalized === "RESOLVED_BUYER" || normalized === "RESOLVED_VENDOR" || normalized === "CANCELLED") {
+      throw new Error("Only an admin can resolve or cancel this dispute");
+    }
+    if (normalized === "ARBITRATION" && role !== "admin") {
+      throw new Error("Only an admin can escalate this dispute to arbitration");
+    }
+    if (normalized === "VENDOR_RESPONSE" && role !== "vendor") {
+      throw new Error("Only the vendor can respond to this dispute");
+    }
+    if (currentStatus === "OPEN" && normalized === "VENDOR_RESPONSE" && role !== "vendor") {
+      throw new Error("Only the vendor can respond to this dispute");
+    }
+  }
 
   const updated = await prisma.dispute.update({
     where: { id: disputeId },

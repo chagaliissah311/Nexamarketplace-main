@@ -1,5 +1,17 @@
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { GET } from './route.js';
+
+vi.mock('@/lib/prisma.js', () => ({
+  default: {
+    courseUnit: {
+      findMany: vi.fn(async () => []),
+    },
+  },
+}));
+
+vi.mock('@/services/contributor.service.js', () => ({
+  getContributions: vi.fn(async () => ({ items: [], page: 1, pageSize: 12, total: 0, hasMore: false })),
+}));
 
 describe('/api/study/search', () => {
   const mockRequest = (url) => {
@@ -10,17 +22,12 @@ describe('/api/study/search', () => {
   };
 
   it('should handle search requests without query parameter', async () => {
-    // This test verifies the fix for the undefined OR clause issue
-    // When no query is provided, the OR clause should not be included in the Prisma where clause
-    
     const request = mockRequest('/api/study/search');
     const response = await GET(request);
-    
-    // The response should be JSON with proper structure
+
     expect(response.status).toBe(200);
     const data = await response.json();
-    
-    // Should have the expected fields even if no results
+
     expect(data).toHaveProperty('items');
     expect(data).toHaveProperty('page');
     expect(data).toHaveProperty('pageSize');
@@ -31,11 +38,10 @@ describe('/api/study/search', () => {
   it('should handle search requests with query parameter', async () => {
     const request = mockRequest('/api/study/search?q=test');
     const response = await GET(request);
-    
+
     expect(response.status).toBe(200);
     const data = await response.json();
-    
-    // Should have the expected fields
+
     expect(data).toHaveProperty('items');
     expect(Array.isArray(data.items)).toBe(true);
   });
@@ -43,10 +49,10 @@ describe('/api/study/search', () => {
   it('should handle pagination parameters', async () => {
     const request = mockRequest('/api/study/search?q=test&page=1&pageSize=10');
     const response = await GET(request);
-    
+
     expect(response.status).toBe(200);
     const data = await response.json();
-    
+
     expect(data.page).toBe(1);
     expect(data.pageSize).toBe(10);
   });
@@ -54,11 +60,10 @@ describe('/api/study/search', () => {
   it('should handle filters', async () => {
     const request = mockRequest('/api/study/search?q=test&courseCode=BIT212&institution=UNIVERSITY');
     const response = await GET(request);
-    
+
     expect(response.status).toBe(200);
     const data = await response.json();
-    
-    // Should return a successful response even with complex filters
+
     expect(data).toHaveProperty('items');
   });
 });

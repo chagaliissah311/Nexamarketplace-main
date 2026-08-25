@@ -44,15 +44,24 @@ export async function PATCH(request) {
     if (!limit.allowed) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
 
     const body = await request.json();
-    const { disputeId, status } = body;
+    const { disputeId, status, resolution } = body;
 
     if (!disputeId || !status) return NextResponse.json({ error: "disputeId and status are required" }, { status: 400 });
 
     const dispute = await prisma.dispute.findUnique({ where: { id: disputeId }, include: { order: true } });
     if (!dispute) return NextResponse.json({ error: "Dispute not found" }, { status: 404 });
 
-    const updated = await prisma.dispute.update({ where: { id: disputeId }, data: { status } });
-    log.info({ disputeId, newStatus: status, adminId: admin.userId }, "Admin dispute updated");
+    const isTerminal = ["RESOLVED_BUYER", "RESOLVED_VENDOR", "CANCELLED"].includes(String(status).toUpperCase());
+    const updateData = { status };
+    if (isTerminal) {
+      updateData.resolvedAt = new Date();
+    }
+    if (resolution !== undefined) {
+      updateData.resolution = resolution || null;
+    }
+
+    const updated = await prisma.dispute.update({ where: { id: disputeId }, data: updateData });
+    log.info({ disputeId, newStatus: status, adminId: admin.userId, hasResolution: Boolean(resolution) }, "Admin dispute updated");
     return NextResponse.json({ dispute: updated });
   } catch (error) {
     log.error({ error: { message: error.message, stack: error.stack } }, "Admin disputes PATCH error");

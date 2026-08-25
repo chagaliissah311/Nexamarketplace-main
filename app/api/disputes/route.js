@@ -101,8 +101,9 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "You cannot modify this dispute" }, { status: 403 });
     }
 
-    const updated = await transitionDispute(disputeId, status, resolution, dispute, dispute.orderId);
-    log.info({ disputeId, newStatus: status, actor: userId }, "Dispute updated");
+    const actorRole = isAdmin ? "admin" : isVendor ? "vendor" : "buyer";
+    const updated = await transitionDispute(disputeId, status, resolution, dispute, dispute.orderId, actorRole);
+    log.info({ disputeId, newStatus: status, actor: userId, role: actorRole }, "Dispute updated");
     return NextResponse.json({ dispute: updated }, { status: 200 });
   } catch (error) {
     log.error({ error: { message: error.message, stack: error.stack } }, "Dispute PATCH error");
