@@ -5,7 +5,7 @@ import Loading from "@/components/Loading"
 import { useRouter } from "next/navigation"
 import toast from "react-hot-toast"
 import { format } from "date-fns"
-import { MessageSquareXIcon, CheckCircle2Icon, ClockIcon, BanIcon } from "lucide-react"
+import { MessageSquareXIcon, CheckCircle2Icon, ClockIcon, BanIcon, PlusIcon } from "lucide-react"
 
 const STATUS_COLORS = {
   OPEN: "bg-amber-100 text-amber-700",
@@ -23,6 +23,11 @@ export default function Disputes() {
   const [error, setError] = useState('')
   const [actionLoading, setActionLoading] = useState(null)
   const [note, setNote] = useState({ id: '', text: '' })
+  const [showCreate, setShowCreate] = useState(false)
+  const [orders, setOrders] = useState([])
+  const [ordersLoading, setOrdersLoading] = useState(false)
+  const [createReason, setCreateReason] = useState('')
+  const [createOrderId, setCreateOrderId] = useState('')
 
   const fetchDisputes = async () => {
     setLoading(true)
@@ -41,6 +46,58 @@ export default function Disputes() {
       setError(err.message || 'Unable to load disputes')
     } finally {
       setLoading(false)
+    }
+  }
+
+  const fetchEligibleOrders = async () => {
+    setOrdersLoading(true)
+    try {
+      const res = await fetch('/api/user/orders', { cache: 'no-store' })
+      const text = await res.text()
+      if (!res.ok) throw new Error('Unable to load orders')
+      const data = JSON.parse(text)
+      const allOrders = data.orders || []
+      const disputedOrderIds = new Set(disputes.map(d => d.orderId))
+      const eligible = allOrders.filter(o => !disputedOrderIds.has(o.id) && !['CANCELLED', 'REFUNDED'].includes(o.status))
+      setOrders(eligible)
+    } catch (err) {
+      toast.error(err.message || 'Unable to load orders')
+    } finally {
+      setOrdersLoading(false)
+    }
+  }
+
+  const openCreateForm = async () => {
+    await fetchEligibleOrders()
+    setCreateOrderId('')
+    setCreateReason('')
+    setShowCreateForm(true)
+  }
+
+  const submitCreateDispute = async (e) => {
+    e.preventDefault()
+    if (!createOrderId || !createReason.trim()) {
+      toast.error('Please select an order and enter a reason')
+      return
+    }
+    setActionLoading('create')
+    try {
+      const res = await fetch('/api/disputes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId: createOrderId, reason: createReason.trim() }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Failed to create dispute')
+      toast.success('Dispute created')
+      setShowCreateForm(false)
+      setCreateOrderId('')
+      setCreateReason('')
+      fetchDisputes()
+    } catch (err) {
+      toast.error(err.message || 'Failed to create dispute')
+    } finally {
+      setActionLoading(null)
     }
   }
 
@@ -89,6 +146,66 @@ export default function Disputes() {
           linkText={'Go to orders'}
           href="/orders"
         />
+
+        {!showCreate ? (
+          <div className="mt-6">
+            <button
+              onClick={openCreateForm}
+              className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700"
+            >
+              <PlusIcon size={16} />
+              New dispute
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={submitCreateDispute} className="mt-6 bg-white rounded-lg border border-gray-200 shadow-sm p-5 space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">Order</label>
+              <select
+                value={createOrderId}
+                onChange={(e) => setCreateOrderId(e.target.value)}
+                className="w-full border border-slate-200 rounded px-3 py-2 text-sm"
+                disabled={ordersLoading}
+              >
+                <option value="">{ordersLoading ? 'Loading orders...' : 'Select an order'}</option>
+                {orders.map((order) => (
+                  <option key={order.id} value={order.id}>
+                    Order #{order.id?.slice(-8).toUpperCase()} — Ksh {order.total || 0}
+                  </option>
+                ))}
+              </select>
+              {orders.length === 0 && !ordersLoading && (
+                <p className="mt-1 text-xs text-slate-500">No eligible orders available. Orders must be active and not already disputed.</p>
+              )}
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">Reason</label>
+              <textarea
+                value={createReason}
+                onChange={(e) => setCreateReason(e.target.value)}
+                placeholder="Describe your issue..."
+                className="w-full border border-slate-200 rounded px-3 py-2 text-sm min-h-[80px]"
+                required
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="submit"
+                disabled={actionLoading === 'create'}
+                className="px-4 py-2 bg-slate-900 text-white rounded text-sm font-medium disabled:opacity-50"
+              >
+                {actionLoading === 'create' ? 'Submitting...' : 'Submit dispute'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCreate(false)}
+                className="px-4 py-2 border border-slate-200 rounded text-sm text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
 
         {disputes.length === 0 ? (
           <div className="min-h-[40vh] flex flex-col items-center justify-center text-slate-400 gap-2">
