@@ -3,9 +3,10 @@ import PageTitle from "@/components/PageTitle"
 import { useCallback, useEffect, useState } from "react";
 import OrderItem from "@/components/OrderItem";
 import Loading from "@/components/Loading";
-import { ShoppingBagIcon, CalendarDaysIcon, CheckCircle2Icon, LayersIcon } from "lucide-react";
+import { ShoppingBagIcon, CalendarDaysIcon, CheckCircle2Icon, LayersIcon, AlertTriangle } from "lucide-react";
 import clientLogger from '@/lib/clientLogger'
 import { useAuth } from '@clerk/nextjs';
+import Link from "next/link";
 
 export default function Orders() {
     const { userId } = useAuth();
@@ -174,6 +175,12 @@ export default function Orders() {
                         text={`Showing your total ${orders.length} activities`} 
                         linkText={'Go to home'} 
                     />
+                    <div className="mt-3">
+                        <Link href="/disputes" className="text-sm font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-2">
+                          <AlertTriangle size={16} />
+                          View my disputes
+                        </Link>
+                    </div>
 
                     {/* ✅ FIXED: DISTINCT SUMMARY CARDS (Lines 46-65) */}
                     <div className="mt-8 grid grid-cols-2 lg:grid-cols-4 gap-4">

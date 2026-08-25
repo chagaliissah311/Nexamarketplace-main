@@ -1,5 +1,5 @@
 'use client'
-import { Search, ShoppingCart, Package, MessageCircle, ChevronDown, Wallet, Menu, X } from "lucide-react";
+import { Search, ShoppingCart, Package, MessageCircle, ChevronDown, Wallet, Menu, X, AlertTriangle } from "lucide-react";
 import Link from "next/link";
 import NotificationsBell from './NotificationsBell'
 import { useRouter } from "next/navigation";
@@ -114,6 +114,7 @@ const Navbar = () => {
                 <UserButton>
                   <UserButton.MenuItems>
                     <UserButton.Action labelIcon={<Package size={16}/>} label="My orders" onClick={() => router.push('/orders')} />
+                    <UserButton.Action labelIcon={<AlertTriangle size={16}/>} label="My disputes" onClick={() => router.push('/disputes')} />
                   </UserButton.MenuItems>
                 </UserButton>
               )}
@@ -271,6 +272,12 @@ const Navbar = () => {
                         Messages
                       </div>
                     </MobileLink>
+                    <MobileLink href="/disputes" close={() => setMobileOpen(false)}>
+                      <div className="flex items-center gap-2">
+                        <AlertTriangle size={18} />
+                        My disputes
+                      </div>
+                    </MobileLink>
                   </>
                 ) : null}
 
@@ -287,6 +294,7 @@ const Navbar = () => {
                     <UserButton>
                       <UserButton.MenuItems>
                         <UserButton.Action labelIcon={<Package size={16} />} label="My orders" onClick={() => { router.push('/orders'); setMobileOpen(false); }} />
+                        <UserButton.Action labelIcon={<AlertTriangle size={16} />} label="My disputes" onClick={() => { router.push('/disputes'); setMobileOpen(false); }} />
                       </UserButton.MenuItems>
                     </UserButton>
                   )}
