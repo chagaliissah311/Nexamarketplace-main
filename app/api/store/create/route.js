@@ -184,6 +184,12 @@ export async function POST(request) {
 			},
 		});
 
+		await prisma.vendorBalance.upsert({
+			where: { userId },
+			create: { userId, balance: 0, heldAmount: 0 },
+			update: {},
+		});
+
 		try {
 			await prisma.user.upsert({
 				where: { id: userId },

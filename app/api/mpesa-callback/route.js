@@ -51,7 +51,7 @@ async function generateUniqueInvoiceCode(year, tx) {
 async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, receipt, phone, now) {
   let matchedOrders = await tx.order.findMany({
     where: { checkoutRequestId: checkoutId },
-    include: { orderItems: true },
+    include: { orderItems: true, store: { select: { userId: true } } },
     orderBy: { createdAt: "asc" },
   });
 
@@ -63,7 +63,7 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
         status: { notIn: ["CANCELLED", "REFUNDED", "REQUIRES_REVIEW"] },
         createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
       },
-      include: { orderItems: true },
+      include: { orderItems: true, store: { select: { userId: true } } },
       orderBy: { createdAt: "desc" },
     });
     matchedOrders = selectCallbackOrderCandidates(recentUnpaidOrders, checkoutId, callbackAmount, now);
@@ -147,6 +147,13 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
     });
 
     for (const order of matchedOrders) {
+      if (order.store?.userId) {
+        await tx.vendorBalance.upsert({
+          where: { userId: order.store.userId },
+          create: { userId: order.store.userId, balance: order.total, heldAmount: 0 },
+          update: { balance: { increment: order.total } },
+        });
+      }
       for (const item of order.orderItems) {
         await tx.product.update({
           where: { id: item.productId },
