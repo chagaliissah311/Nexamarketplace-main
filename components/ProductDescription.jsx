@@ -8,6 +8,7 @@ import toast from "react-hot-toast"
 import { sanitizeText } from "@/lib/sanitize"
 import clientLogger from '@/lib/clientLogger'
 import { getLocalFallback } from "@/lib/imageOptimizer"
+import { StoreVerifiedBadge } from "@/components/VerifiedBadge"
 
 const ProductDescription = ({ product }) => {
 
@@ -256,7 +257,10 @@ const ProductDescription = ({ product }) => {
                   </div>
                 )}
                 <div>
-                  <p className="font-medium text-slate-600">Product by {product.store.name}</p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="font-medium text-slate-600">Product by {product.store.name}</p>
+                    <StoreVerifiedBadge verification={product.store.user?.verificationProfile} compact />
+                  </div>
                   <Link href={`/explore?username=${product.store.username}`} className="flex items-center gap-1.5 text-green-500">
                     View store <ArrowRight size={14} />
                   </Link>

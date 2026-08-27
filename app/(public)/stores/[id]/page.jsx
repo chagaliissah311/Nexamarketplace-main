@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { findPublicStoreById, findPublicStoreServices } from '@/services/store.service'
 import Link from 'next/link'
 import { getLocalFallback } from '@/lib/imageOptimizer'
+import { StoreVerifiedBadge } from '@/components/VerifiedBadge'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,8 +42,10 @@ export default async function StorePage({ params }) {
           <Image src={store.logo || '/logo-placeholder.svg'} alt={store.name} fill className="object-cover" onError={(e) => { e.currentTarget.src = getLocalFallback(e.currentTarget.src) || '/logo-placeholder.svg' }} />
         </div>
         <div>
-          <h1 className="text-2xl font-semibold">{store.name}</h1>
-          {store.user?.verificationProfile?.identityStatus === 'APPROVED' && <p title="Identity reviewed by NexaAfriqa; not a transaction guarantee" className="mt-1 inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">✓ Verified {store.user.verificationProfile.profileType.toLowerCase()}</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold">{store.name}</h1>
+            <StoreVerifiedBadge verification={store.user?.verificationProfile} />
+          </div>
           <p className="text-sm text-slate-500">{store.address}</p>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { findFeaturedStores } from '@/services/store.service'
+import { StoreVerifiedBadge } from '@/components/VerifiedBadge'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -38,7 +39,10 @@ const StoresSection = async () => {
                   />
                 </div>
                 <div>
-                  <h4 className="font-semibold">{store.name}</h4>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <h4 className="font-semibold">{store.name}</h4>
+                    <StoreVerifiedBadge verification={store.user?.verificationProfile} compact />
+                  </div>
                   <p className="text-xs text-slate-500">{store.address || store.username}</p>
                 </div>
               </div>

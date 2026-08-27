@@ -23,7 +23,15 @@ const productSelection = {
   type: true,
   description: true,
   isAvailable: true,
-  store: { select: { id: true, name: true, username: true } },
+  store: {
+    select: {
+      id: true,
+      name: true,
+      username: true,
+      logo: true,
+      user: { select: { verificationProfile: { select: { identityStatus: true, profileType: true } } } },
+    },
+  },
   rating: { select: { rating: true } },
   createdAt: true,
 };

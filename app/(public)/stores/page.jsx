@@ -1,6 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { findPublicStores } from '@/services/store.service'
+import { StoreVerifiedBadge } from '@/components/VerifiedBadge'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -24,8 +25,10 @@ export default async function StoresPage() {
                 <Image src={s.logo || '/logo-placeholder.svg'} alt={s.name} fill className="object-cover" />
               </div>
               <div className="flex-1">
-                <h3 className="font-semibold">{s.name}</h3>
-                {s.user?.verificationProfile?.identityStatus === 'APPROVED' && <span title="Identity reviewed by NexaAfriqa; not a transaction guarantee" className="mt-1 inline-flex rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">✓ Verified {s.user.verificationProfile.profileType.toLowerCase()}</span>}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <h3 className="font-semibold">{s.name}</h3>
+                  <StoreVerifiedBadge verification={s.user?.verificationProfile} compact />
+                </div>
                 <p className="text-sm text-slate-500">{s.address || s.username}</p>
                 <p className="text-sm text-slate-400 mt-1">{s.description?.slice(0, 140)}</p>
               </div>

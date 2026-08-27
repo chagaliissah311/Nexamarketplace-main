@@ -111,7 +111,15 @@ export async function findFeaturedStores() {
       prisma.store.findMany({
         where: { isActive: true, status: "approved" },
         take: 4,
-        select: { id: true, name: true, logo: true, description: true, address: true, username: true },
+        select: {
+          id: true,
+          name: true,
+          logo: true,
+          description: true,
+          address: true,
+          username: true,
+          user: { select: { verificationProfile: { select: { identityStatus: true, profileType: true } } } },
+        },
       }),
     []
   );

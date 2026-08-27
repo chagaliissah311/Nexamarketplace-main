@@ -1,6 +1,25 @@
 'use client'
 
-import { CheckCircle, Award, GraduationCap } from "lucide-react"
+import { BadgeCheck, CheckCircle, Award, GraduationCap } from "lucide-react"
+
+export function StoreVerifiedBadge({ verification, compact = false }) {
+  if (verification?.identityStatus !== "APPROVED") return null
+
+  const label = verification.profileType
+    ? `Verified ${verification.profileType.toLowerCase()}`
+    : "Verified"
+
+  return (
+    <span
+      title="Identity reviewed by NexaAfriqa; not a transaction guarantee"
+      aria-label={label}
+      className={`inline-flex items-center gap-1 font-semibold text-blue-600 ${compact ? "text-xs" : "text-sm"}`}
+    >
+      <BadgeCheck className={compact ? "size-4 fill-blue-600 text-white" : "size-5 fill-blue-600 text-white"} aria-hidden="true" />
+      <span>{label}</span>
+    </span>
+  )
+}
 
 export function VerifiedBadge({ role, verified, size = 16 }) {
   if (!verified) return null

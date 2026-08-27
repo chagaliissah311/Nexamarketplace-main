@@ -32,6 +32,7 @@ const Navbar = () => {
   const [mobileContactOpen, setMobileContactOpen] = useState(false);
   const [mobileGenresOpen, setMobileGenresOpen] = useState(false);
   const cartCount = useSelector(state => state.cart.total);
+  const isPublishingAccount = ['VENDOR', 'CONTRIBUTOR'].includes(user?.publicMetadata?.role);
 
   const handleDropdown = (name) => setActiveDropdown(name);
   const handleDropdownLeave = () => setActiveDropdown('');
@@ -119,7 +120,7 @@ const Navbar = () => {
                     <UserButton.Action labelIcon={<Package size={16}/>} label="My orders" onClick={() => router.push('/orders')} />
                     <UserButton.Action labelIcon={<AlertTriangle size={16}/>} label="My disputes" onClick={() => router.push('/disputes')} />
                     <UserButton.Action labelIcon={<CalendarDays size={16}/>} label="Service bookings" onClick={() => router.push('/services/bookings')} />
-                    <UserButton.Action labelIcon={<UserCheck size={16}/>} label="Verification" onClick={() => router.push('/verification')} />
+                    {isPublishingAccount && <UserButton.Action labelIcon={<UserCheck size={16}/>} label="Verification" onClick={() => router.push('/verification')} />}
                   </UserButton.MenuItems>
                 </UserButton>
               )}
@@ -283,6 +284,14 @@ const Navbar = () => {
                         My disputes
                       </div>
                     </MobileLink>
+                    {isPublishingAccount && (
+                      <MobileLink href="/verification" close={() => setMobileOpen(false)}>
+                        <div className="flex items-center gap-2">
+                          <UserCheck size={18} />
+                          Verification
+                        </div>
+                      </MobileLink>
+                    )}
                   </>
                 ) : null}
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAdmin } from "@/lib/adminAuth";
+import { invalidateCacheTag } from "@/lib/cache";
 
 const STATUSES = ["PENDING", "APPROVED", "REJECTED"];
 
@@ -38,5 +39,9 @@ export async function PATCH(request) {
     await tx.verificationAudit.create({ data: { verificationId: body.id, actorId: admin.userId, fromStatus: existing.identityStatus, toStatus: status, reason: reason || null } });
     return updated;
   });
+  await Promise.all([
+    invalidateCacheTag("products"),
+    invalidateCacheTag("cache:products:keys"),
+  ]);
   return NextResponse.json({ verification });
 }
