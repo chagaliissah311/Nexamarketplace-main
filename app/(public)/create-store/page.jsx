@@ -13,6 +13,7 @@ export default function CreateStore() {
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState("")
   const [submitting, setSubmitting] = useState(false)
+  const [validationError, setValidationError] = useState("")
   const router = useRouter()
 
   const [storeInfo, setStoreInfo] = useState({
@@ -92,22 +93,23 @@ export default function CreateStore() {
 
   const onSubmitHandler = async (e) => {
     e.preventDefault()
-
-    if (
-      !storeInfo.name ||
-      !storeInfo.username ||
-      !storeInfo.description ||
-      !storeInfo.email ||
-      !storeInfo.contact ||
-      !storeInfo.address ||
-      !storeInfo.city ||
-      !storeInfo.subCounty ||
-      !storeInfo.town ||
-      !storeInfo.storeType || // 🏷️ Validate type selection
-      !storeInfo.image ||
-      (storeInfo.storeType === "RENTALS" && (!storeInfo.landlordFullName || !storeInfo.nationalIdNumber || !storeInfo.propertyName || !storeInfo.ownershipDetails || !storeInfo.nationalIdFront || !storeInfo.nationalIdBack || !storeInfo.propertyPhoto || !storeInfo.ownershipDocument))
-    ) {
-      toast.error("All fields are required")
+    setValidationError("")
+    const requiredFields = [
+      ['Store logo', storeInfo.image], ['Username', storeInfo.username], ['Store name', storeInfo.name],
+      ['Description', storeInfo.description], ['Email', storeInfo.email], ['Contact number', storeInfo.contact],
+      ['Town', storeInfo.town], ['City', storeInfo.city], ['Subcounty', storeInfo.subCounty], ['Address', storeInfo.address],
+    ]
+    if (storeInfo.storeType === 'RENTALS') requiredFields.push(
+      ['Landlord legal name', storeInfo.landlordFullName], ['National ID number', storeInfo.nationalIdNumber],
+      ['Property name', storeInfo.propertyName], ['Ownership details', storeInfo.ownershipDetails],
+      ['ID front photo', storeInfo.nationalIdFront], ['ID back photo', storeInfo.nationalIdBack],
+      ['Property photo', storeInfo.propertyPhoto], ['Ownership PDF', storeInfo.ownershipDocument],
+    )
+    const missing = requiredFields.filter(([, value]) => !value || (typeof value === 'string' && !value.trim())).map(([label]) => label)
+    if (missing.length) {
+      const message = `Complete these fields: ${missing.join(', ')}`
+      setValidationError(message)
+      toast.error(message)
       return
     }
 
@@ -192,6 +194,7 @@ export default function CreateStore() {
         <div className="mx-6 min-h-[70vh] my-16">
           <form
             onSubmit={onSubmitHandler}
+            noValidate
             className="max-w-7xl mx-auto flex flex-col items-start gap-3 text-slate-500"
           >
             <div>
@@ -375,9 +378,12 @@ export default function CreateStore() {
               </fieldset>
             )}
 
-            <button disabled={submitting} className="bg-slate-800 text-white px-12 py-2 rounded mt-10 mb-40 active:scale-95 hover:bg-slate-900 transition disabled:cursor-not-allowed disabled:opacity-60">
-              {submitting ? 'Uploading documents…' : 'Submit Application'}
-            </button>
+            <div className="mt-10 mb-40 w-full max-w-lg">
+              {validationError && <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-700">{validationError}</p>}
+              <button type="submit" disabled={submitting} className="w-full bg-slate-800 text-white px-12 py-2 rounded active:scale-95 hover:bg-slate-900 transition disabled:cursor-not-allowed disabled:opacity-60">
+                {submitting ? 'Uploading documents…' : 'Submit Application'}
+              </button>
+            </div>
           </form>
         </div>
       ) : (
