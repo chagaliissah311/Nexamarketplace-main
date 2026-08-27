@@ -13,6 +13,7 @@ export default function Orders() {
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [actionError, setActionError] = useState('');
     const [activeTab, setActiveTab] = useState("all"); // Options: "all", "products", "viewings"
     const [processingOrderId, setProcessingOrderId] = useState(null);
 
@@ -50,6 +51,7 @@ export default function Orders() {
 
     const startPayment = async (order) => {
         setProcessingOrderId(order.id)
+        setActionError('')
         try {
             const response = await fetch(`/api/orders/${order.id}/pay`, {
                 method: 'POST',
@@ -61,7 +63,7 @@ export default function Orders() {
             if (data.redirectUrl) window.location.assign(data.redirectUrl)
             else await fetchOrders()
         } catch (paymentError) {
-            setError(paymentError.message || 'Payment could not be started')
+            setActionError(paymentError.message || 'Payment could not be started')
         } finally {
             setProcessingOrderId(null)
         }
@@ -69,6 +71,7 @@ export default function Orders() {
 
     const cancelOrder = async (order) => {
         setProcessingOrderId(order.id)
+        setActionError('')
         try {
             const response = await fetch(`/api/orders/${order.id}/cancel`, {
                 method: 'DELETE',
@@ -79,7 +82,7 @@ export default function Orders() {
             if (!response.ok) throw new Error(data.error || 'Order cancellation failed')
             await fetchOrders()
         } catch (cancelError) {
-            setError(cancelError.message || 'Order cancellation failed')
+            setActionError(cancelError.message || 'Order cancellation failed')
         } finally {
             setProcessingOrderId(null)
         }
@@ -168,6 +171,12 @@ export default function Orders() {
 
     return (
         <div className="min-h-[70vh] px-4 sm:px-6">
+            {actionError && (
+                <div role="alert" className="mx-auto mt-6 flex max-w-5xl items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                    <span>{actionError}</span>
+                    <button type="button" onClick={() => setActionError('')} className="font-semibold hover:underline">Dismiss</button>
+                </div>
+            )}
             {orders.length > 0 ? (
                 <div className="my-12 max-w-5xl mx-auto">
                     <PageTitle 

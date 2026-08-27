@@ -5,6 +5,8 @@ import { checkRateLimit } from '@/lib/redisRateLimiter'
 
 const ALLOWED_ORIGINS = [
   process.env.NEXT_PUBLIC_SITE_URL || 'https://nexamarketplace-main.vercel.app',
+  'https://nexaafriqa.com',
+  'https://www.nexaafriqa.com',
   'http://localhost:3000',
   'http://localhost:3001',
 ]
@@ -15,16 +17,20 @@ function getHostname(origin: string): string {
 
 function setCorsHeaders(res: NextResponse, origin: string | null) {
   if (!origin) return
-  const allowed = ALLOWED_ORIGINS.some((o) => {
-    const host = getHostname(o)
-    return origin === o || getHostname(origin) === host || getHostname(origin).endsWith(`.${host}`)
-  })
+  const allowed = isAllowedOrigin(origin)
   if (allowed) {
     res.headers.set('Access-Control-Allow-Origin', origin)
     res.headers.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS')
     res.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-CSRF-Token, X-Requested-With')
     res.headers.set('Access-Control-Allow-Credentials', 'true')
   }
+}
+
+function isAllowedOrigin(origin: string) {
+  return ALLOWED_ORIGINS.some((o) => {
+    const host = getHostname(o)
+    return origin === o || getHostname(origin) === host || getHostname(origin).endsWith(`.${host}`)
+  })
 }
 
 function matchesPrefix(pathname: string, prefix: string) {
@@ -86,7 +92,11 @@ function validateCsrfToken(req: NextRequest) {
   const referer = req.headers.get('referer') || ''
   const requestOrigin = req.nextUrl?.origin || ''
   if (origin && origin === requestOrigin) return true
-  if (referer && referer.startsWith(requestOrigin)) return true
+  if (origin && isAllowedOrigin(origin)) return true
+  try {
+    if (referer && (new URL(referer).origin === requestOrigin || isAllowedOrigin(new URL(referer).origin))) return true
+  } catch {}
+  if (req.headers.get('sec-fetch-site') === 'same-origin') return true
 
   return false
 }

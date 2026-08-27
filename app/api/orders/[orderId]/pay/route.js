@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import prisma from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
+import { createPesapalCheckout } from "@/services/pesapal-checkout.service";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,7 @@ export async function POST(request, { params }) {
     const { userId } = await auth();
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const orderId = params?.orderId;
+    const { orderId } = await params;
     const body = await request.json().catch(() => ({}));
     const phone = typeof body.phone === "string" ? body.phone.trim() : "";
     const requestedMethod = typeof body.paymentMethod === "string" ? body.paymentMethod.toUpperCase() : null;
@@ -47,15 +48,14 @@ export async function POST(request, { params }) {
       },
     });
 
-    const origin = new URL(request.url).origin;
     if (paymentMethod === "PESAPAL") {
-      const response = await fetch(`${origin}/api/pesapal/checkout`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", cookie: request.headers.get("cookie") || "" },
-        body: JSON.stringify({ orderIds: [order.id], phone: paymentPhone }),
+      const result = await createPesapalCheckout({
+        userId,
+        orderIds: [order.id],
+        paymentPhone,
+        origin: new URL(request.url).origin,
       });
-      const result = await response.json();
-      return NextResponse.json(result, { status: response.status });
+      return NextResponse.json(result);
     }
 
     return NextResponse.json({ error: "Only Pesapal payments are supported" }, { status: 400 });
