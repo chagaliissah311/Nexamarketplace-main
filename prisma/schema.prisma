@@ -909,6 +909,11 @@ enum DisputeStatus {
   CANCELLED
 }
 
+model NewsletterSubscriber {
+  email     String   @id
+  createdAt DateTime @default(now())
+}
+
 enum BookingStatus {
   PENDING
   CONFIRMED
