@@ -15,6 +15,10 @@ const nextConfig = {
   // NEXT_PUBLIC_CDN_URL=https://cdn.example.com
   assetPrefix: process.env.NEXT_PUBLIC_CDN_URL || '',
   images: {
+    formats: ['image/avif', 'image/webp'],
+    minimumCacheTTL: 86400,
+    deviceSizes: [360, 640, 768, 1024, 1280, 1536],
+    imageSizes: [32, 48, 64, 96, 128, 256, 384],
     remotePatterns: [
       { protocol: 'https', hostname: 'ik.imagekit.io' },
       // Keep this list explicit: Next's optimizer fetches these URLs server-side.
@@ -24,6 +28,9 @@ const nextConfig = {
   },
   poweredByHeader: false,
   compress: true,
+  experimental: {
+    optimizePackageImports: ['lucide-react', 'recharts'],
+  },
   async headers() {
     return [
       {

@@ -31,8 +31,8 @@ export async function POST(request, { params }) {
       return NextResponse.json({ error: "Valid PDF file is required" }, { status: 400 });
     }
 
-    if (file.size > 50 * 1024 * 1024) {
-      return NextResponse.json({ error: "File too large (max 50MB)" }, { status: 413 });
+    if (file.size > 15 * 1024 * 1024) {
+      return NextResponse.json({ error: "File too large (max 15MB)" }, { status: 413 });
     }
 
     const result = await uploadContributionVersion(userId, id, file, changelog);

@@ -69,10 +69,10 @@ export default function Dashboard() {
   }
 
   const cards = [
-    { title: 'Total Products', value: getProductsCardValue(currentProducts.length), icon: ShoppingBasketIcon },
+    { title: isRentalStore ? 'Listed Properties' : 'Total Products', value: getProductsCardValue(currentProducts.length), icon: ShoppingBasketIcon },
     { title: 'Total Earnings', value: getOrdersCardValue(`${currency} ${totalEarnings.toLocaleString()}`), icon: CircleDollarSignIcon },
     { title: 'Pending Earnings', value: getOrdersCardValue(`${currency} ${pendingEarnings.toLocaleString()}`), icon: CircleDollarSignIcon },
-    { title: 'Total Orders', value: getOrdersCardValue(currentOrders.length), icon: TagsIcon },
+    { title: isRentalStore ? 'Viewing Requests' : 'Total Orders', value: getOrdersCardValue(currentOrders.length), icon: TagsIcon },
     { title: 'Average Rating', value: productsErr ? 'N/A' : (!productsData ? 'Loading...' : `${averageRating.toFixed(1)} / 5`), icon: StarIcon },
     { title: 'Total Ratings', value: getProductsCardValue(allRatings.length), icon: StarIcon },
     { title: 'Messages', value: 'Inbox', icon: MessageCircle, href: '/messages' },
@@ -99,7 +99,7 @@ export default function Dashboard() {
 
   return (
     <div className="text-slate-500 mb-28">
-      <h1 className="text-2xl">Seller <span className="text-slate-800 font-medium">Dashboard</span></h1>
+      <h1 className="text-2xl">{isRentalStore ? 'Landlord' : 'Seller'} <span className="text-slate-800 font-medium">Dashboard</span></h1>
 
       {(productsErr || ordersErr) && (
         <p className="text-red-500 text-xs mt-2 bg-red-50 p-2 rounded border border-red-100">
@@ -139,7 +139,7 @@ export default function Dashboard() {
           <RentalFlowDashboard bookings={rentalBookings} currentUserRole="LANDLORD" />
         </section>}
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        {!isRentalStore && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
               <p className="text-xs font-medium uppercase tracking-[0.2em] text-slate-400">Vendor orders</p>
@@ -147,7 +147,7 @@ export default function Dashboard() {
             </div>
           </div>
           <VendorOrdersBoard orders={vendorOrders} />
-        </section>
+        </section>}
       </div>
 
       <h2 className="text-lg font-medium text-slate-800 mb-4">Total Reviews</h2>

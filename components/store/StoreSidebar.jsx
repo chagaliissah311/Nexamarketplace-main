@@ -8,13 +8,21 @@ const StoreSidebar = ({storeInfo}) => {
 
     const pathname = usePathname()
 
-    const sidebarLinks = [
-        { name: 'Dashboard', href: '/store', icon: HomeIcon },
-        { name: 'Add Product', href: '/store/add-product', icon: SquarePlusIcon },
-        { name: 'Manage Product', href: '/store/manage-product', icon: SquarePenIcon },
-        { name: 'Orders', href: '/store/orders', icon: LayoutListIcon },
-        ...(storeInfo?.storeType === 'RENTALS' ? [{ name: 'Rentals', href: '/store/rentals', icon: KeyRoundIcon }] : []),
-    ]
+    const isRentalStore = storeInfo?.storeType === 'RENTALS'
+    const sidebarLinks = isRentalStore
+      ? [
+          { name: 'Landlord Dashboard', href: '/store', icon: HomeIcon },
+          { name: 'List Property', href: '/store/rentals/new', icon: SquarePlusIcon },
+          { name: 'Manage Properties', href: '/store/rentals', icon: KeyRoundIcon },
+          { name: 'Viewing Requests', href: '/store/orders', icon: LayoutListIcon },
+          { name: 'Edit Rental Profile', href: '/store/edit', icon: SquarePenIcon },
+        ]
+      : [
+          { name: 'Dashboard', href: '/store', icon: HomeIcon },
+          { name: 'Add Product', href: '/store/add-product', icon: SquarePlusIcon },
+          { name: 'Manage Product', href: '/store/manage-product', icon: SquarePenIcon },
+          { name: 'Orders', href: '/store/orders', icon: LayoutListIcon },
+        ]
 
     return (
         <div className="inline-flex h-full flex-col gap-5 border-r border-slate-200 sm:min-w-60">

@@ -37,8 +37,8 @@ export default function ContributorUploadPage() {
       toast.error("Only PDF files are allowed")
       return
     }
-    if (selected.size > 50 * 1024 * 1024) {
-      toast.error("File too large (max 50MB)")
+    if (selected.size > 15 * 1024 * 1024) {
+      toast.error("File too large (max 15MB)")
       return
     }
     setFile(selected)

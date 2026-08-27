@@ -1,7 +1,7 @@
 'use client'
 import Link from "next/link"
 
-const StoreNavbar = () => {
+const StoreNavbar = ({ storeType = "GENERAL" }) => {
 
 
     return (
@@ -10,7 +10,7 @@ const StoreNavbar = () => {
                 <span className="text-slate-800">Nexa</span> <span className="text-slate-500">Store</span>
             </Link>
             <div className="flex items-center gap-3">
-                <p>Hi, Seller</p>
+                <p>Hi, {storeType === "RENTALS" ? "Landlord" : "Seller"}</p>
             </div>
         </div>
     )

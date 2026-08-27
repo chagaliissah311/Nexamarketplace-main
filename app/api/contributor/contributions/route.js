@@ -84,6 +84,9 @@ export async function POST(request) {
     if (!file || typeof file.arrayBuffer !== "function") {
       return NextResponse.json({ error: "PDF file is required" }, { status: 400 });
     }
+    if (file.size > 15 * 1024 * 1024) {
+      return NextResponse.json({ error: "File too large (max 15MB)" }, { status: 413 });
+    }
 
     const data = {
       title: formData.get("title") || "",

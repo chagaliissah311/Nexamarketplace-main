@@ -5,6 +5,7 @@ import React, { useEffect, useState, useCallback } from "react"
 import clientLogger from '@/lib/clientLogger'
 import toast from "react-hot-toast"
 import Loading from "@/components/Loading"
+import { uploadToImageKit } from "@/lib/imageKitClientUpload"
 
 const emptyForm = {
   title: "",
@@ -329,11 +330,7 @@ export default function AdminPolls() {
     if (!file) return
     setUploading(true)
     try {
-      const formData = new FormData()
-      formData.append("file", file)
-      const res = await fetch("/api/upload", { method: "POST", body: formData })
-      const data = await res.json()
-      if (!res.ok || !data.url) throw new Error(data.error || "Upload failed")
+      const data = await uploadToImageKit(file, '/vote-options')
       setOptionForm({ ...optionForm, imageUrl: data.url })
       toast.success("Image uploaded")
     } catch (err) {
@@ -441,12 +438,8 @@ export default function AdminPolls() {
                     onChange={async (e) => {
                       const file = e.target.files?.[0]
                       if (!file) return
-                      const formData = new FormData()
-                      formData.append("file", file)
                       try {
-                        const res = await fetch("/api/upload", { method: "POST", body: formData })
-                        const data = await res.json()
-                        if (!res.ok || !data.url) throw new Error(data.error || "Upload failed")
+                        const data = await uploadToImageKit(file, '/vote-options')
                         setForm((f) => {
                           const next = [...f.optionImages]
                           next[idx] = data.url

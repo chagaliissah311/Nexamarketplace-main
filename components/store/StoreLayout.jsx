@@ -38,7 +38,7 @@ const StoreLayout = ({ children }) => {
 	if (data.status === "approved") {
 		setIsSeller(true)
 		try {
-			const storeRes = await fetch("/api/store");
+			const storeRes = await fetch("/api/store/profile", { cache: "no-store" });
 			if (storeRes.ok) {
 				const storeText = await storeRes.text();
 				let storeData = {};
@@ -46,7 +46,7 @@ const StoreLayout = ({ children }) => {
 					storeData = JSON.parse(storeText);
 					setStoreInfo(storeData.store || data);
 				} catch {
-					clientLogger.error("Invalid JSON from /api/store");
+					clientLogger.error("Invalid JSON from /api/store/profile");
 				}
 			}
 		} catch {

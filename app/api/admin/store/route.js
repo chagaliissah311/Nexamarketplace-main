@@ -2,19 +2,23 @@ import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import logger from "@/lib/logger";
+import { invalidateStoreCache } from "@/lib/cache";
 
 const log = logger.child({ route: "/api/admin/store" });
 
 export const dynamic = "force-dynamic";
 
 export async function PATCH(request) {
+    let storeId;
     try {
         const authResult = await requireAdmin(request);
         if (!authResult.authorized) {
             return NextResponse.json({ error: authResult.reason }, { status: 401 });
         }
 
-        const { storeId, status } = await request.json();
+        const body = await request.json();
+        storeId = body.storeId;
+        const { status } = body;
 
         if (!["approved", "rejected", "pending"].includes(status)) {
             return NextResponse.json({ error: "Invalid status" }, { status: 400 });
@@ -53,6 +57,8 @@ export async function PATCH(request) {
             }
         }
 
+        await invalidateStoreCache(updatedStore.userId);
+
         return NextResponse.json({ message: "Store updated", store: updatedStore }, { status: 200 });
     } catch (error) {
         log.error({ err: error, storeId }, 'Admin store approval failed');
@@ -72,6 +78,7 @@ export async function DELETE(request) {
 
         // Soft-delete: mark inactive and set status
         const updated = await prisma.store.update({ where: { id: storeId }, data: { isActive: false, status: 'deleted' } });
+        await invalidateStoreCache(updated.userId);
 
         return NextResponse.json({ message: 'Store removed', store: updated }, { status: 200 });
     } catch (error) {
