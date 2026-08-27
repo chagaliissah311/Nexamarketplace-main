@@ -2,6 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { findPublicStores } from '@/services/store.service'
 import { StoreVerifiedBadge } from '@/components/VerifiedBadge'
+import AsyncState from '@/components/ui/AsyncState'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -17,12 +18,13 @@ export default async function StoresPage() {
   return (
     <div className="max-w-6xl mx-auto px-4 py-16">
       <h1 className="text-3xl font-semibold mb-4">Stores</h1>
+      {!stores.length && <AsyncState type="empty" title="No stores available" message="Approved stores will appear here when they begin publishing." />}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {stores.map(s => (
-          <div key={s.id} className="block p-4 bg-white rounded shadow hover:shadow-md transition">
+          <div key={s.id} className="ui-card p-4 transition hover:-translate-y-0.5 hover:shadow-lg">
             <div className="flex items-center gap-4">
               <div className="relative h-16 w-16 overflow-hidden rounded bg-slate-100">
-                <Image src={s.logo || '/logo-placeholder.svg'} alt={s.name} fill className="object-cover" />
+                <Image src={s.logo || '/logo-placeholder.svg'} alt={s.name} fill sizes="64px" className="object-cover" />
               </div>
               <div className="flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">

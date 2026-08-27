@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { uploadToImageKit } from "@/lib/imageKitClientUpload";
 import { StoreVerifiedBadge } from "@/components/VerifiedBadge";
+import AsyncState from "@/components/ui/AsyncState";
 
 const MAX_DOCUMENT_BYTES = 15 * 1024 * 1024;
 const ACCEPTED_DOCUMENT_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
@@ -12,13 +13,17 @@ export default function VerificationPage() {
   const [current, setCurrent] = useState(null);
   const [eligible, setEligible] = useState(null);
   const [allowedTypes, setAllowedTypes] = useState([]);
+  const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [document, setDocument] = useState(null);
   const [form, setForm] = useState({ profileType: "", legalName: "", phone: "" });
 
   useEffect(() => {
     fetch("/api/user/verification")
-      .then((response) => response.json())
+      .then((response) => {
+        if (!response.ok) throw new Error("Unable to load verification");
+        return response.json();
+      })
       .then((data) => {
         const verification = data.verification || null;
         const types = data.allowedTypes || [];
@@ -33,7 +38,7 @@ export default function VerificationPage() {
           });
         }
       })
-      .catch(() => setEligible(false));
+      .catch(() => setLoadError(true));
   }, []);
 
   async function submit(event) {
@@ -48,11 +53,15 @@ export default function VerificationPage() {
 
     setBusy(true);
     try {
-      const uploaded = await uploadToImageKit(document, "/verification-documents");
+      const uploaded = await uploadToImageKit(document, "/verification-documents", { privateFile: true });
       const response = await fetch("/api/user/verification", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, documentUrl: uploaded.url }),
+        body: JSON.stringify({
+          ...form,
+          documentFileId: uploaded.fileId,
+          documentFilePath: uploaded.filePath,
+        }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Submission failed");
@@ -72,13 +81,15 @@ export default function VerificationPage() {
       <p className="mt-2 text-sm text-slate-500">
         Verification shows what NexaAfriqa has checked; it is not a legal guarantee.
       </p>
+      {eligible === null && !loadError && <div className="mt-6"><AsyncState type="loading" title="Loading verification" message="Checking your publishing-account eligibility." /></div>}
+      {loadError && <div className="mt-6"><AsyncState type="error" title="Verification unavailable" message="We could not load your verification details. Refresh the page and try again." /></div>}
       {eligible === false && (
-        <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">
+        <div className="ui-status mt-6 text-slate-600">
           Verification becomes available after you create a store or are approved for a contributor publishing portal.
         </div>
       )}
       {eligible && current && (
-        <div className="mt-5 rounded-xl border bg-slate-50 p-4 text-sm">
+        <div className={`ui-status mt-5 ${current.identityStatus === "APPROVED" ? "ui-status-success" : current.identityStatus === "REJECTED" ? "ui-status-danger" : "ui-status-warning"}`}>
           <div className="flex flex-wrap items-center gap-2">
             <strong>Status:</strong> {current.identityStatus} · {current.profileType}
             <StoreVerifiedBadge verification={current} />
@@ -86,37 +97,39 @@ export default function VerificationPage() {
           {current.identityStatus === "APPROVED" && (
             <p className="mt-2 text-slate-600">Your verified badge is now shown to shoppers on your store and products.</p>
           )}
+          {current.identityStatus === "PENDING" && <p className="mt-2">Your documents are awaiting an administrator review.</p>}
+          {current.identityStatus === "REJECTED" && <p className="mt-2">{current.auditLogs?.[0]?.reason || "Your application needs changes."} Update the details below and submit a new private document.</p>}
         </div>
       )}
-      {eligible && current?.identityStatus !== "APPROVED" && <form onSubmit={submit} className="mt-6 space-y-4 rounded-2xl border bg-white p-6">
-        <label className="block text-sm font-medium">
+      {eligible && (!current || current.identityStatus === "REJECTED") && <form onSubmit={submit} className="ui-card mt-6 space-y-5 p-6">
+        <label className="ui-label">
           Account type
-          <select value={form.profileType} onChange={(event) => setForm({ ...form, profileType: event.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2">
+          <select value={form.profileType} onChange={(event) => setForm({ ...form, profileType: event.target.value })} className="ui-input">
             {allowedTypes.map((value) => <option key={value}>{value.replace("_", " ")}</option>)}
           </select>
         </label>
-        <label className="block text-sm font-medium">
+        <label className="ui-label">
           Legal name
-          <input required value={form.legalName} onChange={(event) => setForm({ ...form, legalName: event.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2" />
+          <input required value={form.legalName} onChange={(event) => setForm({ ...form, legalName: event.target.value })} className="ui-input" />
         </label>
-        <label className="block text-sm font-medium">
+        <label className="ui-label">
           Phone
-          <input required type="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2" />
+          <input required type="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} className="ui-input" />
         </label>
-        <label className="block text-sm font-medium">
+        <label className="ui-label">
           Verification document
           <input
             required
             type="file"
             accept="application/pdf,image/jpeg,image/png,image/webp"
             onChange={(event) => setDocument(event.target.files?.[0] || null)}
-            className="mt-1 block w-full rounded-lg border px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:font-medium"
+            className="ui-input block text-sm file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:font-medium"
           />
           <span className="mt-1 block text-xs text-slate-500">
             PDF, JPG, PNG, or WebP, up to 15 MB. The secure HTTPS URL is created automatically.
           </span>
         </label>
-        <button disabled={busy} className="w-full rounded-lg bg-slate-900 py-2.5 font-semibold text-white disabled:opacity-50">
+        <button disabled={busy} className="ui-button ui-button-primary w-full">
           {busy ? "Uploading and submitting…" : "Submit for review"}
         </button>
       </form>}

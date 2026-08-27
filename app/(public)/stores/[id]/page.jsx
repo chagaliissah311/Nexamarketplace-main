@@ -4,6 +4,7 @@ import { findPublicStoreById, findPublicStoreServices } from '@/services/store.s
 import Link from 'next/link'
 import { getLocalFallback } from '@/lib/imageOptimizer'
 import { StoreVerifiedBadge } from '@/components/VerifiedBadge'
+import { CalendarDays, CheckCircle2, MessageCircle, PackageCheck, Star } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,23 +35,34 @@ export default async function StorePage({ params }) {
   }
 
   const services = await findPublicStoreServices(id)
+  const metrics = store.trustMetrics || {}
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-16">
-      <div className="flex items-center gap-4">
+    <div className="mx-auto max-w-5xl px-4 py-12 sm:py-16">
+      <section className="ui-card p-5 sm:p-7">
+      <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
         <div className="relative h-20 w-20 overflow-hidden rounded bg-slate-100">
-          <Image src={store.logo || '/logo-placeholder.svg'} alt={store.name} fill className="object-cover" onError={(e) => { e.currentTarget.src = getLocalFallback(e.currentTarget.src) || '/logo-placeholder.svg' }} />
+          <Image src={store.logo || '/logo-placeholder.svg'} alt={store.name} fill sizes="80px" className="object-cover" onError={(e) => { e.currentTarget.src = getLocalFallback(e.currentTarget.src) || '/logo-placeholder.svg' }} />
         </div>
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold">{store.name}</h1>
             <StoreVerifiedBadge verification={store.user?.verificationProfile} />
           </div>
-          <p className="text-sm text-slate-500">{store.address}</p>
+          <p className="text-sm text-slate-500">{[store.town, store.city].filter(Boolean).join(', ') || store.address}</p>
         </div>
       </div>
 
-      <p className="mt-6 text-slate-700">{store.description}</p>
+      <p className="mt-6 leading-7 text-slate-700">{store.description}</p>
+
+      <div className="mt-6 grid grid-cols-2 gap-3 border-t border-slate-100 pt-5 sm:grid-cols-5" aria-label="Seller trust indicators">
+        <TrustMetric icon={Star} label="Rating" value={metrics.reviewCount ? `${Number(metrics.averageRating).toFixed(1)} (${metrics.reviewCount})` : 'New'} />
+        <TrustMetric icon={PackageCheck} label="Completed" value={metrics.completedOrders || 0} />
+        <TrustMetric icon={MessageCircle} label="Response rate" value={metrics.responseRate == null ? 'New' : `${metrics.responseRate}%`} />
+        <TrustMetric icon={CheckCircle2} label="Products" value={store._count?.products || 0} />
+        <TrustMetric icon={CalendarDays} label="Selling since" value={new Date(store.createdAt).getFullYear()} />
+      </div>
+      </section>
 
       <h2 id="products" className="text-xl font-semibold mt-8 mb-4">Products from this store</h2>
       {services.length ? (
@@ -59,7 +71,7 @@ export default async function StorePage({ params }) {
             <Link key={p.id} href={`/product/${p.id}`} className="block p-4 bg-white rounded shadow">
               <div className="flex gap-3">
                 <div className="relative h-20 w-20 overflow-hidden rounded bg-slate-100">
-                  <Image src={(p.images && p.images[0]) || '/product-placeholder.svg'} alt={p.name} fill className="object-cover" onError={(e) => { e.currentTarget.src = getLocalFallback(e.currentTarget.src) || '/product-placeholder.svg' }} />
+                  <Image src={(p.images && p.images[0]) || '/product-placeholder.svg'} alt={p.name} fill sizes="80px" className="object-cover" onError={(e) => { e.currentTarget.src = getLocalFallback(e.currentTarget.src) || '/product-placeholder.svg' }} />
                 </div>
                 <div>
                   <h3 className="font-semibold">{p.name}</h3>
@@ -71,8 +83,18 @@ export default async function StorePage({ params }) {
           ))}
         </div>
       ) : (
-        <p className="text-slate-500">No services listed yet.</p>
+        <div className="ui-status text-center text-slate-500">This seller has not published any available products yet.</div>
       )}
+    </div>
+  )
+}
+
+function TrustMetric({ icon: Icon, label, value }) {
+  return (
+    <div className="rounded-xl bg-slate-50 p-3">
+      <Icon className="mx-auto size-5 text-blue-600 sm:mx-0" aria-hidden="true" />
+      <p className="mt-2 text-xs text-slate-500">{label}</p>
+      <p className="font-semibold text-slate-900">{value}</p>
     </div>
   )
 }

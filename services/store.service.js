@@ -64,8 +64,8 @@ export async function findPublicStores() {
 
 export async function findPublicStoreById(id) {
   return safelyQuery(
-    () =>
-      prisma.store.findUnique({
+    async () => {
+      const store = await prisma.store.findUnique({
         where: { id },
         select: {
           id: true,
@@ -80,9 +80,35 @@ export async function findPublicStoreById(id) {
           email: true,
           isActive: true,
           status: true,
+          createdAt: true,
+          userId: true,
           user: { select: { verificationProfile: { select: { identityStatus: true, profileType: true, verifiedAt: true } } } },
+          _count: { select: { products: true } },
         },
-      }),
+      });
+      if (!store) return null;
+
+      const [reviews, completedOrders, conversations, respondedConversations] = await Promise.all([
+        prisma.review.aggregate({
+          where: { verified: true, product: { storeId: id } },
+          _avg: { rating: true },
+          _count: { _all: true },
+        }),
+        prisma.order.count({ where: { storeId: id, status: { in: ["COMPLETED", "DELIVERED", "VIEWING_COMPLETED"] } } }),
+        prisma.conversation.count({ where: { storeId: id } }),
+        prisma.conversation.count({ where: { storeId: id, messages: { some: { senderId: store.userId } } } }),
+      ]);
+
+      return {
+        ...store,
+        trustMetrics: {
+          averageRating: reviews._avg.rating || 0,
+          reviewCount: reviews._count._all,
+          completedOrders,
+          responseRate: conversations ? Math.round((respondedConversations / conversations) * 100) : null,
+        },
+      };
+    },
     null
   );
 }

@@ -35,6 +35,7 @@ const StoresSection = async () => {
                     src={store.logo || '/logo-placeholder.svg'}
                     alt={store.name}
                     fill
+                    sizes="48px"
                     className="object-cover"
                   />
                 </div>
