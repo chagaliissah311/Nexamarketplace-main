@@ -27,7 +27,7 @@ export async function GET(request) {
       },
     });
 
-    return NextResponse.json({ events: events || [] });
+    return NextResponse.json({ events: events || [] }, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } });
   } catch (error) {
     log.error({ err: error }, "Events GET failed");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

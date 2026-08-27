@@ -2,9 +2,15 @@ import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import logger from '@/lib/logger'
-import { validateUploadFile } from '@/lib/mediaUploadValidation'
 
 const log = logger.child({ route: '/api/store/profile' })
+
+function trustedImageUrl(value) {
+  try {
+    const url = new URL(String(value));
+    return url.protocol === 'https:' && url.hostname === 'ik.imagekit.io' && url.href.length <= 2048 ? url.href : null;
+  } catch { return null; }
+}
 
 export const dynamic = 'force-dynamic';
 
@@ -85,35 +91,7 @@ export async function PATCH(request) {
     let updateData = {};
 
     if (contentType.includes("multipart/form-data")) {
-      const formData = await request.formData();
-      updateData = {
-        name: String(formData.get("name") || store.name),
-        description: String(formData.get("description") || store.description),
-        email: String(formData.get("email") || store.email),
-        contact: String(formData.get("contact") || store.contact),
-        address: String(formData.get("address") || store.address),
-        town: String(formData.get("town") || store.town || ""),
-        city: String(formData.get("city") || store.city || ""),
-        subCounty: String(formData.get("subCounty") || store.subCounty || ""),
-      };
-      const bannerFile = formData.get("bannerImage");
-      if (bannerFile && typeof bannerFile === "object" && "arrayBuffer" in bannerFile) {
-        updateData.bannerImage = await uploadToImageKit(bannerFile, "stores/banners");
-      }
-
-      const galleryFiles = [];
-      for (const [key, value] of formData.entries()) {
-        if (key.startsWith("gallery_") && value && typeof value === "object" && "arrayBuffer" in value) {
-          galleryFiles.push(value);
-        }
-      }
-      if (galleryFiles.length > 0) {
-        const urls = [];
-        for (const file of galleryFiles) {
-          urls.push(await uploadToImageKit(file, "stores/gallery"));
-        }
-        updateData.gallery = urls;
-      }
+      return NextResponse.json({ error: "Upload images directly, then submit JSON metadata" }, { status: 415 });
     } else {
       const body = await request.json();
       updateData = {
@@ -127,8 +105,17 @@ export async function PATCH(request) {
         subCounty: body.subCounty ?? store.subCounty ?? "",
         websiteUrl: body.websiteUrl ?? store.websiteUrl ?? "",
       };
-      if (body.bannerImage) updateData.bannerImage = body.bannerImage;
-      if (body.gallery) updateData.gallery = body.gallery;
+      if (body.bannerImage) {
+        const bannerImage = trustedImageUrl(body.bannerImage);
+        if (!bannerImage) return NextResponse.json({ error: "Invalid banner image URL" }, { status: 400 });
+        updateData.bannerImage = bannerImage;
+      }
+      if (body.gallery) {
+        if (!Array.isArray(body.gallery) || body.gallery.length > 8) return NextResponse.json({ error: "Invalid gallery" }, { status: 400 });
+        const gallery = body.gallery.map(trustedImageUrl).filter(Boolean);
+        if (gallery.length !== body.gallery.length) return NextResponse.json({ error: "Invalid gallery image URL" }, { status: 400 });
+        updateData.gallery = gallery;
+      }
     }
 
     const updated = await prisma.store.update({
@@ -156,23 +143,3 @@ export async function PATCH(request) {
   }
 }
 
-async function uploadToImageKit(file, folder) {
-  try {
-    const validation = validateUploadFile(file, { allowedTypes: ["image/jpeg", "image/png", "image/webp", "image/gif"], maxSizeBytes: 10 * 1024 * 1024, fieldName: file.name || "image" });
-    if (!validation.ok) {
-      throw new Error(validation.error);
-    }
-
-    const imagekit = (await import("@/configs/imageKit")).default;
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const response = await imagekit.upload({
-      file: buffer,
-      fileName: `${folder}/${Date.now()}-${file.name || "file"}`,
-      folder,
-    });
-    return response.filePath;
-  } catch (error) {
-    log.error({ err: error }, 'ImageKit upload failed');
-    throw new Error("Failed to upload image");
-  }
-}

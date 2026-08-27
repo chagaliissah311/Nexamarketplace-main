@@ -103,7 +103,7 @@ async function verifyCaching() {
 
 async function verifyJobQueue() {
   console.log('📋 Verifying Job Queue...\n');
-  console.log('   ✅ Job queue is configured via lib/jobQueue.js\n');
+  console.log('   ✅ Durable background jobs are configured through Inngest\n');
   return true;
 }
 

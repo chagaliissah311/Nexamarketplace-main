@@ -9,6 +9,7 @@ export default function StudyPaymentButton({ contributionId }) {
   const pollTimer = useRef(null)
   const checkedReturn = useRef(false)
   const downloadStarted = useRef(false)
+  const pollAttempts = useRef(0)
 
   const waitForPayment = useCallback(async () => {
     try {
@@ -29,6 +30,12 @@ export default function StudyPaymentButton({ contributionId }) {
         link.remove()
         setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
         toast.success('Payment confirmed. PDF downloaded.')
+      } else {
+        pollAttempts.current += 1
+        if (pollAttempts.current >= 40) {
+          setWaitingForPayment(false)
+          toast.error('Payment confirmation is taking longer than expected. Check your purchases shortly.')
+        }
       }
     } catch (error) {
       downloadStarted.current = false
@@ -45,7 +52,9 @@ export default function StudyPaymentButton({ contributionId }) {
     }
     if (!waitingForPayment) return undefined
     waitForPayment()
-    pollTimer.current = setInterval(waitForPayment, 3000)
+    pollTimer.current = setInterval(() => {
+      if (document.visibilityState === 'visible') waitForPayment()
+    }, 5000)
     return () => clearInterval(pollTimer.current)
   }, [waitingForPayment, waitForPayment])
 

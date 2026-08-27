@@ -437,6 +437,7 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
       },
       include: { option: true, transaction: true },
       orderBy: { createdAt: "desc" },
+      take: 100,
       take: 10,
     });
 

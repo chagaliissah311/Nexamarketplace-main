@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import toast from "react-hot-toast"
 import Loading from "@/components/Loading"
 import { SaveIcon, UploadIcon } from "lucide-react"
+import { uploadToImageKit } from "@/lib/imageKitClientUpload"
 
 export default function StoreEdit() {
   const [store, setStore] = useState(null)
@@ -78,11 +79,12 @@ export default function StoreEdit() {
   const uploadImage = async (file, key) => {
     if (!file) return
     try {
-      const fd = new FormData()
-      fd.append(key, file)
+      if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type) || file.size > 10 * 1024 * 1024) throw new Error('Select an image no larger than 10 MB')
+      const uploaded = await uploadToImageKit(file, '/stores/banners')
       const res = await fetch("/api/store/profile", {
         method: "PATCH",
-        body: fd,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ [key]: uploaded.url }),
       })
       const data = await res.json()
       if (res.ok && data.store) {
@@ -92,19 +94,23 @@ export default function StoreEdit() {
       } else {
         toast.error("Upload failed")
       }
-    } catch {
-      toast.error("Upload error")
+    } catch (error) {
+      toast.error(error.message || "Upload error")
     }
   }
 
   const uploadGalleryImages = async (files) => {
     if (!files?.length) return
     try {
-      const fd = new FormData()
-      files.forEach((file) => fd.append("gallery_", file))
+      const selected = Array.from(files).slice(0, 8)
+      for (const file of selected) {
+        if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type) || file.size > 10 * 1024 * 1024) throw new Error('Gallery images must be no larger than 10 MB')
+      }
+      const uploaded = await Promise.all(selected.map((file) => uploadToImageKit(file, '/stores/gallery')))
       const res = await fetch("/api/store/profile", {
         method: "PATCH",
-        body: fd,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ gallery: uploaded.map((item) => item.url) }),
       })
       const data = await res.json()
       if (res.ok && data.store) {
@@ -114,8 +120,8 @@ export default function StoreEdit() {
       } else {
         toast.error("Gallery upload failed")
       }
-    } catch {
-      toast.error("Gallery upload error")
+    } catch (error) {
+      toast.error(error.message || "Gallery upload error")
     }
   }
 

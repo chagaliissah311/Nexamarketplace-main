@@ -95,12 +95,12 @@ export default function ContributorApplyPage() {
 
     checkStatus()
 
-    // Poll for approval status every 5 seconds if PENDING
+    // Approval is not instant; avoid hammering the API while this tab is hidden.
     let pollInterval
     if (applicationStatus === "PENDING") {
       pollInterval = setInterval(() => {
-        checkStatus()
-      }, 5000)
+        if (document.visibilityState === "visible") checkStatus()
+      }, 30000)
     }
 
     return () => {

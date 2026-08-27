@@ -142,7 +142,9 @@ export const nightlyPriceAlertsEngine = inngest.createFunction(
     
     const savedProfiles = await step.run("retrieve-active-monitors", async () => {
       return await prisma.savedSearch.findMany({
-        include: { user: true }
+        include: { user: true },
+        orderBy: { lastChecked: "asc" },
+        take: 500,
       });
     });
 

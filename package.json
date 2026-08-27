@@ -14,6 +14,8 @@
     "load:baseline": "k6 run --env BASE_URL=http://localhost:3000 tests/load/k6/baseline.js",
     "load:baseline:docker": "docker run --rm -v \"%cd%\":/src -w /src -e BASE_URL=http://localhost:3000 loadimpact/k6 run tests/load/k6/baseline.js",
     "load:stress": "k6 run --env BASE_URL=http://localhost:3000 tests/load/k6/stress.js",
+    "load:production-staging": "k6 run tests/load/k6/stress.js",
+    "db:deploy": "prisma migrate deploy --schema=prisma/schema.prisma",
     "load:stress:docker": "docker run --rm -v \"%cd%\":/src -w /src -e BASE_URL=http://localhost:3000 loadimpact/k6 run tests/load/k6/stress.js",
     "monitor:db": "node --experimental-specifier-resolution=node scripts/db-metrics.js",
     "seed:education": "node scripts/seed-education-catalogue.mjs",

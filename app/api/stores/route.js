@@ -36,7 +36,11 @@ export async function GET(request) {
       select: { id: true, name: true, username: true, description: true, bannerImage: true, logo: true, address: true, town: true, city: true, subCounty: true },
       take: 50,
     })
-    return NextResponse.json({ stores })
+    return NextResponse.json({ stores }, {
+      headers: safeLocation
+        ? { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' }
+        : { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' },
+    })
   } catch (err) {
     console.error('Stores list error', err)
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })

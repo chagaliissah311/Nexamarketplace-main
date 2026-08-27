@@ -6,6 +6,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { Plus, X, Upload } from "lucide-react"
 import { toast } from "react-hot-toast"
+import { uploadToImageKit } from "@/lib/imageKitClientUpload"
 import { useAuth } from "@clerk/nextjs" // 🔐 IMPORTED: Clerk Client Hooks Module
 
 export default function NewRentalPage() {
@@ -72,19 +73,13 @@ export default function NewRentalPage() {
         return
       }
 
-      const data = new FormData()
-      data.append("name", formData.name)
-      data.append("description", formData.description)
-      data.append("location", formData.location)
-      data.append("price", formData.price)
-      if (formData.bedrooms) data.append("bedrooms", formData.bedrooms)
-      if (formData.bathrooms) data.append("bathrooms", formData.bathrooms)
-      if (formData.viewingFee) data.append("viewingFee", formData.viewingFee)
-      data.append("isAvailable", String(formData.isAvailable))
-
-      images.forEach((file, index) => {
-        data.append(`images${index}`, file)
-      })
+      for (const file of images) {
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+          throw new Error('Images must be JPG, PNG, or WebP and no larger than 10 MB')
+        }
+      }
+      const uploaded = await Promise.all(images.map((file) => uploadToImageKit(file, '/rentals/images')))
+      const data = { ...formData, images: uploaded.map((item) => item.url) }
 
       // ⚡ CRITICAL AUTH FIX: Fetch a guaranteed, non-expired secure Bearer JWT directly from Clerk
       const token = await getToken()
@@ -93,9 +88,10 @@ export default function NewRentalPage() {
         method: "POST",
         headers: {
           // Explicitly passing the header avoids multi-part content session stripping
-          "Authorization": `Bearer ${token}`
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json"
         },
-        body: data, // Keep passing the original Form Data stream as expected
+        body: JSON.stringify(data),
       })
 
       if (res.ok) {
@@ -107,7 +103,7 @@ export default function NewRentalPage() {
       }
     } catch (err) {
       clientLogger.error("Rental creation error:", err)
-      toast.error("Something went wrong")
+      toast.error(err.message || "Something went wrong")
     } finally {
       setLoading(false)
     }

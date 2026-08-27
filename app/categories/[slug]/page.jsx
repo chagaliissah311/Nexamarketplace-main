@@ -1,11 +1,11 @@
 import ProductCard from '@/components/ProductCard'
 import { notFound } from 'next/navigation'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 300
 
 async function getProductsByCategory(slug) {
   const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL || ''}/api/products`, {
-    cache: 'no-store'
+    next: { revalidate: 300 }
   })
   if (!res.ok) return []
   const data = await res.json()

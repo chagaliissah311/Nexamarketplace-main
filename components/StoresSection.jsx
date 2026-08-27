@@ -3,9 +3,6 @@ import Link from 'next/link'
 import { findFeaturedStores } from '@/services/store.service'
 import { StoreVerifiedBadge } from '@/components/VerifiedBadge'
 
-export const dynamic = 'force-dynamic'
-export const revalidate = 0
-
 const StoresSection = async () => {
   const stores = await findFeaturedStores()
 
