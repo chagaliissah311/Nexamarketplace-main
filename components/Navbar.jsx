@@ -11,6 +11,7 @@ function MobileLink({ href, close, children, className = '' }) {
   return (
     <Link
       href={href}
+      prefetch={false}
       onClick={close}
       className={`flex items-center gap-2 px-3 py-2.5 text-slate-600 hover:bg-slate-50 rounded-lg transition text-sm ${className}`}
     >
@@ -47,7 +48,7 @@ const Navbar = () => {
         <div className="flex items-center justify-between max-w-7xl mx-auto py-4 transition-all">
 
           {/* Logo */}
-          <Link href="/" className="relative text-4xl font-semibold text-slate-700">
+          <Link href="/" prefetch={false} className="relative text-4xl font-semibold text-slate-700">
             NexaAfriqa
             <span className="text-green-600 text-5xl leading-0">.</span>
             <p className="absolute text-xs font-semibold -top-1 -right-8 px-3 p-0.5 rounded-full flex items-center gap-2 text-white bg-green-500">plus
@@ -64,7 +65,7 @@ const Navbar = () => {
                 {mobileOpen ? <X size={22} /> : <Menu size={22} />}
               </button>
 
-              <Link href="/cart" className="relative flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
+              <Link href="/cart" prefetch={false} className="relative flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
                 <ShoppingCart size={18} />
                 <span className="text-sm font-medium">Cart</span>
                 {cartCount > 0 && (
@@ -75,21 +76,21 @@ const Navbar = () => {
               </Link>
 
                {user?.publicMetadata?.role === 'VENDOR' && (
-                 <Link href="/store/withdrawals" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
+                 <Link href="/store/withdrawals" prefetch={false} className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
                    <Wallet size={18} />
                    Request Payment
                  </Link>
                )}
 
                {user?.publicMetadata?.role === 'CONTRIBUTOR' && (
-                 <Link href="/contributor/payouts" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
+                 <Link href="/contributor/payouts" prefetch={false} className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
                    <Wallet size={18} />
                    Contributor Payout
                  </Link>
                )}
 
                {!user?.publicMetadata?.role || user?.publicMetadata?.role === 'BUYER' ? (
-                 <Link href="/study" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
+                 <Link href="/study" prefetch={false} className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
                    Study Hub
                  </Link>
                ) : null}
@@ -97,7 +98,7 @@ const Navbar = () => {
               {user ? (
                 <>
                   <NotificationsBell />
-                  <Link href="/messages" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
+                  <Link href="/messages" prefetch={false} className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
                     <MessageCircle size={18} />
                     Messages
                   </Link>

@@ -126,7 +126,7 @@ export default function Footer() {
           <ul className='space-y-2 text-sm'>
             {linkSections[0].links.map((link, i) => (
               <li key={i}>
-                <Link href={link.href || '#'} className='hover:text-white transition'>{link.label || link.text}</Link>
+                <Link href={link.href || '#'} prefetch={false} className='hover:text-white transition'>{link.label || link.text}</Link>
               </li>
             ))}
           </ul>
@@ -136,7 +136,7 @@ export default function Footer() {
           <ul className='space-y-2 text-sm'>
             {linkSections[1].links.map((link, i) => (
               <li key={i}>
-                <Link href={link.href || '#'} className='hover:text-white transition'>{link.label || link.text}</Link>
+                <Link href={link.href || '#'} prefetch={false} className='hover:text-white transition'>{link.label || link.text}</Link>
               </li>
             ))}
           </ul>
