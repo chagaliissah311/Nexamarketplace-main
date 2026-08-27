@@ -1,10 +1,7 @@
 import prisma from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
-import imagekit from "@/configs/imageKit";
-import { uploadPdfToR2 } from "@/lib/r2";
 import { NextResponse } from "next/server";
 import logger from '@/lib/logger'
-import { randomUUID } from "crypto";
 
 const log = logger.child({ route: '/api/store/create' })
 
@@ -23,24 +20,13 @@ function isValidPhone(phone) {
 	return /^(\+254|254|07|01)\d{8,9}$/.test(phone.replace(/\s/g, ""));
 }
 
-function isFile(value) {
-	return value && typeof value === "object" && typeof value.arrayBuffer === "function";
-}
-
-function validateFile(file, allowedTypes, maxSize) {
-	if (!isFile(file) || !allowedTypes.includes(file.type) || file.size <= 0 || file.size > maxSize) {
-		return false;
-	}
-	return true;
-}
-
-async function uploadImage(file, folder) {
-	const response = await imagekit.upload({
-		file: Buffer.from(await file.arrayBuffer()),
-		fileName: `${randomUUID()}-${file.name}`,
-		folder,
-	});
-	return imagekit.url({ path: response.filePath, transformation: [{ quality: "auto" }, { format: "webp" }, { width: "1200" }] });
+function trustedUploadUrl(value) {
+	if (typeof value !== "string" || value.length > 2000) return "";
+	try {
+		const url = new URL(value);
+		const configured = new URL(process.env.IMAGEKIT_URL_ENDPOINT);
+		return url.protocol === "https:" && url.hostname === configured.hostname ? url.toString() : "";
+	} catch { return ""; }
 }
 
 export async function POST(request) {
@@ -50,28 +36,28 @@ export async function POST(request) {
 			return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 		}
 
-		const formData = await request.formData();
-		const rawImage = formData.get("image");
-		const nationalIdFront = formData.get("nationalIdFront");
-		const nationalIdBack = formData.get("nationalIdBack");
-		const propertyPhoto = formData.get("propertyPhoto");
-		const ownershipDocument = formData.get("ownershipDocument");
-		const landlordFullName = sanitize(formData.get("landlordFullName"));
-		const nationalIdNumber = sanitize(formData.get("nationalIdNumber"));
-		const propertyName = sanitize(formData.get("propertyName"));
-		const ownershipDetails = sanitize(formData.get("ownershipDetails"));
-		const name = sanitize(formData.get("name"));
-		const description = sanitize(formData.get("description"));
-		const email = sanitize(formData.get("email"));
-		const address = sanitize(formData.get("address"));
-		const town = sanitize(formData.get("town"));
-		const city = sanitize(formData.get("city"));
-		const subCounty = sanitize(formData.get("subCounty"));
-		const contact = sanitize(formData.get("contact"));
-		const username = sanitize(formData.get("username"));
-		const storeType = sanitize(formData.get("storeType")) || "GENERAL";
+		const formData = await request.json();
+		const logo = trustedUploadUrl(formData.logoUrl);
+		const nationalIdFrontUrl = trustedUploadUrl(formData.nationalIdFrontUrl);
+		const nationalIdBackUrl = trustedUploadUrl(formData.nationalIdBackUrl);
+		const propertyPhotoUrl = trustedUploadUrl(formData.propertyPhotoUrl);
+		const ownershipDocumentUrl = trustedUploadUrl(formData.ownershipDocumentUrl);
+		const landlordFullName = sanitize(formData.landlordFullName);
+		const nationalIdNumber = sanitize(formData.nationalIdNumber);
+		const propertyName = sanitize(formData.propertyName);
+		const ownershipDetails = sanitize(formData.ownershipDetails);
+		const name = sanitize(formData.name);
+		const description = sanitize(formData.description);
+		const email = sanitize(formData.email);
+		const address = sanitize(formData.address);
+		const town = sanitize(formData.town);
+		const city = sanitize(formData.city);
+		const subCounty = sanitize(formData.subCounty);
+		const contact = sanitize(formData.contact);
+		const username = sanitize(formData.username);
+		const storeType = sanitize(formData.storeType) || "GENERAL";
 
-		if (!name || !description || !email || !address || !contact || !username || !town || !city || !subCounty || !rawImage) {
+		if (!name || !description || !email || !address || !contact || !username || !town || !city || !subCounty || !logo) {
 			return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
 		}
 
@@ -108,14 +94,7 @@ export async function POST(request) {
 			if (!landlordFullName || !nationalIdNumber || !propertyName || !ownershipDetails) {
 				return NextResponse.json({ error: "Landlord and property details are required for rental stores" }, { status: 400 });
 			}
-			if (!validateFile(nationalIdFront, ["image/jpeg", "image/png", "image/webp"], 10 * 1024 * 1024) ||
-				!validateFile(nationalIdBack, ["image/jpeg", "image/png", "image/webp"], 10 * 1024 * 1024) ||
-				!validateFile(propertyPhoto, ["image/jpeg", "image/png", "image/webp"], 10 * 1024 * 1024)) {
-				return NextResponse.json({ error: "Landlord ID front, ID back, and property photo are required images" }, { status: 400 });
-			}
-			if (!validateFile(ownershipDocument, ["application/pdf"], 15 * 1024 * 1024)) {
-				return NextResponse.json({ error: "Property ownership document must be a PDF under 15 MB" }, { status: 400 });
-			}
+			if (!nationalIdFrontUrl || !nationalIdBackUrl || !propertyPhotoUrl || !ownershipDocumentUrl) return NextResponse.json({ error: "All verification documents must finish uploading" }, { status: 400 });
 		}
 
 		const existingStore = await prisma.store.findFirst({ where: { userId } });
@@ -129,29 +108,6 @@ export async function POST(request) {
 		if (isUsernameTaken) {
 			return NextResponse.json({ error: "Username is already taken" }, { status: 400 });
 		}
-
-		let logo = "";
-		try {
-			const buffer = Buffer.from(await rawImage.arrayBuffer());
-			const response = await imagekit.upload({
-				file: buffer,
-				fileName: rawImage.name,
-				folder: "logos",
-			});
-			logo = imagekit.url({
-				path: response.filePath,
-				transformation: [{ quality: "auto" }, { format: "webp" }, { width: "512" }],
-			});
-		} catch (uploadError) {
-			log.warn({ err: uploadError }, "ImageKit upload failed, using placeholder logo");
-		}
-
-		const verificationUploads = storeType === "RENTALS" ? await Promise.all([
-			uploadImage(nationalIdFront, "landlord-verification/id"),
-			uploadImage(nationalIdBack, "landlord-verification/id"),
-			uploadImage(propertyPhoto, "landlord-verification/property"),
-			uploadPdfToR2(Buffer.from(await ownershipDocument.arrayBuffer()), `landlord-verification/${userId}/${randomUUID()}.pdf`),
-		]) : null;
 
 		const createdStore = await prisma.store.create({
 			data: {
@@ -167,17 +123,17 @@ export async function POST(request) {
 				subCounty,
 				logo: logo || "/placeholder.png",
 				storeType,
-				...(verificationUploads ? {
+				...(storeType === "RENTALS" ? {
 				landlordVerification: {
 					create: {
 						landlordFullName,
 						nationalIdNumber,
 						propertyName,
 						ownershipDetails,
-						nationalIdFrontUrl: verificationUploads[0],
-						nationalIdBackUrl: verificationUploads[1],
-						propertyPhotoUrl: verificationUploads[2],
-						ownershipDocumentUrl: verificationUploads[3],
+						nationalIdFrontUrl,
+						nationalIdBackUrl,
+						propertyPhotoUrl,
+						ownershipDocumentUrl,
 					},
 				},
 				} : {}),

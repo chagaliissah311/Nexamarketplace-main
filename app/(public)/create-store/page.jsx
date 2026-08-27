@@ -12,6 +12,7 @@ export default function CreateStore() {
   const [status, setStatus] = useState("")
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState("")
+  const [submitting, setSubmitting] = useState(false)
   const router = useRouter()
 
   const [storeInfo, setStoreInfo] = useState({
@@ -38,6 +39,25 @@ export default function CreateStore() {
 
   const onChangeHandler = (e) => {
     setStoreInfo({ ...storeInfo, [e.target.name]: e.target.value })
+  }
+
+  const uploadDirect = async (file, folder) => {
+    const authResponse = await fetch('/api/store/upload-auth', { cache: 'no-store' })
+    const authData = await authResponse.json().catch(() => ({}))
+    if (!authResponse.ok) throw new Error(authData.error || 'Unable to authorize upload')
+    const upload = new FormData()
+    upload.append('file', file)
+    upload.append('fileName', `${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '-')}`)
+    upload.append('publicKey', authData.publicKey)
+    upload.append('signature', authData.signature)
+    upload.append('expire', String(authData.expire))
+    upload.append('token', authData.token)
+    upload.append('folder', folder)
+    upload.append('useUniqueFileName', 'true')
+    const response = await fetch(authData.uploadEndpoint, { method: 'POST', body: upload })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok || !data.url) throw new Error(data.message || 'File upload failed')
+    return data.url
   }
 
   const fetchSellerStatus = async (isPolling = false) => {
@@ -91,36 +111,36 @@ export default function CreateStore() {
       return
     }
 
-    const formData = new FormData()
-    formData.append("name", storeInfo.name)
-    formData.append("username", storeInfo.username)
-    formData.append("description", storeInfo.description)
-    formData.append("email", storeInfo.email)
-    formData.append("contact", storeInfo.contact)
-    formData.append("address", storeInfo.address)
-    formData.append("town", storeInfo.town)
-    formData.append("city", storeInfo.city)
-    formData.append("subCounty", storeInfo.subCounty)
-    formData.append("storeType", storeInfo.storeType) // 🏷️ Pass selection choice onto API boundary
-
-    formData.append("imageUrl", storeInfo.image)
-    formData.append("image", storeInfo.image)
-
-    if (storeInfo.storeType === "RENTALS") {
-      formData.append("nationalIdFront", storeInfo.nationalIdFront)
-      formData.append("nationalIdBack", storeInfo.nationalIdBack)
-      formData.append("propertyPhoto", storeInfo.propertyPhoto)
-      formData.append("ownershipDocument", storeInfo.ownershipDocument)
-      formData.append("landlordFullName", storeInfo.landlordFullName)
-      formData.append("nationalIdNumber", storeInfo.nationalIdNumber)
-      formData.append("propertyName", storeInfo.propertyName)
-      formData.append("ownershipDetails", storeInfo.ownershipDetails)
+    const payload = {
+      name: storeInfo.name, username: storeInfo.username, description: storeInfo.description,
+      email: storeInfo.email, contact: storeInfo.contact, address: storeInfo.address,
+      town: storeInfo.town, city: storeInfo.city, subCounty: storeInfo.subCounty,
+      storeType: storeInfo.storeType, landlordFullName: storeInfo.landlordFullName,
+      nationalIdNumber: storeInfo.nationalIdNumber, propertyName: storeInfo.propertyName,
+      ownershipDetails: storeInfo.ownershipDetails,
     }
-
     try {
+      setSubmitting(true)
+      if (storeInfo.image.size > 10 * 1024 * 1024) throw new Error('Store logo must be under 10 MB')
+      payload.logoUrl = await uploadDirect(storeInfo.image, '/logos')
+      if (storeInfo.storeType === 'RENTALS') {
+        const imageTypes = ['image/jpeg', 'image/png', 'image/webp']
+        for (const file of [storeInfo.nationalIdFront, storeInfo.nationalIdBack, storeInfo.propertyPhoto]) {
+          if (!imageTypes.includes(file.type) || file.size > 10 * 1024 * 1024) throw new Error('Verification images must be JPG, PNG, or WebP under 10 MB')
+        }
+        if (storeInfo.ownershipDocument.type !== 'application/pdf' || storeInfo.ownershipDocument.size > 15 * 1024 * 1024) throw new Error('Ownership document must be a PDF under 15 MB')
+        const [nationalIdFrontUrl, nationalIdBackUrl, propertyPhotoUrl, ownershipDocumentUrl] = await Promise.all([
+          uploadDirect(storeInfo.nationalIdFront, '/landlord-verification/id'),
+          uploadDirect(storeInfo.nationalIdBack, '/landlord-verification/id'),
+          uploadDirect(storeInfo.propertyPhoto, '/landlord-verification/property'),
+          uploadDirect(storeInfo.ownershipDocument, '/landlord-verification/ownership'),
+        ])
+        Object.assign(payload, { nationalIdFrontUrl, nationalIdBackUrl, propertyPhotoUrl, ownershipDocumentUrl })
+      }
       const res = await fetch("/api/store/create", {
         method: "POST",
-        body: formData,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
       })
       const text = await res.text()
       let data = {}
@@ -138,7 +158,9 @@ export default function CreateStore() {
         toast.error(data.error || `Failed to submit (status: ${res.status})`)
       }
     } catch (error) {
-      toast.error("Something went wrong")
+      toast.error(error.message || "Something went wrong")
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -341,7 +363,7 @@ export default function CreateStore() {
             {storeInfo.storeType === "RENTALS" && (
               <fieldset className="mt-6 w-full max-w-lg space-y-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
                 <legend className="px-1 font-semibold text-slate-800">Landlord verification documents</legend>
-                <p className="text-xs text-slate-600">Required for rental listings. ID photos are stored in ImageKit and the ownership PDF is stored securely in Cloudflare R2.</p>
+                <p className="text-xs text-slate-600">Required for rental listings. Documents upload directly to managed storage before the application is submitted.</p>
                 <input name="landlordFullName" value={storeInfo.landlordFullName} onChange={onChangeHandler} placeholder="Landlord full legal name" className="w-full rounded border border-slate-300 bg-white p-2" required />
                 <input name="nationalIdNumber" value={storeInfo.nationalIdNumber} onChange={onChangeHandler} placeholder="Kenyan national ID number" inputMode="numeric" className="w-full rounded border border-slate-300 bg-white p-2" required />
                 <input name="propertyName" value={storeInfo.propertyName} onChange={onChangeHandler} placeholder="Property name or estate" className="w-full rounded border border-slate-300 bg-white p-2" required />
@@ -353,8 +375,8 @@ export default function CreateStore() {
               </fieldset>
             )}
 
-            <button className="bg-slate-800 text-white px-12 py-2 rounded mt-10 mb-40 active:scale-95 hover:bg-slate-900 transition">
-              Submit Application
+            <button disabled={submitting} className="bg-slate-800 text-white px-12 py-2 rounded mt-10 mb-40 active:scale-95 hover:bg-slate-900 transition disabled:cursor-not-allowed disabled:opacity-60">
+              {submitting ? 'Uploading documents…' : 'Submit Application'}
             </button>
           </form>
         </div>
