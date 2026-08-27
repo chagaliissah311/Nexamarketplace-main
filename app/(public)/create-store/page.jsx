@@ -43,21 +43,12 @@ export default function CreateStore() {
   }
 
   const uploadDirect = async (file, folder) => {
-    const authResponse = await fetch('/api/store/upload-auth', { cache: 'no-store' })
-    const authData = await authResponse.json().catch(() => ({}))
-    if (!authResponse.ok) throw new Error(authData.error || 'Unable to authorize upload')
     const upload = new FormData()
     upload.append('file', file)
-    upload.append('fileName', `${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '-')}`)
-    upload.append('publicKey', authData.publicKey)
-    upload.append('signature', authData.signature)
-    upload.append('expire', String(authData.expire))
-    upload.append('token', authData.token)
     upload.append('folder', folder)
-    upload.append('useUniqueFileName', 'true')
-    const response = await fetch(authData.uploadEndpoint, { method: 'POST', body: upload })
+    const response = await fetch('/api/store/upload', { method: 'POST', body: upload })
     const data = await response.json().catch(() => ({}))
-    if (!response.ok || !data.url) throw new Error(data.message || 'File upload failed')
+    if (!response.ok || !data.url) throw new Error(data.error || 'File upload failed')
     return data.url
   }
 
