@@ -26,6 +26,9 @@ const ProductDetails = ({ product }) => {
     const [calendarStartDate, setCalendarStartDate] = useState(new Date().toISOString());
     const [availabilityLoading, setAvailabilityLoading] = useState(false);
     const [availability, setAvailability] = useState(product.availability || []);
+    const [serviceFormOpen, setServiceFormOpen] = useState(false);
+    const [serviceBooking, setServiceBooking] = useState({ eventDate: "", location: "", requirements: "", durationMinutes: 120 });
+    const [serviceBookingLoading, setServiceBookingLoading] = useState(false);
 
     const addToCartHandler = () => {
         dispatch(addToCart({ productId }))
@@ -37,6 +40,7 @@ const ProductDetails = ({ product }) => {
 
     const dynamicAvailability = useMemo(() => availability || product.availability || [], [availability, product.availability]);
     const isRentalProduct = product.category === "KENYAN_RENTAL_HOUSES";
+    const isBookableService = product.type === "IN_PERSON_SESSION" && !isRentalProduct;
     const hasAvailability = dynamicAvailability.length > 0;
 
     useEffect(() => {
@@ -95,6 +99,26 @@ const ProductDetails = ({ product }) => {
         }
     };
 
+    const handleServiceBooking = async (event) => {
+        event.preventDefault();
+        setServiceBookingLoading(true);
+        try {
+            const response = await fetch("/api/services/bookings", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+                body: JSON.stringify({ productId, ...serviceBooking }),
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.error || "Unable to request service");
+            toast.success("Service inquiry sent");
+            router.push("/services/bookings");
+        } catch (error) {
+            toast.error(error.message || "Unable to request service");
+        } finally {
+            setServiceBookingLoading(false);
+        }
+    };
+
     const statusStyles = {
         AVAILABLE: "bg-green-50 text-green-700 border-green-200",
         BUSY: "bg-amber-50 text-amber-700 border-amber-200",
@@ -143,7 +167,15 @@ const ProductDetails = ({ product }) => {
                     <button onClick={() => !cart[productId] ? addToCartHandler() : router.push('/cart')} className="bg-slate-800 text-white px-10 py-3 text-sm font-medium rounded hover:bg-slate-900 active:scale-95 transition">
                         {!cart[productId] ? 'Add to Cart' : 'View Cart'}
                     </button>
+                    {isBookableService && <button onClick={() => setServiceFormOpen((value) => !value)} className="rounded bg-indigo-600 px-6 py-3 text-sm font-medium text-white hover:bg-indigo-700">Request a quote</button>}
                 </div>
+                {isBookableService && serviceFormOpen && <form onSubmit={handleServiceBooking} className="mt-5 grid gap-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 sm:grid-cols-2">
+                    <label className="text-sm font-medium text-slate-700">Event date<input required type="datetime-local" value={serviceBooking.eventDate} onChange={(e) => setServiceBooking({...serviceBooking, eventDate: e.target.value})} className="mt-1 w-full rounded-lg border bg-white px-3 py-2"/></label>
+                    <label className="text-sm font-medium text-slate-700">Location<input required value={serviceBooking.location} onChange={(e) => setServiceBooking({...serviceBooking, location: e.target.value})} className="mt-1 w-full rounded-lg border bg-white px-3 py-2" placeholder="Venue or town"/></label>
+                    <label className="text-sm font-medium text-slate-700">Duration (minutes)<input min="30" max="10080" type="number" value={serviceBooking.durationMinutes} onChange={(e) => setServiceBooking({...serviceBooking, durationMinutes: e.target.value})} className="mt-1 w-full rounded-lg border bg-white px-3 py-2"/></label>
+                    <label className="text-sm font-medium text-slate-700 sm:col-span-2">Requirements<textarea required value={serviceBooking.requirements} onChange={(e) => setServiceBooking({...serviceBooking, requirements: e.target.value})} className="mt-1 min-h-24 w-full rounded-lg border bg-white px-3 py-2" placeholder="Audience size, equipment, schedule and expected deliverables"/></label>
+                    <button disabled={serviceBookingLoading} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 sm:col-span-2">{serviceBookingLoading ? "Sending…" : "Send inquiry"}</button>
+                </form>}
                 {hasAvailability && (
                     <div className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-4">
                         <div className="flex items-center justify-between gap-2">

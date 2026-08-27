@@ -16,7 +16,7 @@ export async function GET(request) {
     const courseCode = (searchParams.get("courseCode") || "").trim();
     const institution = (searchParams.get("institution") || "").trim();
     const freeOnly = searchParams.get("freeOnly") === "true";
-    const page = Math.max(1, Number(searchParams.get("page") || "1") || 1);
+    const page = Math.min(100, Math.max(1, Number(searchParams.get("page") || "1") || 1));
     const pageSize = Math.min(Math.max(Number(searchParams.get("pageSize") || "12") || 12, 1), 50);
 
     const ip = request.headers.get("x-forwarded-for") || "global";
@@ -32,7 +32,9 @@ export async function GET(request) {
 
     let contributionsData = { items: [], page: 1, pageSize: 12, total: 0, hasMore: false }
     let courseUnits = []
+    let courseUnitsTotal = 0
 
+    const candidateLimit = page * pageSize;
     try {
       contributionsData = await getContributions({
         status: "APPROVED",
@@ -41,29 +43,9 @@ export async function GET(request) {
         institution: institution || undefined,
         isFree: freeOnly ? true : undefined,
         page: "1",
-        pageSize: "100",
+        pageSize: String(candidateLimit),
+        maxPageSize: 5000,
       })
-      
-      const totalPages = Math.ceil(contributionsData.total / contributionsData.pageSize)
-      if (totalPages > 1) {
-        const remainingPages = await Promise.all(
-          Array.from({ length: totalPages - 1 }, (_, index) => 
-            getContributions({
-              status: "APPROVED",
-              search: query || undefined,
-              courseCode: courseCode || undefined,
-              institution: institution || undefined,
-              isFree: freeOnly ? true : undefined,
-              page: String(index + 2),
-              pageSize: "100",
-            }).catch(err => {
-              log.error({ err, page: index + 2 }, "Failed to fetch contributions page");
-              return { items: [], page: index + 2, pageSize: 100, total: 0, hasMore: false };
-            })
-          )
-        )
-        contributionsData.items.push(...remainingPages.flatMap((result) => result.items || []))
-      }
     } catch (error) {
       log.error({ err: error, message: error.message, stack: error.stack }, "Failed to fetch contributions for study search")
     }
@@ -95,7 +77,8 @@ export async function GET(request) {
         ...(Object.keys(courseWhere).length > 0 && { course: courseWhere }),
       };
 
-      courseUnits = await prisma.courseUnit.findMany({
+      const [units, totalUnits] = await Promise.all([
+        prisma.courseUnit.findMany({
         where: courseUnitWhere,
         include: {
           course: {
@@ -107,7 +90,12 @@ export async function GET(request) {
           },
         },
         orderBy: { updatedAt: "desc" },
-      })
+        take: candidateLimit,
+      }),
+        prisma.courseUnit.count({ where: courseUnitWhere }),
+      ])
+      courseUnits = units
+      courseUnitsTotal = totalUnits
     } catch (error) {
       log.error({ err: error, message: error.message, stack: error.stack }, "Failed to fetch course units for study search")
     }
@@ -169,8 +157,8 @@ export async function GET(request) {
       items: paged,
       page,
       pageSize,
-      total: filtered.length,
-      hasMore: start + pageSize < filtered.length,
+      total: contributionsData.total + courseUnitsTotal,
+      hasMore: start + pageSize < contributionsData.total + courseUnitsTotal,
     });
   } catch (error) {
     log.error({ err: error, message: error.message, stack: error.stack }, "Study search failed")

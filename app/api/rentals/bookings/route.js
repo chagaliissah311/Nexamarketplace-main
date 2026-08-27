@@ -67,12 +67,21 @@ export async function POST(request) {
       return NextResponse.json({ error: "endDate must be after startDate" }, { status: 400 });
     }
 
+    const now = new Date();
+    if (start < now) {
+      return NextResponse.json({ error: "startDate cannot be in the past" }, { status: 400 });
+    }
+    const maxBookingDays = Math.max(1, Number(process.env.MAX_RENTAL_BOOKING_DAYS) || 365);
+    if (end.getTime() - start.getTime() > maxBookingDays * 86_400_000) {
+      return NextResponse.json({ error: `Bookings cannot exceed ${maxBookingDays} days` }, { status: 400 });
+    }
+
     const product = await prisma.product.findUnique({
       where: { id: productId },
       include: { store: true },
     });
 
-    if (!product || product.category !== "KENYAN_RENTAL_HOUSES") {
+    if (!product || !product.isAvailable || product.category !== "KENYAN_RENTAL_HOUSES") {
       return NextResponse.json({ error: "Product not found or not available for rental" }, { status: 404 });
     }
 
@@ -122,9 +131,9 @@ export async function POST(request) {
 
     return NextResponse.json({ slot }, { status: 201 });
   } catch (error) {
-    if (error.message === "CONFLICT") {
+    if (error.message === "CONFLICT" || error?.code === "P2034") {
       return NextResponse.json(
-        { error: "Time slot already booked" },
+        { error: "Time slot is no longer available; refresh and try another slot" },
         { status: 409 }
       );
     }

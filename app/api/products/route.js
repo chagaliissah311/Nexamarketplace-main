@@ -75,12 +75,7 @@ export async function GET(request) {
       );
     }
 
-    // 5. Short-circuit category restriction before hitting cache layers or DB queues
-    if (category === "KENYAN_RENTAL_HOUSES") {
-      return NextResponse.json({ products: [], page, pageSize: PAGE_SIZE, total: 0, hasMore: false, totalPages: 0 }, { status: 200 });
-    }
-
-    // 6. Redis primary cache lookup
+    // 5. Redis primary cache lookup
     if (!hasRedis) {
       log.warn({ cacheKey }, "Redis unavailable; skipping cache lookup");
     } else {
@@ -100,13 +95,21 @@ export async function GET(request) {
     }
 
     // 7. DB Query Construction
-    let where = { isAvailable: true, category: { not: "KENYAN_RENTAL_HOUSES" } };
+    let where = { ...(available ? { isAvailable: true } : {}) };
     const storeFilter = {};
 
     if (username) storeFilter.username = username.toLowerCase();
     if (storeName) storeFilter.name = { contains: storeName, mode: "insensitive" };
     if (Object.keys(storeFilter).length) where.store = storeFilter;
-    if (search) where.name = { contains: search, mode: "insensitive" };
+    if (search) {
+      where.OR = [
+        { name: { contains: search, mode: "insensitive" } },
+        { description: { contains: search, mode: "insensitive" } },
+        { subCategory: { contains: search, mode: "insensitive" } },
+        { location: { contains: search, mode: "insensitive" } },
+        { store: { name: { contains: search, mode: "insensitive" } } },
+      ];
+    }
     if (type) where.type = type;
     
     if (priceMin || priceMax) {
@@ -156,13 +159,13 @@ export async function GET(request) {
     // 9. Execute DB Fetch
     try {
       const queryStart = Date.now();
-      const productRows = await prisma.product.findMany({
-        where,
-        skip,
-        take: PAGE_SIZE + 1,
-        select: productSelection,
-        orderBy: { createdAt: "desc" },
-      });
+      const [productRows, total] = await Promise.all([
+        prisma.product.findMany({
+          where, skip, take: PAGE_SIZE + 1, select: productSelection,
+          orderBy: [{ isAvailable: "desc" }, { createdAt: "desc" }],
+        }),
+        prisma.product.count({ where }),
+      ]);
       
       const queryMs = Date.now() - queryStart;
       log.info({ page, queryMs }, "Products DB query completed");
@@ -170,7 +173,16 @@ export async function GET(request) {
       const hasMore = productRows.length > PAGE_SIZE;
       if (hasMore) productRows.pop();
 
-      const response = { products: productRows, page, pageSize: PAGE_SIZE, hasMore };
+      const response = {
+        products: productRows, page, pageSize: PAGE_SIZE, total, hasMore,
+        totalPages: Math.ceil(total / PAGE_SIZE),
+        groups: productRows.reduce((acc, item) => {
+          const key = item.category === "KENYAN_RENTAL_HOUSES" ? "rentals"
+            : item.type === "IN_PERSON_SESSION" ? "services" : "marketplace";
+          acc[key] = (acc[key] || 0) + 1;
+          return acc;
+        }, {}),
+      };
 
       if (hasRedis) {
         try {

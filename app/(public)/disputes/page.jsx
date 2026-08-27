@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import toast from "react-hot-toast"
 import { format } from "date-fns"
 import { MessageSquareXIcon, CheckCircle2Icon, ClockIcon, BanIcon, PlusIcon } from "lucide-react"
+import Link from "next/link"
 
 const STATUS_COLORS = {
   OPEN: "bg-amber-100 text-amber-700",
@@ -232,6 +233,7 @@ export default function Disputes() {
                 <div className="bg-red-50 border border-red-100 rounded p-3 text-sm mb-3">
                   <strong>Reason:</strong> {d.reason}
                 </div>
+                <Link href={`/disputes/${d.id}`} className="mb-3 inline-flex rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Evidence and timeline</Link>
 
                 {d.resolution && (
                   <div className="bg-green-50 border border-green-100 rounded p-3 text-sm mb-3">

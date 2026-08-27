@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 import React, { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import toast from "react-hot-toast";
 import { 
   Search, 
   SlidersHorizontal, 
@@ -91,6 +92,14 @@ export default function SearchPage() {
     setOnlyAvailable(false);
   };
 
+  const saveCurrentSearch = async () => {
+    const filters = { category, type, storeName, priceMin: priceMin || null, priceMax: priceMax || null, onlyAvailable };
+    const response = await fetch("/api/user/saved-searches", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: debouncedQuery, filters }) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) return toast.error(data.error || "Sign in to save this search");
+    toast.success("Search alert saved");
+  };
+
   const categories = [
     "DRAMA_AND_THEATER", "MUSIC", "DANCE", "KENYAN_RENTAL_HOUSES", "COMEDY",
     "ART_AND_CULTURE", "FASHION_AND_BEAUTY", "FILM_AND_MEDIA",
@@ -139,6 +148,7 @@ export default function SearchPage() {
                 <span className="text-[10px] font-black text-slate-400 tracking-wider uppercase">
                   {totalHits} {totalHits === 1 ? "Result" : "Results"}
                 </span>
+                <button onClick={saveCurrentSearch} className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white">Save search</button>
               </div>
             </div>
 

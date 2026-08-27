@@ -17,7 +17,9 @@ const nextConfig = {
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: 'ik.imagekit.io' },
-      { protocol: 'https', hostname: '**' },
+      // Keep this list explicit: Next's optimizer fetches these URLs server-side.
+      { protocol: 'https', hostname: 'img.clerk.com' },
+      { protocol: 'https', hostname: '*.clerkusercontent.com' },
     ]
   },
   poweredByHeader: false,

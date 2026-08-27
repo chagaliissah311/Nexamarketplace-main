@@ -103,7 +103,7 @@ export async function PATCH(request) {
     }
 
     const actorRole = isAdmin ? "admin" : isVendor ? "vendor" : "buyer";
-    const updated = await transitionDispute(disputeId, status, resolution, dispute, dispute.orderId, actorRole);
+    const updated = await transitionDispute(disputeId, status, resolution, dispute, dispute.orderId, actorRole, userId);
     log.info({ disputeId, newStatus: status, actor: userId, role: actorRole }, "Dispute updated");
     return NextResponse.json({ dispute: updated }, { status: 200 });
   } catch (error) {

@@ -1,7 +1,7 @@
 import { clerkMiddleware, type ClerkMiddlewareAuth } from '@clerk/nextjs/server'
 import { NextResponse, type NextRequest } from 'next/server'
 import logger from './lib/logger'
-import { ensureAuthenticatedUser } from '@/lib/ensureAuthenticatedUser'
+import { checkRateLimit } from '@/lib/redisRateLimiter'
 
 const ALLOWED_ORIGINS = [
   process.env.NEXT_PUBLIC_SITE_URL || 'https://nexamarketplace-main.vercel.app',
@@ -41,17 +41,23 @@ export function isProtectedPagePath(pathname: string) {
 }
 
 export function isApiRoutePath(pathname: string) {
-  return [
-    '/api/admin',
-    '/api/contributor',
-    '/api/store',
-    '/api/user',
-    '/api/order',
-    '/api/rating',
-  ].some((prefix) => matchesPrefix(pathname, prefix))
+  return matchesPrefix(pathname, '/api')
 }
 
 const CSRF_PROTECTED_METHODS = ['POST', 'PATCH', 'PUT', 'DELETE']
+const GLOBAL_RATE_LIMIT_EXEMPT_PATHS = [
+  '/api/health',
+  '/api/status',
+  '/api/metrics',
+  '/api/mpesa-callback',
+  '/api/pesapal/callback',
+  '/api/webhooks',
+  '/api/inngest',
+]
+
+function isGlobalRateLimitExempt(pathname: string) {
+  return GLOBAL_RATE_LIMIT_EXEMPT_PATHS.some((prefix) => matchesPrefix(pathname, prefix))
+}
 
 export const config = {
   matcher: ["/((?!.*\\.[a-zA-Z0-9]+$).*)", "/api/:path*"],
@@ -94,7 +100,7 @@ function buildCsp() {
 
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://clerk.accounts.dev https://*.clerk.accounts.dev https://*.clerk.com https://*.clerkusercontent.com https://*.vercel.com https://*.vercel.app",
+    "script-src 'self' 'unsafe-inline' https://clerk.accounts.dev https://*.clerk.accounts.dev https://*.clerk.com https://*.clerkusercontent.com https://*.vercel.com https://*.vercel.app",
     "worker-src 'self' blob:",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.googleapis.com",
     "img-src 'self' data: https: blob:",
@@ -128,14 +134,6 @@ async function proxyHandler(auth: ClerkMiddlewareAuth, req: NextRequest) {
     logger.info({ path: req.nextUrl?.pathname, method: req.method, userId }, 'proxy: incoming request')
   } catch {
     // ignore logging errors
-  }
-
-  if (userId) {
-    try {
-      await ensureAuthenticatedUser(userId)
-    } catch (err) {
-      logger.warn({ err, userId }, 'Failed to ensure authenticated user exists in the database')
-    }
   }
 
   const csp = buildCsp()
@@ -174,13 +172,20 @@ async function proxyHandler(auth: ClerkMiddlewareAuth, req: NextRequest) {
   response.headers.set('Content-Security-Policy', csp)
   response.headers.set('X-Request-Id', requestId)
 
-  if (isApiRoutePath(req.nextUrl.pathname)) {
+  if (isApiRoutePath(req.nextUrl.pathname) && !isGlobalRateLimitExempt(req.nextUrl.pathname)) {
     try {
       const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'global'
       const limit = Number(process.env.RATE_LIMIT_PER_MINUTE) || 120
-      logger.info({ ip, path: req.nextUrl.pathname, requestId, limit }, 'proxy: api rate-limit check')
+      const result = await checkRateLimit(`api:${ip}`, limit, 60_000)
+      if (!result.allowed) {
+        const res = NextResponse.json({ error: 'Too many requests' }, { status: 429 })
+        res.headers.set('Retry-After', String(Math.max(1, Math.ceil((result.resetAt - Date.now()) / 1000))))
+        res.headers.set('X-Request-Id', requestId)
+        setCorsHeaders(res, req.headers.get('origin'))
+        return res
+      }
     } catch (e) {
-      logger.warn({ err: e }, 'proxy: rate-limit instrumentation failed')
+      logger.error({ err: e }, 'proxy: rate-limit enforcement failed')
     }
   }
 

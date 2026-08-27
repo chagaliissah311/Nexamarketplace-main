@@ -12,7 +12,10 @@ vi.mock('../../lib/prisma.js', () => ({
       findUnique: vi.fn(),
       update: vi.fn(),
     },
-    $transaction: vi.fn((fn) => fn()),
+    disputeTimeline: {
+      create: vi.fn(),
+    },
+    $transaction: vi.fn(),
   },
 }));
 
@@ -72,6 +75,7 @@ describe('createDispute', () => {
     const { default: prisma } = await import('../../lib/prisma.js');
     prisma.order.findUnique.mockResolvedValue({
       id: 'order_1',
+      userId: 'user_1',
       status: 'ORDER_PLACED',
       dispute: null,
       store: { userId: 'store_user_1' },
@@ -92,6 +96,7 @@ describe('createDispute', () => {
     const { default: prisma } = await import('../../lib/prisma.js');
     prisma.order.findUnique.mockResolvedValue({
       id: 'order_1',
+      userId: 'user_1',
       status: 'REFUNDED',
       dispute: null,
       store: { userId: 'store_user_1' },
@@ -108,6 +113,7 @@ describe('transitionDispute', () => {
 
   it('allows admin to resolve a dispute in buyer\'s favor', async () => {
     const { default: prisma } = await import('../../lib/prisma.js');
+    prisma.$transaction.mockImplementation(async (fn) => fn(prisma));
     prisma.dispute.update.mockResolvedValue(mockDispute({ status: 'RESOLVED_BUYER' }));
 
     const result = await transitionDispute('dispute_1', 'RESOLVED_BUYER', 'Refund issued', mockDispute(), 'order_1', 'admin');
@@ -137,6 +143,7 @@ describe('transitionDispute', () => {
 
   it('allows vendor to respond', async () => {
     const { default: prisma } = await import('../../lib/prisma.js');
+    prisma.$transaction.mockImplementation(async (fn) => fn(prisma));
     prisma.dispute.update.mockResolvedValue(mockDispute({ status: 'VENDOR_RESPONSE' }));
 
     const result = await transitionDispute('dispute_1', 'VENDOR_RESPONSE', 'We disagree', mockDispute(), 'order_1', 'vendor');

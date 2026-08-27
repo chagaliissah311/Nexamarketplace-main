@@ -33,6 +33,7 @@ export async function createDispute(orderId, openedBy, reason) {
   });
 
   if (!order) throw new Error("Order not found");
+  if (order.userId !== openedBy && order.store?.userId !== openedBy) throw new Error("You cannot dispute this order");
   if (order.status === "REFUNDED" || order.status === "CANCELLED") throw new Error("Cannot dispute a closed order");
   if (order.dispute) throw new Error("A dispute already exists for this order");
 
@@ -50,12 +51,15 @@ export async function createDispute(orderId, openedBy, reason) {
     });
 
     await tx.order.update({ where: { id: orderId }, data: { status: "DISPUTED" } });
+    await tx.disputeTimeline.create({
+      data: { disputeId: dispute.id, actorId: openedBy, action: "DISPUTE_OPENED", toStatus: "OPEN", note: reason.trim() },
+    });
 
     return dispute;
   });
 }
 
-export async function transitionDispute(disputeId, newStatus, resolution, dispute, orderId, actorRole = "admin") {
+export async function transitionDispute(disputeId, newStatus, resolution, dispute, orderId, actorRole = "admin", actorId = "system") {
   const normalized = String(newStatus).toUpperCase();
   const allowed = ["VENDOR_RESPONSE", "ARBITRATION", "RESOLVED_VENDOR", "RESOLVED_BUYER", "CANCELLED"];
   if (!allowed.includes(normalized)) throw new Error(`Invalid status: ${newStatus}`);
@@ -67,9 +71,6 @@ export async function transitionDispute(disputeId, newStatus, resolution, disput
     if (normalized === "RESOLVED_BUYER" || normalized === "RESOLVED_VENDOR" || normalized === "CANCELLED") {
       throw new Error("Only an admin can resolve or cancel this dispute");
     }
-    if (normalized === "ARBITRATION" && role !== "admin") {
-      throw new Error("Only an admin can escalate this dispute to arbitration");
-    }
     if (normalized === "VENDOR_RESPONSE" && role !== "vendor") {
       throw new Error("Only the vendor can respond to this dispute");
     }
@@ -78,28 +79,29 @@ export async function transitionDispute(disputeId, newStatus, resolution, disput
     }
   }
 
-  const updated = await prisma.dispute.update({
-    where: { id: disputeId },
-    data: {
-      status: normalized,
-      resolution: resolution || null,
-      resolvedAt: ["RESOLVED_BUYER", "RESOLVED_VENDOR", "CANCELLED"].includes(normalized) ? new Date() : null,
-    },
-    include: {
-      order: {
-        include: {
-          user: { select: { name: true, email: true } },
-          store: { select: { name: true } },
-        },
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.dispute.update({
+      where: { id: disputeId },
+      data: {
+        status: normalized,
+        resolution: resolution || null,
+        resolvedAt: ["RESOLVED_BUYER", "RESOLVED_VENDOR", "CANCELLED"].includes(normalized) ? new Date() : null,
       },
-    },
+      include: {
+        order: { include: { user: { select: { name: true, email: true } }, store: { select: { name: true } } } },
+      },
+    });
+    await tx.disputeTimeline.create({
+      data: {
+        disputeId, actorId, action: "STATUS_CHANGED", fromStatus: currentStatus,
+        toStatus: normalized, note: resolution?.trim() || null,
+      },
+    });
+    if (normalized === "RESOLVED_BUYER") {
+      await tx.order.update({ where: { id: orderId }, data: { status: "REFUNDED" } });
+    } else if (normalized === "RESOLVED_VENDOR") {
+      await tx.order.update({ where: { id: orderId }, data: { status: "COMPLETED" } });
+    }
+    return updated;
   });
-
-  if (normalized === "RESOLVED_BUYER") {
-    await prisma.order.update({ where: { id: orderId }, data: { status: "REFUNDED" } });
-  } else if (normalized === "RESOLVED_VENDOR") {
-    await prisma.order.update({ where: { id: orderId }, data: { status: "COMPLETED" } });
-  }
-
-  return updated;
 }

@@ -1,5 +1,5 @@
 'use client'
-import { Search, ShoppingCart, Package, MessageCircle, ChevronDown, Wallet, Menu, X, AlertTriangle } from "lucide-react";
+import { Search, ShoppingCart, Package, MessageCircle, ChevronDown, Wallet, Menu, X, AlertTriangle, CalendarDays, UserCheck } from "lucide-react";
 import Link from "next/link";
 import NotificationsBell from './NotificationsBell'
 import { useRouter } from "next/navigation";
@@ -115,6 +115,8 @@ const Navbar = () => {
                   <UserButton.MenuItems>
                     <UserButton.Action labelIcon={<Package size={16}/>} label="My orders" onClick={() => router.push('/orders')} />
                     <UserButton.Action labelIcon={<AlertTriangle size={16}/>} label="My disputes" onClick={() => router.push('/disputes')} />
+                    <UserButton.Action labelIcon={<CalendarDays size={16}/>} label="Service bookings" onClick={() => router.push('/services/bookings')} />
+                    <UserButton.Action labelIcon={<UserCheck size={16}/>} label="Verification" onClick={() => router.push('/verification')} />
                   </UserButton.MenuItems>
                 </UserButton>
               )}

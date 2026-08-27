@@ -310,7 +310,8 @@ export async function getContributions(filters = {}) {
   }
 
   const page = Math.max(1, Number(filters.page) || 1);
-  const pageSize = Math.min(Math.max(Number(filters.pageSize) || 24, 1), 100);
+  const maxPageSize = Math.min(Math.max(Number(filters.maxPageSize) || 100, 1), 5000);
+  const pageSize = Math.min(Math.max(Number(filters.pageSize) || 24, 1), maxPageSize);
 
   const [items, total] = await Promise.all([
     withDbRetry(() =>
