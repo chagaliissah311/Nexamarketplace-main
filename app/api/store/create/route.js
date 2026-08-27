@@ -109,6 +109,23 @@ export async function POST(request) {
 			return NextResponse.json({ error: "Username is already taken" }, { status: 400 });
 		}
 
+		try {
+			await prisma.user.upsert({
+				where: { id: userId },
+				update: { role: "VENDOR" },
+				create: {
+					id: userId,
+					email: email || "",
+					name,
+					image: logo || "",
+					role: "VENDOR",
+				},
+			});
+		} catch (roleError) {
+			log.error({ err: roleError }, "User profile creation failed");
+			return NextResponse.json({ error: "Failed to create user profile" }, { status: 500 });
+		}
+
 		const createdStore = await prisma.store.create({
 			data: {
 				userId,
@@ -145,22 +162,6 @@ export async function POST(request) {
 			create: { userId, balance: 0, heldAmount: 0 },
 			update: {},
 		});
-
-		try {
-			await prisma.user.upsert({
-				where: { id: userId },
-				update: { role: "VENDOR" },
-				create: {
-					id: userId,
-					email: email || "",
-					name,
-					image: logo || "",
-					role: "VENDOR",
-				},
-			});
-		} catch (roleError) {
-			log.warn({ err: roleError }, "Role elevation failed, store still created");
-		}
 
 		return NextResponse.json(
 			{ store: createdStore, message: "Application submitted successfully, waiting for approval" },

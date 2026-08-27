@@ -2,16 +2,16 @@
 import Banner from "@/components/Banner";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import StoreProvider from "@/app/StoreProvider";
+import ClientLayoutShell from "@/components/ClientLayoutShell";
 
 export default function PublicLayout({ children }) {
 
     return (
-        <StoreProvider>
+        <ClientLayoutShell>
             <Banner />
             <Navbar />
             {children}
             <Footer />
-        </StoreProvider>
+        </ClientLayoutShell>
     );
 }
