@@ -31,6 +31,7 @@ const AdminSidebar = () => {
     const sidebarLinks = [
         { name: 'Dashboard', href: '/admin', icon: HomeIcon },
         { name: 'Stores', href: '/admin/stores', icon: StoreIcon },
+        { name: 'Verifications', href: '/admin/verifications', icon: ShieldCheckIcon },
         { name: 'Creators', href: '/admin/creators', icon: ShieldCheckIcon },
         { name: 'Contributors', href: '/admin/contributors', icon: UsersIcon },
         { name: 'Payouts', href: '/admin/payouts', icon: WalletIcon },

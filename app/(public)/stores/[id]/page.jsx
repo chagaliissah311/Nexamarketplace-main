@@ -42,6 +42,7 @@ export default async function StorePage({ params }) {
         </div>
         <div>
           <h1 className="text-2xl font-semibold">{store.name}</h1>
+          {store.user?.verificationProfile?.identityStatus === 'APPROVED' && <p title="Identity reviewed by NexaAfriqa; not a transaction guarantee" className="mt-1 inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">✓ Verified {store.user.verificationProfile.profileType.toLowerCase()}</p>}
           <p className="text-sm text-slate-500">{store.address}</p>
         </div>
       </div>

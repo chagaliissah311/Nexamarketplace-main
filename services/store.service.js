@@ -54,6 +54,7 @@ export async function findPublicStores() {
           city: true,
           subCounty: true,
           address: true,
+          user: { select: { verificationProfile: { select: { identityStatus: true, profileType: true, verifiedAt: true } } } },
           _count: { select: { products: true } },
         },
       }),
@@ -79,6 +80,7 @@ export async function findPublicStoreById(id) {
           email: true,
           isActive: true,
           status: true,
+          user: { select: { verificationProfile: { select: { identityStatus: true, profileType: true, verifiedAt: true } } } },
         },
       }),
     null
