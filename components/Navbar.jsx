@@ -36,7 +36,9 @@ const Navbar = () => {
   const handleDropdownLeave = () => setActiveDropdown('');
   const handleSearch = (e) => {
     e.preventDefault();
-    router.push(`/explore?search=${search}`);
+    const query = search.trim();
+    router.push(query ? `/search?q=${encodeURIComponent(query)}` : '/search');
+    setMobileOpen(false);
   }
 
   return (

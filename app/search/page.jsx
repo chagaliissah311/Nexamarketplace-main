@@ -36,6 +36,21 @@ export default function SearchPage() {
   const [priceMin, setPriceMin] = useState("");
   const [priceMax, setPriceMax] = useState("");
   const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [error, setError] = useState("");
+
+  // Restore searches shared from the navbar, bookmarks, or browser history.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const initialQuery = (params.get("q") || params.get("search") || "").trim();
+    setQuery(initialQuery);
+    setDebouncedQuery(initialQuery);
+    setCategory(params.get("category") || null);
+    setType(params.get("type") || null);
+    setStoreName(params.get("storeName") || null);
+    setPriceMin(params.get("priceMin") || "");
+    setPriceMax(params.get("priceMax") || "");
+    setOnlyAvailable(params.get("available") === "true");
+  }, []);
 
   const buildQuery = useCallback(() => {
     const params = new URLSearchParams();
@@ -60,12 +75,16 @@ export default function SearchPage() {
 
     async function fetchProducts() {
       setLoading(true);
+      setError("");
       try {
         const qs = buildQuery();
         const res = await fetch(`${API_BASE}/api/products${qs ? `?${qs}` : ""}`, {
           signal: controller.signal,
         });
-        if (!res.ok) throw new Error("Failed to fetch");
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || "Search is temporarily unavailable");
+        }
         const data = await res.json();
         if (!cancelled) {
           const results = data.products || [];
@@ -73,7 +92,11 @@ export default function SearchPage() {
           setTotalHits(data.total ?? results.length);
         }
       } catch (e) {
-        if (!cancelled) setProducts([]);
+        if (!cancelled && e.name !== "AbortError") {
+          setProducts([]);
+          setTotalHits(0);
+          setError(e.message || "Search is temporarily unavailable");
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -82,6 +105,19 @@ export default function SearchPage() {
     fetchProducts();
     return () => { cancelled = true; controller.abort(); };
   }, [buildQuery]);
+
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (debouncedQuery) params.set("q", debouncedQuery);
+    if (category) params.set("category", category);
+    if (type) params.set("type", type);
+    if (storeName) params.set("storeName", storeName);
+    if (priceMin !== "") params.set("priceMin", priceMin);
+    if (priceMax !== "") params.set("priceMax", priceMax);
+    if (onlyAvailable) params.set("available", "true");
+    const nextUrl = params.size ? `/search?${params}` : "/search";
+    window.history.replaceState(null, "", nextUrl);
+  }, [debouncedQuery, category, type, storeName, priceMin, priceMax, onlyAvailable]);
 
   const resetFilters = () => {
     setCategory(null);
@@ -153,6 +189,8 @@ export default function SearchPage() {
             </div>
 
           </div>
+
+          {error && <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
           {totalHits > 0 && !loading && (
             <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-slate-100">
@@ -289,7 +327,7 @@ export default function SearchPage() {
                           </div>
                           
                           <Link 
-                            href={`/items/${product.id}`}
+                            href={`/product/${product.id}`}
                             className="p-2 bg-slate-100 group-hover:bg-indigo-600 text-slate-600 group-hover:text-white rounded-xl transition"
                           >
                             <ArrowRight size={16} />
