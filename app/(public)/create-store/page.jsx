@@ -6,6 +6,7 @@ import Image from "next/image"
 import toast from "react-hot-toast"
 import Loading from "@/components/Loading"
 import { useRouter } from "next/navigation"
+import { uploadToImageKit } from "@/lib/imageKitClientUpload"
 
 export default function CreateStore() {
   const [alreadySubmitted, setAlreadySubmitted] = useState(false)
@@ -43,13 +44,8 @@ export default function CreateStore() {
   }
 
   const uploadDirect = async (file, folder) => {
-    const upload = new FormData()
-    upload.append('file', file)
-    upload.append('folder', folder)
-    const response = await fetch('/api/store/upload', { method: 'POST', body: upload })
-    const data = await response.json().catch(() => ({}))
-    if (!response.ok || !data.url) throw new Error(data.error || 'File upload failed')
-    return data.url
+    const result = await uploadToImageKit(file, folder)
+    return result.url
   }
 
   const fetchSellerStatus = async (isPolling = false) => {

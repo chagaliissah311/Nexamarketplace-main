@@ -20,7 +20,7 @@ export async function POST(request) {
   const profileType = String(body.profileType || "").toUpperCase();
   if (!TYPES.includes(profileType)) return NextResponse.json({ error: "Invalid profile type" }, { status: 400 });
   const metadata = { legalName: String(body.legalName || "").trim().slice(0, 150), phone: String(body.phone || "").trim().slice(0, 30), documentUrl: String(body.documentUrl || "").trim().slice(0, 2000), submittedAt: new Date().toISOString() };
-  if (!metadata.legalName || !metadata.phone || !metadata.documentUrl) return NextResponse.json({ error: "Legal name, phone and document URL are required" }, { status: 400 });
+  if (!metadata.legalName || !metadata.phone || !metadata.documentUrl) return NextResponse.json({ error: "Legal name, phone and verification document are required" }, { status: 400 });
   try { if (new URL(metadata.documentUrl).protocol !== "https:") throw new Error(); } catch { return NextResponse.json({ error: "Document URL must use HTTPS" }, { status: 400 }); }
   const verification = await prisma.verificationProfile.upsert({ where: { userId }, update: { profileType, identityStatus: "PENDING", metadata, verifiedAt: null, reviewedBy: null }, create: { userId, profileType, metadata } });
   return NextResponse.json({ verification }, { status: 201 });
