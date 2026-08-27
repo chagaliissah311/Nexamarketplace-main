@@ -4,6 +4,7 @@ import Image from "next/image"
 import { useState, useEffect } from "react"
 import { toast } from "react-hot-toast"
 import clientLogger from '@/lib/clientLogger'
+import { uploadToImageKit } from '@/lib/imageKitClientUpload'
 
 export default function StoreAddProduct() {
     const entertainmentTypes = ["DIGITAL_DOWNLOAD", "LIVE_STREAM_EVENT", "IN_PERSON_SESSION", "SUBSCRIPTION"];
@@ -72,59 +73,26 @@ export default function StoreAddProduct() {
         setLoading(true)
         
         try {
-            const formData = new FormData()
-            formData.append("name", productInfo.name)
-            formData.append("description", productInfo.description)
-            formData.append("mrp", productInfo.mrp)
-            formData.append("price", productInfo.price)
-            formData.append("category", productInfo.category)
-            formData.append("subCategory", productInfo.subCategory)
-            formData.append("type", productInfo.type)
-            formData.append("isAvailable", productInfo.isAvailable)
-            
-            if (productInfo.eventDate) {
-                formData.append("eventDate", productInfo.eventDate)
+            const imageFiles = Object.values(images).filter(Boolean)
+            const videoFiles = Object.values(videos).filter(Boolean)
+            for (const file of imageFiles) {
+                if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type) || file.size > 10 * 1024 * 1024) throw new Error('Images must be JPG, PNG, WebP or GIF and no larger than 10 MB')
             }
-            if (productInfo.maxCapacity) {
-                formData.append("maxCapacity", productInfo.maxCapacity)
+            for (const file of videoFiles) {
+                if (!['video/mp4', 'video/quicktime', 'video/webm'].includes(file.type) || file.size > 25 * 1024 * 1024) throw new Error('Video must be MP4, MOV or WebM and no larger than 25 MB')
             }
-            if (productInfo.downloadUrl) {
-                formData.append("downloadUrl", productInfo.downloadUrl)
+            const uploadedImages = await Promise.all(imageFiles.map(file => uploadToImageKit(file, '/products/images')))
+            const uploadedVideos = await Promise.all(videoFiles.map(file => uploadToImageKit(file, '/products/videos')))
+            const payload = {
+                ...productInfo,
+                images: uploadedImages.map(item => item.url),
+                videoPreviews: uploadedVideos.map(item => item.url),
             }
-            if (productInfo.eventVenue) {
-                formData.append("eventVenue", productInfo.eventVenue)
-            }
-            if (productInfo.ticketTierName) {
-                formData.append("ticketTierName", productInfo.ticketTierName)
-            }
-            if (productInfo.ticketTierPrice) {
-                formData.append("ticketTierPrice", productInfo.ticketTierPrice)
-            }
-            if (productInfo.ticketTierCapacity) {
-                formData.append("ticketTierCapacity", productInfo.ticketTierCapacity)
-            }
-            formData.append("allowWaitlist", String(productInfo.allowWaitlist))
-            formData.append("allowCancellation", String(productInfo.allowCancellation))
-            if (productInfo.cancellationPolicy) {
-                formData.append("cancellationPolicy", productInfo.cancellationPolicy)
-            }
-            if (productInfo.refundPolicy) {
-                formData.append("refundPolicy", productInfo.refundPolicy)
-            }
-            formData.append("reminderEnabled", String(productInfo.reminderEnabled))
-            formData.append("calendarIntegration", String(productInfo.calendarIntegration))
-
-            Object.entries(images).forEach(([key, file]) => {
-                if (file) formData.append(`images_${key}`, file)
-            })
-
-            Object.entries(videos).forEach(([key, file]) => {
-                if (file) formData.append(`videoPreviews_${key}`, file)
-            })
 
              const res = await fetch("/api/store/product", {
                  method: "POST",
-                 body: formData
+                 headers: { 'Content-Type': 'application/json' },
+                 body: JSON.stringify(payload)
              })
 
             const data = await res.json()
@@ -144,7 +112,7 @@ export default function StoreAddProduct() {
             }
         } catch (error) {
             clientLogger.error("Error submitting store product form:", error)
-            toast.error("Something went wrong")
+            toast.error(error.message || "Something went wrong")
         } finally {
             setLoading(false)
         }

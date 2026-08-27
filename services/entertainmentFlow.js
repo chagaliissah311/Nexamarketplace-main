@@ -3,7 +3,7 @@ import qrcode from "qrcode";
 import prisma from "@/lib/prisma";
 import { buildAccessMetadata } from "./purchaseExperience.js";
 
-export async function createEventForProduct(product, extra = {}) {
+export async function createEventForProduct(product, extra = {}, db = prisma) {
   if (!product?.id) return null;
 
   const normalizedTitle = (extra.title || product.name || "Entertainment Event").trim();
@@ -14,9 +14,9 @@ export async function createEventForProduct(product, extra = {}) {
   const startsAt = extra.startsAt || product.eventDate || new Date();
   const endsAt = extra.endsAt || (product.eventDate ? new Date(new Date(product.eventDate).getTime() + 2 * 60 * 60 * 1000) : null);
 
-  const existing = await prisma.event.findFirst({ where: { productId: product.id } });
+  const existing = await db.event.findFirst({ where: { productId: product.id } });
   if (existing) {
-    return prisma.event.update({
+    return db.event.update({
       where: { id: existing.id },
       data: {
         title: normalizedTitle,
@@ -36,7 +36,7 @@ export async function createEventForProduct(product, extra = {}) {
     });
   }
 
-  const event = await prisma.event.create({
+  const event = await db.event.create({
     data: {
       productId: product.id,
       storeId: product.storeId || null,
@@ -58,7 +58,7 @@ export async function createEventForProduct(product, extra = {}) {
     },
   });
 
-  await prisma.eventTicketTier.create({
+  await db.eventTicketTier.create({
     data: {
       eventId: event.id,
       name: tierName,

@@ -31,7 +31,7 @@ export async function POST(request) {
     if (!shortcode || !passkey || !consumerKey || !consumerSecret) throw new Error("M-Pesa credentials are not configured");
     const environment = (process.env.MPESA_ENVIRONMENT || "sandbox").trim().toLowerCase();
     const baseUrl = ["production", "prod", "live"].includes(environment) ? "https://api.safaricom.co.ke" : "https://sandbox.safaricom.co.ke";
-    const tokenResponse = await fetch(`${baseUrl}/oauth/v1/generate?grant_type=client_credentials`, { headers: { Authorization: `Basic ${Buffer.from(`${consumerKey}:${consumerSecret}`).toString("base64")}` } });
+    const tokenResponse = await fetch(`${baseUrl}/oauth/v1/generate?grant_type=client_credentials`, { headers: { Authorization: `Basic ${Buffer.from(`${consumerKey}:${consumerSecret}`).toString("base64")}` }, signal: AbortSignal.timeout(10_000) });
     const token = await tokenResponse.json();
     const now = new Date(Date.now() + 3 * 60 * 60 * 1000);
     const timestamp = `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, "0")}${String(now.getUTCDate()).padStart(2, "0")}${String(now.getUTCHours()).padStart(2, "0")}${String(now.getUTCMinutes()).padStart(2, "0")}${String(now.getUTCSeconds()).padStart(2, "0")}`;
@@ -39,6 +39,7 @@ export async function POST(request) {
       method: "POST",
       headers: { Authorization: `Bearer ${token.access_token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ BusinessShortCode: shortcode, Password: Buffer.from(`${shortcode}${passkey}${timestamp}`).toString("base64"), Timestamp: timestamp, TransactionType: "CustomerPayBillOnline", Amount: Math.round(Number(order.amount)), PartyA: normalizedPhone, PartyB: shortcode, PhoneNumber: normalizedPhone, CallBackURL: process.env.MPESA_CALLBACK_URL?.trim() || new URL("/api/mpesa-callback", request.url).toString(), AccountReference: `Study-${contributionId}`, TransactionDesc: "Study material payment" }),
+      signal: AbortSignal.timeout(15_000),
     });
     const result = await response.json();
     if (!response.ok || result.ResponseCode !== "0" || !result.CheckoutRequestID) throw new Error(result.errorMessage || result.ResponseDescription || "M-Pesa STK push failed");

@@ -1,19 +1,26 @@
 import prisma from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
-import imagekit from "@/configs/imageKit";
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
 import { invalidateCacheTag } from '@/lib/cache';
-import { validateUploadFile } from "@/lib/mediaUploadValidation";
 import { createEventForProduct } from "@/services/entertainmentFlow";
 
 const log = logger.child({ route: "/api/store/product" });
 const PAGE_SIZE = 20;
 const MAX_IMAGE_FILES = 6;
 const MAX_VIDEO_FILES = 1;
-const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
-const MAX_VIDEO_SIZE = 25 * 1024 * 1024;
+const IMAGEKIT_HOSTS = new Set(["ik.imagekit.io"]);
+
+function trustedMediaUrl(value) {
+  if (typeof value !== "string" || value.length > 2048) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && IMAGEKIT_HOSTS.has(url.hostname) ? url.href : null;
+  } catch {
+    return null;
+  }
+}
 
 export const dynamic = "force-dynamic";
 
@@ -51,42 +58,35 @@ export async function POST(request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const formData = await request.formData();
-
-    const name = formData.get("name");
-    const description = formData.get("description");
-    const mrp = parseFloat(formData.get("mrp") || "0");
-    const price = parseFloat(formData.get("price") || "0");
-    const category = formData.get("category");
-    const subCategory = formData.get("subCategory");
-    const type = formData.get("type") || "DIGITAL_DOWNLOAD";
-    const rawAvailable = formData.get("isAvailable");
-    const isAvailable = rawAvailable == null ? true : String(rawAvailable).toLowerCase() !== "false";
-    const eventDate = formData.get("eventDate");
-    const eventVenue = formData.get("eventVenue") || null;
-    const maxCapacity = formData.get("maxCapacity") ? parseInt(formData.get("maxCapacity")) : null;
-    const downloadUrl = formData.get("downloadUrl") || null;
-    const ticketTierName = formData.get("ticketTierName")?.toString() || null;
-    const ticketTierPrice = formData.get("ticketTierPrice") ? parseFloat(formData.get("ticketTierPrice")) : null;
-    const ticketTierCapacity = formData.get("ticketTierCapacity") ? parseInt(formData.get("ticketTierCapacity")) : null;
-    const allowWaitlist = formData.get("allowWaitlist") === "true";
-    const allowCancellation = formData.get("allowCancellation") === "true";
-    const cancellationPolicy = formData.get("cancellationPolicy")?.toString() || null;
-    const refundPolicy = formData.get("refundPolicy")?.toString() || null;
-    const reminderEnabled = formData.get("reminderEnabled") === "true";
-    const calendarIntegration = formData.get("calendarIntegration") === "true";
-
-    const imageFiles = [];
-    const videoPreviewFiles = [];
-    
-    for (const [key, value] of formData.entries()) {
-        if (key.startsWith("images_") && value && typeof value === "object" && "arrayBuffer" in value) {
-            imageFiles.push(value);
-        }
-        if (key.startsWith("videoPreviews_") && value && typeof value === "object" && "arrayBuffer" in value) {
-            videoPreviewFiles.push(value);
-        }
+    if (!request.headers.get("content-type")?.includes("application/json")) {
+      return NextResponse.json({ error: "Upload media directly, then submit JSON metadata" }, { status: 415 });
     }
+    const body = await request.json();
+
+    const name = body.name?.trim();
+    const description = body.description?.trim();
+    const mrp = Number(body.mrp || 0);
+    const price = Number(body.price || 0);
+    const category = body.category;
+    const subCategory = body.subCategory;
+    const type = body.type || "DIGITAL_DOWNLOAD";
+    const rawAvailable = body.isAvailable;
+    const isAvailable = rawAvailable == null ? true : String(rawAvailable).toLowerCase() !== "false";
+    const eventDate = body.eventDate;
+    const eventVenue = body.eventVenue || null;
+    const maxCapacity = body.maxCapacity ? Number.parseInt(body.maxCapacity, 10) : null;
+    const downloadUrl = body.downloadUrl || null;
+    const ticketTierName = body.ticketTierName?.toString() || null;
+    const ticketTierPrice = body.ticketTierPrice ? Number(body.ticketTierPrice) : null;
+    const ticketTierCapacity = body.ticketTierCapacity ? Number.parseInt(body.ticketTierCapacity, 10) : null;
+    const allowWaitlist = body.allowWaitlist === true;
+    const allowCancellation = body.allowCancellation === true;
+    const cancellationPolicy = body.cancellationPolicy?.toString() || null;
+    const refundPolicy = body.refundPolicy?.toString() || null;
+    const reminderEnabled = body.reminderEnabled === true;
+    const calendarIntegration = body.calendarIntegration === true;
+    const uploadedImages = Array.isArray(body.images) ? body.images.map(trustedMediaUrl).filter(Boolean) : [];
+    const uploadedVideos = Array.isArray(body.videoPreviews) ? body.videoPreviews.map(trustedMediaUrl).filter(Boolean) : [];
 
     if (!name || !description || !category || price <= 0) {
       return NextResponse.json({ error: "Missing or invalid required fields" }, { status: 400 });
@@ -115,54 +115,17 @@ export async function POST(request) {
       return NextResponse.json({ error: "General stores cannot publish rental properties" }, { status: 400 });
     }
 
-    if (imageFiles.length > MAX_IMAGE_FILES) {
+    if (uploadedImages.length !== (body.images?.length || 0) || uploadedImages.length > MAX_IMAGE_FILES) {
       return NextResponse.json({ error: `Too many image files (max ${MAX_IMAGE_FILES})` }, { status: 400 });
     }
 
-    if (videoPreviewFiles.length > MAX_VIDEO_FILES) {
+    if (uploadedVideos.length !== (body.videoPreviews?.length || 0) || uploadedVideos.length > MAX_VIDEO_FILES) {
       return NextResponse.json({ error: `Too many video files (max ${MAX_VIDEO_FILES})` }, { status: 400 });
     }
 
-    const uploadedImages = [];
-    for (const image of imageFiles) {
-      const validation = validateUploadFile(image, { allowedTypes: ["image/jpeg", "image/png", "image/webp", "image/gif"], maxSizeBytes: MAX_IMAGE_SIZE, fieldName: image.name || "image" });
-      if (!validation.ok) {
-        return NextResponse.json({ error: validation.error }, { status: 400 });
-      }
-      const buffer = Buffer.from(await image.arrayBuffer());
-      const response = await imagekit.upload({
-          file: buffer,
-          fileName: image.name,
-          folder: "products/images"
-      });
-      const optimizedUrl = imagekit.url({
-          path: response.filePath,
-          transformation: [
-              { quality: "auto" },
-              { format: "webp" },
-              { width: "800" }
-          ]
-      });
-      uploadedImages.push(optimizedUrl);
-    }
-
-    const uploadedVideos = [];
-    for (const video of videoPreviewFiles) {
-      const validation = validateUploadFile(video, { allowedTypes: ["video/mp4", "video/quicktime", "video/webm"], maxSizeBytes: MAX_VIDEO_SIZE, fieldName: video.name || "video" });
-      if (!validation.ok) {
-        return NextResponse.json({ error: validation.error }, { status: 400 });
-      }
-      const buffer = Buffer.from(await video.arrayBuffer());
-      const response = await imagekit.upload({
-          file: buffer,
-          fileName: video.name,
-          folder: "products/videos"
-      });
-      uploadedVideos.push(response.filePath);
-    }
-
-    const product = await prisma.product.create({
-        data: {
+    const product = await prisma.$transaction(async (tx) => {
+      const createdProduct = await tx.product.create({
+          data: {
             name,
             description,
             mrp: mrp || price,
@@ -178,26 +141,28 @@ export async function POST(request) {
             maxCapacity,
             downloadUrl,
             storeId: store.id
-        }
-    });
-
-    if (type === "IN_PERSON_SESSION" || type === "LIVE_STREAM_EVENT") {
-      await createEventForProduct(product, {
-        title: name,
-        description,
-        venue: eventVenue,
-        ticketTierName,
-        ticketTierPrice,
-        ticketTierCapacity,
-        allowWaitlist,
-        allowCancellation,
-        cancellationPolicy,
-        refundPolicy,
-        reminderEnabled,
-        calendarIntegration,
-        startsAt: eventDate || new Date(),
+          }
       });
-    }
+
+      if (type === "IN_PERSON_SESSION" || type === "LIVE_STREAM_EVENT") {
+        await createEventForProduct(createdProduct, {
+          title: name,
+          description,
+          venue: eventVenue,
+          ticketTierName,
+          ticketTierPrice,
+          ticketTierCapacity,
+          allowWaitlist,
+          allowCancellation,
+          cancellationPolicy,
+          refundPolicy,
+          reminderEnabled,
+          calendarIntegration,
+          startsAt: eventDate || new Date(),
+        }, tx);
+      }
+      return createdProduct;
+    });
 
     log.info({ userId, storeId: store.id, productId: product.id }, "Product created");
     // Invalidate product listing caches so new product appears promptly

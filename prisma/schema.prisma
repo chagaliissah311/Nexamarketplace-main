@@ -91,6 +91,7 @@ model Product {
   @@index([type])
   @@index([category, isAvailable])
   @@index([storeId, isAvailable])
+  @@index([isAvailable, createdAt])
 }
 
 model Order {
@@ -140,6 +141,8 @@ model Order {
   @@index([checkoutRequestId])
   @@index([isPaid])
   @@index([paymentExpiresAt])  // Index for TTL cleanup queries
+  @@index([storeId, status])
+  @@index([paymentMethod, isPaid, createdAt])
 }
 
 model OrderItem {
@@ -326,6 +329,7 @@ model Conversation {
 
   @@index([buyerId])
   @@index([vendorId])
+  @@index([storeId, createdAt])
 }
 
 model Message {
@@ -442,6 +446,8 @@ model Notification {
   createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 model Favorite {

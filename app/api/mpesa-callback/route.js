@@ -6,7 +6,6 @@ import { invalidateCacheTag } from '@/lib/cache';
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { validateJsonRequest } from "@/lib/requestValidation";
 import { handleVotePaymentSuccess, handleVotePaymentFailure } from "@/services/voting.service";
-import { selectCallbackOrderCandidates } from "@/lib/mpesaCallbackMatching";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
 import {
   verifyMpesaToken,
@@ -49,31 +48,22 @@ async function generateUniqueInvoiceCode(year, tx) {
 }
 
 async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, receipt, phone, now) {
-  let matchedOrders = await tx.order.findMany({
+  const matchedOrders = await tx.order.findMany({
     where: { checkoutRequestId: checkoutId },
     include: { orderItems: true, store: { select: { userId: true } } },
     orderBy: { createdAt: "asc" },
   });
 
   if (matchedOrders.length === 0) {
-    const recentUnpaidOrders = await tx.order.findMany({
-      where: {
-        paymentMethod: "MPESA",
-        isPaid: false,
-        status: { notIn: ["CANCELLED", "REFUNDED", "REQUIRES_REVIEW"] },
-        createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
-      },
-      include: { orderItems: true, store: { select: { userId: true } } },
-      orderBy: { createdAt: "desc" },
-    });
-    matchedOrders = selectCallbackOrderCandidates(recentUnpaidOrders, checkoutId, callbackAmount, now);
-  }
-
-  if (matchedOrders.length === 0) {
     return { handled: false };
   }
 
-  if (matchedOrders[0].mpesaCallbackProcessedAt) {
+  const orderIds = matchedOrders.map((order) => order.id);
+  const claim = await tx.order.updateMany({
+    where: { id: { in: orderIds }, mpesaCallbackProcessedAt: null },
+    data: { mpesaCallbackProcessedAt: now },
+  });
+  if (claim.count !== matchedOrders.length) {
     log.warn({ checkoutId, event: "idempotency_skip" }, "Duplicate callback — already processed");
     return { handled: false, alreadyProcessed: true };
   }
@@ -112,6 +102,37 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
         },
       });
       return { handled: true };
+    }
+
+    // Lock inventory in a stable order so simultaneous callbacks cannot oversell.
+    const quantities = new Map();
+    for (const order of matchedOrders) {
+      for (const item of order.orderItems) {
+        quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
+      }
+    }
+    let capacityExceeded = false;
+    for (const productId of [...quantities.keys()].sort()) {
+      const rows = await tx.$queryRaw`
+        SELECT "ticketsSold", "maxCapacity" FROM "Product"
+        WHERE "id" = ${productId} FOR UPDATE
+      `;
+      const state = rows[0];
+      if (state?.maxCapacity != null && Number(state.maxCapacity) > 0 &&
+          Number(state.ticketsSold || 0) + quantities.get(productId) > Number(state.maxCapacity)) {
+        capacityExceeded = true;
+      }
+    }
+    if (capacityExceeded) {
+      await tx.order.updateMany({
+        where: { id: { in: orderIds } },
+        data: {
+          status: "REQUIRES_REVIEW",
+          mpesaReceipt: receipt ? String(receipt) : undefined,
+          mpesaPhone: phone ? String(phone) : undefined,
+        },
+      });
+      return { handled: true, flaggedForReview: true, reason: "capacity_exceeded" };
     }
 
     const year = now.getFullYear();
@@ -261,7 +282,7 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
 export async function POST(request) {
   try {
     const clientIp = extractClientIp(request);
-    const rl = await checkRateLimit(`mpesa_callback:${clientIp}`, 100, 60 * 1000);
+    const rl = await checkRateLimit(`mpesa_callback:${clientIp}`, Math.max(100, Number(process.env.MPESA_CALLBACK_RATE_LIMIT || 5000)), 60 * 1000);
     if (!rl.allowed) {
       return NextResponse.json({ ResultCode: 1, ResultDesc: "Too many requests" }, { status: 429, headers: { "Retry-After": String(Math.ceil((rl.resetAt - Date.now()) / 1000)) } });
     }
@@ -361,7 +382,7 @@ export async function POST(request) {
 export async function PUT(request) {
   try {
     const clientIp = extractClientIp(request);
-    const rl = await checkRateLimit(`mpesa_callback:${clientIp}`, 100, 60 * 1000);
+    const rl = await checkRateLimit(`mpesa_callback:${clientIp}`, Math.max(100, Number(process.env.MPESA_CALLBACK_RATE_LIMIT || 5000)), 60 * 1000);
     if (!rl.allowed) {
       return NextResponse.json({ ResultCode: 1, ResultDesc: "Too many requests" }, { status: 429, headers: { "Retry-After": String(Math.ceil((rl.resetAt - Date.now()) / 1000)) } });
     }

@@ -198,6 +198,7 @@ export async function POST(request) {
     const tokenResponse = await fetch(tokenUrl, {
       method: "GET",
       headers: { Authorization: `Basic ${authBase64}` },
+      signal: AbortSignal.timeout(10_000),
     });
 
     const tokenData = await tokenResponse.json();
@@ -246,6 +247,7 @@ export async function POST(request) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(stkPayload),
+        signal: AbortSignal.timeout(15_000),
       }
     );
 

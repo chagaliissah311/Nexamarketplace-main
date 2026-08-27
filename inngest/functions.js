@@ -115,6 +115,22 @@ export const onRentalBookingDecided = inngest.createFunction(
   }
 );
 
+export const sendNotification = inngest.createFunction(
+  {
+    id: "send-notification",
+    retries: 5,
+    triggers: [{ event: "notification/send" }],
+  },
+  async ({ event }) => {
+    const { userId, type, title, body } = event.data || {};
+    if (!userId || !type || !title || !body) throw new Error("Invalid notification payload");
+    const notification = await prisma.notification.create({
+      data: { userId, type, title, body },
+    });
+    return { notificationId: notification.id };
+  }
+);
+
 // ✅ FIXED: Combined configurations into the 1st argument so the handler function is exactly the 2nd argument.
 export const nightlyPriceAlertsEngine = inngest.createFunction(
   { 
@@ -216,7 +232,8 @@ export const expireUnpaidMpesaOrders = inngest.createFunction(
         paymentExpiresAt: { lt: now },
         status: { in: ["ORDER_PLACED", "BOOKING_REQUESTED", "VIEWING_SCHEDULED"] },
       },
-      include: { bookingSlots: true }
+      select: { id: true },
+      take: 500,
     });
 
     if (expiredOrders.length === 0) {
@@ -266,6 +283,7 @@ export const expireStaleVotes = inngest.createFunction(
           paymentExpiresAt: { lte: now },
         },
         select: { id: true, optionId: true, voteCount: true, totalPrice: true, userId: true, pollId: true, phoneNumber: true },
+        take: 500,
       });
 
       if (staleVotes.length === 0) {

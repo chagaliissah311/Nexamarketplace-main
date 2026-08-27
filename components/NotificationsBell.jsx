@@ -18,36 +18,23 @@ export default function NotificationsBell() {
       setItems(nextItems)
       setCount(unreadItems.length)
     } catch (error) {
-      // fail silently; the live SSE stream covers live updates and the page still works
+      // Keep navigation usable when notifications are temporarily unavailable.
     }
   }
 
   useEffect(() => {
     refreshNotifications()
-
-    let es
-    try {
-      es = new EventSource('/api/notifications/stream')
-    } catch (e) {
-      return
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') refreshNotifications()
     }
-
-    es.addEventListener('notification', (event) => {
-      try {
-        const data = JSON.parse(event.data)
-        setItems((prev) => [data, ...prev])
-        const isUnread = !data.read && !data.isRead
-        if (isUnread) {
-          setCount((current) => current + 1)
-        }
-      } catch (error) {} 
-    })
-
-    es.onopen = () => {}
-    es.onerror = () => {}
+    const interval = window.setInterval(refreshWhenVisible, 60_000)
+    window.addEventListener('focus', refreshWhenVisible)
+    document.addEventListener('visibilitychange', refreshWhenVisible)
 
     return () => {
-      try { es.close() } catch (error) {}
+      window.clearInterval(interval)
+      window.removeEventListener('focus', refreshWhenVisible)
+      document.removeEventListener('visibilitychange', refreshWhenVisible)
     }
   }, [])
 
@@ -57,7 +44,7 @@ export default function NotificationsBell() {
     <div className="relative">
       <button
         type="button"
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => { setOpen((current) => !current); refreshNotifications() }}
         className="relative inline-flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors"
         aria-label="Open notifications"
       >

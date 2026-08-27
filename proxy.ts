@@ -59,6 +59,15 @@ function isGlobalRateLimitExempt(pathname: string) {
   return GLOBAL_RATE_LIMIT_EXEMPT_PATHS.some((prefix) => matchesPrefix(pathname, prefix))
 }
 
+function getClientIp(req: NextRequest): string {
+  return (
+    req.headers.get('cf-connecting-ip') ||
+    req.headers.get('x-real-ip') ||
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    'unknown'
+  )
+}
+
 export const config = {
   matcher: ["/((?!.*\\.[a-zA-Z0-9]+$).*)", "/api/:path*"],
 }
@@ -174,9 +183,9 @@ async function proxyHandler(auth: ClerkMiddlewareAuth, req: NextRequest) {
 
   if (isApiRoutePath(req.nextUrl.pathname) && !isGlobalRateLimitExempt(req.nextUrl.pathname)) {
     try {
-      const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'global'
+      const ip = getClientIp(req)
       const limit = Number(process.env.RATE_LIMIT_PER_MINUTE) || 120
-      const result = await checkRateLimit(`api:${ip}`, limit, 60_000)
+      const result = await checkRateLimit(`api:${userId || ip}`, limit, 60_000)
       if (!result.allowed) {
         const res = NextResponse.json({ error: 'Too many requests' }, { status: 429 })
         res.headers.set('Retry-After', String(Math.max(1, Math.ceil((result.resetAt - Date.now()) / 1000))))

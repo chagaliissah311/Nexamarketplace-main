@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { getCached } from "@/lib/cache";
 
 function isDatabaseUnavailable(error) {
   const message = error?.message || "";
@@ -88,25 +89,28 @@ export async function findPublicStoreById(id) {
       });
       if (!store) return null;
 
-      const [reviews, completedOrders, conversations, respondedConversations] = await Promise.all([
-        prisma.review.aggregate({
-          where: { verified: true, product: { storeId: id } },
-          _avg: { rating: true },
-          _count: { _all: true },
-        }),
-        prisma.order.count({ where: { storeId: id, status: { in: ["COMPLETED", "DELIVERED", "VIEWING_COMPLETED"] } } }),
-        prisma.conversation.count({ where: { storeId: id } }),
-        prisma.conversation.count({ where: { storeId: id, messages: { some: { senderId: store.userId } } } }),
-      ]);
-
-      return {
-        ...store,
-        trustMetrics: {
+      const trustMetrics = await getCached(`seller-trust:${id}`, async () => {
+        const [reviews, completedOrders, conversations, respondedConversations] = await Promise.all([
+          prisma.review.aggregate({
+            where: { verified: true, product: { storeId: id } },
+            _avg: { rating: true },
+            _count: { _all: true },
+          }),
+          prisma.order.count({ where: { storeId: id, status: { in: ["COMPLETED", "DELIVERED", "VIEWING_COMPLETED"] } } }),
+          prisma.conversation.count({ where: { storeId: id } }),
+          prisma.conversation.count({ where: { storeId: id, messages: { some: { senderId: store.userId } } } }),
+        ]);
+        return {
           averageRating: reviews._avg.rating || 0,
           reviewCount: reviews._count._all,
           completedOrders,
           responseRate: conversations ? Math.round((respondedConversations / conversations) * 100) : null,
-        },
+        };
+      }, { ttl: 300, tag: `store:${id}` });
+
+      return {
+        ...store,
+        trustMetrics,
       };
     },
     null
