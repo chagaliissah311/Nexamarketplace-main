@@ -1,5 +1,5 @@
 import prisma from "@/lib/prisma";
-import { auth } from "@clerk/nextjs/server";
+import { auth, createClerkClient } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import logger from '@/lib/logger'
 
@@ -162,6 +162,15 @@ export async function POST(request) {
 			create: { userId, balance: 0, heldAmount: 0 },
 			update: {},
 		});
+
+		try {
+			const clerk = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
+			await clerk.users.updateUser(userId, {
+				publicMetadata: { role: "VENDOR" },
+			});
+		} catch (clerkError) {
+			log.warn({ err: clerkError }, "Failed to update Clerk publicMetadata");
+		}
 
 		return NextResponse.json(
 			{ store: createdStore, message: "Application submitted successfully, waiting for approval" },

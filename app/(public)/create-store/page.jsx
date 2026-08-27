@@ -168,7 +168,9 @@ export default function CreateStore() {
 
   useEffect(() => {
     if (alreadySubmitted && status === "pending") {
-      const interval = setInterval(() => fetchSellerStatus(true), 5000)
+      const interval = setInterval(() => {
+        if (document.visibilityState === "visible") fetchSellerStatus(true)
+      }, 30000)
       return () => clearInterval(interval)
     }
   }, [alreadySubmitted, status])
@@ -390,6 +392,14 @@ export default function CreateStore() {
                 Go to Dashboard Now
               </button>
             </>
+          )}
+          {status === "pending" && (
+            <button
+              onClick={() => router.push("/verification")}
+              className="mt-6 bg-slate-800 text-white px-6 py-2 rounded hover:bg-slate-900 transition"
+            >
+              Continue to Verification
+            </button>
           )}
         </div>
       )}
