@@ -21,6 +21,33 @@ export function findPublicMarketplaceStores(location) {
     take: 50,
   });
 }
+export function findOwnerStoreProfile(userId) {
+  return prisma.store.findFirst({ where: { userId }, select: {
+    id: true, name: true, username: true, description: true, logo: true, bannerImage: true, gallery: true,
+    email: true, contact: true, address: true, town: true, city: true, subCounty: true, websiteUrl: true,
+    storeType: true, status: true, isActive: true,
+  } });
+}
+export function findVendorBalance(userId) { return prisma.vendorBalance.findUnique({ where: { userId }, select: { balance: true, heldAmount: true } }); }
+export function updateOwnerStore(id, data) {
+  return prisma.store.update({ where: { id }, data, select: {
+    id: true, name: true, username: true, description: true, logo: true, bannerImage: true,
+    gallery: true, email: true, contact: true, address: true, websiteUrl: true,
+  } });
+}
+export function updateApprovedStoreActivity(userId, isActive) { return prisma.store.updateMany({ where: { userId, status: "approved" }, data: { isActive } }); }
+export function findOwnerDashboardSummary(userId) {
+  return prisma.$transaction(async (tx) => {
+    const store = await tx.store.findFirst({ where: { userId, status: "approved" }, include: { _count: { select: { products: true, orders: true, conversations: true } } } });
+    if (!store) return null;
+    const [revenue, pendingOrders, activeProducts] = await Promise.all([
+      tx.order.aggregate({ where: { storeId: store.id, status: "COMPLETED", isPaid: true }, _sum: { totalPrice: true } }),
+      tx.order.count({ where: { storeId: store.id, status: { in: ["ORDER_PLACED", "BOOKING_REQUESTED", "CONFIRMED"] } } }),
+      tx.product.count({ where: { storeId: store.id, isAvailable: true } }),
+    ]);
+    return { ...store, metrics: { totalRevenue: revenue._sum.totalPrice || 0, pendingOrders, activeProducts } };
+  });
+}
 
 export function findAllStoresForAdmin() {
   return prisma.store.findMany({ include: {

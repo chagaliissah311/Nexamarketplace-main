@@ -1,4 +1,4 @@
-import { countCatalogProducts, createCatalogProduct, deleteCatalogProduct, findCatalogProducts, findPublicStoreProducts, updateCatalogProduct } from "./catalog.repository.js";
+import { countCatalogProducts, createCatalogProduct, deleteCatalogProduct, deleteOwnedProduct, findCatalogProducts, findOwnerStoreProducts, findPublicStoreProducts, updateCatalogProduct, updateOwnedProduct } from "./catalog.repository.js";
 import { validateListingKind } from "./domain/listing-kind.js";
 
 export async function listCatalog({ where = {}, page = 1, pageSize = 24, select, include, count = true, orderBy }) {
@@ -29,3 +29,13 @@ export async function listPublicStoreProducts(storeId, cursor, requestedTake = 2
   if (hasMore) rows.pop();
   return { products: rows, nextCursor: hasMore ? rows.at(-1)?.id || null : null, hasMore };
 }
+export async function listOwnerStoreProducts(storeId, cursor, requestedTake = 20) {
+  const take = Math.min(Math.max(Number(requestedTake) || 20, 1), 100);
+  const rows = await findOwnerStoreProducts(storeId, cursor, take);
+  const hasMore = rows.length > take;
+  if (hasMore) rows.pop();
+  const products = rows.map(({ bookingSlots, ...product }) => ({ ...product, bookedCount: bookingSlots?.length || 0 }));
+  return { products, nextCursor: hasMore ? rows.at(-1)?.id || null : null, hasMore, pageSize: take };
+}
+export function setOwnedProductAvailability(storeId, id, isAvailable) { return updateOwnedProduct(storeId, id, { isAvailable }); }
+export function removeOwnedProduct(storeId, id) { return deleteOwnedProduct(storeId, id); }

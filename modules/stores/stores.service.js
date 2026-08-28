@@ -7,6 +7,11 @@ import {
   findStoreById,
   findStoreDashboard,
   findPublicMarketplaceStores,
+  findOwnerDashboardSummary,
+  findOwnerStoreProfile,
+  findVendorBalance,
+  updateApprovedStoreActivity,
+  updateOwnerStore,
   moderateStore,
 } from "./stores.repository.js";
 
@@ -26,6 +31,15 @@ export function listApprovedStoreSummaries() {
   } });
 }
 export function listPublicMarketplaceStores(location) { return findPublicMarketplaceStores(location); }
+export async function getOwnerStoreProfile(userId) {
+  const store = await findOwnerStoreProfile(userId);
+  if (!store) return null;
+  const balance = await findVendorBalance(userId);
+  return { ...store, vendorBalance: { balance: Number(balance?.balance || 0), heldAmount: Number(balance?.heldAmount || 0) } };
+}
+export function saveOwnerStoreProfile(id, data) { return updateOwnerStore(id, data); }
+export function getOwnerDashboardSummary(userId) { return findOwnerDashboardSummary(userId); }
+export function setApprovedStoreActivity(userId, isActive) { return updateApprovedStoreActivity(userId, isActive); }
 
 export function updateStoreModeration(id, status) { return moderateStore(id, status); }
 export function removeStore(id) { return deactivateStore(id); }

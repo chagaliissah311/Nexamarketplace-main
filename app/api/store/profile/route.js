@@ -1,4 +1,4 @@
-import prisma from "@/lib/prisma";
+import { getOwnerStoreProfile, saveOwnerStoreProfile } from "@/modules/stores";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import logger from '@/lib/logger'
@@ -21,51 +21,13 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const store = await prisma.store.findFirst({
-      where: { userId },
-      select: {
-        id: true,
-        name: true,
-        username: true,
-        description: true,
-        logo: true,
-        bannerImage: true,
-        gallery: true,
-        email: true,
-        contact: true,
-        address: true,
-        town: true,
-        city: true,
-        subCounty: true,
-        websiteUrl: true,
-        storeType: true,
-        status: true,
-        isActive: true,
-      },
-    });
+    const store = await getOwnerStoreProfile(userId);
 
     if (!store) {
       return NextResponse.json({ store: null }, { status: 200 });
     }
 
-    const vendorBalance = await prisma.vendorBalance.findUnique({
-      where: { userId },
-      select: { balance: true, heldAmount: true },
-    });
-
-    const toNumber = (value) => {
-      const num = Number(value);
-      return Number.isFinite(num) ? num : 0;
-    };
-
-    return NextResponse.json({
-      store: {
-        ...store,
-        vendorBalance: vendorBalance
-          ? { balance: toNumber(vendorBalance.balance), heldAmount: toNumber(vendorBalance.heldAmount) }
-          : { balance: 0, heldAmount: 0 },
-      },
-    }, { status: 200 });
+    return NextResponse.json({ store }, { status: 200 });
   } catch (error) {
     log.error({ err: error }, 'Store profile fetch failed');
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
@@ -79,9 +41,7 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const store = await prisma.store.findFirst({
-      where: { userId },
-    });
+    const store = await getOwnerStoreProfile(userId);
 
     if (!store) {
       return NextResponse.json({ error: "Store not found" }, { status: 404 });
@@ -118,23 +78,7 @@ export async function PATCH(request) {
       }
     }
 
-    const updated = await prisma.store.update({
-      where: { id: store.id },
-      data: updateData,
-      select: {
-        id: true,
-        name: true,
-        username: true,
-        description: true,
-        logo: true,
-        bannerImage: true,
-        gallery: true,
-        email: true,
-        contact: true,
-        address: true,
-        websiteUrl: true,
-      },
-    });
+    const updated = await saveOwnerStoreProfile(store.id, updateData);
 
     return NextResponse.json({ store: updated }, { status: 200 });
   } catch (error) {

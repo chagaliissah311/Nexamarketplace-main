@@ -1,4 +1,4 @@
 export { LISTING_KIND, classifyListing, isMarketplaceListing, validateListingKind } from "./domain/listing-kind.js";
-export { createAdminProduct, listCatalog, listPublicStoreProducts, publishListing, removeCatalogProduct, setProductAvailability } from "./catalog.service.js";
+export { createAdminProduct, listCatalog, listOwnerStoreProducts, listPublicStoreProducts, publishListing, removeCatalogProduct, removeOwnedProduct, setOwnedProductAvailability, setProductAvailability } from "./catalog.service.js";
 export { findCatalogProductById } from "./catalog.repository.js";
 export * from "./product-query.service.js";

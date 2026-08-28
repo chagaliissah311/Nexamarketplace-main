@@ -49,3 +49,27 @@ export function findPublicStoreProducts(storeId, cursor, take) {
     select: { id: true, name: true, price: true, mrp: true, images: true, type: true, createdAt: true },
   });
 }
+export function findOwnerStoreProducts(storeId, cursor, take) {
+  return prisma.product.findMany({
+    where: { storeId }, take: take + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}), orderBy: { createdAt: "desc" },
+    include: { rating: true, bookingSlots: {
+      where: { note: { not: "availability:busy" }, status: { in: ["PENDING", "CONFIRMED"] }, endDate: { gt: new Date() } },
+      select: { id: true },
+    } },
+  });
+}
+export function updateOwnedProduct(storeId, id, data) {
+  return prisma.$transaction(async (tx) => {
+    const owned = await tx.product.findFirst({ where: { id, storeId }, select: { id: true } });
+    return owned ? tx.product.update({ where: { id }, data }) : null;
+  });
+}
+export function deleteOwnedProduct(storeId, id) {
+  return prisma.$transaction(async (tx) => {
+    const owned = await tx.product.findFirst({ where: { id, storeId }, select: { id: true } });
+    if (!owned) return null;
+    await tx.product.delete({ where: { id } });
+    return owned;
+  });
+}

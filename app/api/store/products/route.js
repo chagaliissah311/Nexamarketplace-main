@@ -1,4 +1,5 @@
-import prisma from "@/lib/prisma";
+import { findApprovedStoreForOwner } from "@/modules/stores";
+import { listOwnerStoreProducts, removeOwnedProduct, setOwnedProductAvailability } from "@/modules/catalog";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
@@ -12,10 +13,6 @@ const PAGE_SIZE = 20;
 
 export const dynamic = "force-dynamic";
 
-async function getStoreForUser(userId) {
-  return prisma.store.findFirst({ where: { userId, status: "approved" } });
-}
-
 export async function GET(request) {
   try {
     const { userId } = await auth();
@@ -23,7 +20,7 @@ export async function GET(request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const store = await getStoreForUser(userId);
+    const store = await findApprovedStoreForOwner(userId);
     if (!store) {
       return NextResponse.json({ products: [], nextCursor: null, hasMore: false }, { status: 200 });
     }
@@ -52,34 +49,7 @@ export async function GET(request) {
       }
     } catch {}
 
-    const rows = await prisma.product.findMany({
-      where: { storeId: store.id },
-      take: take + 1,
-      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-      orderBy: { createdAt: "desc" },
-      include: {
-        rating: true,
-        bookingSlots: {
-          where: {
-            note: { not: "availability:busy" },
-            status: { in: ["PENDING", "CONFIRMED"] },
-            endDate: { gt: new Date() },
-          },
-          select: { id: true },
-        },
-      },
-    });
-
-    const hasMore = rows.length > take;
-    if (hasMore) rows.pop();
-    const nextCursor = hasMore ? rows[take - 1].id : null;
-
-    const products = rows.map(({ bookingSlots, ...product }) => ({
-      ...product,
-      bookedCount: bookingSlots?.length || 0,
-    }));
-
-    const response = { products, nextCursor, hasMore, pageSize: take };
+    const response = await listOwnerStoreProducts(store.id, cursor, take);
 
     try {
       await redis.setex(cacheKey, CACHE_TTL, JSON.stringify(response));
@@ -107,7 +77,7 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const store = await getStoreForUser(userId);
+    const store = await findApprovedStoreForOwner(userId);
     if (!store) {
       return NextResponse.json({ error: "Store not found or not approved" }, { status: 403 });
     }
@@ -118,15 +88,10 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "Missing or invalid product update data" }, { status: 400 });
     }
 
-    const existingProduct = await prisma.product.findFirst({ where: { id: productId, storeId: store.id } });
-    if (!existingProduct) {
+    const updatedProduct = await setOwnedProductAvailability(store.id, productId, isAvailable);
+    if (!updatedProduct) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
-
-    const updatedProduct = await prisma.product.update({
-      where: { id: productId },
-      data: { isAvailable },
-    });
 
     try {
       await invalidateCacheTag("cache:products:keys");
@@ -149,7 +114,7 @@ export async function DELETE(request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const store = await getStoreForUser(userId);
+    const store = await findApprovedStoreForOwner(userId);
     if (!store) {
       return NextResponse.json({ error: "Store not found or not approved" }, { status: 403 });
     }
@@ -160,12 +125,10 @@ export async function DELETE(request) {
       return NextResponse.json({ error: "Missing productId" }, { status: 400 });
     }
 
-    const existingProduct = await prisma.product.findFirst({ where: { id: productId, storeId: store.id } });
-    if (!existingProduct) {
+    const removed = await removeOwnedProduct(store.id, productId);
+    if (!removed) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
-
-    await prisma.product.delete({ where: { id: productId } });
 
     try {
       await invalidateCacheTag("cache:products:keys");
