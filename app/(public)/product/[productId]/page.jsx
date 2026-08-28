@@ -36,6 +36,7 @@ export default function Product() {
     try {
       const res = await fetch(url, {
         headers: { Accept: "application/json" },
+        cache: "no-store",
       })
 
       const text = await res.text()

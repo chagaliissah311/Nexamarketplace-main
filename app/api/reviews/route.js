@@ -4,6 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { sanitizeText } from "@/lib/sanitize";
 import logger from "@/lib/logger";
+import { invalidateProductDetails } from "@/lib/cache";
 
 const log = logger.child({ route: "/api/reviews" });
 
@@ -105,6 +106,8 @@ export async function POST(request) {
       },
     });
 
+    await invalidateProductDetails(productId);
+
     return NextResponse.json({ review }, { status: 201 });
   } catch (error) {
     log.error({ err: error, body }, "Review creation failed");
@@ -149,6 +152,8 @@ export async function PATCH(request) {
       },
     });
 
+    await invalidateProductDetails(updated.productId);
+
     return NextResponse.json({ review: updated }, { status: 200 });
   } catch (error) {
     log.error({ err: error, body }, "Review update failed");
@@ -190,6 +195,8 @@ export async function DELETE(request) {
     await prisma.review.delete({
       where: { id: reviewId },
     });
+
+    await invalidateProductDetails(review.productId);
 
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error) {

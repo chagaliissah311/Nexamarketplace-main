@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage, sanitizeText } from "@/lib/sanitize";
+import { invalidateProductDetails } from "@/lib/cache";
 
 const log = logger.child({ route: '/api/rating' })
 
@@ -63,6 +64,7 @@ export async function POST(request) {
             updatedAt: new Date(),
           },
         });
+        await invalidateProductDetails(productId);
         return NextResponse.json({ rating: newRating }, { status: 200 });
       }
 
@@ -75,6 +77,8 @@ export async function POST(request) {
           orderId,
         },
       });
+
+      await invalidateProductDetails(productId);
 
       return NextResponse.json({ rating: newRating }, { status: 201 });
     } catch (dbError) {
