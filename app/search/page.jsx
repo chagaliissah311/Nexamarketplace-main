@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 
 const CURRENCY_SYMBOL = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || "kshs";
-const API_BASE = process.env.NEXT_PUBLIC_BASE_URL || "";
 
 export default function SearchPage() {
   const [query, setQuery] = useState("");
@@ -78,7 +77,10 @@ export default function SearchPage() {
       setError("");
       try {
         const qs = buildQuery();
-        const res = await fetch(`${API_BASE}/api/products${qs ? `?${qs}` : ""}`, {
+        // This is a browser request, so always use the current site's origin.
+        // A build-time NEXT_PUBLIC_BASE_URL can point at an old Vercel hostname
+        // and cause cross-origin failures on the production custom domain.
+        const res = await fetch(`/api/products${qs ? `?${qs}` : ""}`, {
           signal: controller.signal,
         });
         if (!res.ok) {
