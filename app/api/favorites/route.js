@@ -1,8 +1,8 @@
-import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
+import { listFavorites, toggleFavorite } from "@/modules/favorites/index.js";
 
 const log = logger.child({ route: "/api/favorites" });
 const PAGE_SIZE = 24;
@@ -28,28 +28,11 @@ export async function GET(request) {
     const cursor = searchParams.get("cursor");
     const take = Math.min(parseInt(searchParams.get("limit") || String(PAGE_SIZE), 10), 100);
 
-    const rows = await prisma.favorite.findMany({
-      where: { userId },
-      take: take + 1,
-      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-      orderBy: { id: "desc" },
-      include: {
-        product: {
-          include: {
-            store: { select: { id: true, name: true, username: true } },
-            rating: true,
-          },
-        },
-      },
-    });
+    const result = await listFavorites(userId, { cursor, take });
 
-    const hasMore = rows.length > take;
-    if (hasMore) rows.pop();
-    const nextCursor = hasMore ? rows[take - 1].id : null;
+    log.info({ userId, count: result.favorites.length, hasMore: result.hasMore }, "Favorites fetched");
 
-    log.info({ userId, count: rows.length, hasMore }, "Favorites fetched");
-
-    return NextResponse.json({ favorites: rows, nextCursor, hasMore, pageSize: take }, {
+    return NextResponse.json(result, {
       headers: { "Cache-Control": `private, max-age=${CACHE_TTL}` },
     });
   } catch (error) {
@@ -79,23 +62,10 @@ export async function POST(request) {
       return NextResponse.json({ error: "productId is required" }, { status: 400 });
     }
 
-    const product = await prisma.product.findUnique({ where: { id: productId } });
-    if (!product) {
-      return NextResponse.json({ error: "Product not found" }, { status: 404 });
-    }
-
-    const existing = await prisma.favorite.findUnique({
-      where: { userId_productId: { userId, productId } },
-    });
-
-    if (existing) {
-      await prisma.favorite.delete({ where: { id: existing.id } });
-      return NextResponse.json({ favorited: false }, { status: 200 });
-    }
-
-    const favorite = await prisma.favorite.create({ data: { userId, productId } });
-    return NextResponse.json({ favorited: true, favorite }, { status: 201 });
+    const result = await toggleFavorite(userId, productId);
+    return NextResponse.json(result, { status: result.favorited ? 201 : 200 });
   } catch (error) {
+    if (error.message === "PRODUCT_NOT_FOUND") return NextResponse.json({ error: "Product not found" }, { status: 404 });
     log.error({ error: { message: error.message, stack: error.stack } }, "Favorite toggle error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
