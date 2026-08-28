@@ -1,4 +1,4 @@
-import prisma from "@/lib/prisma";
+import { removeStore, updateStoreModeration } from "@/modules/stores";
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import logger from "@/lib/logger";
@@ -24,38 +24,15 @@ export async function PATCH(request) {
             return NextResponse.json({ error: "Invalid status" }, { status: 400 });
         }
 
-        const store = await prisma.store.findUnique({
-            where: { id: storeId },
-            select: { storeType: true },
-        });
-        if (!store) return NextResponse.json({ error: "Store not found" }, { status: 404 });
-        if (status === "approved" && store.storeType === "RENTALS") {
-            const verification = await prisma.landlordVerification.findUnique({ where: { storeId } });
-            if (verification?.status !== "approved") {
+        let updatedStore;
+        try { updatedStore = await updateStoreModeration(storeId, status); }
+        catch (error) {
+            if (error.message === "LANDLORD_VERIFICATION_REQUIRED") {
                 return NextResponse.json({ error: "Approve the landlord verification documents before approving this rental store" }, { status: 400 });
             }
+            throw error;
         }
-
-        const updatedStore = await prisma.store.update({
-            where: { id: storeId },
-            data: {
-                status,
-                isActive: status === 'approved'
-            }
-        });
-
-        if (status === "approved") {
-            const user = await prisma.user.findUnique({
-                where: { id: updatedStore.userId },
-                select: { role: true },
-            });
-            if (user?.role === "BUYER") {
-                await prisma.user.update({
-                    where: { id: updatedStore.userId },
-                    data: { role: "VENDOR" },
-                });
-            }
-        }
+        if (!updatedStore) return NextResponse.json({ error: "Store not found" }, { status: 404 });
 
         await invalidateStoreCache(updatedStore.userId);
 
@@ -77,7 +54,7 @@ export async function DELETE(request) {
         if (!storeId) return NextResponse.json({ error: 'Missing storeId' }, { status: 400 });
 
         // Soft-delete: mark inactive and set status
-        const updated = await prisma.store.update({ where: { id: storeId }, data: { isActive: false, status: 'deleted' } });
+        const updated = await removeStore(storeId);
         await invalidateStoreCache(updated.userId);
 
         return NextResponse.json({ message: 'Store removed', store: updated }, { status: 200 });

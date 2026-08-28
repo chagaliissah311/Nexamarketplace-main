@@ -1,4 +1,4 @@
-import prisma from "@/lib/prisma";
+import { listStoresForAdmin } from "@/modules/stores";
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import logger from "@/lib/logger";
@@ -14,12 +14,7 @@ export async function GET(request) {
     }
 
     try {
-        const stores = await prisma.store.findMany({
-            include: {
-                user: { select: { id: true, name: true, email: true } },
-                landlordVerification: true,
-            }
-        });
+        const stores = await listStoresForAdmin();
 
         return NextResponse.json({ stores: stores || [] }, { status: 200 });
     } catch (error) {

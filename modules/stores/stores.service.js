@@ -1,8 +1,58 @@
-import { findApprovedStoreForOwner, findApprovedStores, findStoreById } from "./stores.repository.js";
+import {
+  deactivateStore,
+  findAllStoresForAdmin,
+  findApprovedStoreForOwner,
+  findApprovedStores,
+  findRatingsForProducts,
+  findStoreById,
+  findStoreDashboard,
+  moderateStore,
+} from "./stores.repository.js";
 
 export { findApprovedStoreForOwner, findApprovedStores };
 
 export async function getPublicStore(id, options = {}) {
   const store = await findStoreById(id, options);
   return store?.isActive && store?.status === "approved" ? store : null;
+}
+
+export function listStoresForAdmin() { return findAllStoresForAdmin(); }
+
+export function listApprovedStoreSummaries() {
+  return findApprovedStores({ select: {
+    id: true, name: true, username: true, description: true, logo: true,
+    bannerImage: true, address: true, email: true,
+  } });
+}
+
+export function updateStoreModeration(id, status) { return moderateStore(id, status); }
+export function removeStore(id) { return deactivateStore(id); }
+
+export async function getStoreDashboard(userId) {
+  const store = await findStoreDashboard(userId);
+  if (!store) return null;
+  const { products, orders } = store;
+  const ratings = products.length ? await findRatingsForProducts(products.map((product) => product.id)) : [];
+  return buildStoreDashboard(products, orders, ratings);
+}
+
+export function buildStoreDashboard(products, orders, ratings, now = new Date()) {
+  const categoryCount = {};
+  products.forEach((product) => { categoryCount[product.category] = (categoryCount[product.category] || 0) + 1; });
+  const sevenDaysAgo = new Date(now);
+  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+  const averageRating = ratings.length ? ratings.reduce((sum, rating) => sum + rating.rating, 0) / ratings.length : 0;
+  return {
+    totalProducts: products.length,
+    totalEarnings: orders.reduce((sum, order) => sum + (order.isPaid ? order.total : 0), 0),
+    pendingEarnings: orders.reduce((sum, order) => sum + (!order.isPaid ? order.total : 0), 0),
+    totalOrders: orders.length,
+    confirmedOrders: orders.filter((order) => order.status === "CONFIRMED").length,
+    cancelledOrders: orders.filter((order) => order.status === "CANCELLED").length,
+    averageRating: Math.round(averageRating * 10) / 10,
+    ratingsCount: ratings.length,
+    recentOrders: orders.filter((order) => new Date(order.createdAt) >= sevenDaysAgo).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 20),
+    topProducts: [...products].sort((a, b) => (b.ticketsSold || 0) - (a.ticketsSold || 0)).slice(0, 5),
+    categoryBreakdown: Object.entries(categoryCount).map(([name, count]) => ({ name, count })),
+  };
 }
