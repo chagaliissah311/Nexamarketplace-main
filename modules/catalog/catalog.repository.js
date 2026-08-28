@@ -79,3 +79,6 @@ export function findBulkProducts(ids) {
     rating: { select: { id: true, rating: true, review: true, user: { select: { name: true, image: true } }, createdAt: true } },
   } });
 }
+export function findActiveBundleOffers() {
+  return prisma.bundleOffer.findMany({ where: { isActive: true }, orderBy: { createdAt: "desc" } });
+}

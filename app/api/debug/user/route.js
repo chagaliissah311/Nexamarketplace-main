@@ -1,4 +1,4 @@
-import prisma from "@/lib/prisma"
+import { findUser } from "@/modules/identity"
 import { auth } from "@clerk/nextjs/server"
 import { NextResponse } from "next/server"
 import { requireAdmin } from "@/lib/adminAuth"
@@ -41,10 +41,7 @@ export async function GET(request) {
         }
 
         if (userId) {
-            const user = await prisma.user.findUnique({
-                where: { id: userId },
-                select: { role: true, email: true, name: true }
-            }).catch(() => null)
+            const user = await findUser(userId, { select: { role: true, email: true, name: true } }).catch(() => null)
             result.inDatabase = !!user
             result.dbUserRole = user?.role
             result.userEmail = user?.email
