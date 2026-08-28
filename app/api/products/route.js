@@ -1,5 +1,5 @@
-import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { listCatalog } from "@/modules/catalog/index.js";
 import redis, { hasRedis } from "@/lib/redisClient";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { acquireSlot, releaseSlot } from '@/lib/requestQueue';
@@ -115,10 +115,7 @@ export async function GET(request) {
     // 7. DB Query Construction
     // Housing rentals have their own /rentals catalogue and API. Keep this
     // endpoint limited to marketplace products and creative services.
-    let where = {
-      NOT: { category: "KENYAN_RENTAL_HOUSES" },
-      ...(available ? { isAvailable: true } : {}),
-    };
+    let where = { ...(available ? { isAvailable: true } : {}) };
     const storeFilter = {};
 
     if (username) storeFilter.username = username.toLowerCase();
@@ -144,8 +141,6 @@ export async function GET(request) {
     if (category && category !== "ALL") {
       where.category = category;
     }
-
-    const skip = (page - 1) * PAGE_SIZE;
 
     // 8. DB Concurrency Queue Confinement
     const rqKey = 'products';
@@ -182,19 +177,18 @@ export async function GET(request) {
     // 9. Execute DB Fetch
     try {
       const queryStart = Date.now();
-      const [productRows, total] = await Promise.all([
-        prisma.product.findMany({
-          where, skip, take: PAGE_SIZE + 1, select: productSelection,
-          orderBy: [{ isAvailable: "desc" }, { createdAt: "desc" }],
-        }),
-        search || storeName ? Promise.resolve(null) : prisma.product.count({ where }),
-      ]);
+      const catalogue = await listCatalog({
+        where, page, pageSize: PAGE_SIZE, select: productSelection,
+        count: !(search || storeName),
+        orderBy: [{ isAvailable: "desc" }, { createdAt: "desc" }],
+      });
+      const productRows = catalogue.products;
+      const total = catalogue.total;
       
       const queryMs = Date.now() - queryStart;
       if (queryMs > 500) log.warn({ page, queryMs }, "Slow products DB query");
 
-      const hasMore = productRows.length > PAGE_SIZE;
-      if (hasMore) productRows.pop();
+      const hasMore = catalogue.hasMore;
 
       const response = {
         products: productRows, page, pageSize: PAGE_SIZE, total, hasMore,

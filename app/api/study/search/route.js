@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { getContributions } from "@/services/contributor.service";
+import { getContributions } from "@/modules/contributions/index.js";
 import prisma from "@/lib/prisma";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";

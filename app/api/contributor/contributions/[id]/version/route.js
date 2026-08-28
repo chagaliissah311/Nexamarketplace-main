@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { uploadContributionVersion } from "@/services/contributor.service";
+import { uploadContributionVersion } from "@/modules/contributions/index.js";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 

@@ -1,7 +1,7 @@
 import ContributorLayout from "@/components/contributor/ContributorLayout";
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
-import { getContributorProfile } from "@/services/contributor.service";
+import { getContributorProfile } from "@/modules/contributions/index.js";
 
 export const metadata = {
   title: "Contributor Portal - NexaAfriqa",

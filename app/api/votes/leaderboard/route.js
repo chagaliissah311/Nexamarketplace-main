@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getLeaderboard, getPollLeaderboard, getRevenueByCategory, getRevenueByPoll, formatKes } from "@/services/voting.service";
+import { getLeaderboard, getPollLeaderboard, getRevenueByCategory, getRevenueByPoll, formatKes } from "@/modules/voting/index.js";
 
 export const dynamic = "force-dynamic";
 

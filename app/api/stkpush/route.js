@@ -6,7 +6,7 @@ import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 import { createAuditLog } from "@/lib/auditLog";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
-import { handleVotePaymentSuccess } from "@/services/voting.service";
+import { handleVotePaymentSuccess } from "@/modules/voting/index.js";
 
 const log = logger.child({ route: "/api/stkpush" });
 

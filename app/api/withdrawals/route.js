@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { findUserWithdrawals, createWithdrawal } from "@/services/withdrawal.service";
+import { findUserWithdrawals, createWithdrawal } from "@/modules/payouts/index.js";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 

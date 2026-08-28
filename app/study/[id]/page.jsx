@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { getContributionById } from '@/services/contributor.service'
+import { getContributionById } from '@/modules/contributions/index.js'
 import prisma from '@/lib/prisma'
 import StudyPaymentButton from '@/components/StudyPaymentButton'
 

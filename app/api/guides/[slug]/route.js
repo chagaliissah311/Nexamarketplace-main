@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { findGuideBySlug } from "@/services/guide.service";
+import { findGuideBySlug } from "@/modules/content/index.js";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 

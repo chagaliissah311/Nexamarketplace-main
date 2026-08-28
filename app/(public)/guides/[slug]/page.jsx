@@ -1,7 +1,7 @@
 import Link from "next/link";
 import GuideAdminUpload from "@/components/GuideAdminUpload";
 import { notFound } from "next/navigation";
-import { findGuideBySlug } from "@/services/guide.service";
+import { findGuideBySlug } from "@/modules/content/index.js";
 import { buildPdfProxyUrl } from "@/lib/pdfProxy";
 
 export const dynamic = "force-dynamic";

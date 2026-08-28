@@ -1,0 +1,58 @@
+import { classifyListing, LISTING_KIND } from "@/modules/catalog/index.js";
+import { paidOrderStatus } from "@/modules/orders/index.js";
+import { getPesapalTransactionStatus } from "@/lib/pesapal";
+import logger from "@/lib/logger";
+import { amountsMatch, normalizePesapalStatus, PAYMENT_RESULT } from "./payment-state.js";
+import { findPesapalOrders, runPaymentTransaction } from "./payments.repository.js";
+
+const log = logger.child({ module: "payments.pesapal" });
+
+export async function settlePesapalPayment(trackingId) {
+  if (!trackingId) return { settled: false, reason: "Tracking ID is required" };
+  const providerResult = await getPesapalTransactionStatus(trackingId);
+  const providerStatus = normalizePesapalStatus(providerResult);
+  if (providerStatus !== PAYMENT_RESULT.COMPLETED) return { settled: false, statusCode: String(providerResult.status_code ?? providerResult.statusCode ?? ""), providerStatus, providerResult };
+
+  const orders = await findPesapalOrders(trackingId);
+  if (!orders.length) return { settled: false, reason: "Order not found", providerResult };
+  const expectedAmount = orders.reduce((sum, order) => sum + Number(order.total), 0);
+  if (!amountsMatch(expectedAmount, providerResult.amount)) {
+    log.error({ trackingId, expectedAmount, receivedAmount: providerResult.amount }, "Pesapal amount mismatch");
+    return { settled: false, reason: "Amount mismatch", providerResult };
+  }
+
+  const result = await runPaymentTransaction(async (tx) => {
+    const pendingOrders = await tx.order.findMany({
+      where: { id: { in: orders.map(({ id }) => id) }, isPaid: false },
+      include: { orderItems: true, store: { select: { userId: true } } },
+    });
+    if (!pendingOrders.length) {
+      await tx.order.updateMany({ where: { id: { in: orders.map(({ id }) => id) }, isPaid: true, status: "REQUIRES_REVIEW" }, data: { status: "CONFIRMED", paymentExpiresAt: null } });
+      return { alreadyPaid: true, orderIds: orders.map(({ id }) => id) };
+    }
+
+    const quantities = new Map();
+    for (const order of pendingOrders) for (const item of order.orderItems) quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
+    const listingKinds = new Map();
+    for (const productId of [...quantities.keys()].sort()) {
+      const rows = await tx.$queryRaw`SELECT "type", "category", "isCustomService", "ticketsSold", "maxCapacity" FROM "Product" WHERE "id" = ${productId} FOR UPDATE`;
+      const product = rows[0];
+      const kind = classifyListing(product);
+      listingKinds.set(productId, kind);
+      const capacityLimited = kind === LISTING_KIND.EVENT && Number(product?.maxCapacity) > 0;
+      if (capacityLimited && Number(product.ticketsSold || 0) + quantities.get(productId) > Number(product.maxCapacity)) {
+        await tx.order.updateMany({ where: { id: { in: pendingOrders.map(({ id }) => id) } }, data: { status: "REQUIRES_REVIEW" } });
+        return { capacityExceeded: true, orderIds: pendingOrders.map(({ id }) => id) };
+      }
+    }
+
+    const now = new Date();
+    for (const order of pendingOrders) {
+      await tx.order.update({ where: { id: order.id }, data: { isPaid: true, status: paidOrderStatus(order.status), paymentExpiresAt: null, generatedAt: now } });
+      if (order.store?.userId) await tx.vendorBalance.upsert({ where: { userId: order.store.userId }, create: { userId: order.store.userId, balance: order.total, heldAmount: 0 }, update: { balance: { increment: order.total } } });
+      for (const item of order.orderItems) if (listingKinds.get(item.productId) === LISTING_KIND.EVENT) await tx.product.update({ where: { id: item.productId }, data: { ticketsSold: { increment: item.quantity } } });
+    }
+    return { orderIds: pendingOrders.map(({ id }) => id) };
+  });
+  return { settled: !result.capacityExceeded, ...result, providerResult };
+}

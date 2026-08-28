@@ -1,12 +1,28 @@
-import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { sanitizeText } from "@/lib/sanitize";
 import logger from "@/lib/logger";
 import { invalidateProductDetails } from "@/lib/cache";
+import { deleteReview, editReview, getProductReviews, submitReview } from "@/modules/reviews/index.js";
 
 const log = logger.child({ route: "/api/reviews" });
+const reviewClientErrors = new Set([
+  "productId, integer rating, and body are required",
+  "Rating must be an integer between 1 and 5",
+  "You have already reviewed this product",
+  "Review not found",
+  "You can only edit your own reviews",
+  "You cannot delete this review",
+]);
+
+function reviewErrorResponse(error) {
+  const message = error?.message || "";
+  if (!reviewClientErrors.has(message)) return { status: 500, message: "Internal Server Error" };
+  if (message === "Review not found") return { status: 404, message };
+  if (message.includes("own reviews") || message.includes("cannot delete")) return { status: 403, message };
+  if (message.includes("already reviewed")) return { status: 409, message };
+  return { status: 400, message };
+}
 
 export const dynamic = "force-dynamic";
 
@@ -19,27 +35,7 @@ export async function GET(request) {
       return NextResponse.json({ error: "productId is required" }, { status: 400 });
     }
 
-    const reviews = await prisma.review.findMany({
-      where: { productId },
-      include: {
-        user: { select: { id: true, name: true, image: true } },
-      },
-      orderBy: { createdAt: "desc" },
-    });
-
-    const stats = await prisma.review.aggregate({
-      where: { productId },
-      _avg: { rating: true },
-      _count: { rating: true },
-    });
-
-    return NextResponse.json({
-      reviews,
-      stats: {
-        average: stats._avg.rating || 0,
-        count: stats._count.rating || 0,
-      },
-    });
+    return NextResponse.json(await getProductReviews(productId));
   } catch (error) {
     log.error({ err: error }, "Reviews fetch failed");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
@@ -61,57 +57,15 @@ export async function POST(request) {
 
     const body = await request.json();
     const { productId, rating, body: reviewBody, orderId } = body;
-
-    if (!productId || !rating || !reviewBody) {
-      return NextResponse.json({ error: "productId, rating, and body are required" }, { status: 400 });
-    }
-
-    if (rating < 1 || rating > 5 || !Number.isInteger(rating)) {
-      return NextResponse.json({ error: "Rating must be an integer between 1 and 5" }, { status: 400 });
-    }
-
-    const existing = await prisma.review.findUnique({
-      where: { userId_productId: { userId, productId } },
-    });
-
-    if (existing) {
-      return NextResponse.json({ error: "You have already reviewed this product" }, { status: 409 });
-    }
-
-    let verified = false;
-    if (orderId) {
-      const orderItem = await prisma.orderItem.findFirst({
-        where: {
-          productId,
-          orderId,
-          order: { userId },
-        },
-      });
-      if (orderItem) {
-        verified = true;
-      }
-    }
-
-    const review = await prisma.review.create({
-      data: {
-        userId,
-        productId,
-        orderId: orderId || "",
-        rating,
-        body: sanitizeText(typeof reviewBody === "string" ? reviewBody : ""),
-        verified,
-      },
-      include: {
-        user: { select: { id: true, name: true, image: true } },
-      },
-    });
+    const review = await submitReview(userId, { productId, rating, body: reviewBody, orderId });
 
     await invalidateProductDetails(productId);
 
     return NextResponse.json({ review }, { status: 201 });
   } catch (error) {
-    log.error({ err: error, body }, "Review creation failed");
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    const response = reviewErrorResponse(error);
+    log[response.status === 500 ? "error" : "warn"]({ err: error }, "Review creation failed");
+    return NextResponse.json({ error: response.message }, { status: response.status });
   }
 }
 
@@ -129,35 +83,15 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "reviewId is required" }, { status: 400 });
     }
 
-    const review = await prisma.review.findUnique({
-      where: { id: reviewId },
-    });
-
-    if (!review) {
-      return NextResponse.json({ error: "Review not found" }, { status: 404 });
-    }
-
-    if (review.userId !== userId) {
-      return NextResponse.json({ error: "You can only edit your own reviews" }, { status: 403 });
-    }
-
-    const updated = await prisma.review.update({
-      where: { id: reviewId },
-      data: {
-        ...(rating ? { rating: Math.min(5, Math.max(1, Number(rating))) } : {}),
-        ...(reviewBody ? { body: sanitizeText(typeof reviewBody === "string" ? reviewBody : "") } : {}),
-      },
-      include: {
-        user: { select: { id: true, name: true, image: true } },
-      },
-    });
+    const updated = await editReview(userId, reviewId, { rating, body: reviewBody });
 
     await invalidateProductDetails(updated.productId);
 
     return NextResponse.json({ review: updated }, { status: 200 });
   } catch (error) {
-    log.error({ err: error, body }, "Review update failed");
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    const response = reviewErrorResponse(error);
+    log[response.status === 500 ? "error" : "warn"]({ err: error }, "Review update failed");
+    return NextResponse.json({ error: response.message }, { status: response.status });
   }
 }
 
@@ -175,32 +109,17 @@ export async function DELETE(request) {
       return NextResponse.json({ error: "reviewId is required" }, { status: 400 });
     }
 
-    const review = await prisma.review.findUnique({
-      where: { id: reviewId },
-    });
-
-    if (!review) {
-      return NextResponse.json({ error: "Review not found" }, { status: 404 });
-    }
-
-    const isOwner = review.userId === userId;
     const isAdmin = process.env.ADMIN_EMAIL && (
       await (await import("@clerk/nextjs/server")).auth()
     ).sessionClaims?.email === process.env.ADMIN_EMAIL;
-
-    if (!isOwner && !isAdmin) {
-      return NextResponse.json({ error: "You cannot delete this review" }, { status: 403 });
-    }
-
-    await prisma.review.delete({
-      where: { id: reviewId },
-    });
+    const review = await deleteReview(userId, reviewId, isAdmin);
 
     await invalidateProductDetails(review.productId);
 
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error) {
-    log.error({ err: error, reviewId }, "Review deletion failed");
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    const response = reviewErrorResponse(error);
+    log[response.status === 500 ? "error" : "warn"]({ err: error }, "Review deletion failed");
+    return NextResponse.json({ error: response.message }, { status: response.status });
   }
 }

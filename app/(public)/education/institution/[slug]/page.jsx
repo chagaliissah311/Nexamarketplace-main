@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { getInstitutionBySlug, getInstitutionSlugs } from '@/lib/educationPrisma'
+import { getInstitutionBySlug, getInstitutionSlugs } from '@/modules/education/index.js'
 
 export const dynamic = 'force-dynamic'
 

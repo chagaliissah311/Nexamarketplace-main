@@ -3,7 +3,7 @@ import { requireAdmin } from "@/lib/adminAuth";
 import prisma from "@/lib/prisma";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
-import { createVoteAuditLog } from "@/services/voting.service";
+import { createVoteAuditLog } from "@/modules/voting/index.js";
 
 const log = logger.child({ route: "/api/admin/votes/refund" });
 

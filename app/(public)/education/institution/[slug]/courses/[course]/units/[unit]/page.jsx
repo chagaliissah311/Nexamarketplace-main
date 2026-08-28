@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import {
   getInstitutionCourseUnitBySlug,
   getInstitutionCourseUnitParams,
-} from '@/lib/educationPrisma'
+} from '@/modules/education/index.js'
 import {
   getInstitutionCourseUnitBySlug as getStaticUnitBySlug,
   getInstitutionCourseUnitParams as getStaticUnitParams,

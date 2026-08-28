@@ -1,5 +1,5 @@
 import Image from 'next/image'
-import { findPublicStoreById, findPublicStoreServices } from '@/services/store.service'
+import { findPublicStoreById, findPublicStoreServices } from '@/modules/stores/index.js'
 import Link from 'next/link'
 import { StoreVerifiedBadge } from '@/components/VerifiedBadge'
 import { CalendarDays, CheckCircle2, MessageCircle, PackageCheck, Star } from 'lucide-react'

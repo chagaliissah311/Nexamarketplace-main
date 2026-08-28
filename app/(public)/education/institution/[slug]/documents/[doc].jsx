@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { getInstitutionDocumentBySlug, getInstitutionDocumentParams } from '@/lib/educationPrisma'
+import { getInstitutionDocumentBySlug, getInstitutionDocumentParams } from '@/modules/education/index.js'
 import {
   getInstitutionDocumentBySlug as getStaticDocumentBySlug,
   getInstitutionDocumentParams as getStaticDocumentParams,

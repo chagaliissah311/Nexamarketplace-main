@@ -1,6 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { getEducationInstitutions } from '@/lib/educationPrisma'
+import { getEducationInstitutions } from '@/modules/education/index.js'
 import { educationInstitutions as staticEducationInstitutions } from '@/lib/educationInstitutions'
 
 export const metadata = {

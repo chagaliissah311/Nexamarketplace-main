@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { findOrdersForUser } from "@/services/order.service";
+import { findOrdersForUser } from "@/modules/orders/index.js";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/user/orders" });

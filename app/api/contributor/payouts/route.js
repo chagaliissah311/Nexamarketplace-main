@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { requestPayout } from "@/services/contributor.service";
+import { requestPayout } from "@/modules/contributions/index.js";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 

@@ -4,7 +4,7 @@ import { checkRateLimit } from "@/lib/redisRateLimiter";
 import {
   createContributorApplication,
   getContributorApplications,
-} from "@/services/contributor.service";
+} from "@/modules/contributions/index.js";
 import logger from "@/lib/logger";
 import prisma from "@/lib/prisma";
 import { sanitizeErrorMessage } from "@/lib/sanitize";

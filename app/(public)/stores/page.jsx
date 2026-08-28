@@ -1,6 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { findPublicStores } from '@/services/store.service'
+import { findPublicStores } from '@/modules/stores/index.js'
 import { StoreVerifiedBadge } from '@/components/VerifiedBadge'
 import AsyncState from '@/components/ui/AsyncState'
 

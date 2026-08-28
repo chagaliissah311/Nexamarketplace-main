@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { settlePesapalPayment } from "@/lib/pesapalSettlement";
+import { settlePesapalPayment } from "@/modules/payments/index.js";
 import { settlePesapalVote } from "@/lib/pesapalVoteSettlement";
 import { settlePesapalContribution } from "@/lib/pesapalContributionSettlement";
 import logger from "@/lib/logger";

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import logger from "@/lib/logger";
-import { getEducationInstitutions } from "@/lib/educationPrisma";
+import { getEducationInstitutions } from "@/modules/education/index.js";
 
 const log = logger.child({ route: "/api/education/institutions" });
 

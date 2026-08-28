@@ -2,12 +2,12 @@ import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { requireAdmin } from "@/lib/adminAuth";
-import { findProducts } from "@/services/product.service";
+import { findProducts } from "@/modules/catalog/index.js";
 import { invalidateCacheTag } from "@/lib/cache";
 import logger from "@/lib/logger";
 import imagekit from "@/configs/imageKit";
 import { validateUploadFile } from "@/lib/mediaUploadValidation";
-import { createEventForProduct } from "@/services/entertainmentFlow";
+import { createEventForProduct } from "@/modules/entertainment/index.js";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/admin/products" });

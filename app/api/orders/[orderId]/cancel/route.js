@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import prisma from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { cancelOrderWithRefund } from "@/services/rental-booking.service";
+import { cancelOrderWithRefund } from "@/modules/bookings/index.js";
 import { notifyRentalBookingCancelled } from "@/services/notification.service";
 import { createAuditLog } from "@/lib/auditLog";
 import logger from "@/lib/logger";

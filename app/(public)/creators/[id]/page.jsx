@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { getApprovedCreatorById } from '@/services/creator.service'
+import { getApprovedCreatorById } from '@/modules/creators/index.js'
 import EntertainmentExperience from '@/components/EntertainmentExperience'
 
 export const dynamic = 'force-dynamic'

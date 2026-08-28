@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import logger from "@/lib/logger";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
-import { handleVotePaymentSuccess } from "@/services/voting.service";
+import { handleVotePaymentSuccess } from "@/modules/voting/index.js";
 
 const log = logger.child({ route: "/api/admin/reconcile-vote" });
 

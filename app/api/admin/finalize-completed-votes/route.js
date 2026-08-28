@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import logger from "@/lib/logger";
-import { finalizeCompletedVotes } from "@/services/voting.service";
+import { finalizeCompletedVotes } from "@/modules/voting/index.js";
 import prisma from "@/lib/prisma";
 
 const log = logger.child({ route: "/api/admin/finalize-completed-votes" });

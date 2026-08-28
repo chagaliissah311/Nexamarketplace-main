@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getNomineeAnalytics } from "@/services/voting.service";
+import { getNomineeAnalytics } from "@/modules/voting/index.js";
 
 export const dynamic = "force-dynamic";
 

@@ -3,7 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import prisma from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { getPesapalConfig, submitPesapalOrder } from "@/lib/pesapal";
-import { createPendingContributionOrder } from "@/services/contributor.service";
+import { createPendingContributionOrder } from "@/modules/contributions/index.js";
 
 export const dynamic = "force-dynamic";
 

@@ -4,6 +4,10 @@ export default defineConfig({
   testDir: './tests/e2e',
   testMatch: '**/*.spec.js',
   fullyParallel: false,
+  // Marketplace journeys share one dev server and a constrained database pool.
+  // Serial workers prevent test-induced connection starvation and reflect the
+  // production request queue limits more accurately.
+  workers: 1,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
   expect: { timeout: 10_000 },
@@ -13,7 +17,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
     video: 'retain-on-failure',
-    navigationTimeout: 30_000,
+    navigationTimeout: 60_000,
   },
   projects: [
     { name: 'desktop-chrome', use: { ...devices['Desktop Chrome'] } },

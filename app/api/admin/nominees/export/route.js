@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
-import { exportNomineesCSV } from "@/services/voting.service";
+import { exportNomineesCSV } from "@/modules/voting/index.js";
 
 export const dynamic = "force-dynamic";
 

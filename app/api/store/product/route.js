@@ -1,13 +1,13 @@
-import prisma from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
 import { invalidateCacheTag } from '@/lib/cache';
-import { createEventForProduct } from "@/services/entertainmentFlow";
+import { createEventForProduct } from "@/modules/entertainment/index.js";
+import { publishListing } from "@/modules/catalog/index.js";
+import { findApprovedStoreForOwner } from "@/modules/stores/index.js";
 
 const log = logger.child({ route: "/api/store/product" });
-const PAGE_SIZE = 20;
 const MAX_IMAGE_FILES = 6;
 const MAX_VIDEO_FILES = 1;
 const IMAGEKIT_HOSTS = new Set(["ik.imagekit.io"]);
@@ -101,23 +101,10 @@ export async function POST(request) {
       return NextResponse.json({ error: "Invalid entertainment type" }, { status: 400 });
     }
 
-    if (isCustomService && type !== "IN_PERSON_SESSION") {
-      return NextResponse.json({ error: "Custom bookable services must be in-person sessions" }, { status: 400 });
-    }
-
-    const store = await prisma.store.findFirst({
-        where: { userId: userId, status: "approved" }
-    });
+    const store = await findApprovedStoreForOwner(userId);
 
     if (!store) {
       return NextResponse.json({ error: "Store not found or not approved" }, { status: 403 });
-    }
-
-    if (store.storeType === "RENTALS" && category !== "KENYAN_RENTAL_HOUSES") {
-      return NextResponse.json({ error: "Rental stores can only publish rental properties" }, { status: 400 });
-    }
-    if (store.storeType !== "RENTALS" && category === "KENYAN_RENTAL_HOUSES") {
-      return NextResponse.json({ error: "General stores cannot publish rental properties" }, { status: 400 });
     }
 
     if (uploadedImages.length !== (body.images?.length || 0) || uploadedImages.length > MAX_IMAGE_FILES) {
@@ -130,8 +117,7 @@ export async function POST(request) {
 
     // Persist the product before initializing optional event metadata so a
     // related event failure cannot roll back an otherwise valid listing.
-    const product = await prisma.product.create({
-      data: {
+    const product = await publishListing(store, {
         name,
         description,
         mrp: mrp || price,
@@ -147,8 +133,6 @@ export async function POST(request) {
         eventDate: eventDate ? new Date(eventDate) : null,
         maxCapacity,
         downloadUrl,
-        storeId: store.id
-      }
     });
 
     if (type === "IN_PERSON_SESSION" || type === "LIVE_STREAM_EVENT") {
@@ -189,6 +173,9 @@ export async function POST(request) {
     }
     return NextResponse.json({ message: "Product created successfully", product }, { status: 201 });
   } catch (error) {
+    if (error.message?.includes("stores can only") || error.message?.includes("cannot publish") || error.message?.includes("Custom bookable")) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     log.error({ error: { message: error.message, stack: error.stack } }, "Product creation error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }

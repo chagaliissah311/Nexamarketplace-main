@@ -5,7 +5,7 @@ import {
   getContributionById,
   updateContributionStatus,
   flagContribution,
-} from "@/services/contributor.service";
+} from "@/modules/contributions/index.js";
 import prisma from "@/lib/prisma";
 import logger from "@/lib/logger";
 

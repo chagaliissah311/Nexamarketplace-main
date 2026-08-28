@@ -1,0 +1,20 @@
+import { countCatalogProducts, createCatalogProduct, findCatalogProducts } from "./catalog.repository.js";
+import { validateListingKind } from "./domain/listing-kind.js";
+
+export async function listCatalog({ where = {}, page = 1, pageSize = 24, select, include, count = true, orderBy }) {
+  const normalizedPage = Math.min(Math.max(Number(page) || 1, 1), 1000);
+  const normalizedSize = Math.min(Math.max(Number(pageSize) || 24, 1), 100);
+  const skip = (normalizedPage - 1) * normalizedSize;
+  const [rows, total] = await Promise.all([
+    findCatalogProducts({ where, skip, take: normalizedSize + 1, select, include, orderBy }),
+    count ? countCatalogProducts(where) : Promise.resolve(null),
+  ]);
+  const hasMore = rows.length > normalizedSize;
+  if (hasMore) rows.pop();
+  return { products: rows, page: normalizedPage, pageSize: normalizedSize, total, hasMore, totalPages: total == null ? null : Math.ceil(total / normalizedSize) };
+}
+
+export function publishListing(store, data) {
+  validateListingKind(data, store);
+  return createCatalogProduct({ ...data, storeId: store.id });
+}

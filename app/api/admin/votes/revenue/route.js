@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
-import { getRevenueDashboard } from "@/services/voting.service";
+import { getRevenueDashboard } from "@/modules/voting/index.js";
 
 export const dynamic = "force-dynamic";
 

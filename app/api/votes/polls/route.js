@@ -8,7 +8,7 @@ import {
   updatePoll,
   getActivePoll,
   getActivePolls,
-} from "@/services/voting.service";
+} from "@/modules/voting/index.js";
 import logger from "@/lib/logger";
 import { requireAdmin } from "@/lib/adminAuth";
 

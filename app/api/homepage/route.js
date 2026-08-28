@@ -4,10 +4,10 @@ import prisma from "@/lib/prisma";
 import fs from "fs/promises";
 import path from "path";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { upsertFeaturedProducts, findUserStore, deleteHomepageItem } from "@/services/homepage.service";
+import { upsertFeaturedProducts, findUserStore, deleteHomepageItem } from "@/modules/content/index.js";
 import redis from "@/lib/redisClient";
 import logger from "@/lib/logger";
-import { clearHomepageConfigCache, getHomepageConfig } from "@/services/homepageConfig";
+import { clearHomepageConfigCache, getHomepageConfig } from "@/modules/content/index.js";
 
 const log = logger.child({ route: "/api/homepage" });
 const DATA_PATH = path.join(process.cwd(), "app", "(public)", "data", "homepage.json");

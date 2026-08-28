@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { findRentalsForStore, createRental, updateRentalAvailability } from "@/services/rental.service";
+import { findRentalsForStore, createRental, updateRentalAvailability } from "@/modules/rentals/index.js";
 import prisma from "@/lib/prisma";
 import logger from "@/lib/logger";
 

@@ -7,7 +7,7 @@ import {
   rejectContributorApplication,
   getContributorProfile,
   createContribution,
-} from "@/services/contributor.service";
+} from "@/modules/contributions/index.js";
 import prisma from "@/lib/prisma";
 import { uploadPdfToR2 } from "@/lib/r2.js";
 import { withDbRetry } from "@/lib/prisma";

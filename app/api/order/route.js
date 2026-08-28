@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { placeOrder } from "@/services/checkout.service";
+import { placeOrder } from "@/modules/orders/index.js";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 import { createAuditLog } from "@/lib/auditLog";

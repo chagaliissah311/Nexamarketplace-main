@@ -11,7 +11,7 @@ import {
   listPolls,
   getVoteCatalog,
   reconcilePendingVoteStatusForUser,
-} from "@/services/voting.service";
+} from "@/modules/voting/index.js";
 
 const log = logger.child({ route: "/api/votes" });
 

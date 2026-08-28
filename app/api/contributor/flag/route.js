@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { flagContribution } from "@/services/contributor.service";
+import { flagContribution } from "@/modules/contributions/index.js";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/contributor/flag" });

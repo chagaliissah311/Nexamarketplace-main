@@ -1,6 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { getApprovedCreators } from '@/services/creator.service'
+import { getApprovedCreators } from '@/modules/creators/index.js'
 
 export const metadata = {
   title: 'Creators - NexaAfriqa',

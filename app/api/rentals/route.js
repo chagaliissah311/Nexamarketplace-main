@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { findPublicRentals } from "@/services/rental-listing.service";
+import { listPublicRentals } from "@/modules/rentals/index.js";
 import redis from "@/lib/redisClient";
 import logger from "@/lib/logger";
 
@@ -34,7 +34,7 @@ export async function GET(request) {
       }
     } catch {}
 
-    const data = await findPublicRentals(page, PAGE_SIZE);
+    const data = await listPublicRentals(page, PAGE_SIZE);
 
     try { await redis.setex(cacheKey, CACHE_TTL, data); } catch {}
 

@@ -40,4 +40,37 @@ export default defineConfig([
       ],
     },
   },
+  {
+    files: ["modules/**/*.{js,jsx,ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/modules/*/*.repository.js", "@/modules/*/domain/*"],
+              message: "Import another module through its public index.js API only.",
+            },
+            {
+              group: ["@/services/*", "@/app/api/*"],
+              message: "Modules must not depend on legacy services or transport routes.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["app/api/**/*.{js,jsx,ts,tsx}"],
+    ignores: ["app/api/**/*.test.{js,ts}"],
+    rules: {
+      "no-restricted-imports": [
+        "warn",
+        {
+          name: "@/lib/prisma",
+          message: "Route handlers should call a module public API. Existing warnings are migration debt.",
+        },
+      ],
+    },
+  },
 ]);

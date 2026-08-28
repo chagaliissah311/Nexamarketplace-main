@@ -5,7 +5,7 @@ import logger from "@/lib/logger";
 import { invalidateCacheTag } from '@/lib/cache';
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { validateJsonRequest } from "@/lib/requestValidation";
-import { handleVotePaymentSuccess, handleVotePaymentFailure } from "@/services/voting.service";
+import { handleVotePaymentSuccess, handleVotePaymentFailure } from "@/modules/voting/index.js";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
 import {
   verifyMpesaToken,

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { createViewingRequest } from "@/services/rental-booking.service";
-import { notifyRentalBookingCreated } from "@/services/notification.service";
+import { requestRentalViewing } from "@/modules/bookings/index.js";
+import { notifyRentalBookingCreated } from "@/modules/notifications/index.js";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 
@@ -24,8 +24,12 @@ export async function POST(request) {
 
     if (!rentalId || !phone) return NextResponse.json({ error: "rentalId and phone are required" }, { status: 400 });
 
-    const { order, viewingFee } = await createViewingRequest(userId, rentalId, phone, preferredDate, notes, paymentMethod);
-    await notifyRentalBookingCreated(order.id, userId, order.storeId);
+    const { order } = await requestRentalViewing(userId, { rentalId, phone, preferredDate, notes, paymentMethod });
+    try {
+      await notifyRentalBookingCreated(order.id, userId);
+    } catch (notificationError) {
+      log.warn({ orderId: order.id, err: notificationError }, "Booking created but notification delivery failed");
+    }
 
     /*
     // Auto-STK push removed: we now initiate MPESA prompts only after the vendor
@@ -44,6 +48,8 @@ export async function POST(request) {
     if (error.message === "Rental not found") return NextResponse.json({ error: "Rental not found" }, { status: 404 });
     if (error.message.includes("not available")) return NextResponse.json({ error: "Rental is not available" }, { status: 400 });
     if (error.message.includes("your own property")) return NextResponse.json({ error: "Cannot book your own property" }, { status: 403 });
+    if (error.message.includes("active viewing request")) return NextResponse.json({ error: error.message }, { status: 409 });
+    if (error.message === "Invalid preferred date" || error.message === "Unsupported payment method") return NextResponse.json({ error: error.message }, { status: 400 });
     log.error({ error: { message: error.message, stack: error.stack } }, "Rental booking error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }

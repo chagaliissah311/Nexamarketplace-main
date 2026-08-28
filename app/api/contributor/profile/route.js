@@ -5,7 +5,7 @@ import {
   getContributorProfile,
   approveContributorApplication,
   rejectContributorApplication,
-} from "@/services/contributor.service";
+} from "@/modules/contributions/index.js";
 import { isDbConnectionError } from "@/lib/prisma";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";

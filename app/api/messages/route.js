@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import prisma from "@/lib/prisma";
-import { findConversationsForUser, findConversationWithMessages } from "@/services/conversation.service";
+import { findConversationsForUser, findConversationWithMessages } from "@/modules/messaging/index.js";
 import { sanitizeText } from "@/lib/sanitize";
 import logger from "@/lib/logger";
 
