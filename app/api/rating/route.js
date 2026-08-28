@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import prisma from "@/lib/prisma";
+import { submitLegacyRating } from "@/modules/reviews";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage, sanitizeText } from "@/lib/sanitize";
@@ -40,48 +40,15 @@ export async function POST(request) {
       return NextResponse.json({ error: "Order ID is required to submit a rating" }, { status: 400 });
     }
 
-    const purchasedOrderItem = await prisma.orderItem.findFirst({
-      where: { productId, order: { userId, id: orderId } },
-    });
-
-    if (!purchasedOrderItem) {
-      return NextResponse.json({ error: "You can only review products you have purchased" }, { status: 403 });
-    }
-
-    const existing = await prisma.rating.findFirst({
-      where: { userId, productId, orderId },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    let newRating
     try {
-      if (existing) {
-        newRating = await prisma.rating.update({
-          where: { id: existing.id },
-          data: {
-            rating,
-            review: sanitizedReview,
-            updatedAt: new Date(),
-          },
-        });
-        await invalidateProductDetails(productId);
-        return NextResponse.json({ rating: newRating }, { status: 200 });
-      }
-
-      newRating = await prisma.rating.create({
-        data: {
-          rating,
-          review: sanitizedReview,
-          userId,
-          productId,
-          orderId,
-        },
-      });
+      const result = await submitLegacyRating(userId, { productId, orderId, rating, review: sanitizedReview });
 
       await invalidateProductDetails(productId);
-
-      return NextResponse.json({ rating: newRating }, { status: 201 });
+      return NextResponse.json({ rating: result.rating }, { status: result.created ? 201 : 200 });
     } catch (dbError) {
+      if (dbError.message === "PURCHASE_REQUIRED") {
+        return NextResponse.json({ error: "You can only review products you have purchased" }, { status: 403 });
+      }
       log.error({ err: dbError }, 'Rating database operation failed');
       return NextResponse.json(
         { error: 'Database operation failed. Please try again later.' },

@@ -1,5 +1,18 @@
 import { sanitizeText } from "@/lib/sanitize";
-import { aggregateReviews, findPurchasedItem, findReview, findReviews, findUserReview, insertReview, patchReview, removeReview } from "./reviews.repository.js";
+import {
+  aggregateReviews,
+  findLegacyPurchasedItem,
+  findLegacyRating,
+  findPurchasedItem,
+  findReview,
+  findReviews,
+  findUserReview,
+  insertLegacyRating,
+  insertReview,
+  patchLegacyRating,
+  patchReview,
+  removeReview,
+} from "./reviews.repository.js";
 
 export async function getProductReviews(productId) {
   if (!productId) throw new Error("productId is required");
@@ -37,4 +50,13 @@ export async function deleteReview(userId, reviewId, isAdmin = false) {
   if (review.userId !== userId && !isAdmin) throw new Error("You cannot delete this review");
   await removeReview(reviewId);
   return review;
+}
+
+export async function submitLegacyRating(userId, { productId, orderId, rating, review }) {
+  if (!await findLegacyPurchasedItem(userId, productId, orderId)) throw new Error("PURCHASE_REQUIRED");
+  const existing = await findLegacyRating(userId, productId, orderId);
+  if (existing) {
+    return { rating: await patchLegacyRating(existing.id, { rating, review, updatedAt: new Date() }), created: false };
+  }
+  return { rating: await insertLegacyRating({ rating, review, userId, productId, orderId }), created: true };
 }

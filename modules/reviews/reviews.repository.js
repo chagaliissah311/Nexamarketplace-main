@@ -9,3 +9,11 @@ export function findPurchasedItem(userId, productId, orderId) { return prisma.or
 export function insertReview(data) { return prisma.review.create({ data, include: { user: reviewer } }); }
 export function patchReview(id, data) { return prisma.review.update({ where: { id }, data, include: { user: reviewer } }); }
 export function removeReview(id) { return prisma.review.delete({ where: { id } }); }
+export function findLegacyPurchasedItem(userId, productId, orderId) {
+  return prisma.orderItem.findFirst({ where: { productId, order: { userId, id: orderId } } });
+}
+export function findLegacyRating(userId, productId, orderId) {
+  return prisma.rating.findFirst({ where: { userId, productId, orderId }, orderBy: { createdAt: "desc" } });
+}
+export function insertLegacyRating(data) { return prisma.rating.create({ data }); }
+export function patchLegacyRating(id, data) { return prisma.rating.update({ where: { id }, data }); }

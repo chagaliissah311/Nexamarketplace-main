@@ -1,1 +1,1 @@
-export { deleteReview, editReview, getProductReviews, submitReview } from "./reviews.service.js";
+export { deleteReview, editReview, getProductReviews, submitLegacyRating, submitReview } from "./reviews.service.js";
