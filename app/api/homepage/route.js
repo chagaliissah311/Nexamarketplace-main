@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
-import prisma from "@/lib/prisma";
+import { findUser } from "@/modules/identity";
 import fs from "fs/promises";
 import path from "path";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
@@ -91,10 +91,7 @@ export async function POST(request) {
     const adminEmail = (process.env.ADMIN_EMAIL || "").toLowerCase();
     const isAdminByEmail = adminEmail !== "" && clerkEmail === adminEmail;
 
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { role: true },
-    }).catch(() => null);
+    const user = await findUser(userId, { select: { role: true } }).catch(() => null);
 
     const isAdminByDb = user?.role === "ADMIN";
 
@@ -158,10 +155,7 @@ export async function DELETE(request) {
     const adminEmail = (process.env.ADMIN_EMAIL || "").toLowerCase();
     const isAdminByEmail = adminEmail !== "" && clerkEmail === adminEmail;
 
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { role: true },
-    }).catch(() => null);
+    const user = await findUser(userId, { select: { role: true } }).catch(() => null);
 
     const isAdminByDb = user?.role === "ADMIN" || user?.role === "VENDOR";
 

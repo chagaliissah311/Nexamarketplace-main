@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
-import prisma from '@/lib/prisma'
+import { findUser } from '@/modules/identity'
 import fs from 'fs/promises'
 import path from 'path'
 import logger from '@/lib/logger'
@@ -28,10 +28,7 @@ export async function POST(request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { role: true },
-  })
+  const user = await findUser(userId, { select: { role: true } })
   if (!user || (user.role !== 'ADMIN' && user.role !== 'VENDOR')) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }

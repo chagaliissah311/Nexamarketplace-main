@@ -13,3 +13,9 @@ export function findRentalBookingContext(orderId) {
     },
   });
 }
+export function findNotificationRelationship(senderId, recipientId) {
+  return prisma.conversation.findFirst({ where: { OR: [
+    { buyerId: senderId, vendorId: recipientId },
+    { buyerId: recipientId, vendorId: senderId },
+  ] }, select: { id: true } });
+}

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import prisma from "@/lib/prisma";
+import { getCreatorUpdates, publishCreatorUpdate } from "@/modules/creators";
 import { requireAdmin } from "@/lib/adminAuth";
 
 export const dynamic = "force-dynamic";
@@ -10,10 +10,7 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const creatorId = searchParams.get("creatorId") || "";
 
-    const updates = await prisma.creatorUpdate.findMany({
-      where: creatorId ? { creatorId } : {},
-      orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
-    });
+    const updates = await getCreatorUpdates(creatorId);
 
     return NextResponse.json({ updates });
   } catch (error) {
@@ -37,31 +34,13 @@ export async function POST(request) {
       return NextResponse.json({ error: "Creator, title, and body are required" }, { status: 400 });
     }
 
-    const application = await prisma.creatorApplication.findUnique({
-      where: { id: creatorId },
-      select: { userId: true, status: true },
+    const adminResult = await requireAdmin(request);
+    const result = await publishCreatorUpdate(userId, {
+      creatorId, title, body: bodyText, isPinned: body?.isPinned, isAdmin: adminResult.authorized,
     });
-    if (!application || application.status !== "approved") {
-      return NextResponse.json({ error: "Creator not found" }, { status: 404 });
-    }
-
-    if (application.userId !== userId) {
-      const adminResult = await requireAdmin(request);
-      if (!adminResult.authorized) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-      }
-    }
-
-    const update = await prisma.creatorUpdate.create({
-      data: {
-        creatorId,
-        title,
-        body: bodyText,
-        isPinned: Boolean(body?.isPinned),
-      },
-    });
-
-    return NextResponse.json({ update });
+    if (result.reason === "NOT_FOUND") return NextResponse.json({ error: "Creator not found" }, { status: 404 });
+    if (result.reason === "FORBIDDEN") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ update: result.update });
   } catch (error) {
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }

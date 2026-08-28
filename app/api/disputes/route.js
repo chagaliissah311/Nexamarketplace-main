@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import prisma from "@/lib/prisma";
-import { findDisputes, createDispute, transitionDispute } from "@/modules/disputes/index.js";
+import { createDispute, getDisputeForAdmin, getDisputeForUser, getDisputesForUser, transitionDispute } from "@/modules/disputes/index.js";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 import logger from "@/lib/logger";
 
@@ -23,28 +22,7 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status");
 
-    const where = {
-      OR: [
-        { openedBy: userId },
-        { order: { userId: userId } },
-        { order: { store: { userId: userId } } },
-      ],
-      ...(status ? { status: status.toUpperCase() } : {}),
-    };
-
-    const disputes = await prisma.dispute.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      include: {
-        order: {
-          include: {
-            store: {
-              select: { userId: true, name: true },
-            },
-          },
-        },
-      },
-    });
+    const disputes = await getDisputesForUser(userId, status);
 
     log.info({ userId, count: disputes.length, status: status || "all" }, "Disputes fetched");
     return NextResponse.json({ disputes }, { headers: { "Cache-Control": `private, max-age=${CACHE_TTL}` } });
@@ -90,18 +68,11 @@ export async function PATCH(request) {
     const body = await request.json();
     const { disputeId, status, resolution } = body;
 
-    const dispute = await prisma.dispute.findUnique({
-      where: { id: disputeId },
-      include: { order: { include: { store: { select: { userId: true } } } } },
-    });
+    const dispute = isAdmin ? await getDisputeForAdmin(disputeId) : await getDisputeForUser(disputeId, userId);
 
     if (!dispute) return NextResponse.json({ error: "Dispute not found" }, { status: 404 });
 
     const isVendor = dispute.order.store.userId === userId;
-    if (!isAdmin && !isVendor && dispute.openedBy !== userId) {
-      return NextResponse.json({ error: "You cannot modify this dispute" }, { status: 403 });
-    }
-
     const actorRole = isAdmin ? "admin" : isVendor ? "vendor" : "buyer";
     const updated = await transitionDispute(disputeId, status, resolution, dispute, dispute.orderId, actorRole, userId);
     log.info({ disputeId, newStatus: status, actor: userId, role: actorRole }, "Dispute updated");

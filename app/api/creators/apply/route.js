@@ -1,6 +1,7 @@
 import { auth } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
-import prisma from '@/lib/prisma'
+import { submitCreatorApplication } from '@/modules/creators'
+import { findApprovedStoreForOwner } from '@/modules/stores'
 import imagekit from '@/configs/imageKit'
 import { validateUploadFile } from '@/lib/mediaUploadValidation'
 import { sanitizeText } from '@/lib/sanitize'
@@ -39,9 +40,7 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const store = await prisma.store.findFirst({
-      where: { userId, status: 'approved', isActive: true }
-    })
+    const store = await findApprovedStoreForOwner(userId)
 
     if (!store) {
       return NextResponse.json({
@@ -58,29 +57,19 @@ export async function POST(request) {
 
     if (!name || !email) return NextResponse.json({ error: 'Name and email required' }, { status: 400 })
 
-    const existing = await prisma.creatorApplication.findFirst({ where: { userId } })
-    if (existing) {
+    const portfolio = await uploadPhotos(photoFiles)
+    const result = await submitCreatorApplication(userId, {
+      name, email: String(email).toLowerCase().trim(), phone, bio,
+      portfolio: portfolio.length ? portfolio : null,
+    })
+    if (result.existing) {
       return NextResponse.json({
         error: 'You already have a creator application.',
-        applicationId: existing.id,
-        status: existing.status,
+        applicationId: result.existing.id,
+        status: result.existing.status,
       }, { status: 409 })
     }
-
-    const portfolio = await uploadPhotos(photoFiles)
-
-    const app = await prisma.creatorApplication.create({
-      data: {
-        name,
-        email: String(email).toLowerCase().trim(),
-        phone,
-        bio,
-        portfolio: portfolio.length ? portfolio : null,
-        userId,
-      }
-    })
-
-    return NextResponse.json({ ok: true, id: app.id })
+    return NextResponse.json({ ok: true, id: result.application.id })
   } catch (err) {
     console.error('Creator apply error', err)
     const message = err instanceof Error && err.message

@@ -1,5 +1,5 @@
 import { findUser } from "@/modules/identity/index.js";
-import { findNotifications, findRentalBookingContext, insertNotification } from "./notifications.repository.js";
+import { findNotificationRelationship, findNotifications, findRentalBookingContext, insertNotification } from "./notifications.repository.js";
 
 export const NOTIFICATION_TYPES = Object.freeze([
   "ORDER_PLACED", "ORDER_COMPLETED", "ORDER_CANCELLED", "PAYOUT_SENT", "REVIEW_RECEIVED",
@@ -14,6 +14,11 @@ export async function sendNotification({ userId, type, title, body, message, isR
 }
 
 export function listNotifications(userId) { return findNotifications(userId); }
+export async function canSendNotification(senderId, recipientId) {
+  if (senderId === recipientId) return { allowed: false, reason: "SELF" };
+  if (!await findUser(recipientId, { select: { id: true } })) return { allowed: false, reason: "NOT_FOUND" };
+  return { allowed: Boolean(await findNotificationRelationship(senderId, recipientId)), reason: "NO_RELATIONSHIP" };
+}
 
 export async function notifyRentalBookingCreated(orderId, buyerId) {
   const order = await findRentalBookingContext(orderId);

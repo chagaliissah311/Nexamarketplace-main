@@ -1,23 +1,13 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import prisma from "@/lib/prisma";
+import { addDisputeEvidence, getDisputeForUser } from "@/modules/disputes";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-
-async function accessibleDispute(id, userId) {
-  return prisma.dispute.findFirst({
-    where: {
-      id,
-      OR: [{ openedBy: userId }, { order: { userId } }, { order: { store: { userId } } }],
-    },
-    include: { evidence: { orderBy: { createdAt: "asc" } }, timeline: { orderBy: { createdAt: "asc" } } },
-  });
-}
 
 export async function GET(_request, { params }) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
-  const dispute = await accessibleDispute(id, userId);
+  const dispute = await getDisputeForUser(id, userId, true);
   if (!dispute) return NextResponse.json({ error: "Dispute not found" }, { status: 404 });
   return NextResponse.json({ evidence: dispute.evidence, timeline: dispute.timeline });
 }
@@ -29,7 +19,7 @@ export async function POST(request, { params }) {
   const limit = await checkRateLimit(`dispute-evidence:${userId}:${ip}`, 10, 60_000);
   if (!limit.allowed) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   const { id } = await params;
-  const dispute = await accessibleDispute(id, userId);
+  const dispute = await getDisputeForUser(id, userId, true);
   if (!dispute) return NextResponse.json({ error: "Dispute not found" }, { status: 404 });
   if (["RESOLVED_BUYER", "RESOLVED_VENDOR", "CANCELLED"].includes(dispute.status)) {
     return NextResponse.json({ error: "This dispute is closed" }, { status: 409 });
@@ -43,10 +33,6 @@ export async function POST(request, { params }) {
     try { if (new URL(url).protocol !== "https:") throw new Error(); }
     catch { return NextResponse.json({ error: "Evidence URL must use HTTPS" }, { status: 400 }); }
   }
-  const evidence = await prisma.$transaction(async (tx) => {
-    const item = await tx.disputeEvidence.create({ data: { disputeId: id, submittedBy: userId, kind, note, url } });
-    await tx.disputeTimeline.create({ data: { disputeId: id, actorId: userId, action: "EVIDENCE_ADDED", note: kind } });
-    return item;
-  });
+  const evidence = await addDisputeEvidence(id, userId, { kind, note, url });
   return NextResponse.json({ evidence }, { status: 201 });
 }

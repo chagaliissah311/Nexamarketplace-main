@@ -1,13 +1,20 @@
 // Dispute application service. Consumers import through modules/disputes/index.js.
 import prisma from "@/lib/prisma";
-import { findDisputeForModeration, listDisputesForAdmin } from "./disputes.repository.js";
+import {
+  findDisputeForModeration, findDisputeForUser, insertDisputeEvidence,
+  listDisputesForAdmin, listDisputesForUser,
+} from "./disputes.repository.js";
 
 export function getDisputesForAdmin() { return listDisputesForAdmin(); }
+export function getDisputeForAdmin(id) { return findDisputeForModeration(id); }
 export async function moderateDispute(disputeId, status, resolution, actorId) {
   const dispute = await findDisputeForModeration(disputeId);
   if (!dispute) return null;
   return transitionDispute(disputeId, status, resolution, dispute, dispute.orderId, "admin", actorId);
 }
+export function getDisputesForUser(userId, status) { return listDisputesForUser(userId, status?.toUpperCase()); }
+export function getDisputeForUser(id, userId, details = false) { return findDisputeForUser(id, userId, details); }
+export function addDisputeEvidence(id, userId, data) { return insertDisputeEvidence(id, userId, data); }
 
 export async function findDisputes(openedBy, orderUserId, storeUserId) {
   const disputes = await prisma.dispute.findMany({

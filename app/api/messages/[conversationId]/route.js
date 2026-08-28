@@ -2,8 +2,6 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { findConversationWithMessages } from "@/modules/messaging/index.js";
-import prisma from "@/lib/prisma";
-import { sanitizeText } from "@/lib/sanitize";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/messages/[conversationId]" });

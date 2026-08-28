@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { createNotification } from "@/services/notification.service";
-import { sanitizeText, sanitizeErrorMessage } from "@/lib/sanitize";
-import prisma from "@/lib/prisma";
+import { canSendNotification, sendNotification } from "@/modules/notifications";
+import { sanitizeText } from "@/lib/sanitize";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/notifications" });
@@ -25,37 +24,22 @@ export async function POST(request) {
     const body = await request.json();
     const { type, recipientId, data } = body;
 
-    if (recipientId === userId) {
+    const permission = await canSendNotification(userId, recipientId);
+    if (permission.reason === "SELF") {
       return NextResponse.json({ error: "Cannot send notification to yourself" }, { status: 400 });
     }
-
-    const recipient = await prisma.user.findUnique({
-      where: { id: recipientId },
-      select: { id: true },
-    });
-
-    if (!recipient) {
+    if (permission.reason === "NOT_FOUND") {
       return NextResponse.json({ error: "Recipient not found" }, { status: 404 });
     }
-
-    const hasRelationship = await prisma.conversation.findFirst({
-      where: {
-        OR: [
-          { buyerId: userId, vendorId: recipientId },
-          { buyerId: recipientId, vendorId: userId },
-        ],
-      },
-      select: { id: true },
-    });
 
     const isAdmin = (process.env.ADMIN_EMAIL || "").toLowerCase() ===
       (await (await import("@clerk/nextjs/server")).auth()).sessionClaims?.email?.toLowerCase();
 
-    if (!isAdmin && !hasRelationship) {
+    if (!isAdmin && !permission.allowed) {
       return NextResponse.json({ error: "You can only notify users you have transacted with" }, { status: 403 });
     }
 
-    const notification = await createNotification({
+    const notification = await sendNotification({
       userId: recipientId,
       type,
       title: data?.title || type,
