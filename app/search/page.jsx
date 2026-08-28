@@ -137,7 +137,7 @@ export default function SearchPage() {
   };
 
   const categories = [
-    "DRAMA_AND_THEATER", "MUSIC", "DANCE", "KENYAN_RENTAL_HOUSES", "COMEDY",
+    "DRAMA_AND_THEATER", "MUSIC", "DANCE", "COMEDY",
     "ART_AND_CULTURE", "FASHION_AND_BEAUTY", "FILM_AND_MEDIA",
     "LIVE_ENTERTAINMENT", "COACHING_AND_MASTERCLASSES"
   ];

@@ -10,7 +10,9 @@ import { shouldOpenCircuit } from "@/lib/circuitBreaker";
 const log = logger.child({ route: "/api/products" });
 const CACHE_TTL = 300;
 const PAGE_SIZE = 24;
-const CACHE_PREFIX = "cache:products:";
+// Version the cache whenever catalogue membership rules change so previously
+// cached rental-inclusive responses cannot leak back into product grids.
+const CACHE_PREFIX = "cache:products:v2:";
 const STALE_CACHE_TTL = 3600;
 
 function boundedParam(value, maxLength) {
@@ -111,7 +113,12 @@ export async function GET(request) {
     }
 
     // 7. DB Query Construction
-    let where = { ...(available ? { isAvailable: true } : {}) };
+    // Housing rentals have their own /rentals catalogue and API. Keep this
+    // endpoint limited to marketplace products and creative services.
+    let where = {
+      NOT: { category: "KENYAN_RENTAL_HOUSES" },
+      ...(available ? { isAvailable: true } : {}),
+    };
     const storeFilter = {};
 
     if (username) storeFilter.username = username.toLowerCase();
