@@ -3,5 +3,6 @@ export {
   listApprovedStoreSummaries, listStoresForAdmin, removeStore, updateStoreModeration,
   listPublicMarketplaceStores,
   getOwnerDashboardSummary, getOwnerStoreProfile, saveOwnerStoreProfile, setApprovedStoreActivity,
+  getStoreRegistrationStatus, submitStoreApplication,
 } from "./stores.service.js";
 export * from "./storefront.service.js";

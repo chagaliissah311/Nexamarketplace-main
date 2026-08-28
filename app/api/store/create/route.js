@@ -1,7 +1,7 @@
-import prisma from "@/lib/prisma";
 import { auth, createClerkClient } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import logger from '@/lib/logger'
+import { getStoreRegistrationStatus, submitStoreApplication } from "@/modules/stores";
 
 const log = logger.child({ route: '/api/store/create' })
 
@@ -97,71 +97,21 @@ export async function POST(request) {
 			if (!nationalIdFrontUrl || !nationalIdBackUrl || !propertyPhotoUrl || !ownershipDocumentUrl) return NextResponse.json({ error: "All verification documents must finish uploading" }, { status: 400 });
 		}
 
-		const existingStore = await prisma.store.findFirst({ where: { userId } });
-		if (existingStore) {
-			return NextResponse.json({ status: existingStore.status }, { status: 200 });
-		}
-
-		const isUsernameTaken = await prisma.store.findFirst({
-			where: { username: { equals: username, mode: "insensitive" } },
-		});
-		if (isUsernameTaken) {
-			return NextResponse.json({ error: "Username is already taken" }, { status: 400 });
-		}
-
+		let application;
 		try {
-			await prisma.user.upsert({
-				where: { id: userId },
-				update: { role: "VENDOR" },
-				create: {
-					id: userId,
-					email: email || "",
-					name,
-					image: logo || "",
-					role: "VENDOR",
-				},
+			application = await submitStoreApplication(userId, {
+				name, description, username, email, contact, address, town, city, subCounty, logo, storeType,
+				landlordVerification: storeType === "RENTALS" ? {
+					landlordFullName, nationalIdNumber, propertyName, ownershipDetails,
+					nationalIdFrontUrl, nationalIdBackUrl, propertyPhotoUrl, ownershipDocumentUrl,
+				} : null,
 			});
-		} catch (roleError) {
-			log.error({ err: roleError }, "User profile creation failed");
-			return NextResponse.json({ error: "Failed to create user profile" }, { status: 500 });
+		} catch (error) {
+			if (error.message === "USERNAME_TAKEN" || error?.code === "P2002") return NextResponse.json({ error: "Username is already taken" }, { status: 400 });
+			throw error;
 		}
-
-		const createdStore = await prisma.store.create({
-			data: {
-				userId,
-				name,
-				description,
-				username,
-				email,
-				contact,
-				address,
-				town,
-				city,
-				subCounty,
-				logo: logo || "/placeholder.png",
-				storeType,
-				...(storeType === "RENTALS" ? {
-				landlordVerification: {
-					create: {
-						landlordFullName,
-						nationalIdNumber,
-						propertyName,
-						ownershipDetails,
-						nationalIdFrontUrl,
-						nationalIdBackUrl,
-						propertyPhotoUrl,
-						ownershipDocumentUrl,
-					},
-				},
-				} : {}),
-			},
-		});
-
-		await prisma.vendorBalance.upsert({
-			where: { userId },
-			create: { userId, balance: 0, heldAmount: 0 },
-			update: {},
-		});
+		if (application.existing) return NextResponse.json({ status: application.store.status }, { status: 200 });
+		const createdStore = application.store;
 
 		try {
 			const clerk = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
@@ -189,25 +139,7 @@ export async function GET(request) {
 			return NextResponse.json({ status: "not registered" }, { status: 200 });
 		}
 
-		const store = await prisma.store.findFirst({ where: { userId } });
-		if (store) {
-			return NextResponse.json({ status: store.status }, { status: 200 });
-		}
-
-		let user = await prisma.user.findUnique({ where: { id: userId } });
-		if (!user) {
-			await prisma.user.create({
-				data: {
-					id: userId,
-					email: "",
-					name: "Clerk User",
-					image: "",
-					role: "VENDOR",
-				},
-			});
-		}
-
-		return NextResponse.json({ status: "not registered" }, { status: 200 });
+		return NextResponse.json({ status: await getStoreRegistrationStatus(userId) }, { status: 200 });
 	} catch (error) {
 		log.error({ err: error }, "Store status fetch failed");
 		return NextResponse.json({ error: "Internal Server Error", status: "error" }, { status: 500 });

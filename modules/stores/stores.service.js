@@ -6,6 +6,8 @@ import {
   findRatingsForProducts,
   findStoreById,
   findStoreDashboard,
+  findStoreForOwner,
+  findStoreByUsername,
   findPublicMarketplaceStores,
   findOwnerDashboardSummary,
   findOwnerStoreProfile,
@@ -13,6 +15,8 @@ import {
   updateApprovedStoreActivity,
   updateOwnerStore,
   moderateStore,
+  createStoreApplication,
+  ensureVendorUser,
 } from "./stores.repository.js";
 
 export { findApprovedStoreForOwner, findApprovedStores };
@@ -43,6 +47,20 @@ export function setApprovedStoreActivity(userId, isActive) { return updateApprov
 
 export function updateStoreModeration(id, status) { return moderateStore(id, status); }
 export function removeStore(id) { return deactivateStore(id); }
+
+export async function submitStoreApplication(userId, data) {
+  const existing = await findStoreForOwner(userId);
+  if (existing) return { existing: true, store: existing };
+  if (await findStoreByUsername(data.username)) throw new Error("USERNAME_TAKEN");
+  return { existing: false, store: await createStoreApplication(userId, data) };
+}
+
+export async function getStoreRegistrationStatus(userId) {
+  const store = await findStoreForOwner(userId);
+  if (store) return store.status;
+  await ensureVendorUser(userId);
+  return "not registered";
+}
 
 export async function getStoreDashboard(userId) {
   const store = await findStoreDashboard(userId);
