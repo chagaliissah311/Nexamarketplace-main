@@ -2,6 +2,7 @@ export { ORDER_STATUS, assertOrderTransition, canTransitionOrder, paidOrderStatu
 export {
   authorizeOrderCancellation,
   getPaidOrderDownload,
+  getInvoiceOrder,
   hasPurchasedProduct,
   prepareOrderPayment,
   transitionOrder,

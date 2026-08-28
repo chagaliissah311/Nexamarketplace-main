@@ -3,10 +3,15 @@ import {
   findOrderById,
   findOrderForCancellation,
   findOrderForPayment,
+  findOrderForInvoice,
   findPaidOrderDownload,
   findPurchasedProduct,
+  findUserRole,
+  invoiceCodeExists,
+  issueOrderInvoice,
   updateOrder,
 } from "./orders.repository.js";
+import { v4 as uuidv4 } from "uuid";
 
 export async function transitionOrder(orderId, nextStatus, extraData = {}) {
   const order = await findOrderById(orderId, { select: { id: true, status: true } });
@@ -55,4 +60,24 @@ export async function prepareOrderPayment(userId, orderId, { requestedMethod, ph
     ...(order.status === "EXPIRED" ? { status: isRental ? "BOOKING_REQUESTED" : "ORDER_PLACED" } : {}),
   });
   return { orderId: order.id, paymentPhone };
+}
+
+export async function getInvoiceOrder(userId, orderId) {
+  let order = await findOrderForInvoice(orderId);
+  if (!order) throw new Error("ORDER_NOT_FOUND");
+  const currentUser = await findUserRole(userId);
+  if (order.userId !== userId && currentUser?.role !== "ADMIN" && order.store?.userId !== userId) {
+    throw new Error("ORDER_FORBIDDEN");
+  }
+  if (!order.invoiceCode) {
+    const year = new Date().getFullYear();
+    let invoiceCode;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const candidate = `INV-${year}-${uuidv4().slice(0, 8).toUpperCase()}`;
+      if (!await invoiceCodeExists(candidate)) { invoiceCode = candidate; break; }
+    }
+    invoiceCode ||= `INV-${year}-${uuidv4().slice(0, 12).toUpperCase()}`;
+    order = await issueOrderInvoice(order.id, invoiceCode);
+  }
+  return order;
 }
