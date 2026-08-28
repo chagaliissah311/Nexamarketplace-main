@@ -1,5 +1,5 @@
 import { assertOrderTransition } from "./domain/order-status.js";
-import { findOrderById, updateOrder } from "./orders.repository.js";
+import { findOrderById, findPurchasedProduct, updateOrder } from "./orders.repository.js";
 
 export async function transitionOrder(orderId, nextStatus, extraData = {}) {
   const order = await findOrderById(orderId, { select: { id: true, status: true } });
@@ -7,3 +7,4 @@ export async function transitionOrder(orderId, nextStatus, extraData = {}) {
   assertOrderTransition(order.status, nextStatus);
   return updateOrder(orderId, { ...extraData, status: nextStatus });
 }
+export async function hasPurchasedProduct(userId, productId) { return Boolean(await findPurchasedProduct(userId, productId)); }

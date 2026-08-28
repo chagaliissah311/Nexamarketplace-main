@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import prisma from "@/lib/prisma";
-import { findConversationsForUser, findConversationWithMessages } from "@/modules/messaging/index.js";
-import { sanitizeText } from "@/lib/sanitize";
+import { ensureMessagingUser, findConversationsForUser, sendConversationMessage } from "@/modules/messaging/index.js";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/messages" });
@@ -11,24 +9,12 @@ const CACHE_TTL = 10;
 
 export const dynamic = "force-dynamic";
 
-async function ensureAuthenticatedUser(userId) {
-  const existing = await prisma.user.findUnique({ where: { id: userId } });
-  if (existing) return existing;
-
+async function syncAuthenticatedUser(userId) {
   const clerkUser = await currentUser();
   const email = clerkUser?.primaryEmailAddress?.emailAddress || `${userId}@clerk.local`;
   const name = clerkUser?.fullName || clerkUser?.username || "Clerk User";
   const image = clerkUser?.imageUrl || "";
-
-  return prisma.user.create({
-    data: {
-      id: userId,
-      email,
-      name,
-      image,
-      role: "BUYER",
-    },
-  });
+  return ensureMessagingUser(userId, { email, name, image });
 }
 
 export async function GET(request) {
@@ -45,7 +31,7 @@ export async function GET(request) {
     }
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    await ensureAuthenticatedUser(userId);
+    await syncAuthenticatedUser(userId);
 
     const ip = request.headers.get("x-forwarded-for") || "global";
     const limit = await checkRateLimit(`messages:${userId}:${ip}`, 60, 60000);
@@ -78,7 +64,7 @@ export async function POST(request) {
     }
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    await ensureAuthenticatedUser(userId);
+    await syncAuthenticatedUser(userId);
 
     const ip = request.headers.get("x-forwarded-for") || "global";
     const limit = await checkRateLimit(`message:${userId}:${ip}`, 30, 60000);
@@ -102,68 +88,13 @@ export async function POST(request) {
     }
     if (!vendorId && !buyerId) return NextResponse.json({ error: "vendorId or buyerId is required" }, { status: 400 });
 
-    const recipientId = vendorId || buyerId;
-    let targetVendorId = vendorId;
-    let targetBuyerId = buyerId;
+    const { conversation, message } = await sendConversationMessage(userId, { vendorId, buyerId, productId, subject, body: messageBody, storeId });
 
-    if (!targetVendorId || !targetBuyerId) {
-      const recipient = await prisma.user.findUnique({
-        where: { id: recipientId },
-        include: { store: { select: { id: true } } },
-      });
-      if (!recipient) return NextResponse.json({ error: "Recipient not found" }, { status: 404 });
-      targetVendorId = recipientId;
-      targetBuyerId = userId;
-    }
-
-    if (targetBuyerId !== userId && targetVendorId !== userId) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-
-    const buyer = await prisma.user.findUnique({ where: { id: targetBuyerId } });
-    if (!buyer) return NextResponse.json({ error: "Buyer not found" }, { status: 404 });
-
-    const vendor = await prisma.user.findUnique({ where: { id: targetVendorId }, include: { store: { select: { id: true } } } });
-    if (!vendor || vendor.role !== "VENDOR") return NextResponse.json({ error: "Vendor not found" }, { status: 404 });
-
-    let storeIdFinal = storeId || vendor.store?.id;
-
-    const conversation = await prisma.conversation.findFirst({
-      where: { buyerId: targetBuyerId, vendorId: targetVendorId, ...(productId ? { productId } : {}) },
-    });
-
-    let finalConversation;
-    if (conversation) {
-      finalConversation = await prisma.conversation.update({
-        where: { id: conversation.id },
-        data: { updatedAt: new Date() },
-        include: {
-          buyer: { select: { id: true, name: true, image: true } },
-          vendor: { select: { id: true, name: true, image: true } },
-          store: { select: { id: true, name: true } },
-        },
-      });
-    } else {
-      finalConversation = await prisma.conversation.create({
-        data: { buyerId: targetBuyerId, vendorId: targetVendorId, productId: productId || null, storeId: storeIdFinal, subject: subject || null },
-        include: {
-          buyer: { select: { id: true, name: true, image: true } },
-          vendor: { select: { id: true, name: true, image: true } },
-          store: { select: { id: true, name: true } },
-        },
-      });
-    }
-
-    const message = await prisma.message.create({
-      data: { conversationId: finalConversation.id, senderId: userId, body: sanitizeText(messageBody) },
-      include: { sender: { select: { id: true, name: true, image: true } } },
-    });
-
-    await prisma.conversation.update({ where: { id: finalConversation.id }, data: { subject: finalConversation.subject || messageBody.slice(0, 40) } });
-
-    log.info({ userId, conversationId: finalConversation.id }, "Message sent");
-    return NextResponse.json({ conversation: finalConversation, message }, { status: 201 });
+    log.info({ userId, conversationId: conversation.id }, "Message sent");
+    return NextResponse.json({ conversation, message }, { status: 201 });
   } catch (error) {
+    if (["Recipient not found", "Buyer not found", "Vendor not found"].includes(error.message)) return NextResponse.json({ error: error.message }, { status: 404 });
+    if (error.message === "Forbidden") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     log.error({ error: { message: error.message, stack: error.stack } }, "Message POST error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
