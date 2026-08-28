@@ -1,4 +1,4 @@
-import prisma from "@/lib/prisma";
+import { getBulkProducts } from "@/modules/catalog";
 import { NextResponse } from "next/server";
 import logger from '@/lib/logger'
 
@@ -15,36 +15,7 @@ export async function POST(request) {
       return NextResponse.json({ products: {} }, { status: 200 });
     }
 
-    const uniqueIds = [...new Set(productIds.map((id) => String(id).trim()).filter(Boolean))];
-
-    const products = await prisma.product.findMany({
-      where: { id: { in: uniqueIds }, isAvailable: true },
-      include: {
-        store: true,
-        rating: {
-          select: {
-            id: true,
-            rating: true,
-            review: true,
-            user: { select: { name: true, image: true } },
-            createdAt: true,
-          },
-        },
-      },
-    });
-
-    const cleaned = products.map((product) => {
-      if (product.store) {
-        product.store = {
-          ...product.store,
-          userId: product.store.userId,
-          user: undefined,
-        };
-      }
-      return product;
-    });
-
-    const byId = Object.fromEntries(cleaned.map((product) => [product.id, product]));
+    const byId = await getBulkProducts(productIds);
 
     return NextResponse.json({ products: byId }, { status: 200 });
   } catch (error) {

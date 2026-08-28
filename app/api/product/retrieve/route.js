@@ -3,7 +3,7 @@ import cache from "@/lib/cache";
 import { NextResponse } from "next/server";
 import logger from '@/lib/logger'
 import { buildAvailabilityCalendar } from '@/lib/availability'
-import prisma from "@/lib/prisma";
+import { getProductBookingSlots } from "@/modules/bookings";
 
 const log = logger.child({ route: '/api/product/retrieve' })
 
@@ -31,10 +31,7 @@ export async function GET(request) {
     }
 
     // Fetch booking slots separately for availability calendar
-    const bookingSlots = await prisma.bookingSlot.findMany({
-      where: { productId },
-      orderBy: { startDate: 'asc' },
-    });
+    const bookingSlots = await getProductBookingSlots(productId);
 
     // Build availability calendar from booking slots
     const availability = buildAvailabilityCalendar({

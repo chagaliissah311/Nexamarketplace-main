@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { getContributions } from "@/modules/contributions/index.js";
-import prisma from "@/lib/prisma";
+import { searchCourseUnits } from "@/modules/education";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 
@@ -77,23 +77,7 @@ export async function GET(request) {
         ...(Object.keys(courseWhere).length > 0 && { course: courseWhere }),
       };
 
-      const [units, totalUnits] = await Promise.all([
-        prisma.courseUnit.findMany({
-        where: courseUnitWhere,
-        include: {
-          course: {
-            include: {
-              institution: {
-                select: { id: true, name: true, slug: true },
-              },
-            },
-          },
-        },
-        orderBy: { updatedAt: "desc" },
-        take: candidateLimit,
-      }),
-        prisma.courseUnit.count({ where: courseUnitWhere }),
-      ])
+      const [units, totalUnits] = await searchCourseUnits(courseUnitWhere, candidateLimit)
       courseUnits = units
       courseUnitsTotal = totalUnits
     } catch (error) {

@@ -215,3 +215,10 @@ export async function replaceEducationPdfRecord(type, id, data) {
   const record = await prisma.institutionDocument.update({ where: { id }, data })
   return { record, oldFileId: existing.pdfFileId }
 }
+export function searchCourseUnits(where, take) {
+  return Promise.all([
+    prisma.courseUnit.findMany({ where, include: { course: { include: { institution: { select: { id: true, name: true, slug: true } } } } }, orderBy: { updatedAt: 'desc' }, take }),
+    prisma.courseUnit.count({ where }),
+  ])
+}
+export function findCourseUnitDownload(id) { return prisma.courseUnit.findUnique({ where: { id }, select: { title: true, pdfUrl: true } }) }

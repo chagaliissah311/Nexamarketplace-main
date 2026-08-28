@@ -1,6 +1,6 @@
 import { findRentalById } from "@/modules/rentals/index.js";
 import { getPublicStore } from "@/modules/stores/index.js";
-import { createViewing, findActiveViewing, findOwnedProductAvailability, setOwnedProductAvailability } from "./bookings.repository.js";
+import { createViewing, findActiveViewing, findOwnedProductAvailability, findProductBookingSlots, setOwnedProductAvailability } from "./bookings.repository.js";
 
 export async function requestRentalViewing(userId, { rentalId, phone, preferredDate, notes, paymentMethod = "PESAPAL" }) {
   if (paymentMethod !== "PESAPAL") throw new Error("Unsupported payment method");
@@ -39,3 +39,4 @@ export function updateOwnedAvailability(productId, userId, date, isBusy) {
   if (Number.isNaN(normalizedDate.getTime())) throw new Error("Invalid date");
   return setOwnedProductAvailability(productId, userId, normalizedDate, Boolean(isBusy));
 }
+export function getProductBookingSlots(productId) { return findProductBookingSlots(productId); }

@@ -1,4 +1,4 @@
-import { countCatalogProducts, createCatalogProduct, deleteCatalogProduct, deleteOwnedProduct, findCatalogProducts, findOwnerStoreProducts, findPublicStoreProducts, updateCatalogProduct, updateOwnedProduct } from "./catalog.repository.js";
+import { countCatalogProducts, createCatalogProduct, deleteCatalogProduct, deleteOwnedProduct, findBulkProducts, findCatalogProducts, findOwnerStoreProducts, findPublicStoreProducts, updateCatalogProduct, updateOwnedProduct } from "./catalog.repository.js";
 import { validateListingKind } from "./domain/listing-kind.js";
 
 export async function listCatalog({ where = {}, page = 1, pageSize = 24, select, include, count = true, orderBy }) {
@@ -39,3 +39,8 @@ export async function listOwnerStoreProducts(storeId, cursor, requestedTake = 20
 }
 export function setOwnedProductAvailability(storeId, id, isAvailable) { return updateOwnedProduct(storeId, id, { isAvailable }); }
 export function removeOwnedProduct(storeId, id) { return deleteOwnedProduct(storeId, id); }
+export async function getBulkProducts(ids) {
+  const uniqueIds = [...new Set(ids.map((id) => String(id).trim()).filter(Boolean))];
+  const products = await findBulkProducts(uniqueIds);
+  return Object.fromEntries(products.map((product) => [product.id, product]));
+}

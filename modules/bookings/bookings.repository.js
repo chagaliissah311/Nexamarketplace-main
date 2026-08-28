@@ -48,3 +48,4 @@ export function setOwnedProductAvailability(productId, userId, date, isBusy) {
     return { created: true };
   });
 }
+export function findProductBookingSlots(productId) { return prisma.bookingSlot.findMany({ where: { productId }, orderBy: { startDate: "asc" } }); }
