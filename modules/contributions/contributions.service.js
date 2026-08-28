@@ -11,6 +11,9 @@ import {
   findLatestContributionOrder,
   recordContributionDownload,
   updateContribution,
+  listContributorProfiles,
+  countContributionsByContributor,
+  listRecentContributionsForAdmin,
 } from "./contributions.repository.js";
 
 export function isContributionDatabaseError(error) { return isDbConnectionError(error); }
@@ -70,6 +73,17 @@ export async function getContributionPaymentStatus(contributionId, userId) {
 export function saveContributionCheckout(orderId, checkoutRequestId, mpesaPhone) {
   return attachContributionCheckout(orderId, checkoutRequestId, mpesaPhone);
 }
+
+export async function getContributorProfilesForAdmin() {
+  const [profiles, counts] = await Promise.all([listContributorProfiles(), countContributionsByContributor()]);
+  const countByUser = Object.fromEntries(counts.map((entry) => [entry.contributorId, entry._count._all]));
+  return profiles.map((profile) => ({
+    ...profile,
+    _count: { contributions: countByUser[profile.userId] || 0 },
+  }));
+}
+
+export function getContributionsForAdmin() { return listRecentContributionsForAdmin(); }
 
 async function ensureEducationInstitution(name) {
   const institutionName = name?.trim();

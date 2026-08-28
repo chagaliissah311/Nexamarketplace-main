@@ -37,3 +37,23 @@ export function recordContributionDownload(contribution, order, userId) {
 export function attachContributionCheckout(orderId, checkoutRequestId, mpesaPhone) {
   return prisma.contributionOrder.update({ where: { id: orderId }, data: { checkoutRequestId, mpesaPhone } });
 }
+
+export function listContributorProfiles() {
+  return prisma.contributorProfile.findMany({ include: {
+    user: { select: { name: true, email: true, image: true } },
+  } });
+}
+
+export function countContributionsByContributor() {
+  return prisma.contribution.groupBy({ by: ["contributorId"], _count: { _all: true } });
+}
+
+export function listRecentContributionsForAdmin() {
+  return prisma.contribution.findMany({
+    orderBy: { createdAt: "desc" }, take: 200,
+    include: { contributor: { select: {
+      name: true, email: true,
+      ContributorProfile: { select: { role: true, institution: true } },
+    } } },
+  });
+}

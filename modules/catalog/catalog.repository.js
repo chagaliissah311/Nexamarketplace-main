@@ -29,3 +29,14 @@ export function findCatalogProductById(id, options = {}) {
     ...options,
   });
 }
+
+export function updateCatalogProduct(id, data) { return prisma.product.update({ where: { id }, data }); }
+
+export function deleteCatalogProduct(id) {
+  return prisma.$transaction(async (tx) => {
+    const product = await tx.product.findUnique({ where: { id } });
+    if (!product) return null;
+    await tx.product.delete({ where: { id } });
+    return product;
+  });
+}

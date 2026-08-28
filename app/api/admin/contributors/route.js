@@ -5,12 +5,10 @@ import {
   getContributorApplications,
   approveContributorApplication,
   rejectContributorApplication,
-  getContributorProfile,
-  createContribution,
+  getContributorProfilesForAdmin,
+  getContributionsForAdmin,
+  updateContributionStatus,
 } from "@/modules/contributions/index.js";
-import prisma from "@/lib/prisma";
-import { uploadPdfToR2 } from "@/lib/r2.js";
-import { withDbRetry } from "@/lib/prisma";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 
@@ -42,55 +40,19 @@ export async function GET(request) {
 
     let profiles = [];
     try {
-      profiles = await prisma.contributorProfile.findMany({
-        include: {
-          user: { select: { name: true, email: true, image: true } },
-        },
-      });
+      profiles = await getContributorProfilesForAdmin();
     } catch (error) {
       log.warn({ err: error }, "Contributor profiles unavailable, returning empty list");
     }
 
-    const profilesWithCounts = await Promise.all(
-      profiles.map(async (profile) => {
-        let contributionCount = 0;
-        try {
-          contributionCount = await prisma.contribution.count({
-            where: { contributorId: profile.userId },
-          });
-        } catch (error) {
-          log.warn({ err: error, userId: profile.userId }, "Contributor contribution count unavailable");
-        }
-
-        return {
-          ...profile,
-          _count: {
-            contributions: contributionCount,
-          },
-        };
-      })
-    );
-
     let contributions = [];
     try {
-      contributions = await prisma.contribution.findMany({
-        orderBy: { createdAt: "desc" },
-        take: 200,
-        include: {
-          contributor: {
-            select: {
-              name: true,
-              email: true,
-              ContributorProfile: { select: { role: true, institution: true } },
-            },
-          },
-        },
-      });
+      contributions = await getContributionsForAdmin();
     } catch (error) {
       log.warn({ err: error }, "Contributor contributions unavailable, returning empty list");
     }
 
-    return NextResponse.json({ applications: filtered, profiles: profilesWithCounts, contributions });
+    return NextResponse.json({ applications: filtered, profiles, contributions });
   } catch (error) {
     log.error({ err: error }, "Admin contributors fetch failed");
     return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });
@@ -162,14 +124,7 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "contributionId and status required" }, { status: 400 });
     }
 
-    const updated = await prisma.contribution.update({
-      where: { id: contributionId },
-      data: {
-        status,
-        rejectionReason: status === "REJECTED" ? rejectionReason : null,
-        isArchived: status === "ARCHIVED",
-      },
-    });
+    const updated = await updateContributionStatus(contributionId, status, rejectionReason, admin.userId);
 
     return NextResponse.json({ contribution: updated });
   } catch (error) {

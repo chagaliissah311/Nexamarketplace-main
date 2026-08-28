@@ -1,4 +1,4 @@
-import { countCatalogProducts, createCatalogProduct, findCatalogProducts } from "./catalog.repository.js";
+import { countCatalogProducts, createCatalogProduct, deleteCatalogProduct, findCatalogProducts, updateCatalogProduct } from "./catalog.repository.js";
 import { validateListingKind } from "./domain/listing-kind.js";
 
 export async function listCatalog({ where = {}, page = 1, pageSize = 24, select, include, count = true, orderBy }) {
@@ -18,3 +18,7 @@ export function publishListing(store, data) {
   validateListingKind(data, store);
   return createCatalogProduct({ ...data, storeId: store.id });
 }
+
+export function createAdminProduct(data) { return createCatalogProduct(data); }
+export function setProductAvailability(id, isAvailable) { return updateCatalogProduct(id, { isAvailable }); }
+export function removeCatalogProduct(id) { return deleteCatalogProduct(id); }

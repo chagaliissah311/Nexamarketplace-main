@@ -1,8 +1,7 @@
-import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { requireAdmin } from "@/lib/adminAuth";
-import { findProducts } from "@/modules/catalog/index.js";
+import { createAdminProduct, findProducts, removeCatalogProduct, setProductAvailability } from "@/modules/catalog/index.js";
 import { invalidateCacheTag } from "@/lib/cache";
 import logger from "@/lib/logger";
 import imagekit from "@/configs/imageKit";
@@ -139,8 +138,7 @@ export async function POST(request) {
       }
     }
 
-    const product = await prisma.product.create({
-      data: {
+    const product = await createAdminProduct({
         name,
         description,
         mrp: mrp !== undefined ? Number(mrp) : numericPrice,
@@ -155,7 +153,6 @@ export async function POST(request) {
         eventDate: eventDate || null,
         maxCapacity: maxCapacity !== undefined ? Number(maxCapacity) : null,
         downloadUrl: downloadUrl || null,
-      },
     });
 
     if ((type || "DIGITAL_DOWNLOAD") === "IN_PERSON_SESSION" || (type || "DIGITAL_DOWNLOAD") === "LIVE_STREAM_EVENT") {
@@ -241,10 +238,7 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "Missing or invalid product update data" }, { status: 400 });
     }
 
-    const updatedProduct = await prisma.product.update({
-      where: { id: productId },
-      data: { isAvailable },
-    });
+    const updatedProduct = await setProductAvailability(productId, isAvailable);
 
     try {
       await invalidateCacheTag("cache:products:keys");
@@ -280,12 +274,10 @@ export async function DELETE(request) {
       return NextResponse.json({ error: "Missing productId" }, { status: 400 });
     }
 
-    const existingProduct = await prisma.product.findUnique({ where: { id: productId } });
+    const existingProduct = await removeCatalogProduct(productId);
     if (!existingProduct) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
-
-    await prisma.product.delete({ where: { id: productId } });
 
     try {
       await invalidateCacheTag("cache:products:keys");
