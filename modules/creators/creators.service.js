@@ -1,5 +1,12 @@
 // Creator application service. Consumers import through modules/creators/index.js.
 import prisma from "@/lib/prisma";
+import { listCreatorApplications, moderateCreatorApplication } from "./creators.repository.js";
+
+export function getCreatorApplicationsForAdmin() { return listCreatorApplications(); }
+export function reviewCreatorApplication(id, status, reviewedBy) {
+  if (!id || !["approved", "rejected", "pending"].includes(status)) throw new Error("Invalid application ID or status");
+  return moderateCreatorApplication(id, status, reviewedBy);
+}
 
 function isDatabaseUnavailable(error) {
   const message = error?.message || "";

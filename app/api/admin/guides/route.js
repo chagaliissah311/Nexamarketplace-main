@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
-import prisma from "@/lib/prisma";
+import { listGuidesForAdmin, saveGuide } from "@/modules/content";
 import imagekit from "@/configs/imageKit";
 import { uploadPdfToR2 } from "@/lib/r2.js";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
@@ -47,30 +47,7 @@ export async function POST(request) {
       url = await uploadPdfToR2(buffer, key);
     }
 
-    const existing = await prisma.resource.findFirst({
-      where: { tags: { has: slug } },
-    });
-
-    const guide = existing
-      ? await prisma.resource.update({
-          where: { id: existing.id },
-          data: {
-            title: title || existing.title,
-            content: content || existing.content,
-            url: url || existing.url,
-            tags: existing.tags || [slug],
-            authorId: admin.userId,
-          },
-        })
-      : await prisma.resource.create({
-          data: {
-            title: title || slug.replace(/-/g, " "),
-            content: content || null,
-            url,
-            tags: [slug],
-            authorId: admin.userId,
-          },
-        });
+    const guide = await saveGuide({ slug, title, content, url, authorId: admin.userId });
 
     log.info({ guideId: guide.id, slug }, "Guide PDF uploaded or updated");
     return NextResponse.json({ guide }, { status: 201 });
@@ -85,10 +62,7 @@ export async function GET(request) {
     const admin = await requireAdmin(request);
     if (!admin.authorized) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const guides = await prisma.resource.findMany({
-      where: { tags: { has: "" } },
-      orderBy: { createdAt: "desc" },
-    });
+    const guides = await listGuidesForAdmin();
 
     return NextResponse.json({ guides }, { status: 200 });
   } catch (error) {

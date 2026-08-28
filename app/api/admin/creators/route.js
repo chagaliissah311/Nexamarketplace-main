@@ -1,4 +1,4 @@
-import prisma from '@/lib/prisma'
+import { getCreatorApplicationsForAdmin, reviewCreatorApplication } from '@/modules/creators'
 import { NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/adminAuth'
 import logger from '@/lib/logger'
@@ -14,12 +14,7 @@ export async function GET(request) {
   }
 
   try {
-    const applications = await prisma.creatorApplication.findMany({
-      orderBy: { createdAt: 'desc' },
-      include: {
-        user: { select: { id: true, name: true, email: true } }
-      }
-    })
+    const applications = await getCreatorApplicationsForAdmin()
 
     return NextResponse.json({ applications: applications || [] }, { status: 200 })
   } catch (error) {
@@ -42,27 +37,7 @@ export async function PATCH(request) {
       return NextResponse.json({ error: 'Invalid application ID or status' }, { status: 400 })
     }
 
-    const updatedApp = await prisma.creatorApplication.update({
-      where: { id: applicationId },
-      data: {
-        status,
-        reviewedBy: authResult.userId,
-        reviewedAt: status === 'pending' ? null : new Date(),
-      },
-    })
-
-    if (status === 'approved' && updatedApp.userId) {
-      const user = await prisma.user.findUnique({
-        where: { id: updatedApp.userId },
-        select: { role: true },
-      })
-      if (user?.role === 'BUYER') {
-        await prisma.user.update({
-          where: { id: updatedApp.userId },
-          data: { role: 'VENDOR' },
-        })
-      }
-    }
+    const updatedApp = await reviewCreatorApplication(applicationId, status, authResult.userId)
 
     return NextResponse.json({ application: updatedApp, message: 'Creator application updated' }, { status: 200 })
   } catch (error) {
