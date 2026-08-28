@@ -13,7 +13,7 @@ vi.mock('@/lib/redisRateLimiter', () => ({
   checkRateLimit: mockCheckRateLimit,
 }));
 
-vi.mock('@/services/contributor.service', () => ({
+vi.mock('@/modules/contributions/index.js', () => ({
   createContribution: vi.fn(),
   getContributions: mockGetContributions,
 }));

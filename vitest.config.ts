@@ -11,5 +11,6 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: [],
     testTimeout: 10000,
+    exclude: ['tests/e2e/**', '**/node_modules/**', '.next/**', '.kilo/**'],
   },
 });

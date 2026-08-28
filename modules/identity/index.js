@@ -1,1 +1,1 @@
-export { findUser, requireExistingUser } from "./identity.service.js";
+export { findUser, requireExistingUser, getUserProfile, updateUserPhone } from "./identity.service.js";

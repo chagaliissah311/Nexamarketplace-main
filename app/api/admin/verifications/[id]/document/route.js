@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import { getVerificationDocumentPath } from "@/modules/verification";
 import { requireAdmin } from "@/lib/adminAuth";
 import imagekit from "@/configs/imageKit";
 
@@ -10,11 +10,7 @@ export async function GET(request, { params }) {
   if (!admin.authorized) return NextResponse.json({ error: admin.reason }, { status: 401 });
 
   const { id } = await params;
-  const verification = await prisma.verificationProfile.findUnique({
-    where: { id },
-    select: { metadata: true },
-  });
-  const filePath = String(verification?.metadata?.documentFilePath || "");
+  const filePath = await getVerificationDocumentPath(id);
 
   if (!filePath.startsWith("/verification-documents/")) {
     return NextResponse.json({ error: "Private document is unavailable; ask the applicant to resubmit it" }, { status: 404 });

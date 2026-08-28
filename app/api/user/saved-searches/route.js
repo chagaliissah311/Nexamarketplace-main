@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import prisma from "@/lib/prisma";
+import { listSavedSearches, removeSavedSearch, saveSearch } from "@/modules/saved-searches";
 import logger from '@/lib/logger'
 import { checkRateLimit } from '@/lib/redisRateLimiter'
 
@@ -18,20 +18,13 @@ export async function POST(request) {
     const ip = request.headers.get("x-forwarded-for") || "global";
     const limit = await checkRateLimit(`saved-search:${userId}:${ip}`, 20, 60000);
     if (!limit.allowed) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
-    const { query, filters } = await request.json();
-
-    // Verify incoming parameters exist
-    if (query === undefined || !filters || typeof filters !== "object" || Array.isArray(filters)) {
-      return NextResponse.json({ error: "Invalid payload parameters" }, { status: 400 });
+    const input = await request.json();
+    let savedSearch;
+    try { savedSearch = await saveSearch(userId, input); }
+    catch (error) {
+      if (error.message === "Invalid payload parameters") return NextResponse.json({ error: error.message }, { status: 400 });
+      throw error;
     }
-
-    const savedSearch = await prisma.savedSearch.create({
-      data: {
-        userId,
-        query: String(query).trim().slice(0, 200),
-        filters: filters // Expecting structured map object: { category: ["DANCE"], priceMax: 4000 }
-      }
-    });
 
     return NextResponse.json({ message: "Search alert registered successfully", savedSearch }, { status: 201 });
   } catch (error) {
@@ -43,9 +36,7 @@ export async function POST(request) {
 export async function GET() {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const savedSearches = await prisma.savedSearch.findMany({
-    where: { userId }, orderBy: { createdAt: "desc" }, take: 50,
-  });
+  const savedSearches = await listSavedSearches(userId);
   return NextResponse.json({ savedSearches });
 }
 
@@ -54,7 +45,7 @@ export async function DELETE(request) {
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
-  const result = await prisma.savedSearch.deleteMany({ where: { id, userId } });
-  if (!result.count) return NextResponse.json({ error: "Saved search not found" }, { status: 404 });
+  const deleted = await removeSavedSearch(id, userId);
+  if (!deleted) return NextResponse.json({ error: "Saved search not found" }, { status: 404 });
   return NextResponse.json({ deleted: true });
 }
