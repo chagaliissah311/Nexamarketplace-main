@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import prisma from '@/lib/prisma'
+import { listPublicMarketplaceStores } from '@/modules/stores'
 import { checkRateLimit } from '@/lib/redisRateLimiter'
 
 export const dynamic = 'force-dynamic'
@@ -21,21 +21,7 @@ export async function GET(request) {
       return NextResponse.json({ error: 'Too many requests', retryAfter: limit.resetAt }, { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } })
     }
 
-    const where = { isActive: true }
-    if (safeLocation) {
-      where.OR = [
-        { address: { contains: safeLocation, mode: 'insensitive' } },
-        { town: { contains: safeLocation, mode: 'insensitive' } },
-        { city: { contains: safeLocation, mode: 'insensitive' } },
-        { subCounty: { contains: safeLocation, mode: 'insensitive' } },
-      ]
-    }
-
-    const stores = await prisma.store.findMany({
-      where,
-      select: { id: true, name: true, username: true, description: true, bannerImage: true, logo: true, address: true, town: true, city: true, subCounty: true },
-      take: 50,
-    })
+    const stores = await listPublicMarketplaceStores(safeLocation)
     return NextResponse.json({ stores }, {
       headers: safeLocation
         ? { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' }

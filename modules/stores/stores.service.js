@@ -6,6 +6,7 @@ import {
   findRatingsForProducts,
   findStoreById,
   findStoreDashboard,
+  findPublicMarketplaceStores,
   moderateStore,
 } from "./stores.repository.js";
 
@@ -24,6 +25,7 @@ export function listApprovedStoreSummaries() {
     bannerImage: true, address: true, email: true,
   } });
 }
+export function listPublicMarketplaceStores(location) { return findPublicMarketplaceStores(location); }
 
 export function updateStoreModeration(id, status) { return moderateStore(id, status); }
 export function removeStore(id) { return deactivateStore(id); }

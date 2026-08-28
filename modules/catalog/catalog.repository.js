@@ -40,3 +40,12 @@ export function deleteCatalogProduct(id) {
     return product;
   });
 }
+export function findPublicStoreProducts(storeId, cursor, take) {
+  return prisma.product.findMany({
+    where: { storeId, isAvailable: true, ...marketplaceWhere },
+    take: take + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    orderBy: { createdAt: "desc" },
+    select: { id: true, name: true, price: true, mrp: true, images: true, type: true, createdAt: true },
+  });
+}

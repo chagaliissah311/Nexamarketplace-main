@@ -11,6 +11,16 @@ export function findStoreById(id, options = {}) {
 export function findApprovedStores(options = {}) {
   return prisma.store.findMany({ where: { isActive: true, status: "approved" }, ...options });
 }
+export function findPublicMarketplaceStores(location) {
+  return prisma.store.findMany({
+    where: {
+      isActive: true, status: "approved", storeType: { not: "RENTALS" },
+      ...(location ? { OR: ["address", "town", "city", "subCounty"].map((field) => ({ [field]: { contains: location, mode: "insensitive" } })) } : {}),
+    },
+    select: { id: true, name: true, username: true, description: true, bannerImage: true, logo: true, address: true, town: true, city: true, subCounty: true },
+    take: 50,
+  });
+}
 
 export function findAllStoresForAdmin() {
   return prisma.store.findMany({ include: {
