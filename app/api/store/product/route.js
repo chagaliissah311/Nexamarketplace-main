@@ -123,10 +123,8 @@ export async function POST(request) {
       return NextResponse.json({ error: `Too many video files (max ${MAX_VIDEO_FILES})` }, { status: 400 });
     }
 
-    // Keep the base product insert out of an interactive transaction. The
-    // Prisma PG adapter used by the deployed server has intermittently failed
-    // while opening interactive transactions, which prevented every product
-    // type (including products with no related event) from being created.
+    // Persist the product before initializing optional event metadata so a
+    // related event failure cannot roll back an otherwise valid listing.
     const product = await prisma.product.create({
       data: {
         name,
@@ -148,21 +146,31 @@ export async function POST(request) {
     });
 
     if (type === "IN_PERSON_SESSION" || type === "LIVE_STREAM_EVENT") {
-      await createEventForProduct(product, {
-        title: name,
-        description,
-        venue: eventVenue,
-        ticketTierName,
-        ticketTierPrice,
-        ticketTierCapacity,
-        allowWaitlist,
-        allowCancellation,
-        cancellationPolicy,
-        refundPolicy,
-        reminderEnabled,
-        calendarIntegration,
-        startsAt: eventDate || new Date(),
-      });
+      try {
+        await createEventForProduct(product, {
+          title: name,
+          description,
+          venue: eventVenue,
+          ticketTierName,
+          ticketTierPrice,
+          ticketTierCapacity,
+          allowWaitlist,
+          allowCancellation,
+          cancellationPolicy,
+          refundPolicy,
+          reminderEnabled,
+          calendarIntegration,
+          startsAt: eventDate || new Date(),
+        });
+      } catch (eventError) {
+        // The product is already durable at this point. Do not report the
+        // upload as failed (and invite duplicate submissions) when only its
+        // optional event metadata could not be initialized.
+        log.error(
+          { productId: product.id, error: { message: eventError.message, stack: eventError.stack } },
+          "Product created but event setup failed"
+        );
+      }
     }
 
     log.info({ userId, storeId: store.id, productId: product.id }, "Product created");
