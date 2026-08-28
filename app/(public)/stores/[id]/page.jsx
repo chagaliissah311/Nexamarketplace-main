@@ -1,10 +1,9 @@
 import Image from 'next/image'
-import { notFound } from 'next/navigation'
 import { findPublicStoreById, findPublicStoreServices } from '@/services/store.service'
 import Link from 'next/link'
-import { getLocalFallback } from '@/lib/imageOptimizer'
 import { StoreVerifiedBadge } from '@/components/VerifiedBadge'
 import { CalendarDays, CheckCircle2, MessageCircle, PackageCheck, Star } from 'lucide-react'
+import ProductCard from '@/components/ProductCard'
 
 export const dynamic = 'force-dynamic'
 
@@ -42,7 +41,7 @@ export default async function StorePage({ params }) {
       <section className="ui-card p-5 sm:p-7">
       <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
         <div className="relative h-20 w-20 overflow-hidden rounded bg-slate-100">
-          <Image src={store.logo || '/logo-placeholder.svg'} alt={store.name} fill sizes="80px" className="object-cover" onError={(e) => { e.currentTarget.src = getLocalFallback(e.currentTarget.src) || '/logo-placeholder.svg' }} />
+          <Image src={store.logo || '/logo-placeholder.svg'} alt={store.name} fill sizes="80px" className="object-cover" />
         </div>
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -66,21 +65,8 @@ export default async function StorePage({ params }) {
 
       <h2 id="products" className="text-xl font-semibold mt-8 mb-4">Products from this store</h2>
       {services.length ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {services.map(p => (
-            <Link key={p.id} href={`/product/${p.id}`} className="block p-4 bg-white rounded shadow">
-              <div className="flex gap-3">
-                <div className="relative h-20 w-20 overflow-hidden rounded bg-slate-100">
-                  <Image src={(p.images && p.images[0]) || '/product-placeholder.svg'} alt={p.name} fill sizes="80px" className="object-cover" onError={(e) => { e.currentTarget.src = getLocalFallback(e.currentTarget.src) || '/product-placeholder.svg' }} />
-                </div>
-                <div>
-                  <h3 className="font-semibold">{p.name}</h3>
-                  <p className="text-sm text-slate-500">{p.type}</p>
-                  <p className="text-sm text-slate-700 mt-1">Ksh {p.price?.toString()}</p>
-                </div>
-              </div>
-            </Link>
-          ))}
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {services.map((product) => <ProductCard key={product.id} product={product} />)}
         </div>
       ) : (
         <div className="ui-status text-center text-slate-500">This seller has not published any available products yet.</div>

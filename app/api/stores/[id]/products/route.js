@@ -24,7 +24,11 @@ export async function GET(request, { params }) {
     const take = Math.min(parseInt(searchParams.get('limit') || String(PAGE_SIZE), 10), 100)
 
     const rows = await prisma.product.findMany({
-      where: { storeId: id, isAvailable: true },
+      where: {
+        storeId: id,
+        isAvailable: true,
+        NOT: { category: "KENYAN_RENTAL_HOUSES" },
+      },
       take: take + 1,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       orderBy: { createdAt: 'desc' },

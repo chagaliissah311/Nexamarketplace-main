@@ -87,7 +87,7 @@ export async function findPublicStoreById(id) {
           _count: { select: { products: true } },
         },
       });
-      if (!store) return null;
+      if (!store || !store.isActive || store.status !== "approved") return null;
 
       const trustMetrics = await getCached(`seller-trust:${id}`, async () => {
         const [reviews, completedOrders, conversations, respondedConversations] = await Promise.all([
@@ -119,9 +119,13 @@ export async function findPublicStoreById(id) {
 
 export async function findPublicStoreServices(storeId) {
   return safelyQuery(
-    () =>
-      prisma.product.findMany({
-        where: { storeId, isAvailable: true },
+    async () => {
+      const products = await prisma.product.findMany({
+        where: {
+          storeId,
+          isAvailable: true,
+          NOT: { category: "KENYAN_RENTAL_HOUSES" },
+        },
         select: {
           id: true,
           name: true,
@@ -130,7 +134,16 @@ export async function findPublicStoreServices(storeId) {
           images: true,
           type: true,
         },
-      }),
+      });
+
+      // ProductCard is a Client Component, so convert Prisma Decimal values
+      // into plain serializable numbers before crossing the server boundary.
+      return products.map((product) => ({
+        ...product,
+        price: Number(product.price),
+        mrp: product.mrp == null ? null : Number(product.mrp),
+      }));
+    },
     []
   );
 }
