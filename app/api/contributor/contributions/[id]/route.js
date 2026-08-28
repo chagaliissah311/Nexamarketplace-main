@@ -5,8 +5,9 @@ import {
   getContributionById,
   updateContributionStatus,
   flagContribution,
+  archiveContribution,
+  updateOwnedContribution,
 } from "@/modules/contributions/index.js";
-import prisma from "@/lib/prisma";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/contributor/contributions/[id]" });
@@ -74,15 +75,7 @@ export async function PATCH(request, { params }) {
     }
 
     if (isOwner && body.title) {
-      const updated = await prisma.contribution.update({
-        where: { id },
-        data: {
-          title: body.title,
-          description: body.description,
-          price: body.price,
-          isFree: body.isFree,
-        },
-      });
+      const updated = await updateOwnedContribution(id, body);
       return NextResponse.json({ contribution: updated });
     }
 
@@ -111,10 +104,7 @@ export async function DELETE(request, { params }) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    await prisma.contribution.update({
-      where: { id },
-      data: { isArchived: true, status: "ARCHIVED" },
-    });
+    await archiveContribution(id);
 
     return NextResponse.json({ ok: true });
   } catch (error) {

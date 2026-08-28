@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import prisma from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { createPendingContributionOrder } from "@/modules/contributions/index.js";
+import { createPendingContributionOrder, saveContributionCheckout } from "@/modules/contributions/index.js";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +42,7 @@ export async function POST(request) {
     });
     const result = await response.json();
     if (!response.ok || result.ResponseCode !== "0" || !result.CheckoutRequestID) throw new Error(result.errorMessage || result.ResponseDescription || "M-Pesa STK push failed");
-    await prisma.contributionOrder.update({ where: { id: order.id }, data: { checkoutRequestId: result.CheckoutRequestID, mpesaPhone: normalizedPhone } });
+    await saveContributionCheckout(order.id, result.CheckoutRequestID, normalizedPhone);
     return NextResponse.json({ success: true, checkoutRequestId: result.CheckoutRequestID });
   } catch (error) {
     return NextResponse.json({ error: error.message || "M-Pesa checkout failed" }, { status: 500 });

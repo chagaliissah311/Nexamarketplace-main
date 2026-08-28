@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mockAuth = vi.fn();
 const mockCheckRateLimit = vi.fn();
 const mockGetContributions = vi.fn();
-const mockContributorProfileFindMany = vi.fn();
+const mockEnrichContributions = vi.fn();
 
 vi.mock('@clerk/nextjs/server', () => ({
   auth: mockAuth,
@@ -16,14 +16,7 @@ vi.mock('@/lib/redisRateLimiter', () => ({
 vi.mock('@/modules/contributions/index.js', () => ({
   createContribution: vi.fn(),
   getContributions: mockGetContributions,
-}));
-
-vi.mock('@/lib/prisma', () => ({
-  default: {
-    contributorProfile: {
-      findMany: mockContributorProfileFindMany,
-    },
-  },
+  enrichContributionsWithProfiles: mockEnrichContributions,
 }));
 
 vi.mock('@/lib/logger', () => ({
@@ -55,7 +48,7 @@ describe('/api/contributor/contributions', () => {
       hasMore: false,
       totalPages: 1,
     });
-    mockContributorProfileFindMany.mockResolvedValue([]);
+    mockEnrichContributions.mockImplementation(async (items) => items);
   });
 
   it('returns a successful contribution list for an authenticated contributor', async () => {

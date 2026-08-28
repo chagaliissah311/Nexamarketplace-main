@@ -1,8 +1,75 @@
 import prisma from "@/lib/prisma";
-import { withDbRetry } from "@/lib/prisma";
+import { isDbConnectionError, withDbRetry } from "@/lib/prisma";
 import { uploadPdfToR2, deleteR2Object, isR2FileId, parseR2FileId } from "@/lib/r2.js";
 import { createNotification } from "@/modules/notifications/index.js";
 import logger from "@/lib/logger";
+import {
+  attachContributionCheckout,
+  findContributorProfiles,
+  findDownloadableContribution,
+  findInstitutionByName,
+  findLatestContributionOrder,
+  recordContributionDownload,
+  updateContribution,
+} from "./contributions.repository.js";
+
+export function isContributionDatabaseError(error) { return isDbConnectionError(error); }
+
+export async function resolveContributorInstitution(name) {
+  const institutionName = String(name || "").trim();
+  if (!institutionName) throw new Error("Please select an institution");
+  const institution = await findInstitutionByName(institutionName);
+  if (!institution) throw new Error("Select an institution from the available list");
+  return institution.name;
+}
+
+export async function enrichContributionsWithProfiles(items) {
+  const ids = [...new Set(items.map((item) => item.contributorId).filter(Boolean))];
+  if (!ids.length) return items;
+  const profiles = Object.fromEntries((await findContributorProfiles(ids)).map((profile) => [profile.userId, profile]));
+  return items.map((item) => ({
+    ...item,
+    contributor: item.contributor ? {
+      ...item.contributor,
+      role: profiles[item.contributorId]?.role,
+      verified: profiles[item.contributorId]?.verified || false,
+    } : null,
+  }));
+}
+
+export function updateOwnedContribution(id, input) {
+  return updateContribution(id, {
+    title: input.title,
+    description: input.description,
+    price: input.price,
+    isFree: input.isFree,
+  });
+}
+
+export function archiveContribution(id) {
+  return updateContribution(id, { isArchived: true, status: "ARCHIVED" });
+}
+
+export async function authorizeContributionDownload(contributionId, userId) {
+  const contribution = await findDownloadableContribution(contributionId);
+  if (!contribution) return { reason: "NOT_FOUND" };
+  const order = await findLatestContributionOrder(contributionId, userId, true);
+  if (!order) return { reason: "PAYMENT_REQUIRED" };
+  return { contribution, order };
+}
+
+export function registerContributionDownload(contribution, order, userId) {
+  return recordContributionDownload(contribution, order, userId);
+}
+
+export async function getContributionPaymentStatus(contributionId, userId) {
+  const order = await findLatestContributionOrder(contributionId, userId);
+  return { paid: Boolean(order?.isPaid), orderId: order?.id || null };
+}
+
+export function saveContributionCheckout(orderId, checkoutRequestId, mpesaPhone) {
+  return attachContributionCheckout(orderId, checkoutRequestId, mpesaPhone);
+}
 
 async function ensureEducationInstitution(name) {
   const institutionName = name?.trim();

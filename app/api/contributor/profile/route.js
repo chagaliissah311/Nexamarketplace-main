@@ -5,8 +5,8 @@ import {
   getContributorProfile,
   approveContributorApplication,
   rejectContributorApplication,
+  isContributionDatabaseError,
 } from "@/modules/contributions/index.js";
-import { isDbConnectionError } from "@/lib/prisma";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 
@@ -48,7 +48,7 @@ export async function GET(request) {
     return NextResponse.json({ profile: serializedProfile });
   } catch (error) {
     log.error({ err: error }, "Contributor profile fetch failed");
-    const status = isDbConnectionError(error) ? 503 : 500;
+    const status = isContributionDatabaseError(error) ? 503 : 500;
     return NextResponse.json({ error: status === 503 ? "Database unavailable" : "Internal Server Error" }, { status });
   }
 }

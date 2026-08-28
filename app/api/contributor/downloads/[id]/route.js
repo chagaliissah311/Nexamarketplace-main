@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import prisma from "@/lib/prisma";
+import { authorizeContributionDownload, registerContributionDownload } from "@/modules/contributions/index.js";
 import logger from "@/lib/logger";
 import { getPdfResponse } from "@/lib/pdfProxy";
 
@@ -20,18 +20,14 @@ export async function GET(request, { params }) {
     const { searchParams } = new URL(request.url);
     const download = searchParams.get("download") === "1";
 
-    const contribution = await prisma.contribution.findFirst({
-      where: { id, status: "APPROVED", isArchived: false },
-    });
-
-    if (!contribution) {
+    const authorization = await authorizeContributionDownload(id, userId);
+    if (authorization.reason === "NOT_FOUND") {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
-
-    const paidOrder = await prisma.contributionOrder.findFirst({ where: { contributionId: id, userId, isPaid: true }, orderBy: { createdAt: "desc" } });
-    if (!paidOrder) {
+    if (authorization.reason === "PAYMENT_REQUIRED") {
       return NextResponse.json({ error: "Payment required" }, { status: 402 });
     }
+    const { contribution, order } = authorization;
 
     const ip = request.headers.get("x-forwarded-for") || "global";
     const limit = await checkRateLimit(`contrib-dl:${userId}:${ip}`, 30, 60000);
@@ -43,21 +39,7 @@ export async function GET(request, { params }) {
       return NextResponse.json({ error: "File not available" }, { status: 404 });
     }
 
-    await prisma.contributionDownload.create({
-      data: {
-        contributionId: id,
-        userId,
-        amountPaid: paidOrder ? paidOrder.amount : 0,
-        contributorEarning: paidOrder ? paidOrder.contributorEarning : 0,
-        paymentMethod: paidOrder ? paidOrder.paymentMethod : "FREE",
-        orderId: paidOrder?.id,
-      },
-    });
-
-    await prisma.contribution.update({
-      where: { id },
-      data: { downloads: { increment: 1 } },
-    });
+    await registerContributionDownload(contribution, order, userId);
 
     return getPdfResponse({
       url: contribution.fileUrl,

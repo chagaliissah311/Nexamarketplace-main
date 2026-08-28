@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import prisma from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { createContribution, getContributions } from "@/modules/contributions/index.js";
+import { createContribution, enrichContributionsWithProfiles, getContributions } from "@/modules/contributions/index.js";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 
@@ -35,28 +34,7 @@ export async function GET(request) {
     }
 
     const data = await getContributions(filters);
-    const contributorIds = [...new Set(data.items.map((item) => item.contributorId).filter(Boolean))];
-
-    let contributorProfiles = {}
-    if (contributorIds.length > 0) {
-      const profiles = await prisma.contributorProfile.findMany({
-        where: { userId: { in: contributorIds } },
-        include: { user: { select: { name: true, image: true } } },
-      });
-      contributorProfiles = Object.fromEntries(profiles.map((p) => [p.userId, p]))
-    }
-
-    const itemsWithContributor = data.items.map((item) => {
-      const profile = contributorProfiles[item.contributorId]
-      return {
-        ...item,
-        contributor: item.contributor ? {
-          ...item.contributor,
-          role: profile?.role,
-          verified: profile?.verified || false,
-        } : null,
-      }
-    })
+    const itemsWithContributor = await enrichContributionsWithProfiles(data.items);
 
     return NextResponse.json({ ...data, items: itemsWithContributor });
   } catch (error) {

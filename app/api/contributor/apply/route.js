@@ -4,9 +4,9 @@ import { checkRateLimit } from "@/lib/redisRateLimiter";
 import {
   createContributorApplication,
   getContributorApplications,
+  resolveContributorInstitution,
 } from "@/modules/contributions/index.js";
 import logger from "@/lib/logger";
-import prisma from "@/lib/prisma";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/contributor/apply" });
@@ -33,23 +33,13 @@ export async function POST(request) {
       return NextResponse.json({ error: "Invalid contributor role" }, { status: 400 });
     }
 
-    const institutionName = String(institution || "").trim();
-    if (!institutionName) {
-      return NextResponse.json({ error: "Please select an institution" }, { status: 400 });
-    }
-
-    const selectedInstitution = await prisma.institution.findFirst({
-      where: { name: { equals: institutionName, mode: "insensitive" } },
-      select: { name: true },
-    });
-
-    if (!selectedInstitution) {
-      return NextResponse.json({ error: "Select an institution from the available list" }, { status: 400 });
-    }
+    let selectedInstitution;
+    try { selectedInstitution = await resolveContributorInstitution(institution); }
+    catch (error) { return NextResponse.json({ error: error.message }, { status: 400 }); }
 
     const app = await createContributorApplication(userId, {
       role,
-      institution: selectedInstitution.name,
+      institution: selectedInstitution,
       department,
       studentId,
       staffId,
