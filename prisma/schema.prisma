@@ -46,6 +46,10 @@ model User {
   serviceBookingsAsBuyer   ServiceBooking[]     @relation("ServiceBookingBuyer")
   serviceBookingsAsSeller  ServiceBooking[]     @relation("ServiceBookingSeller")
   verificationProfile      VerificationProfile?
+  referralsMade            Referral[]          @relation("ReferralReferrer")
+  referralReceived         Referral?           @relation("ReferralReferred")
+  loyaltyPoint             LoyaltyPoint?
+  loyaltyTransactions      LoyaltyTransaction[]
 }
 
 model Product {
@@ -1215,6 +1219,40 @@ enum DisputeStatus {
 model NewsletterSubscriber {
   email     String   @id
   createdAt DateTime @default(now())
+}
+
+model Referral {
+  id           String   @id @default(cuid())
+  referrerId   String
+  referredId   String   @unique
+  rewardAmount Decimal  @default(0) @db.Decimal(10, 2)
+  status       String   @default("PENDING")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  referrer     User     @relation("ReferralReferrer", fields: [referrerId], references: [id], onDelete: Cascade)
+  referred     User     @relation("ReferralReferred", fields: [referredId], references: [id], onDelete: Cascade)
+
+  @@index([referrerId, createdAt])
+  @@index([status])
+}
+
+model LoyaltyPoint {
+  userId    String   @id
+  balance   Int      @default(0)
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model LoyaltyTransaction {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  amount    Int
+  reason    String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 enum BookingStatus {
