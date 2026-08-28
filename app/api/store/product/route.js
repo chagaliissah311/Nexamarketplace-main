@@ -72,6 +72,7 @@ export async function POST(request) {
     const type = body.type || "DIGITAL_DOWNLOAD";
     const rawAvailable = body.isAvailable;
     const isAvailable = rawAvailable == null ? true : String(rawAvailable).toLowerCase() !== "false";
+    const isCustomService = body.isCustomService === true;
     const eventDate = body.eventDate;
     const eventVenue = body.eventVenue || null;
     const maxCapacity = body.maxCapacity ? Number.parseInt(body.maxCapacity, 10) : null;
@@ -98,6 +99,10 @@ export async function POST(request) {
 
     if (!entertainmentTypes.includes(type)) {
       return NextResponse.json({ error: "Invalid entertainment type" }, { status: 400 });
+    }
+
+    if (isCustomService && type !== "IN_PERSON_SESSION") {
+      return NextResponse.json({ error: "Custom bookable services must be in-person sessions" }, { status: 400 });
     }
 
     const store = await prisma.store.findFirst({
@@ -138,6 +143,7 @@ export async function POST(request) {
         subCategory: subCategory || "",
         type,
         isAvailable,
+        isCustomService,
         eventDate: eventDate ? new Date(eventDate) : null,
         maxCapacity,
         downloadUrl,

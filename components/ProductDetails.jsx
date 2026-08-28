@@ -40,7 +40,7 @@ const ProductDetails = ({ product }) => {
 
     const dynamicAvailability = useMemo(() => availability || product.availability || [], [availability, product.availability]);
     const isRentalProduct = product.category === "KENYAN_RENTAL_HOUSES";
-    const isBookableService = product.type === "IN_PERSON_SESSION" && !isRentalProduct;
+    const isBookableService = product.type === "IN_PERSON_SESSION" && product.isCustomService === true && !isRentalProduct;
     const hasAvailability = dynamicAvailability.length > 0;
 
     useEffect(() => {

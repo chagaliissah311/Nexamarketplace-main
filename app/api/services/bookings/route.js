@@ -63,7 +63,7 @@ export async function POST(request) {
       where: { id: productId },
       include: { store: { select: { id: true, userId: true, isActive: true } } },
     });
-    if (!product?.store?.isActive || product.category === "KENYAN_RENTAL_HOUSES") {
+    if (!product?.store?.isActive || product.category === "KENYAN_RENTAL_HOUSES" || product.type !== "IN_PERSON_SESSION" || !product.isCustomService) {
       return NextResponse.json({ error: "Service is unavailable" }, { status: 404 });
     }
     if (product.store.userId === userId) return NextResponse.json({ error: "You cannot book your own service" }, { status: 400 });

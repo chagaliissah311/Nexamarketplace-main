@@ -22,6 +22,7 @@ export default function StoreAddProduct() {
         subCategory: "",
         type: "DIGITAL_DOWNLOAD",
         isAvailable: true,
+        isCustomService: false,
         eventDate: "",
         eventVenue: "",
         maxCapacity: "",
@@ -62,10 +63,11 @@ export default function StoreAddProduct() {
 
     const onChangeHandler = (e) => {
         const { name, value, type, checked } = e.target
-        setProductInfo({ 
-            ...productInfo, 
-            [name]: type === 'checkbox' ? checked : value 
-        })
+        setProductInfo((current) => ({
+            ...current,
+            [name]: type === 'checkbox' ? checked : value,
+            ...(name === 'type' && value !== 'IN_PERSON_SESSION' ? { isCustomService: false } : {}),
+        }))
     }
 
     const onSubmitHandler = async (e) => {
@@ -103,7 +105,7 @@ export default function StoreAddProduct() {
                     name: "", description: "", mrp: 0, price: 0, 
                     category: storeType === "RENTALS" ? "KENYAN_RENTAL_HOUSES" : "", 
                     subCategory: "", type: "DIGITAL_DOWNLOAD",
-                    isAvailable: true, eventDate: "", eventVenue: "", maxCapacity: "", downloadUrl: "", ticketTierName: "Standard Admission", ticketTierPrice: "", ticketTierCapacity: "", allowWaitlist: true, allowCancellation: true, cancellationPolicy: "Refunds available up to 24 hours before the event.", refundPolicy: "Tickets are refundable before the event starts if canceled within 24 hours.", reminderEnabled: true, calendarIntegration: true
+                    isAvailable: true, isCustomService: false, eventDate: "", eventVenue: "", maxCapacity: "", downloadUrl: "", ticketTierName: "Standard Admission", ticketTierPrice: "", ticketTierCapacity: "", allowWaitlist: true, allowCancellation: true, cancellationPolicy: "Refunds available up to 24 hours before the event.", refundPolicy: "Tickets are refundable before the event starts if canceled within 24 hours.", reminderEnabled: true, calendarIntegration: true
                 })
                 setImages({ 1: null, 2: null, 3: null, 4: null })
                 setVideos({ 1: null, 2: null })
@@ -220,6 +222,13 @@ export default function StoreAddProduct() {
 
                     {productInfo.type === "IN_PERSON_SESSION" && (
                         <>
+                            <label className="flex items-start gap-2 my-4 max-w-sm">
+                                <input type="checkbox" name="isCustomService" checked={productInfo.isCustomService} onChange={onChangeHandler} className="mt-1 w-4 h-4" />
+                                <span>
+                                    <span className="block font-medium text-slate-700">Custom bookable service</span>
+                                    <span className="block text-sm text-slate-500">Enable quote requests for performers, coaches, photographers, or event-production services. Leave off for fixed-price events and tickets.</span>
+                                </span>
+                            </label>
                             <label className="flex flex-col gap-2 my-4">
                                 Event Date (for live sessions)
                                 <input type="datetime-local" name="eventDate" onChange={onChangeHandler} value={productInfo.eventDate} 
