@@ -71,7 +71,7 @@ const ProductCard = ({ product, interactive = true, showPrice = true, onClick })
     }
 
     return (
-        <a href={`/product/${product.id}`} className='group max-xl:mx-auto block w-full sm:w-60'>
+        <a data-testid='product-card' href={`/product/${product.id}`} className='group max-xl:mx-auto block w-full sm:w-60'>
             {content}
         </a>
     )

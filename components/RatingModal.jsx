@@ -96,6 +96,7 @@ const RatingModal = ({ ratingModal, setRatingModal }) => {
         />
         <button
           type='submit'
+          data-testid='submit-rating'
           disabled={submitting}
           className='w-full bg-green-500 text-white py-2 rounded-md hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed transition'
         >

@@ -323,6 +323,7 @@ export default function RentalBookingPage() {
                 <p className="text-sm font-semibold text-slate-700">Payment method: Pesapal</p>
                 <button
                   type="submit"
+                  data-testid="request-viewing"
                   disabled={bookingStatus === "loading"}
                   className="w-full bg-green-600 text-white text-sm font-bold py-3 rounded-xl hover:bg-green-700 disabled:opacity-50 transition flex items-center justify-center gap-2"
                 >

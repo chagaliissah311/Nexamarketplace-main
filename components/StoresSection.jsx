@@ -23,6 +23,7 @@ const StoresSection = async () => {
           {stores.map((store) => (
             <Link
               key={store.id}
+              data-testid="store-card"
               href={`/stores/${store.id}#products`}
               className="group block p-4 bg-white rounded shadow hover:shadow-md transition"
             >

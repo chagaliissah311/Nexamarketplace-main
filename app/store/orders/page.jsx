@@ -301,6 +301,7 @@ export default function StoreOrders() {
                         <div className="border-t pt-4 flex flex-wrap gap-2 items-center justify-between">
                             <div className="flex gap-1.5">
                                 <button 
+                                    data-testid="approve-viewing"
                                     disabled={updatingStatus || selectedOrder?.status === 'CONFIRMED'}
                                     onClick={() => updateOrderStatus(selectedOrder.id, selectedOrder?.status === 'BOOKING_REQUESTED' ? 'VIEWING_SCHEDULED' : 'CONFIRMED')}
                                     className="px-3 py-1.5 bg-yellow-50 hover:bg-yellow-100 text-yellow-700 disabled:opacity-50 font-medium rounded text-xs transition-colors"
@@ -308,6 +309,7 @@ export default function StoreOrders() {
                                     {selectedOrder?.status === 'BOOKING_REQUESTED' ? 'Approve Request' : 'Confirm'}
                                 </button>
                                 <button 
+                                    data-testid="complete-order"
                                     disabled={updatingStatus || selectedOrder?.status === 'COMPLETED'}
                                     onClick={() => updateOrderStatus(selectedOrder.id, 'COMPLETED')}
                                     className="px-3 py-1.5 bg-green-50 hover:bg-green-100 text-green-700 disabled:opacity-50 font-medium rounded text-xs transition-colors"
@@ -316,6 +318,7 @@ export default function StoreOrders() {
                                 </button>
                                 {selectedOrder?.status === 'VIEWING_SCHEDULED' && (
                                 <button 
+                                    data-testid="complete-viewing"
                                     disabled={updatingStatus}
                                     onClick={() => updateOrderStatus(selectedOrder.id, 'VIEWING_COMPLETED')}
                                     className="px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 disabled:opacity-50 font-medium rounded text-xs transition-colors"

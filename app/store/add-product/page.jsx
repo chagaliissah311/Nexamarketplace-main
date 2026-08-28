@@ -297,7 +297,7 @@ export default function StoreAddProduct() {
                 </label>
             </div>
 
-            <button disabled={loading} className="bg-slate-800 text-white px-6 mt-7 py-2 hover:bg-slate-900 rounded transition disabled:opacity-50">
+            <button data-testid="submit-product" disabled={loading} className="bg-slate-800 text-white px-6 mt-7 py-2 hover:bg-slate-900 rounded transition disabled:opacity-50">
                 {storeType === "RENTALS" ? "Publish Housing Listing" : "Add Product"}
             </button>
         </form>

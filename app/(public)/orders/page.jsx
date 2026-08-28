@@ -240,6 +240,7 @@ export default function Orders() {
                                         </div>
                                         <button
                                             type="button"
+                                            data-testid="pay-booking-fee"
                                             className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
                                             disabled={processingOrderId === order.id}
                                             onClick={() => startPayment(order)}
@@ -297,7 +298,7 @@ export default function Orders() {
                                         const badge = getOrderStatusBadge(order)
                                         return (
                                             <>
-                                                <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase ${badge.className}`}>
+                                                <span data-testid="payment-status" className={`px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase ${badge.className}`}>
                                                     {badge.text}
                                                 </span>
                                                 {(isAwaitingPayment(order) || isViewingPaymentDue(order)) && (
@@ -314,6 +315,7 @@ export default function Orders() {
                                     <div className="mt-3 flex flex-wrap justify-end gap-2">
                                         <button
                                             type="button"
+                                            data-testid="pay-booking-fee"
                                             disabled={processingOrderId === order.id}
                                             onClick={() => startPayment(order)}
                                             className="rounded-md bg-slate-900 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-700 disabled:opacity-50"

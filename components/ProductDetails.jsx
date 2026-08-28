@@ -164,10 +164,10 @@ const ProductDetails = ({ product }) => {
                             </div>
                         )
                     }
-                    <button onClick={() => !cart[productId] ? addToCartHandler() : router.push('/cart')} className="bg-slate-800 text-white px-10 py-3 text-sm font-medium rounded hover:bg-slate-900 active:scale-95 transition">
+                    <button data-testid="add-to-cart" onClick={() => !cart[productId] ? addToCartHandler() : router.push('/cart')} className="bg-slate-800 text-white px-10 py-3 text-sm font-medium rounded hover:bg-slate-900 active:scale-95 transition">
                         {!cart[productId] ? 'Add to Cart' : 'View Cart'}
                     </button>
-                    {isBookableService && <button onClick={() => setServiceFormOpen((value) => !value)} className="rounded bg-indigo-600 px-6 py-3 text-sm font-medium text-white hover:bg-indigo-700">Request a quote</button>}
+                    {isBookableService && <button data-testid="request-viewing" onClick={() => setServiceFormOpen((value) => !value)} className="rounded bg-indigo-600 px-6 py-3 text-sm font-medium text-white hover:bg-indigo-700">Request a quote</button>}
                 </div>
                 {isBookableService && serviceFormOpen && <form onSubmit={handleServiceBooking} className="mt-5 grid gap-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 sm:grid-cols-2">
                     <label className="text-sm font-medium text-slate-700">Event date<input required type="datetime-local" value={serviceBooking.eventDate} onChange={(e) => setServiceBooking({...serviceBooking, eventDate: e.target.value})} className="mt-1 w-full rounded-lg border bg-white px-3 py-2"/></label>
