@@ -166,3 +166,52 @@ export async function getInstitutionDocumentParams() {
     return getStaticInstitutionDocumentParams()
   }
 }
+
+export function createEducationRecord(type, data) {
+  if (type === 'institution') return prisma.institution.create({ data })
+  if (type === 'course') return prisma.course.create({ data })
+  if (type === 'unit') return prisma.courseUnit.create({ data })
+  return prisma.institutionDocument.create({ data })
+}
+
+export function updateEducationRecord(type, id, data) {
+  if (type === 'institution') return prisma.institution.update({ where: { id }, data })
+  if (type === 'course') return prisma.course.update({ where: { id }, data })
+  if (type === 'unit') return prisma.courseUnit.update({ where: { id }, data })
+  return prisma.institutionDocument.update({ where: { id }, data })
+}
+
+export function deleteEducationRecord(type, id) {
+  if (type === 'institution') return prisma.$transaction([
+    prisma.institutionDocument.deleteMany({ where: { institutionId: id } }),
+    prisma.courseUnit.deleteMany({ where: { course: { institutionId: id } } }),
+    prisma.course.deleteMany({ where: { institutionId: id } }),
+    prisma.institution.delete({ where: { id } }),
+  ])
+  if (type === 'course') return prisma.$transaction([
+    prisma.courseUnit.deleteMany({ where: { courseId: id } }),
+    prisma.course.delete({ where: { id } }),
+  ])
+  if (type === 'unit') return prisma.courseUnit.delete({ where: { id } })
+  return prisma.institutionDocument.delete({ where: { id } })
+}
+
+export function listEducationCatalogueForAdmin() {
+  return prisma.institution.findMany({ orderBy: { name: 'asc' }, include: {
+    courses: { orderBy: { title: 'asc' }, include: { units: { orderBy: { title: 'asc' }, select: { id: true, title: true, pdfUrl: true } } } },
+    documents: { orderBy: { title: 'asc' }, select: { id: true, title: true, slug: true, description: true, pdfUrl: true } },
+  } })
+}
+
+export async function replaceEducationPdfRecord(type, id, data) {
+  if (type === 'unit') {
+    const existing = await prisma.courseUnit.findUnique({ where: { id }, select: { pdfFileId: true } })
+    if (!existing) return null
+    const record = await prisma.courseUnit.update({ where: { id }, data })
+    return { record, oldFileId: existing.pdfFileId }
+  }
+  const existing = await prisma.institutionDocument.findUnique({ where: { id }, select: { pdfFileId: true } })
+  if (!existing) return null
+  const record = await prisma.institutionDocument.update({ where: { id }, data })
+  return { record, oldFileId: existing.pdfFileId }
+}
