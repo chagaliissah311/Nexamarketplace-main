@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import prisma from "@/lib/prisma";
+import { prepareOrderPayment } from "@/modules/orders";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { createPesapalCheckout } from "@/services/pesapal-checkout.service";
 
@@ -18,47 +18,22 @@ export async function POST(request, { params }) {
     const limit = await checkRateLimit(`order-pay:${userId}`, 10, 60000);
     if (!limit.allowed) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
 
-    const order = await prisma.order.findFirst({
-      where: { id: orderId, userId },
-      select: { id: true, total: true, isPaid: true, status: true, paymentMethod: true, paymentPhone: true, mpesaPhone: true, orderItems: { select: { product: { select: { category: true } } } } },
+    let prepared;
+    try { prepared = await prepareOrderPayment(userId, orderId, { requestedMethod, phone }); }
+    catch (error) {
+      if (error.message === "ORDER_NOT_FOUND") return NextResponse.json({ error: "Order not found" }, { status: 404 });
+      if (["ORDER_ALREADY_PAID", "ORDER_NOT_PAYABLE", "PAYMENT_METHOD_UNSUPPORTED"].includes(error.message)) {
+        return NextResponse.json({ error: "Order is not available for this payment" }, { status: 400 });
+      }
+      throw error;
+    }
+    const result = await createPesapalCheckout({
+      userId,
+      orderIds: [prepared.orderId],
+      paymentPhone: prepared.paymentPhone,
+      origin: new URL(request.url).origin,
     });
-    if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
-    if (order.isPaid) return NextResponse.json({ error: "Order is already paid" }, { status: 400 });
-    const isRental = order.orderItems.some((item) => item.product?.category === "KENYAN_RENTAL_HOUSES");
-    if (["CANCELLED", "REFUNDED"].includes(order.status) || (order.status === "COMPLETED" && !isRental)) {
-      return NextResponse.json({ error: "Order is not available for payment" }, { status: 400 });
-    }
-
-    const paymentMethod = requestedMethod || order.paymentMethod;
-    if (paymentMethod !== "PESAPAL") {
-      return NextResponse.json({ error: "Only Pesapal payments are supported" }, { status: 400 });
-    }
-
-    const paymentPhone = phone || order.paymentPhone || order.mpesaPhone || "";
-    const paymentExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
-    await prisma.order.update({
-      where: { id: order.id },
-      data: {
-        paymentMethod,
-        paymentPhone: paymentPhone || undefined,
-        mpesaPhone: undefined,
-        paymentInitiatedAt: new Date(),
-        paymentExpiresAt,
-        ...(order.status === "EXPIRED" ? { status: isRental ? "BOOKING_REQUESTED" : "ORDER_PLACED" } : {}),
-      },
-    });
-
-    if (paymentMethod === "PESAPAL") {
-      const result = await createPesapalCheckout({
-        userId,
-        orderIds: [order.id],
-        paymentPhone,
-        origin: new URL(request.url).origin,
-      });
-      return NextResponse.json(result);
-    }
-
-    return NextResponse.json({ error: "Only Pesapal payments are supported" }, { status: 400 });
+    return NextResponse.json(result);
   } catch (error) {
     return NextResponse.json({ error: error.message || "Payment could not be started" }, { status: 500 });
   }

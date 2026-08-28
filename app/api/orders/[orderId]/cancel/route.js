@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import prisma from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { cancelOrderWithRefund } from "@/modules/bookings/index.js";
+import { authorizeOrderCancellation } from "@/modules/orders/index.js";
 import { notifyRentalBookingCancelled } from "@/services/notification.service";
 import { createAuditLog } from "@/lib/auditLog";
 import logger from "@/lib/logger";
@@ -30,22 +30,13 @@ export async function DELETE(request, { params }) {
       return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429, headers: { "Retry-After": String(Math.ceil((limit.resetAt - Date.now()) / 1000)) } });
     }
 
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
-      include: { store: { select: { userId: true, name: true } } },
-    });
-
-    if (!order) {
-      return NextResponse.json({ error: "Order not found" }, { status: 404 });
-    }
-
-    if (order.userId !== userId) {
-      return NextResponse.json({ error: "You cannot cancel another user's order" }, { status: 403 });
-    }
-
-    const cancellableStatuses = ["BOOKING_REQUESTED", "VIEWING_SCHEDULED", "VIEWING_COMPLETED", "ORDER_PLACED"];
-    if (!cancellableStatuses.includes(order.status)) {
-      return NextResponse.json({ error: `Order cannot be cancelled from status: ${order.status}` }, { status: 400 });
+    let order;
+    try { order = await authorizeOrderCancellation(userId, orderId); }
+    catch (error) {
+      if (error.message === "ORDER_NOT_FOUND") return NextResponse.json({ error: "Order not found" }, { status: 404 });
+      if (error.message === "ORDER_FORBIDDEN") return NextResponse.json({ error: "You cannot cancel another user's order" }, { status: 403 });
+      if (error.message === "ORDER_NOT_CANCELLABLE") return NextResponse.json({ error: "Order cannot be cancelled from its current status" }, { status: 400 });
+      throw error;
     }
 
     const body = await request.json().catch(() => ({}));
