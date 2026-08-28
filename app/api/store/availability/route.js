@@ -1,4 +1,4 @@
-import prisma from "@/lib/prisma";
+import { getOwnedAvailability, updateOwnedAvailability } from "@/modules/bookings";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import logger from "@/lib/logger";
@@ -24,10 +24,7 @@ export async function GET(request) {
       return NextResponse.json({ error: "productId is required" }, { status: 400 });
     }
 
-    const product = await prisma.product.findFirst({
-      where: { id: productId, store: { userId } },
-      include: { bookingSlots: { orderBy: { startDate: "asc" } } },
-    });
+    const product = await getOwnedAvailability(productId, userId);
 
     if (!product) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
@@ -67,63 +64,17 @@ export async function POST(request) {
       return NextResponse.json({ error: "productId and date are required" }, { status: 400 });
     }
 
-    const product = await prisma.product.findFirst({
-      where: { id: productId, store: { userId } },
-    });
-
-    if (!product) {
-      return NextResponse.json({ error: "Product not found" }, { status: 404 });
-    }
-
-    const normalizedDate = new Date(date);
-    const marker = await prisma.bookingSlot.findFirst({
-      where: {
-        productId,
-        note: "availability:busy",
-        startDate: { lte: normalizedDate },
-        endDate: { gt: normalizedDate },
-      },
-    });
-
-    const existingBooking = await prisma.bookingSlot.findFirst({
-      where: {
-        productId,
-        note: { not: "availability:busy" },
-        startDate: { lte: normalizedDate },
-        endDate: { gt: normalizedDate },
-      },
-    });
-
-    if (existingBooking && isBusy) {
+    const result = await updateOwnedAvailability(productId, userId, date, isBusy);
+    if (result.reason === "NOT_FOUND") return NextResponse.json({ error: "Product not found" }, { status: 404 });
+    if (result.reason === "BOOKED") {
       return NextResponse.json({ error: "Cannot mark a booked date as busy" }, { status: 409 });
     }
-
-    if (!isBusy) {
-      if (marker) {
-        await prisma.bookingSlot.delete({ where: { id: marker.id } });
-      }
+    if (result.removed) {
       return NextResponse.json({ success: true, removed: true }, { status: 200 });
     }
-
-    if (marker) {
-      await prisma.bookingSlot.update({
-        where: { id: marker.id },
-        data: { startDate: normalizedDate, endDate: new Date(normalizedDate.getTime() + 24 * 60 * 60 * 1000) },
-      });
+    if (result.updated) {
       return NextResponse.json({ success: true, updated: true }, { status: 200 });
     }
-
-    await prisma.bookingSlot.create({
-      data: {
-        productId,
-        buyerId: userId,
-        startDate: normalizedDate,
-        endDate: new Date(normalizedDate.getTime() + 24 * 60 * 60 * 1000),
-        note: "availability:busy",
-        status: "PENDING",
-      },
-    });
-
     return NextResponse.json({ success: true }, { status: 201 });
   } catch (error) {
     log.error({ err: error }, "Availability update failed");

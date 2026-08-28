@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { findRentalsForStore, createRental, updateRentalAvailability } from "@/modules/rentals/index.js";
-import prisma from "@/lib/prisma";
+import { getOwnerStoreProfile } from "@/modules/stores";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/store/rentals" });
@@ -16,7 +16,7 @@ export async function GET(request) {
     const limit = await checkRateLimit(`store-rentals:${userId}:${ip}`, 60, 60000);
     if (!limit.allowed) return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429 });
 
-    const store = await prisma.store.findFirst({ where: { userId } });
+    const store = await getOwnerStoreProfile(userId);
     if (!store) return NextResponse.json({ rentals: [] }, { status: 200 });
 
     const rentals = await findRentalsForStore(store.id);
@@ -135,7 +135,7 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "rentalId and isAvailable are required" }, { status: 400 });
     }
 
-    const store = await prisma.store.findFirst({ where: { userId } });
+    const store = await getOwnerStoreProfile(userId);
     if (!store) {
       logger.warn({ userId, requestId }, 'Store not found for user');
       return NextResponse.json({ error: "Store not found" }, { status: 404 });
