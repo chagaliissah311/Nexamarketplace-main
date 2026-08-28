@@ -1,9 +1,8 @@
-import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
-import { sanitizeErrorMessage } from "@/lib/sanitize";
+import { createCoupon, deleteCoupon, listCoupons } from "@/modules/coupons/index.js";
 
 const log = logger.child({ route: "/api/admin/coupons" });
 
@@ -16,9 +15,7 @@ export async function GET(request) {
   }
 
   try {
-    const coupons = await prisma.coupon.findMany({
-      orderBy: { createdAt: "desc" },
-    });
+    const coupons = await listCoupons();
     return NextResponse.json({ coupons: coupons || [] });
   } catch (error) {
     log.error({ err: error }, "Coupons GET failed");
@@ -38,29 +35,12 @@ export async function POST(request) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
 
-    const body = await request.json();
-    const { code, description, discount, forNewUser, forMember, isPublic, expiresAt } = body;
-
-    if (!code || !discount || !expiresAt) {
-      return NextResponse.json({ error: "code, discount, and expiresAt are required" }, { status: 400 });
-    }
-
-    const created = await prisma.coupon.create({
-      data: {
-        code: String(code).toUpperCase().trim(),
-        description: description || null,
-        discount: Number(discount),
-        forNewUser: Boolean(forNewUser),
-        forMember: Boolean(forMember),
-        isPublic: Boolean(isPublic),
-        expiresAt: new Date(expiresAt),
-      },
-    });
+    const created = await createCoupon(await request.json());
 
     return NextResponse.json({ coupon: created }, { status: 201 });
   } catch (error) {
     log.error({ err: error }, "Coupon POST failed");
-    const msg = error?.code === "P2002" ? "A coupon with this code already exists" : sanitizeErrorMessage(error);
+    const msg = error?.code === "P2002" ? "A coupon with this code already exists" : error.message === "INVALID_COUPON_DATA" ? "Code, description, a 1-100 discount, and a future expiry are required" : "Invalid coupon";
     return NextResponse.json({ error: msg }, { status: 400 });
   }
 }
@@ -77,10 +57,10 @@ export async function DELETE(request) {
     if (!code) {
       return NextResponse.json({ error: "code is required" }, { status: 400 });
     }
-    await prisma.coupon.deleteMany({ where: { code: String(code).toUpperCase().trim() } });
+    await deleteCoupon(code);
     return NextResponse.json({ success: true });
   } catch (error) {
     log.error({ err: error }, "Coupon DELETE failed");
-    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 400 });
+    return NextResponse.json({ error: "Unable to delete coupon" }, { status: 400 });
   }
 }

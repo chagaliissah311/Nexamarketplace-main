@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import prisma from "@/lib/prisma";
+import { createComment, listComments } from "@/modules/community/index.js";
 
 export const dynamic = "force-dynamic";
 
@@ -11,12 +11,7 @@ export async function GET(request) {
     const targetId = (searchParams.get("targetId") || "").slice(0, 128);
     const limit = Math.min(100, Math.max(1, Number(searchParams.get("limit")) || 30));
 
-    const comments = await prisma.fanComment.findMany({
-      where: targetId ? { targetType, targetId } : {},
-      orderBy: { createdAt: "desc" },
-      include: { user: { select: { id: true, firstName: true, lastName: true, image: true } } },
-      take: limit,
-    });
+    const comments = await listComments({ targetType, targetId, limit });
 
     return NextResponse.json({ comments }, { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120" } });
   } catch (error) {
@@ -40,15 +35,7 @@ export async function POST(request) {
       return NextResponse.json({ error: "Target and message are required" }, { status: 400 });
     }
 
-    const comment = await prisma.fanComment.create({
-      data: {
-        userId,
-        targetType,
-        targetId,
-        body: bodyText,
-      },
-      include: { user: { select: { id: true, firstName: true, lastName: true, image: true } } },
-    });
+    const comment = await createComment(userId, { targetType, targetId, body: bodyText });
 
     return NextResponse.json({ comment });
   } catch (error) {

@@ -50,6 +50,7 @@ model User {
   referralReceived         Referral?           @relation("ReferralReferred")
   loyaltyPoint             LoyaltyPoint?
   loyaltyTransactions      LoyaltyTransaction[]
+  fanComments              FanComment[]
 }
 
 model Product {
@@ -1252,6 +1253,20 @@ model LoyaltyTransaction {
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId, createdAt])
+}
+
+model FanComment {
+  id         String   @id @default(cuid())
+  userId     String
+  targetType String
+  targetId   String
+  body       String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([targetType, targetId, createdAt])
   @@index([userId, createdAt])
 }
 
