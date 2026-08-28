@@ -123,46 +123,47 @@ export async function POST(request) {
       return NextResponse.json({ error: `Too many video files (max ${MAX_VIDEO_FILES})` }, { status: 400 });
     }
 
-    const product = await prisma.$transaction(async (tx) => {
-      const createdProduct = await tx.product.create({
-          data: {
-            name,
-            description,
-            mrp: mrp || price,
-            price,
-            images: uploadedImages.length > 0 ? uploadedImages : [],
-            videoPreviewUrl: uploadedVideos[0] || null,
-            videoPreviews: uploadedVideos,
-            category,
-            subCategory: subCategory || "",
-            type,
-            isAvailable,
-            eventDate: eventDate ? new Date(eventDate) : null,
-            maxCapacity,
-            downloadUrl,
-            storeId: store.id
-          }
-      });
-
-      if (type === "IN_PERSON_SESSION" || type === "LIVE_STREAM_EVENT") {
-        await createEventForProduct(createdProduct, {
-          title: name,
-          description,
-          venue: eventVenue,
-          ticketTierName,
-          ticketTierPrice,
-          ticketTierCapacity,
-          allowWaitlist,
-          allowCancellation,
-          cancellationPolicy,
-          refundPolicy,
-          reminderEnabled,
-          calendarIntegration,
-          startsAt: eventDate || new Date(),
-        }, tx);
+    // Keep the base product insert out of an interactive transaction. The
+    // Prisma PG adapter used by the deployed server has intermittently failed
+    // while opening interactive transactions, which prevented every product
+    // type (including products with no related event) from being created.
+    const product = await prisma.product.create({
+      data: {
+        name,
+        description,
+        mrp: mrp || price,
+        price,
+        images: uploadedImages.length > 0 ? uploadedImages : [],
+        videoPreviewUrl: uploadedVideos[0] || null,
+        videoPreviews: uploadedVideos,
+        category,
+        subCategory: subCategory || "",
+        type,
+        isAvailable,
+        eventDate: eventDate ? new Date(eventDate) : null,
+        maxCapacity,
+        downloadUrl,
+        storeId: store.id
       }
-      return createdProduct;
     });
+
+    if (type === "IN_PERSON_SESSION" || type === "LIVE_STREAM_EVENT") {
+      await createEventForProduct(product, {
+        title: name,
+        description,
+        venue: eventVenue,
+        ticketTierName,
+        ticketTierPrice,
+        ticketTierCapacity,
+        allowWaitlist,
+        allowCancellation,
+        cancellationPolicy,
+        refundPolicy,
+        reminderEnabled,
+        calendarIntegration,
+        startsAt: eventDate || new Date(),
+      });
+    }
 
     log.info({ userId, storeId: store.id, productId: product.id }, "Product created");
     // Invalidate product listing caches so new product appears promptly
