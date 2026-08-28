@@ -1,6 +1,6 @@
 import { findRentalById } from "@/modules/rentals/index.js";
 import { getPublicStore } from "@/modules/stores/index.js";
-import { createViewing, findActiveViewing, findOwnedProductAvailability, findProductBookingSlots, setOwnedProductAvailability } from "./bookings.repository.js";
+import { createRentalSlot, createViewing, findActiveViewing, findOwnedProductAvailability, findProductBookingSlots, findUpcomingRentalSlots, setOwnedProductAvailability } from "./bookings.repository.js";
 
 export async function requestRentalViewing(userId, { rentalId, phone, preferredDate, notes, paymentMethod = "PESAPAL" }) {
   if (paymentMethod !== "PESAPAL") throw new Error("Unsupported payment method");
@@ -40,3 +40,20 @@ export function updateOwnedAvailability(productId, userId, date, isBusy) {
   return setOwnedProductAvailability(productId, userId, normalizedDate, Boolean(isBusy));
 }
 export function getProductBookingSlots(productId) { return findProductBookingSlots(productId); }
+
+export function getUpcomingRentalBookings(productId) {
+  return findUpcomingRentalSlots(productId);
+}
+
+export async function requestRentalSlot(userId, { productId, startDate, endDate, note }) {
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) throw new Error("INVALID_DATE");
+  if (start >= end) throw new Error("INVALID_RANGE");
+  if (start < new Date()) throw new Error("PAST_START_DATE");
+  const maxBookingDays = Math.max(1, Number(process.env.MAX_RENTAL_BOOKING_DAYS) || 365);
+  if (end.getTime() - start.getTime() > maxBookingDays * 86_400_000) throw new Error("BOOKING_TOO_LONG");
+  const rental = await findRentalById(productId, { select: { id: true, isAvailable: true } });
+  if (!rental?.isAvailable) throw new Error("RENTAL_UNAVAILABLE");
+  return createRentalSlot({ productId, buyerId: userId, startDate: start, endDate: end, note: note || null, status: "PENDING" });
+}
