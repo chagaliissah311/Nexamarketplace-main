@@ -38,3 +38,10 @@ test('ticket check-in requires authentication', async ({ request }) => {
   expect(response.status()).toBe(401);
   await expect(response.json()).resolves.toMatchObject({ error: 'Unauthorized' });
 });
+
+test('active subscription plans are publicly readable', async ({ request }) => {
+  const response = await request.get('/api/subscribe/plans');
+  expect(response.ok()).toBeTruthy();
+  const payload = await response.json();
+  expect(Array.isArray(payload.plans)).toBe(true);
+});

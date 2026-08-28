@@ -1,20 +1,15 @@
 import { NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
 import { requireAdmin } from "@/lib/adminAuth";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
-import { sanitizeErrorMessage } from "@/lib/sanitize";
+import { createSubscriptionPlan, listSubscriptionPlans } from "@/modules/subscriptions/index.js";
 
 const log = logger.child({ route: "/api/subscribe/plans" });
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const plans = await prisma.subscriptionPlan.findMany({
-      where: { isActive: true },
-      include: { store: { select: { name: true } } },
-      orderBy: { price: "asc" },
-    });
+    const plans = await listSubscriptionPlans();
     return NextResponse.json({ plans: plans || [] });
   } catch (error) {
     log.error({ err: error }, "Plans GET failed");
@@ -34,33 +29,12 @@ export async function POST(request) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
 
-    const body = await request.json();
-    const { storeId, name, slug, description, price, interval = "month", trialDays } = body;
-
-    if (!storeId || !name || !slug || !price) {
-      return NextResponse.json({ error: "storeId, name, slug, and price are required" }, { status: 400 });
-    }
-
-    const existing = await prisma.subscriptionPlan.findUnique({ where: { slug }, select: { id: true } });
-    if (existing) {
-      return NextResponse.json({ error: "A plan with this slug already exists" }, { status: 409 });
-    }
-
-    const created = await prisma.subscriptionPlan.create({
-      data: {
-        storeId,
-        name,
-        slug,
-        description: description || null,
-        price: Number(price),
-        interval: interval || "month",
-        trialDays: trialDays ? Number(trialDays) : 0,
-      },
-    });
+    const created = await createSubscriptionPlan(await request.json());
 
     return NextResponse.json({ plan: created }, { status: 201 });
   } catch (error) {
-    log.error({ err: error }, "Plan POST failed");
-    return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 400 });
+    if (error.message === "PLAN_SLUG_EXISTS") return NextResponse.json({ error: "A plan with this slug already exists" }, { status: 409 });
+    log.warn({ err: error }, "Plan POST failed");
+    return NextResponse.json({ error: error.message || "Invalid plan" }, { status: 400 });
   }
 }
