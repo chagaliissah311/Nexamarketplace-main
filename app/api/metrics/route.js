@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getPoolStats } from '@/lib/prisma';
+import { getRuntimeMetrics } from '@/modules/operations';
 import { requireAdmin } from '@/lib/adminAuth';
 import logger from '@/lib/logger';
 
@@ -21,9 +21,7 @@ export async function GET(request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const stats = getPoolStats();
-  const uptime = process.uptime();
-  const mem = process.memoryUsage();
+  const { pool: stats, uptime, memory: mem } = getRuntimeMetrics();
 
   const lines = [];
   lines.push('# HELP nexa_db_pool_total Total DB pool connections');

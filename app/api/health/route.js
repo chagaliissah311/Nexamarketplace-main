@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import { checkCoreSchema, checkDatabaseConnection } from "@/modules/operations";
 import logger from "@/lib/logger";
 import { captureMessage } from "@/lib/sentry";
 import { requireAdmin } from "@/lib/adminAuth";
@@ -24,9 +24,9 @@ export async function GET(request) {
 
   try {
     const dbStart = Date.now();
-    await prisma.$queryRaw`SELECT 1`;
-    checks.database = "up";
-    checks.dbMs = Date.now() - dbStart;
+    const database = await checkDatabaseConnection();
+    checks.database = database.status;
+    checks.dbMs = database.durationMs || Date.now() - dbStart;
   } catch (error) {
     checks.database = "down";
     checks.error = "Database connection failed";
@@ -35,15 +35,9 @@ export async function GET(request) {
   }
 
   try {
-    const schemaCheck = await prisma.$queryRaw`
-      SELECT table_name
-      FROM information_schema.tables
-      WHERE table_schema = 'public'
-      AND table_name IN ('Order', 'Product', 'Store', 'User', 'invoice_counters')
-      ORDER BY table_name
-    `;
-    checks.schema = schemaCheck.length === 5 ? "ok" : "partial";
-    checks.tablesFound = schemaCheck.map((r) => r.table_name);
+    const schemaCheck = await checkCoreSchema();
+    checks.schema = schemaCheck.status;
+    checks.tablesFound = schemaCheck.tablesFound;
   } catch (error) {
     checks.schema = "error";
     checks.schemaError = "Schema query failed";
