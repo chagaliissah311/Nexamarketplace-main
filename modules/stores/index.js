@@ -4,5 +4,6 @@ export {
   listPublicMarketplaceStores,
   getOwnerDashboardSummary, getOwnerStoreProfile, saveOwnerStoreProfile, setApprovedStoreActivity,
   getStoreRegistrationStatus, submitStoreApplication,
+  getStoreForOwner,
 } from "./stores.service.js";
 export * from "./storefront.service.js";

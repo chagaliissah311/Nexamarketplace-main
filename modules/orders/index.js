@@ -5,6 +5,8 @@ export {
   getInvoiceOrder,
   hasPurchasedProduct,
   prepareOrderPayment,
+  listStoreOrders,
+  updateStoreOrder,
   transitionOrder,
 } from "./orders.service.js";
 export { placeOrder } from "./checkout.service.js";

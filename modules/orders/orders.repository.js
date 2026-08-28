@@ -92,3 +92,53 @@ export function issueOrderInvoice(id, invoiceCode) {
     });
   });
 }
+
+export function findStoreOrders(storeId, status, page, limit) {
+  return prisma.order.findMany({
+    where: { storeId, ...(status ? { status } : {}) },
+    include: {
+      user: { select: { id: true, name: true, email: true, phoneNumber: true } },
+      orderItems: { include: { product: { select: { id: true, name: true, images: true, category: true, type: true, downloadUrl: true } } } },
+      bookingSlots: true,
+      refunds: true,
+    },
+    skip: (page - 1) * limit,
+    take: limit,
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export function transitionStoreOrder(storeId, orderId, status) {
+  return prisma.$transaction(async (tx) => {
+    const currentOrder = await tx.order.findFirst({
+      where: { id: orderId, storeId },
+      include: { orderItems: { include: { product: true } } },
+    });
+    if (!currentOrder) throw new Error("ORDER_NOT_FOUND");
+    const priorStatus = currentOrder.status;
+    const isApproval = status === "VIEWING_SCHEDULED" && priorStatus === "BOOKING_REQUESTED";
+    const isRejection = status === "CANCELLED" && priorStatus === "BOOKING_REQUESTED";
+    const isCancelling = status === "CANCELLED" && priorStatus !== "CANCELLED" && !isRejection;
+    const isRestoring = priorStatus === "CANCELLED" && status !== "CANCELLED";
+    if (isApproval && !currentOrder.mpesaPhone) throw new Error("MISSING_PHONE_FOR_STK");
+    if (isCancelling || isRestoring) {
+      for (const item of currentOrder.orderItems) {
+        if (item.product?.type !== "IN_PERSON_SESSION") continue;
+        if (isCancelling) {
+          await tx.product.update({ where: { id: item.product.id }, data: { ticketsSold: { decrement: item.quantity } } });
+        } else {
+          const product = await tx.product.findUnique({ where: { id: item.product.id }, select: { ticketsSold: true, maxCapacity: true } });
+          if ((product?.maxCapacity || 0) > 0 && (product?.ticketsSold || 0) + item.quantity > product.maxCapacity) throw new Error("CAPACITY_EXCEEDED");
+          await tx.product.update({ where: { id: item.product.id }, data: { ticketsSold: { increment: item.quantity } } });
+        }
+      }
+    }
+    const paymentWindow = status === "VIEWING_COMPLETED" && priorStatus === "VIEWING_SCHEDULED" && !currentOrder.isPaid
+      ? { paymentInitiatedAt: new Date(), paymentExpiresAt: new Date(Date.now() + 15 * 60 * 1000) } : {};
+    const order = await tx.order.update({ where: { id: orderId }, data: { status, ...paymentWindow } });
+    if (isApproval || isRejection) {
+      await tx.bookingSlot.updateMany({ where: { orderId, status: "PENDING" }, data: { status: isApproval ? "CONFIRMED" : "CANCELLED" } });
+    }
+    return { order, priorStatus, buyerId: currentOrder.userId };
+  });
+}

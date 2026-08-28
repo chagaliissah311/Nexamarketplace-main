@@ -9,6 +9,8 @@ import {
   findUserRole,
   invoiceCodeExists,
   issueOrderInvoice,
+  findStoreOrders,
+  transitionStoreOrder,
   updateOrder,
 } from "./orders.repository.js";
 import { v4 as uuidv4 } from "uuid";
@@ -80,4 +82,13 @@ export async function getInvoiceOrder(userId, orderId) {
     order = await issueOrderInvoice(order.id, invoiceCode);
   }
   return order;
+}
+
+const sellerStatuses = new Set(["ORDER_PLACED", "BOOKING_REQUESTED", "CONFIRMED", "COMPLETED", "CANCELLED", "VIEWING_SCHEDULED", "VIEWING_COMPLETED"]);
+export function listStoreOrders(storeId, { status, page = 1, limit = 20 }) {
+  return findStoreOrders(storeId, status, Math.max(1, page), Math.min(Math.max(1, limit), 100));
+}
+export function updateStoreOrder(storeId, orderId, status) {
+  if (!sellerStatuses.has(status)) throw new Error("INVALID_STATUS");
+  return transitionStoreOrder(storeId, orderId, status);
 }

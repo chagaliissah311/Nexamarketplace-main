@@ -44,6 +44,7 @@ export async function getOwnerStoreProfile(userId) {
 export function saveOwnerStoreProfile(id, data) { return updateOwnerStore(id, data); }
 export function getOwnerDashboardSummary(userId) { return findOwnerDashboardSummary(userId); }
 export function setApprovedStoreActivity(userId, isActive) { return updateApprovedStoreActivity(userId, isActive); }
+export function getStoreForOwner(userId) { return findStoreForOwner(userId); }
 
 export function updateStoreModeration(id, status) { return moderateStore(id, status); }
 export function removeStore(id) { return deactivateStore(id); }
