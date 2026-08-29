@@ -191,3 +191,35 @@
 .admin-shell main :is(.ui-button-primary):hover:not(:disabled) {
   background: var(--admin-accent-hover);
 }
+
+/* Shared dashboard rhythm for admin, store, and contributor workspaces. */
+.dashboard-shell main,
+.admin-shell main {
+  line-height: 1.5;
+}
+
+.dashboard-shell main :is(h1, h2, h3),
+.admin-shell main :is(h1, h2, h3) {
+  color: var(--color-ink);
+  letter-spacing: -0.015em;
+}
+
+.dashboard-shell main :is(input, select, textarea),
+.admin-shell main :is(input, select, textarea) {
+  min-height: 2.75rem;
+  border-color: var(--color-border);
+  border-radius: var(--radius-control);
+  background-color: white;
+}
+
+.dashboard-shell main :is(button, a):focus-visible,
+.admin-shell main :is(button, a):focus-visible {
+  outline: 3px solid rgb(37 99 235 / 0.25);
+  outline-offset: 2px;
+}
+
+.dashboard-shell main :is(.bg-white.border, .border.bg-white),
+.admin-shell main :is(.bg-white.border, .border.bg-white) {
+  border-color: var(--color-border);
+  border-radius: var(--radius-card);
+}

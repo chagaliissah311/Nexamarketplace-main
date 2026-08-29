@@ -4,11 +4,9 @@ import { useCallback, useMemo, useState } from 'react'
 import Title from './Title'
 import ProductCard from './ProductCard'
 import InfoModal from './InfoModal'
-import { useSelector } from 'react-redux'
 import { optimizeImageUrl as buildOptimizedImageUrl } from "@/lib/imageOptimizer"
 
-const BestSelling = ({ config }) => {
-  const products = useSelector(state => state.product.list)
+const BestSelling = ({ config, products = [] }) => {
   const [selectedProduct, setSelectedProduct] = useState(null)
   const displayQuantity = 8
 
@@ -79,17 +77,11 @@ const BestSelling = ({ config }) => {
 
   const displayProducts = getDisplayProducts()
 
-  if (displayProducts.length === 0 && normalizedProducts.length > 0) {
-    return (
-      <div className='px-6 my-30 max-w-6xl mx-auto'>
-        <Title title='Best Selling' description={`Showing 0 of ${normalizedProducts.length} products`} href='/shop' />
-      </div>
-    )
-  }
+  if (displayProducts.length === 0) return null
 
   return (
     <div className='px-6 my-30 max-w-6xl mx-auto'>
-      <Title title='Best Selling' description={`Showing ${displayProducts.length < displayQuantity ? displayProducts.length : displayQuantity} of ${normalizedProducts.length} products`} href='/shop' />
+      <Title title='Latest marketplace listings' description='Available products and services from marketplace sellers' href='/shop' />
       <div className='mt-12 grid grid-cols-2 sm:flex flex-wrap gap-6 xl:gap-12'>
         {displayProducts.map((product, index) => (
           <ProductCard

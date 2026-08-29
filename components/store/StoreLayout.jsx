@@ -83,9 +83,9 @@ const StoreLayout = ({ children }) => {
 
     if (!userId) {
         return (
-            <div className="min-h-screen flex flex-col items-center justify-center text-center px-6">
+        <div className="dashboard-shell min-h-screen flex flex-col items-center justify-center bg-slate-50 text-center px-6">
                 <h1 className="text-2xl sm:text-4xl font-semibold text-slate-400">Please sign in to access the store</h1>
-                <Link href="/" className="bg-slate-700 text-white flex items-center gap-2 mt-8 p-2 px-6 max-sm:text-sm rounded-full">
+                <Link href="/" className="ui-button ui-button-primary mt-8">
                     Go to home <ArrowRightIcon size={18} />
                 </Link>
             </div>
@@ -94,9 +94,9 @@ const StoreLayout = ({ children }) => {
 
     if (!isSeller) {
         return (
-            <div className="min-h-screen flex flex-col items-center justify-center text-center px-6">
+            <div className="dashboard-shell min-h-screen flex flex-col items-center justify-center bg-slate-50 text-center px-6">
                 <h1 className="text-2xl sm:text-4xl font-semibold text-slate-400">{error || "You are not authorized to access this page"}</h1>
-                <Link href="/" className="bg-slate-700 text-white flex items-center gap-2 mt-8 p-2 px-6 max-sm:text-sm rounded-full">
+                <Link href="/" className="ui-button ui-button-primary mt-8">
                     Go to home <ArrowRightIcon size={18} />
                 </Link>
             </div>
@@ -108,7 +108,7 @@ const StoreLayout = ({ children }) => {
     }
 
     return (
-        <div className="flex flex-col h-screen">
+        <div className="dashboard-shell flex flex-col h-screen bg-slate-50 text-slate-900">
             {/* You can pass down the type property if your global header links ever change contextual layout rules too */}
             <SellerNavbar storeType={storeInfo?.storeType || "GENERAL"} />
             

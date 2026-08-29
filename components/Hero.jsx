@@ -48,9 +48,9 @@ const Hero = ({ config }) => {
     return [
       {
         id: 1,
-        tag: "NEWS",
-        tagText: "Now entertainment services at your finger tips",
-        headline: "Nexa | Talent you'll love. Rates you'll trust.",
+        tag: "NEXA MARKETPLACE",
+        tagText: "One trusted place to discover and transact",
+        headline: "Shop, book, learn and connect across Kenya.",
         price: "50,000",
         image: assets.hero_model_img3,
         bgColor: "bg-green-200",
@@ -202,15 +202,15 @@ const Hero = ({ config }) => {
                 ) : null}
 
                 <div className="text-slate-800 text-sm font-medium mt-4 sm:mt-8">
-                  <p>The future is here</p>
-                  <p className="text-3xl">Rise Nexa, Rise </p>
+                  <p>Local sellers. Clear choices. Protected transactions.</p>
+                  <p className="text-2xl sm:text-3xl">Everything you need, one trusted marketplace.</p>
                 </div>
 
                 <Link
-                  href={config?.featuredProductId ? `/items/${config.featuredProductId}` : `/items/${slide.id}`}
+                  href={config?.featuredProductId ? `/items/${config.featuredProductId}` : "/shop"}
                   className="inline-block bg-slate-800 text-white text-sm py-2.5 px-7 sm:py-5 sm:px-12 mt-6 sm:mt-16 rounded-md hover:bg-slate-900 hover:scale-103 active:scale-95 transition md:pb-10"
                 >
-                  LEARN MORE
+                  EXPLORE MARKETPLACE
                 </Link>
               </div>
 
@@ -280,7 +280,7 @@ const Hero = ({ config }) => {
               fill
               sizes="(max-width: 768px) 100vw, 33vw"
               className="absolute inset-0 h-full w-full object-cover object-center"
-              priority
+              loading="lazy"
             />
             <div className="absolute inset-0 bg-black/20 mix-blend-multiply pointer-events-none" />
             <div className="relative z-10 flex flex-col justify-between h-full w-full">
@@ -302,7 +302,7 @@ const Hero = ({ config }) => {
               fill
               sizes="(max-width: 768px) 100vw, 33vw"
               className="absolute inset-0 h-full w-full object-cover object-center"
-              priority
+              loading="lazy"
             />
             <div className="absolute inset-0 bg-black/20 mix-blend-multiply pointer-events-none" />
             <div className="relative z-10 flex flex-col justify-between h-full w-full">

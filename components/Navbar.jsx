@@ -164,34 +164,21 @@ const Navbar = () => {
                 </form>
 
                 <MobileLink href="/" close={() => setMobileOpen(false)}>Home</MobileLink>
-                <MobileLink href="/explore" close={() => setMobileOpen(false)}>Explore</MobileLink>
-                <MobileLink href="/shop" close={() => setMobileOpen(false)}>Shop</MobileLink>
-                <MobileLink href="/stores" close={() => setMobileOpen(false)}>Stores</MobileLink>
-               <MobileLink href="/creators" close={() => setMobileOpen(false)}>Creators</MobileLink>
-               <MobileLink href="/study" close={() => setMobileOpen(false)}>Study Hub</MobileLink>
-               <MobileLink href="/join-contributor" close={() => setMobileOpen(false)}>Contribute</MobileLink>
-               <MobileLink href="/agriculture" close={() => setMobileOpen(false)}>Agriculture</MobileLink>
-                <MobileLink href="/education" close={() => setMobileOpen(false)}>Education</MobileLink>
-                <MobileLink href="/resources" close={() => setMobileOpen(false)}>Resources</MobileLink>
-                <MobileLink href="/rentals" close={() => setMobileOpen(false)}>Rentals</MobileLink>
 
                 <div className="border-t border-slate-100 pt-3 mt-3">
                   <button
                     onClick={() => setMobileServicesOpen(prev => !prev)}
                     className="flex items-center justify-between w-full px-3 py-2.5 text-slate-600 hover:bg-slate-50 rounded-lg transition text-sm"
                   >
-                    Services
+                    Browse
                     <ChevronDown size={16} className={`transition-transform ${mobileServicesOpen ? 'rotate-180' : ''}`} />
                   </button>
                   {mobileServicesOpen && (
                     <div className="pl-4 space-y-0.5 mt-2">
-                      <MobileLink href="/services/in-house-training" close={() => setMobileOpen(false)}>In House Training Service</MobileLink>
-                      <MobileLink href="/services/drama-festivals-training" close={() => setMobileOpen(false)}>Drama Festivals Training</MobileLink>
-                      <MobileLink href="/services/music-festivals-training" close={() => setMobileOpen(false)}>Music Festivals Training</MobileLink>
-                      <MobileLink href="/services/script-analysis" close={() => setMobileOpen(false)}>Script Analysis</MobileLink>
-                      <MobileLink href="/services/dj-services" close={() => setMobileOpen(false)}>DJ Services</MobileLink>
-                      <MobileLink href="/services/mc-services" close={() => setMobileOpen(false)}>MC Services</MobileLink>
-                      <MobileLink href="/services/roadshows-services" close={() => setMobileOpen(false)}>Roadshows Services (Dance)</MobileLink>
+                      <MobileLink href="/shop" close={() => setMobileOpen(false)}>Marketplace</MobileLink>
+                      <MobileLink href="/stores" close={() => setMobileOpen(false)}>Verified stores</MobileLink>
+                      <MobileLink href="/rentals" close={() => setMobileOpen(false)}>Rentals</MobileLink>
+                      <MobileLink href="/explore" close={() => setMobileOpen(false)}>Services and talent</MobileLink>
                     </div>
                   )}
                 </div>
@@ -221,17 +208,16 @@ const Navbar = () => {
                     onClick={() => setMobileGenresOpen(prev => !prev)}
                     className="flex items-center justify-between w-full px-3 py-2.5 text-slate-600 hover:bg-slate-50 rounded-lg transition text-sm"
                   >
-                    Genres
+                    Community & learning
                     <ChevronDown size={16} className={`transition-transform ${mobileGenresOpen ? 'rotate-180' : ''}`} />
                   </button>
                   {mobileGenresOpen && (
                     <div className="pl-4 space-y-0.5 mt-2">
-                      <MobileLink href="/explore?category=DRAMA_AND_THEATER" close={() => setMobileOpen(false)}>Drama and Theatre</MobileLink>
-                      <MobileLink href="/explore?category=MUSIC" close={() => setMobileOpen(false)}>Music</MobileLink>
-                      <MobileLink href="/explore?category=DANCE" close={() => setMobileOpen(false)}>Dance</MobileLink>
-                      <MobileLink href="/explore?category=FILM_AND_MEDIA" close={() => setMobileOpen(false)}>Film and Media</MobileLink>
-                      <MobileLink href="/explore?category=LIVE_ENTERTAINMENT" close={() => setMobileOpen(false)}>Live Entertainment</MobileLink>
-                      <MobileLink href="/explore?category=COACHING_AND_MASTERCLASSES" close={() => setMobileOpen(false)}>Coaching and Masterclasses</MobileLink>
+                      <MobileLink href="/creators" close={() => setMobileOpen(false)}>Creators</MobileLink>
+                      <MobileLink href="/votes" close={() => setMobileOpen(false)}>Live voting</MobileLink>
+                      <MobileLink href="/study" close={() => setMobileOpen(false)}>Study hub</MobileLink>
+                      <MobileLink href="/resources" close={() => setMobileOpen(false)}>Community resources</MobileLink>
+                      <MobileLink href="/join-contributor" close={() => setMobileOpen(false)}>Become a contributor</MobileLink>
                     </div>
                   )}
                 </div>

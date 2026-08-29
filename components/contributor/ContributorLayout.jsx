@@ -36,7 +36,7 @@ export default function ContributorLayout({ children, initialProfile }) {
 
   return (
     <ContributorContext.Provider value={{ profile }}>
-      <div className="flex h-screen bg-slate-50 overflow-hidden">
+      <div className="dashboard-shell flex h-screen bg-slate-50 overflow-hidden text-slate-900">
         <ContributorSidebar
           user={{ name: profile.user?.name }}
           role={profile.role}
@@ -44,7 +44,7 @@ export default function ContributorLayout({ children, initialProfile }) {
           onToggle={() => setSidebarCollapsed((prev) => !prev)}
         />
         <div className="flex-1 overflow-y-auto">
-          <main className="p-6 lg:p-10 max-w-6xl">{children}</main>
+          <main className="mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-10">{children}</main>
         </div>
       </div>
     </ContributorContext.Provider>
