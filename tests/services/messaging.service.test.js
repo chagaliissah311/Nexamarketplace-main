@@ -40,8 +40,8 @@ describe("messaging inbox", () => {
       buyerId: "user_1",
       vendorId: "user_2",
       messages: [
-        { id: "newest", createdAt: new Date("2026-08-29T12:02:00Z") },
-        { id: "older", createdAt: new Date("2026-08-29T12:01:00Z") },
+        { id: "newest", body: "I&amp;#39;m ready", createdAt: new Date("2026-08-29T12:02:00Z") },
+        { id: "older", body: "I&#39;m interested", createdAt: new Date("2026-08-29T12:01:00Z") },
       ],
       _count: { messages: 2 },
     });
@@ -54,5 +54,6 @@ describe("messaging inbox", () => {
       }),
     }));
     expect(conversation.messages.map((message) => message.id)).toEqual(["older", "newest"]);
+    expect(conversation.messages.map((message) => message.body)).toEqual(["I'm interested", "I'm ready"]);
   });
 });

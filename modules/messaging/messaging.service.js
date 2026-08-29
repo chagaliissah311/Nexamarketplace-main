@@ -1,6 +1,10 @@
 // Messaging application service. Consumers import through modules/messaging/index.js.
 import prisma from "@/lib/prisma";
-import { sanitizeText } from "@/lib/sanitize";
+import { decodeStoredText, sanitizeText } from "@/lib/sanitize";
+
+function normalizeMessage(message) {
+  return { ...message, body: decodeStoredText(message.body) };
+}
 
 export async function ensureMessagingUser(userId, profile) {
   const existing = await prisma.user.findUnique({ where: { id: userId } });
@@ -42,7 +46,7 @@ export async function sendConversationMessage(userId, input) {
 }
 
 export async function findConversationsForUser(userId) {
-  return prisma.conversation.findMany({
+  const conversations = await prisma.conversation.findMany({
     where: { OR: [{ buyerId: userId }, { vendorId: userId }] },
     include: {
       buyer: { select: { id: true, name: true, image: true, role: true } },
@@ -52,6 +56,10 @@ export async function findConversationsForUser(userId) {
     },
     orderBy: { updatedAt: "desc" },
   });
+  return conversations.map((conversation) => ({
+    ...conversation,
+    messages: conversation.messages.map(normalizeMessage),
+  }));
 }
 
 export async function findConversationWithMessages(conversationId, userId, { page = 1, limit = 50 } = {}) {
@@ -86,7 +94,7 @@ export async function findConversationWithMessages(conversationId, userId, { pag
 
   return {
     ...conversation,
-    messages: conversation.messages.reverse(),
+    messages: conversation.messages.reverse().map(normalizeMessage),
     pagination: {
       page,
       limit: resolvedLimit,
