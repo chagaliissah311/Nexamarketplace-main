@@ -1,5 +1,5 @@
-import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { createVoteOption, deleteEmptyPollOptions, deleteVoteOption, listVoteOptions } from "@/modules/voting";
 import { requireAdmin } from "@/lib/adminAuth";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
@@ -20,29 +20,7 @@ export async function GET(request) {
     const category = searchParams.get("category") || undefined;
     const includeArchived = searchParams.get("includeArchived") === "true";
 
-    const where = {};
-    if (category) where.category = category;
-    if (!includeArchived) {
-      where.isArchived = false;
-    }
-
-    const options = await prisma.voteOption.findMany({
-      where,
-      select: {
-        id: true,
-        name: true,
-        category: true,
-        bio: true,
-        imageUrl: true,
-        voteCount: true,
-        totalRevenue: true,
-        isActive: true,
-        isArchived: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-      orderBy: { createdAt: "desc" },
-    });
+    const options = await listVoteOptions({ category, includeArchived });
 
     return NextResponse.json(
       { options: options || [] },
@@ -74,32 +52,7 @@ export async function POST(request) {
       return NextResponse.json({ error: "name and category are required" }, { status: 400 });
     }
 
-    const trimmed = String(name).trim();
-    const lowercased = trimmed.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60);
-
-    const created = await prisma.voteOption.create({
-      data: {
-        id: lowercased || undefined,
-        name: trimmed,
-        category,
-        bio: bio ? String(bio).trim() : null,
-        imageUrl: imageUrl ? String(imageUrl).trim() : null,
-        isActive: Boolean(isActive),
-      },
-      select: {
-        id: true,
-        name: true,
-        category: true,
-        bio: true,
-        imageUrl: true,
-        voteCount: true,
-        totalRevenue: true,
-        isActive: true,
-        isArchived: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
+    const created = await createVoteOption({ name, category, bio, imageUrl, isActive }, { useNameAsId: true });
 
     return NextResponse.json({ option: created }, { status: 201 });
   } catch (error) {
@@ -121,30 +74,21 @@ export async function DELETE(request) {
     const id = searchParams.get("id");
 
     if (pollId) {
-      const result = await prisma.voteOption.deleteMany({
-        where: { pollId, voteCount: 0 },
-      });
-      return NextResponse.json({ success: true, deleted: result.count });
+      const deleted = await deleteEmptyPollOptions(pollId);
+      return NextResponse.json({ success: true, deleted });
     }
 
     if (!id) {
       return NextResponse.json({ error: "id or pollId is required" }, { status: 400 });
     }
 
-    const option = await prisma.voteOption.findUnique({
-      where: { id },
-      select: { id: true, voteCount: true },
-    });
-
-    if (!option) {
+    const result = await deleteVoteOption(id);
+    if (result.status === "NOT_FOUND") {
       return NextResponse.json({ error: "Option not found" }, { status: 404 });
     }
-
-    if (option.voteCount > 0) {
+    if (result.status === "HAS_VOTES") {
       return NextResponse.json({ error: "Cannot delete option with existing votes. Archive it instead." }, { status: 400 });
     }
-
-    await prisma.voteOption.delete({ where: { id } });
     return NextResponse.json({ success: true });
   } catch (error) {
     log.error({ err: error }, "VoteOption DELETE failed");

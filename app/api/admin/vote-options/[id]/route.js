@@ -1,5 +1,5 @@
-import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { deleteVoteOption, updateVoteOption } from "@/modules/voting";
 import { requireAdmin } from "@/lib/adminAuth";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
@@ -44,23 +44,7 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ error: "No valid fields provided" }, { status: 400 });
     }
 
-    const updated = await prisma.voteOption.update({
-      where: { id },
-      data: updates,
-      select: {
-        id: true,
-        name: true,
-        category: true,
-        bio: true,
-        imageUrl: true,
-        voteCount: true,
-        totalRevenue: true,
-        isActive: true,
-        isArchived: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
+    const updated = await updateVoteOption(id, updates);
 
     return NextResponse.json({ option: updated }, { status: 200 });
   } catch (error) {
@@ -82,19 +66,17 @@ export async function DELETE(request, { params }) {
       return NextResponse.json({ error: "Valid id is required" }, { status: 400 });
     }
 
-    const existing = await prisma.voteOption.findUnique({ where: { id }, select: { id: true, voteCount: true } });
-    if (!existing) {
+    const result = await deleteVoteOption(id);
+    if (result.status === "NOT_FOUND") {
       return NextResponse.json({ error: "Option not found" }, { status: 404 });
     }
-
-    if (existing.voteCount > 0) {
+    if (result.status === "HAS_VOTES") {
       return NextResponse.json(
-        { error: `Cannot delete: ${existing.voteCount} vote(s) already cast. Archive it instead.` },
+        { error: `Cannot delete: ${result.voteCount} vote(s) already cast. Archive it instead.` },
         { status: 400 }
       );
     }
 
-    await prisma.voteOption.delete({ where: { id } });
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error) {
     log.error({ err: error }, "VoteOption DELETE failed");

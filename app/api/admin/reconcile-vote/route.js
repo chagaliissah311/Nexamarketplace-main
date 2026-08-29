@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
 import logger from "@/lib/logger";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
-import { handleVotePaymentSuccess } from "@/modules/voting/index.js";
+import { getReconciledVote, getVoteForReconciliation, handleVotePaymentSuccess } from "@/modules/voting/index.js";
 
 const log = logger.child({ route: "/api/admin/reconcile-vote" });
 
@@ -23,10 +22,7 @@ export async function POST(request) {
     }
 
     // Fetch the vote
-    const vote = await prisma.vote.findUnique({
-      where: { id: voteId },
-      include: { option: true, user: true },
-    });
+    const vote = await getVoteForReconciliation(voteId);
 
     if (!vote) {
       return NextResponse.json({ error: "Vote not found" }, { status: 404 });
@@ -111,7 +107,7 @@ export async function POST(request) {
 
     if (reconciliation.success) {
       // Fetch updated vote
-      const updatedVote = await prisma.vote.findUnique({ where: { id: voteId } });
+      const updatedVote = await getReconciledVote(voteId);
       return NextResponse.json({
         success: true,
         message: "Vote successfully reconciled",

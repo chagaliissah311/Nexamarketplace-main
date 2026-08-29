@@ -5,6 +5,11 @@ import { verifyStkPayment } from "@/lib/mpesaStkQuery";
 
 const UNIT_PRICE_CENTS = 1000;
 const VOTE_PAYMENT_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const VOTE_OPTION_SELECT = {
+  id: true, name: true, category: true, bio: true, imageUrl: true,
+  voteCount: true, totalRevenue: true, isActive: true, isArchived: true,
+  createdAt: true, updatedAt: true,
+};
 
 function normalizeMpesaPhone(phone) {
   const digits = String(phone || "").replace(/\D/g, "");
@@ -1029,6 +1034,53 @@ export async function refundVote(voteId, { reason, adminId, ipAddress, userAgent
     });
   });
   return { status: "REFUNDED", refundAmount: vote.totalPrice };
+}
+
+export function listVoteOptions({ category, includeArchived = false } = {}) {
+  return prisma.voteOption.findMany({
+    where: { ...(category ? { category } : {}), ...(!includeArchived ? { isArchived: false } : {}) },
+    select: VOTE_OPTION_SELECT,
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export function createVoteOption(data, { useNameAsId = false, compact = false } = {}) {
+  const name = String(data.name).trim();
+  const id = useNameAsId ? name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60) : undefined;
+  return prisma.voteOption.create({
+    data: {
+      ...(id ? { id } : {}), name, category: data.category,
+      bio: data.bio ? String(data.bio).trim() : null,
+      imageUrl: data.imageUrl ? String(data.imageUrl).trim() : null,
+      isActive: data.isActive === undefined ? true : Boolean(data.isActive),
+    },
+    select: compact ? { id: true, name: true, category: true } : VOTE_OPTION_SELECT,
+  });
+}
+
+export function updateVoteOption(id, data) {
+  return prisma.voteOption.update({ where: { id }, data, select: VOTE_OPTION_SELECT });
+}
+
+export async function deleteVoteOption(id) {
+  const option = await prisma.voteOption.findUnique({ where: { id }, select: { id: true, voteCount: true } });
+  if (!option) return { status: "NOT_FOUND" };
+  if (option.voteCount > 0) return { status: "HAS_VOTES", voteCount: option.voteCount };
+  await prisma.voteOption.delete({ where: { id } });
+  return { status: "DELETED" };
+}
+
+export async function deleteEmptyPollOptions(pollId) {
+  const result = await prisma.voteOption.deleteMany({ where: { pollId, voteCount: 0 } });
+  return result.count;
+}
+
+export function getVoteForReconciliation(voteId) {
+  return prisma.vote.findUnique({ where: { id: voteId }, include: { option: true, user: true } });
+}
+
+export function getReconciledVote(voteId) {
+  return prisma.vote.findUnique({ where: { id: voteId } });
 }
 export function findPendingPesapalVote(voteId, userId) {
   return prisma.vote.findFirst({ where: { id: voteId, userId, paymentMethod: "PESAPAL", paymentStatus: "PENDING" } });

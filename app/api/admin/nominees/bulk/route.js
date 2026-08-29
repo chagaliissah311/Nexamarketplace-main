@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
-import prisma from "@/lib/prisma";
+import { createVoteOption } from "@/modules/voting";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
@@ -16,7 +16,6 @@ export async function POST(request) {
   }
 
   try {
-    const clientIp = request.headers.get("x-forwarded-for") || request.headers.get("x-real-ip") || "unknown";
     const rl = await checkRateLimit(`admin:nominees:bulk:${admin.userId}`, 5, 60_000);
     if (!rl.allowed) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
@@ -60,16 +59,12 @@ export async function POST(request) {
       if (!name || !category) continue;
 
       try {
-        const created = await prisma.voteOption.create({
-          data: {
-            name,
-            category,
-            bio: bioIdx >= 0 ? cols[bioIdx]?.trim() || null : null,
-            imageUrl: imageUrlIdx >= 0 ? cols[imageUrlIdx]?.trim() || null : null,
-            isActive: isActiveIdx >= 0 ? cols[isActiveIdx]?.trim() !== "false" : true,
-          },
-          select: { id: true, name: true, category: true },
-        });
+        const created = await createVoteOption({
+          name, category,
+          bio: bioIdx >= 0 ? cols[bioIdx]?.trim() || null : null,
+          imageUrl: imageUrlIdx >= 0 ? cols[imageUrlIdx]?.trim() || null : null,
+          isActive: isActiveIdx >= 0 ? cols[isActiveIdx]?.trim() !== "false" : true,
+        }, { compact: true });
         results.push({ row: i + 1, status: "created", data: created });
       } catch (err) {
         log.warn({ err, row: i + 1, name, category }, "Bulk nominee create failed");
