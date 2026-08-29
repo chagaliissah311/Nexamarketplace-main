@@ -2,10 +2,27 @@ import { randomUUID } from "crypto";
 import qrcode from "qrcode";
 import prisma from "@/lib/prisma";
 import { buildAccessMetadata } from "./purchase-experience.js";
-import { findEventBySlug, findPublishedEvents, insertEvent } from "./entertainment.repository.js";
+import { findUser } from "@/modules/identity";
+import { disableEventStaff, findEvent, findEventBySlug, findEventStaff, findPublishedEvents, findRecentEvents, insertEvent, upsertEventStaff } from "./entertainment.repository.js";
 
 export function listEvents({ status = "PUBLISHED", limit = 20 } = {}) {
   return findPublishedEvents(status, Math.min(50, Math.max(1, Number(limit) || 20)));
+}
+
+export async function getEventStaffAdministration(eventId) {
+  const [events, staff] = await Promise.all([findRecentEvents(), eventId ? findEventStaff(eventId) : []]);
+  return { events, staff };
+}
+
+export async function assignEventStaff(eventId, userId, role) {
+  const [event, user] = await Promise.all([findEvent(eventId), findUser(userId, { select: { id: true } })]);
+  if (!event || !user) return null;
+  return upsertEventStaff(eventId, userId, role);
+}
+
+export async function deactivateEventStaff(id) {
+  const result = await disableEventStaff(id);
+  return result.count > 0;
 }
 
 export async function createStandaloneEvent(data) {
