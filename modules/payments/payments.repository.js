@@ -19,3 +19,42 @@ export function attachStkCheckout(orderIds, voteIds, checkoutRequestId, phone) {
     if (voteIds.length) await tx.vote.updateMany({ where: { id: { in: voteIds }, paymentStatus: "PROCESSING" }, data: { checkoutRequestId } });
   });
 }
+
+export function findOrdersForReconciliation(status, limit, now = new Date()) {
+  const where = {
+    OR: [
+      { status: "REQUIRES_REVIEW" },
+      { status: "VIEWING_SCHEDULED", paymentExpiresAt: { lt: now }, isPaid: false },
+      { mpesaAmountMismatch: { not: null } },
+    ],
+    ...(status ? { status } : {}),
+  };
+  return Promise.all([
+    prisma.order.findMany({
+      where, orderBy: { createdAt: "desc" }, take: limit,
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+        store: { select: { id: true, name: true, userId: true } },
+        orderItems: { include: { product: { select: { name: true, type: true } } } },
+        refunds: { orderBy: { createdAt: "desc" } },
+      },
+    }),
+    prisma.order.count({ where }),
+  ]);
+}
+
+export function findOrderForReconciliation(id) {
+  return prisma.order.findUnique({ where: { id }, include: { store: { select: { userId: true, name: true } }, refunds: true } });
+}
+
+export function applyOrderReconciliation(order, updateData, refundReason) {
+  return prisma.$transaction(async (tx) => {
+    if (refundReason) {
+      await tx.refund.create({ data: { orderId: order.id, userId: order.userId, amount: order.total, reason: refundReason, status: "PENDING" } });
+    }
+    return tx.order.update({
+      where: { id: order.id }, data: updateData,
+      include: { store: { select: { name: true } }, user: { select: { name: true, email: true } } },
+    });
+  });
+}

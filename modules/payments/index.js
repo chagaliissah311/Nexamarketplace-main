@@ -1,3 +1,4 @@
 export { amountsMatch, normalizePesapalStatus, PAYMENT_RESULT } from "./payment-state.js";
 export { settlePesapalPayment } from "./pesapal-settlement.service.js";
 export { attachStkCheckout, claimVotePayment, findPaymentOrders, findPaymentVotes, findProcessingVotes, releaseVotePayment, runPaymentTransaction } from "./payments.repository.js";
+export { listPaymentReconciliation, reconcilePaymentOrder, RECONCILIATION_ACTIONS } from "./payment-reconciliation.service.js";

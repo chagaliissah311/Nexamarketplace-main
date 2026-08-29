@@ -1,0 +1,33 @@
+import { applyOrderReconciliation, findOrderForReconciliation, findOrdersForReconciliation } from "./payments.repository.js";
+
+export const RECONCILIATION_ACTIONS = ["MARK_PAID", "CANCEL", "REFUND", "FLAG"];
+
+export async function listPaymentReconciliation({ status, limit = 50 } = {}) {
+  const resolvedLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
+  const [orders, total] = await findOrdersForReconciliation(status ? String(status).toUpperCase() : undefined, resolvedLimit);
+  return { orders, total, limit: resolvedLimit };
+}
+
+export async function reconcilePaymentOrder({ orderId, action, receipt, reason }) {
+  if (!RECONCILIATION_ACTIONS.includes(action)) throw new Error("INVALID_RECONCILIATION_ACTION");
+  const order = await findOrderForReconciliation(orderId);
+  if (!order) return null;
+
+  const updateData = { updatedAt: new Date() };
+  let refundReason;
+  if (action === "MARK_PAID") {
+    Object.assign(updateData, {
+      status: "CONFIRMED", isPaid: true, mpesaReceipt: receipt || order.mpesaReceipt,
+      mpesaCallbackProcessedAt: new Date(), generatedAt: new Date(), mpesaAmountMismatch: null,
+    });
+  } else if (action === "CANCEL") updateData.status = "CANCELLED";
+  else if (action === "FLAG") updateData.status = "REQUIRES_REVIEW";
+  else {
+    updateData.status = "REFUNDED";
+    const pending = order.refunds.some((refund) => ["PENDING", "PROCESSING"].includes(refund.status));
+    if (!pending) refundReason = reason || "Admin reconciliation refund";
+  }
+
+  const updatedOrder = await applyOrderReconciliation(order, updateData, refundReason);
+  return { order: updatedOrder, previousStatus: order.status };
+}
