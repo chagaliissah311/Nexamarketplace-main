@@ -42,26 +42,10 @@ export async function sendConversationMessage(userId, input) {
 }
 
 export async function findConversationsForUser(userId) {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { role: true, store: { select: { id: true, userId: true } } },
-  });
-
-  if (user?.role === "VENDOR") {
-    return prisma.conversation.findMany({
-      where: { vendorId: userId },
-      include: {
-        buyer: { select: { id: true, name: true, image: true, role: true } },
-        store: { select: { id: true, name: true } },
-        messages: { take: 1, orderBy: { createdAt: "desc" } },
-      },
-      orderBy: { updatedAt: "desc" },
-    });
-  }
-
   return prisma.conversation.findMany({
-    where: { buyerId: userId },
+    where: { OR: [{ buyerId: userId }, { vendorId: userId }] },
     include: {
+      buyer: { select: { id: true, name: true, image: true, role: true } },
       vendor: { select: { id: true, name: true, image: true, role: true } },
       store: { select: { id: true, name: true } },
       messages: { take: 1, orderBy: { createdAt: "desc" } },
@@ -81,7 +65,7 @@ export async function findConversationWithMessages(conversationId, userId, { pag
       vendor: { select: { id: true, name: true, image: true } },
       store: { select: { id: true, name: true } },
       messages: {
-        orderBy: { createdAt: "asc" },
+        orderBy: { createdAt: "desc" },
         skip,
         take: resolvedLimit,
         include: { sender: { select: { id: true, name: true, image: true } } }
@@ -102,6 +86,7 @@ export async function findConversationWithMessages(conversationId, userId, { pag
 
   return {
     ...conversation,
+    messages: conversation.messages.reverse(),
     pagination: {
       page,
       limit: resolvedLimit,

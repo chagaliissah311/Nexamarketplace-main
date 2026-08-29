@@ -5,8 +5,6 @@ import { findConversationWithMessages } from "@/modules/messaging/index.js";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/messages/[conversationId]" });
-const CACHE_TTL = 5;
-
 export const dynamic = "force-dynamic";
 
 export async function GET(request, { params }) {
@@ -31,7 +29,7 @@ export async function GET(request, { params }) {
     // Fetch conversation with paginated messages
     const conversation = await findConversationWithMessages(conversationId, userId, { page, limit });
     log.info({ userId, conversationId, messageCount: conversation.messages.length }, "Thread fetched");
-    return NextResponse.json({ conversation }, { headers: { "Cache-Control": `private, max-age=${CACHE_TTL}` } });
+    return NextResponse.json({ conversation }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     if (error.message === "Conversation not found") return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
     if (error.message === "Forbidden") return NextResponse.json({ error: "Forbidden" }, { status: 403 });

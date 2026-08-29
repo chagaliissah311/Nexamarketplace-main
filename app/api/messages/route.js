@@ -5,8 +5,6 @@ import { ensureMessagingUser, findConversationsForUser, sendConversationMessage 
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/messages" });
-const CACHE_TTL = 10;
-
 export const dynamic = "force-dynamic";
 
 async function syncAuthenticatedUser(userId) {
@@ -42,7 +40,7 @@ export async function GET(request) {
 
     const conversations = await findConversationsForUser(userId);
     log.info({ userId, count: conversations.length }, "Conversations fetched");
-    return NextResponse.json({ conversations }, { headers: { "Cache-Control": `private, max-age=${CACHE_TTL}` } });
+    return NextResponse.json({ conversations }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     log.error({ error: { message: error.message, stack: error.stack } }, "Messages GET error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

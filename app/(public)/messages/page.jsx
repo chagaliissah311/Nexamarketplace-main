@@ -23,7 +23,7 @@ export default function Messages() {
     setLoading(true)
     setLoadError("")
     try {
-      const res = await fetch("/api/messages")
+      const res = await fetch("/api/messages", { cache: "no-store" })
       const data = await res.json()
       if (!res.ok) throw new Error(data?.error || `Failed to load conversations (${res.status})`)
       setConversations(data.conversations || [])
@@ -40,7 +40,7 @@ export default function Messages() {
     setLoadError("")
     const previousMessages = messages
     try {
-      const res = await fetch(`/api/messages/${conv.id}`)
+      const res = await fetch(`/api/messages/${conv.id}`, { cache: "no-store" })
       const data = await res.json()
       if (!res.ok || !data?.conversation) {
         setLoadError(data?.error || `Failed to load messages (${res.status})`)
@@ -101,6 +101,33 @@ export default function Messages() {
     }
   }, [currentUserId, isLoaded])
 
+  useEffect(() => {
+    if (!currentUserId) return undefined
+
+    const refresh = async () => {
+      try {
+        const conversationsResponse = await fetch("/api/messages", { cache: "no-store" })
+        if (conversationsResponse.ok) {
+          const data = await conversationsResponse.json()
+          setConversations(data.conversations || [])
+        }
+
+        if (active?.id) {
+          const threadResponse = await fetch(`/api/messages/${active.id}`, { cache: "no-store" })
+          if (threadResponse.ok) {
+            const data = await threadResponse.json()
+            setMessages(data.conversation?.messages || [])
+          }
+        }
+      } catch {
+        // Keep the last successful inbox state during temporary network failures.
+      }
+    }
+
+    const interval = window.setInterval(refresh, 5000)
+    return () => window.clearInterval(interval)
+  }, [currentUserId, active?.id])
+
   if (loading) return <Loading />
 
   if (!currentUserId) return (
@@ -139,7 +166,7 @@ export default function Messages() {
                   <p className="text-xs text-gray-400 p-4">No conversations yet. Contact a vendor to start.</p>
                 ) : (
                   conversations.map((conv) => {
-                    const partner = conv.buyer || conv.vendor
+                    const partner = conv.buyerId === currentUserId ? conv.vendor : conv.buyer
                     const last = conv.messages?.[0]
                     const unread = last && last.senderId !== currentUserId && !last.read
                     const isActive = active?.id === conv.id
@@ -202,7 +229,7 @@ export default function Messages() {
                     </button>
                     <div>
                       <p className="font-medium text-slate-800">
-                        {active.vendor?.name || active.buyer?.name || "Conversation"}
+                        {(active.buyerId === currentUserId ? active.vendor?.name : active.buyer?.name) || "Conversation"}
                       </p>
                     </div>
                   </div>
