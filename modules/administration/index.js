@@ -1,1 +1,1 @@
-export { getAdminDashboard } from "./administration.service.js";
+export { changeAdministrationUserRole, getAdminCommandCenter, getAdminDashboard, getAdministrationAuditLogs, getAdministrationUser, getAdministrationUsers, getPlatformAnalytics } from "./administration.service.js";

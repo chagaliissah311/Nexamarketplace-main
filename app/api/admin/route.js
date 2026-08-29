@@ -31,6 +31,9 @@ export async function GET(request) {
       platformRevenue: dashboard.platformRevenue,
       allOrders: dashboard.recentOrders,
       contributors: dashboard.contributors,
+      kpis: dashboard.kpis,
+      revenueSeries: dashboard.revenueSeries,
+      ordersByCategory: dashboard.ordersByCategory,
       isAdmin: true,
     });
   } catch (error) {

@@ -1,0 +1,9 @@
+'use client'
+import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+const money = value => `KSh ${Number(value || 0).toLocaleString()}`
+export default function AdminDashboardCharts({ revenueSeries = [], ordersByCategory = [] }) {
+  return <div className="grid gap-5 xl:grid-cols-2">
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="font-bold">Revenue over time</h2><p className="mb-5 mt-1 text-xs text-slate-500">Paid revenue during the last 30 days</p><div className="h-72"><ResponsiveContainer><LineChart data={revenueSeries}><CartesianGrid vertical={false} stroke="#eef0f4"/><XAxis dataKey="date" tickFormatter={v => v.slice(5)} tick={{fontSize:11}} axisLine={false} tickLine={false}/><YAxis tickFormatter={v => `${Math.round(v/1000)}k`} tick={{fontSize:11}} axisLine={false} tickLine={false}/><Tooltip formatter={money}/><Line type="monotone" dataKey="revenue" stroke="#6C63FF" strokeWidth={3} dot={false}/></LineChart></ResponsiveContainer></div></section>
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="font-bold">Orders by category</h2><p className="mb-5 mt-1 text-xs text-slate-500">Product quantities ordered in the last 60 days</p><div className="h-72"><ResponsiveContainer><BarChart data={ordersByCategory}><CartesianGrid vertical={false} stroke="#eef0f4"/><XAxis dataKey="category" tickFormatter={v => v.split(' ').map(p => p[0]).join('').slice(0,4)} tick={{fontSize:11}} axisLine={false} tickLine={false}/><YAxis allowDecimals={false} tick={{fontSize:11}} axisLine={false} tickLine={false}/><Tooltip/><Bar dataKey="orders" fill="#6C63FF" radius={[6,6,0,0]} maxBarSize={44}/></BarChart></ResponsiveContainer></div></section>
+  </div>
+}

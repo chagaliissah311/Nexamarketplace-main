@@ -125,3 +125,69 @@
   50%  { opacity: 0; transform: scale(0.98); }
   100% { opacity: 0; transform: scale(0.98); }
 }
+
+/* Shared visual language for every admin route. Status and destructive colors stay semantic. */
+.admin-shell {
+  --admin-accent: #6c63ff;
+  --admin-accent-hover: #5b54e8;
+  --admin-canvas: #f7f7fb;
+  --admin-border: #e2e8f0;
+  --admin-ink: #0f172a;
+  background: var(--admin-canvas);
+  color: var(--admin-ink);
+}
+
+.admin-shell main :is(button, a).bg-green-600,
+.admin-shell main :is(button, a).bg-blue-600,
+.admin-shell main :is(button, a).bg-violet-500,
+.admin-shell main :is(button, a).bg-violet-600,
+.admin-shell main :is(button, a).bg-purple-600,
+.admin-shell main :is(button, a).bg-slate-700,
+.admin-shell main :is(button, a).bg-slate-800,
+.admin-shell main :is(button, a).bg-slate-900,
+.admin-shell main :is(button, a).bg-black {
+  background-color: var(--admin-accent) !important;
+  color: white !important;
+}
+
+.admin-shell main :is(button, a).bg-green-600:hover,
+.admin-shell main :is(button, a).bg-blue-600:hover,
+.admin-shell main :is(button, a).bg-violet-500:hover,
+.admin-shell main :is(button, a).bg-violet-600:hover,
+.admin-shell main :is(button, a).bg-purple-600:hover,
+.admin-shell main :is(button, a).bg-slate-700:hover,
+.admin-shell main :is(button, a).bg-slate-800:hover,
+.admin-shell main :is(button, a).bg-slate-900:hover,
+.admin-shell main :is(button, a).bg-black:hover {
+  background-color: var(--admin-accent-hover) !important;
+}
+
+.admin-shell main a.text-blue-600,
+.admin-shell main a.text-blue-700,
+.admin-shell main a.text-indigo-600,
+.admin-shell main a.text-violet-500,
+.admin-shell main a.text-violet-600,
+.admin-shell main a.text-violet-700,
+.admin-shell main a.text-purple-600,
+.admin-shell main a.text-purple-700 {
+  color: var(--admin-accent) !important;
+}
+
+.admin-shell main :is(input, select, textarea):focus {
+  border-color: var(--admin-accent) !important;
+  box-shadow: 0 0 0 3px rgb(108 99 255 / 0.14);
+  outline: none;
+}
+
+.admin-shell main table thead {
+  background-color: #f8fafc;
+  color: #475569;
+}
+
+.admin-shell main :is(.ui-button-primary) {
+  background: var(--admin-accent);
+}
+
+.admin-shell main :is(.ui-button-primary):hover:not(:disabled) {
+  background: var(--admin-accent-hover);
+}

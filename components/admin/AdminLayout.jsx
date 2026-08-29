@@ -1,32 +1,16 @@
 'use client'
-import { useEffect, useState } from "react"
-import Loading from "../Loading"
-import AdminNavbar from "./AdminNavbar"
-import AdminSidebar from "./AdminSidebar"
+import { useState } from 'react'
+import AdminNavbar from './AdminNavbar'
+import AdminSidebar from './AdminSidebar'
 
-const AdminLayout = ({ children }) => {
-    const [mounted, setMounted] = useState(false)
-
-    // Prevent hydration mismatch
-    useEffect(() => {
-        setMounted(true)
-    }, [])
-
-    if (!mounted) {
-        return <Loading />
-    }
-
-    return (
-        <div className="flex flex-col h-screen">
-            <AdminNavbar />
-            <div className="flex flex-1 items-start h-full overflow-y-scroll no-scrollbar">
-                <AdminSidebar />
-                <div className="flex-1 h-full p-5 lg:pl-12 lg:pt-12 overflow-y-scroll">
-                    {children}
-                </div>
-            </div>
-        </div>
-    )
+export default function AdminLayout({ children }) {
+  const [collapsed, setCollapsed] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
+  return <div className="admin-shell min-h-screen bg-[#f7f7fb] text-sm text-slate-900 [font-family:Inter,ui-sans-serif,system-ui,sans-serif]">
+    <AdminSidebar collapsed={collapsed} mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
+    <div className={`min-h-screen transition-[margin] duration-300 md:ml-20 ${collapsed ? 'lg:ml-20' : 'lg:ml-64'}`}>
+      <AdminNavbar collapsed={collapsed} onCollapse={() => setCollapsed(v => !v)} onMenu={() => setMobileOpen(true)} />
+      <main className="mx-auto w-full max-w-[1600px] p-4 sm:p-6 lg:p-8">{children}</main>
+    </div>
+  </div>
 }
-
-export default AdminLayout
