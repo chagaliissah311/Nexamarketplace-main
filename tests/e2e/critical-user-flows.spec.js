@@ -9,6 +9,7 @@ test("homepage explains the marketplace and shows concrete trust signals", async
   await expect(page.getByText("Buyer protection", { exact: true })).toBeVisible();
   await expect(page.getByText("Secure payments", { exact: true })).toBeVisible();
   await expect(page.getByText("Real reviews", { exact: true })).toBeVisible();
+  await expect(page.getByText("Real reviews", { exact: true }).locator("..")).toHaveAttribute("href", "/reviews");
   await expect(page.getByRole("link", { name: "Study Hub" })).toHaveAttribute("href", "/study");
   await expect(page.getByRole("link", { name: "Contributor Portal" })).toHaveAttribute("href", "/contributor/dashboard");
   await expect(page.getByRole("link", { name: "Become a contributor" })).toHaveAttribute("href", "/join-contributor");

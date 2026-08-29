@@ -2,6 +2,19 @@ import prisma from "@/lib/prisma";
 
 const reviewer = { select: { id: true, name: true, image: true } };
 export function findReviews(productId) { return prisma.review.findMany({ where: { productId }, include: { user: reviewer }, orderBy: { createdAt: "desc" } }); }
+export function listPublicReviews(take = 50) {
+  return prisma.review.findMany({
+    take,
+    orderBy: [{ verified: "desc" }, { createdAt: "desc" }],
+    include: {
+      user: reviewer,
+      product: { select: { id: true, name: true, images: true, store: { select: { id: true, name: true } } } },
+    },
+  });
+}
+export function aggregateMarketplaceReviews() {
+  return prisma.review.aggregate({ _avg: { rating: true }, _count: { rating: true } });
+}
 export function aggregateReviews(productId) { return prisma.review.aggregate({ where: { productId }, _avg: { rating: true }, _count: { rating: true } }); }
 export function findReview(id) { return prisma.review.findUnique({ where: { id } }); }
 export function findUserReview(userId, productId) { return prisma.review.findUnique({ where: { userId_productId: { userId, productId } } }); }

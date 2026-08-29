@@ -1,6 +1,7 @@
 import { sanitizeText } from "@/lib/sanitize";
 import {
   aggregateReviews,
+  aggregateMarketplaceReviews,
   findLegacyPurchasedItem,
   findLegacyRating,
   findPurchasedItem,
@@ -9,10 +10,17 @@ import {
   findUserReview,
   insertLegacyRating,
   insertReview,
+  listPublicReviews,
   patchLegacyRating,
   patchReview,
   removeReview,
 } from "./reviews.repository.js";
+
+export async function getMarketplaceReviews(limit = 50) {
+  const take = Math.min(Math.max(Number(limit) || 50, 1), 100);
+  const [reviews, stats] = await Promise.all([listPublicReviews(take), aggregateMarketplaceReviews()]);
+  return { reviews, stats: { average: stats._avg.rating || 0, count: stats._count.rating || 0 } };
+}
 
 export async function getProductReviews(productId) {
   if (!productId) throw new Error("productId is required");
