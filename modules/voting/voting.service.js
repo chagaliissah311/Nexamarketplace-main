@@ -937,3 +937,102 @@ export async function finalizeCompletedVotes(limit = 100) {
 
   return results;
 }
+export function getUncountedVotes(limit) {
+  return prisma.vote.findMany({
+    where: {
+      paymentStatus: "COMPLETED",
+      OR: [{ paymentRef: null }, { confirmedAt: null }],
+    },
+    include: { option: true, user: { select: { name: true } } },
+    orderBy: { createdAt: "desc" },
+    ...(limit ? { take: limit } : {}),
+  });
+}
+
+export async function updatePollSchedules(now = new Date()) {
+  const [opened, closed] = await prisma.$transaction([
+    prisma.poll.updateMany({
+      where: { status: "DRAFT", startsAt: { lte: now }, isActive: true, isArchived: false },
+      data: { status: "OPEN" },
+    }),
+    prisma.poll.updateMany({
+      where: { status: "OPEN", endsAt: { lte: now }, isActive: true, isArchived: false },
+      data: { status: "CLOSED" },
+    }),
+  ]);
+  return { opened: opened.count, closed: closed.count };
+}
+
+export function getStuckProcessingVotes(since) {
+  return prisma.vote.findMany({
+    where: {
+      paymentStatus: "PROCESSING",
+      checkoutRequestId: { not: null },
+      paymentExpiresAt: { gte: since },
+    },
+    include: {
+      user: { select: { id: true, name: true } },
+      option: { select: { id: true, name: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export async function deletePoll(id) {
+  const poll = await prisma.poll.findUnique({ where: { id }, select: { id: true, title: true } });
+  if (!poll) return null;
+  await prisma.$transaction(async (tx) => {
+    await tx.voteOption.deleteMany({ where: { pollId: id } });
+    await tx.poll.delete({ where: { id } });
+  });
+  return poll;
+}
+
+export async function refundVote(voteId, { reason, adminId, ipAddress, userAgent } = {}) {
+  const vote = await prisma.vote.findUnique({
+    where: { id: voteId },
+    include: { option: true, transaction: true },
+  });
+  if (!vote) return { status: "NOT_FOUND" };
+  if (vote.paymentStatus === "REFUNDED") return { status: "ALREADY_REFUNDED" };
+  if (vote.paymentStatus !== "COMPLETED") return { status: "NOT_COMPLETED" };
+
+  const now = new Date();
+  await prisma.$transaction(async (tx) => {
+    await tx.vote.update({ where: { id: voteId }, data: { paymentStatus: "REFUNDED", updatedAt: now } });
+    if (vote.transactionId) {
+      await tx.voteTransaction.update({
+        where: { id: vote.transactionId },
+        data: { status: "REFUNDED", failureReason: reason || "Admin refund", processedAt: now },
+      });
+    }
+    if (vote.option) {
+      await tx.voteOption.update({
+        where: { id: vote.optionId },
+        data: { voteCount: { decrement: vote.voteCount }, totalRevenue: { decrement: vote.totalPrice } },
+      });
+    }
+    await tx.voteAuditLog.create({
+      data: {
+        voteId: vote.id,
+        userId: vote.userId,
+        optionId: vote.optionId,
+        pollId: vote.pollId,
+        action: "VOTE_REFUNDED",
+        phoneNumber: vote.phoneNumber,
+        ipAddress,
+        userAgent,
+        amount: vote.totalPrice,
+        voteCount: vote.voteCount,
+        metadata: { reason: reason || "Admin refund", adminId },
+      },
+    });
+  });
+  return { status: "REFUNDED", refundAmount: vote.totalPrice };
+}
+export function findPendingPesapalVote(voteId, userId) {
+  return prisma.vote.findFirst({ where: { id: voteId, userId, paymentMethod: "PESAPAL", paymentStatus: "PENDING" } });
+}
+export function attachVotePesapalTracking(id, pesapalTrackingId, pesapalMerchantReference) {
+  return prisma.vote.update({ where: { id }, data: { pesapalTrackingId, pesapalMerchantReference } });
+}

@@ -1,7 +1,7 @@
 import { Webhook } from 'svix';
 import { headers } from 'next/headers';
 import { WebhookEvent } from '@clerk/nextjs/server';
-import prisma from '@/lib/prisma';
+import { removeIdentityUsers, synchronizeIdentityEvent } from '@/modules/identity';
 import logger from '@/lib/logger';
 import { validateWebhookHeaders } from '@/lib/requestValidation';
 
@@ -63,25 +63,15 @@ export async function POST(req: Request) {
 
   try {
     if (event.type === 'user.created') {
-      await prisma.user.upsert({
-        where: { id: userId },
-        update: { email, name, image },
-        create: { id: userId, email, name, image },
-      });
+      await synchronizeIdentityEvent(userId, { email, name, image });
     }
 
     if (event.type === 'user.updated') {
-      await prisma.user.upsert({
-        where: { id: userId },
-        update: { email, name, image },
-        create: { id: userId, email, name, image, role: 'BUYER' },
-      });
+      await synchronizeIdentityEvent(userId, { email, name, image, role: 'BUYER' }, { email, name, image });
     }
 
     if (event.type === 'user.deleted') {
-      await prisma.user.deleteMany({
-        where: { id: userId },
-      });
+      await removeIdentityUsers([userId]);
     }
   } catch (error) {
     const msg = error?.message || String(error);

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import { runPaymentTransaction } from "@/modules/payments";
 import { v4 as uuidv4 } from "uuid";
 import logger from "@/lib/logger";
 import { invalidateCacheTag } from '@/lib/cache';
@@ -267,7 +267,7 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
   }
 
   const now = new Date();
-  const result = await prisma.$transaction(
+  const result = await runPaymentTransaction(
     async (tx) => processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, receipt, phone, now),
     { isolationLevel: "Serializable" }
   );

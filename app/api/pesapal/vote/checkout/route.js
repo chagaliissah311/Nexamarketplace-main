@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import prisma from "@/lib/prisma";
+import { attachVotePesapalTracking, findPendingPesapalVote } from "@/modules/voting";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { getPesapalConfig, submitPesapalOrder } from "@/lib/pesapal";
 
@@ -14,7 +14,7 @@ export async function POST(request) {
     if (!limit.allowed) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
 
     const { voteId } = await request.json();
-    const vote = await prisma.vote.findFirst({ where: { id: voteId, userId, paymentMethod: "PESAPAL", paymentStatus: "PENDING" } });
+    const vote = await findPendingPesapalVote(voteId, userId);
     if (!vote) return NextResponse.json({ error: "Vote is not available for Pesapal payment" }, { status: 400 });
 
     const { ipnId } = getPesapalConfig();
@@ -32,7 +32,7 @@ export async function POST(request) {
     });
     if (!result.order_tracking_id || !result.redirect_url) throw new Error("Pesapal did not return a payment redirect URL");
 
-    await prisma.vote.update({ where: { id: vote.id }, data: { pesapalTrackingId: String(result.order_tracking_id), pesapalMerchantReference: merchantReference } });
+    await attachVotePesapalTracking(vote.id, String(result.order_tracking_id), merchantReference);
     return NextResponse.json({ redirectUrl: result.redirect_url, trackingId: result.order_tracking_id });
   } catch (error) {
     return NextResponse.json({ error: error.message || "Pesapal vote checkout failed" }, { status: 500 });

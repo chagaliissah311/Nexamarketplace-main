@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
 import logger from "@/lib/logger";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
-import { handleVotePaymentSuccess } from "@/modules/voting/index.js";
+import { getStuckProcessingVotes, handleVotePaymentSuccess } from "@/modules/voting/index.js";
 
 const log = logger.child({ route: "/api/admin/stuck-votes" });
 
@@ -16,16 +15,7 @@ export async function GET(request) {
   }
 
   try {
-    const now = new Date();
-    const stuckVotes = await prisma.vote.findMany({
-      where: {
-        paymentStatus: "PROCESSING",
-        checkoutRequestId: { not: null },
-        paymentExpiresAt: { gte: new Date(now.getTime() - 60 * 60 * 1000) }, // Last 1 hour
-      },
-      include: { user: { select: { id: true, name: true } }, option: { select: { id: true, name: true } } },
-      orderBy: { createdAt: "desc" },
-    });
+    const stuckVotes = await getStuckProcessingVotes(new Date(Date.now() - 60 * 60 * 1000));
 
     log.info({ stuckVotesCount: stuckVotes.length }, "Found stuck processing votes");
 

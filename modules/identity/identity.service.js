@@ -1,4 +1,4 @@
-import { findUser, updateUser } from "./identity.repository.js";
+import { deleteUsers, findUser, synchronizeUser, updateUser, upsertUser } from "./identity.repository.js";
 
 export async function requireExistingUser(userId, options = {}) {
   if (!userId) throw new Error("Unauthorized");
@@ -19,3 +19,6 @@ export async function updateUserPhone(userId, phoneNumber) {
 }
 
 export { findUser };
+export function synchronizeIdentityUser(id, data) { return upsertUser(id, data); }
+export function removeIdentityUsers(ids) { return deleteUsers(ids); }
+export function synchronizeIdentityEvent(id, create, update = create) { return synchronizeUser(id, create, update); }

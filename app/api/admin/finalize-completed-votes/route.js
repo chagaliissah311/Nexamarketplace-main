@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import logger from "@/lib/logger";
-import { finalizeCompletedVotes } from "@/modules/voting/index.js";
-import prisma from "@/lib/prisma";
+import { finalizeCompletedVotes, getUncountedVotes } from "@/modules/voting/index.js";
 
 const log = logger.child({ route: "/api/admin/finalize-completed-votes" });
 
@@ -48,17 +47,7 @@ export async function GET(request) {
 
   try {
     // Find completed votes that haven't been counted
-    const uncountedVotes = await prisma.vote.findMany({
-      where: {
-        paymentStatus: "COMPLETED",
-        OR: [
-          { paymentRef: null },
-          { confirmedAt: null },
-        ],
-      },
-      include: { option: true, user: { select: { name: true } } },
-      orderBy: { createdAt: "desc" },
-    });
+    const uncountedVotes = await getUncountedVotes();
 
     const totalVotesUncounted = uncountedVotes.length;
     const totalVoteCountToAdd = uncountedVotes.reduce((sum, v) => sum + v.voteCount, 0);

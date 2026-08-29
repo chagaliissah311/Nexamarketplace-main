@@ -1,6 +1,6 @@
 {
   "framework": "nextjs",
-  "buildCommand": "npx prisma migrate deploy --schema=prisma/schema.prisma && npx prisma generate --schema=prisma/schema.prisma && node scripts/build.js",
+  "buildCommand": "npx prisma generate --schema=prisma/schema.prisma && node scripts/build.js",
   "installCommand": "npm ci",
   "functions": {
     "app/api/mpesa-callback/route.js": { "maxDuration": 30 },

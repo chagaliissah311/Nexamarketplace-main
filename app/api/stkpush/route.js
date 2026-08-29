@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import prisma from "@/lib/prisma";
+import { attachStkCheckout, claimVotePayment, findPaymentOrders, findPaymentVotes, findProcessingVotes, releaseVotePayment } from "@/modules/payments";
 import logger from "@/lib/logger";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
@@ -66,14 +66,11 @@ export async function POST(request) {
     return NextResponse.json({ success: false, error: "Provide between 1 and 10 unique payment IDs" }, { status: 400 });
   }
 
-  const orders = await prisma.order.findMany({
-    where: { id: { in: paymentOrderIds } },
-    select: { id: true, userId: true, total: true, isPaid: true },
-  });
+  const orders = await findPaymentOrders(paymentOrderIds);
 
   const voteIds = paymentOrderIds.filter((id) => !orders.find((o) => o.id === id));
   const votes = voteIds.length > 0
-    ? await prisma.vote.findMany({ where: { id: { in: voteIds } }, select: { id: true, userId: true, totalPrice: true, paymentStatus: true, paymentExpiresAt: true } })
+    ? await findPaymentVotes(voteIds)
     : [];
 
   if (orders.length + votes.length !== paymentOrderIds.length) {
@@ -99,15 +96,7 @@ export async function POST(request) {
 
   const now = new Date();
 
-  const staleProcessingVotes = await prisma.vote.findMany({
-    where: {
-      userId,
-      paymentStatus: "PROCESSING",
-      checkoutRequestId: { not: null },
-      paymentExpiresAt: { gte: now },
-    },
-    select: { id: true, checkoutRequestId: true, phoneNumber: true, totalPrice: true, paymentStatus: true },
-  });
+  const staleProcessingVotes = await findProcessingVotes(userId, now);
 
   for (const vote of staleProcessingVotes) {
     if (!vote.checkoutRequestId) continue;
@@ -156,10 +145,7 @@ export async function POST(request) {
   }
 
   if (votes.length === 1) {
-    const claim = await prisma.vote.updateMany({
-      where: { id: votes[0].id, userId, paymentStatus: "PENDING", paymentExpiresAt: { gt: now } },
-      data: { paymentStatus: "PROCESSING" },
-    });
+    const claim = await claimVotePayment(votes[0].id, userId, now);
     if (claim.count !== 1) {
       return NextResponse.json({ success: false, error: "Vote is already being processed" }, { status: 409 });
     }
@@ -279,20 +265,7 @@ export async function POST(request) {
 
   if (data.ResponseCode === "0") {
     if (data.CheckoutRequestID) {
-      await prisma.$transaction(async (tx) => {
-        if (orders.length > 0) {
-          await tx.order.updateMany({
-            where: { id: { in: orders.map((o) => o.id) } },
-            data: { checkoutRequestId: data.CheckoutRequestID, mpesaPhone: normalizedPhone },
-          });
-        }
-        if (voteIds.length > 0) {
-          await tx.vote.updateMany({
-            where: { id: { in: voteIds }, paymentStatus: "PROCESSING" },
-            data: { checkoutRequestId: data.CheckoutRequestID },
-          });
-        }
-      });
+      await attachStkCheckout(orders.map((order) => order.id), voteIds, data.CheckoutRequestID, normalizedPhone);
       
       await createAuditLog({
         userId,
@@ -310,7 +283,7 @@ export async function POST(request) {
     return NextResponse.json({ success: true, data });
   } else {
     if (claimedVoteId) {
-      await prisma.vote.updateMany({ where: { id: claimedVoteId, paymentStatus: "PROCESSING", checkoutRequestId: null }, data: { paymentStatus: "PENDING" } });
+      await releaseVotePayment(claimedVoteId);
       claimedVoteId = null;
     }
     return NextResponse.json(
@@ -320,7 +293,7 @@ export async function POST(request) {
   }
 } catch (error) {
   if (claimedVoteId) {
-    await prisma.vote.updateMany({ where: { id: claimedVoteId, paymentStatus: "PROCESSING", checkoutRequestId: null }, data: { paymentStatus: "PENDING" } });
+    await releaseVotePayment(claimedVoteId);
   }
   log.error({ err: error }, 'STK Push failed');
   const responseBody = {

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
-import prisma from "@/lib/prisma";
+import { deletePoll } from "@/modules/voting";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 
@@ -20,23 +20,11 @@ export async function DELETE(request, { params }) {
       return NextResponse.json({ error: "Poll ID is required" }, { status: 400 });
     }
 
-    const poll = await prisma.poll.findUnique({
-      where: { id },
-      select: { id: true, title: true },
-    });
+    const poll = await deletePoll(id);
 
     if (!poll) {
       return NextResponse.json({ error: "Poll not found" }, { status: 404 });
     }
-
-    await prisma.$transaction(async (tx) => {
-      const optionCount = await tx.voteOption.count({ where: { pollId: id } });
-      if (optionCount > 0) {
-        await tx.voteOption.deleteMany({ where: { pollId: id } });
-      }
-
-      await tx.poll.delete({ where: { id } });
-    });
 
     log.info({ pollId: id, adminId: admin.userId }, "Poll deleted");
 
