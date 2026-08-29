@@ -4,7 +4,7 @@ import { attachStkCheckout, claimVotePayment, findPaymentOrders, findPaymentVote
 import logger from "@/lib/logger";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
-import { createAuditLog } from "@/lib/auditLog";
+import { createAuditLog } from "@/modules/administration";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
 import { handleVotePaymentSuccess } from "@/modules/voting/index.js";
 

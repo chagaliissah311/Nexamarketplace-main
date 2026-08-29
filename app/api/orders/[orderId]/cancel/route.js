@@ -4,7 +4,7 @@ import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { cancelOrderWithRefund } from "@/modules/bookings/index.js";
 import { authorizeOrderCancellation } from "@/modules/orders/index.js";
 import { notifyRentalBookingCancelled } from "@/modules/notifications";
-import { createAuditLog } from "@/lib/auditLog";
+import { createAuditLog } from "@/modules/administration";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 

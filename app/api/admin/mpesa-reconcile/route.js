@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { createAuditLog } from "@/lib/auditLog";
+import { createAuditLog } from "@/modules/administration";
 import logger from "@/lib/logger";
 import { listPaymentReconciliation, reconcilePaymentOrder, RECONCILIATION_ACTIONS } from "@/modules/payments";
 

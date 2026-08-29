@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
-import { createAuditLog } from "@/lib/auditLog";
+import { createAuditLog } from "@/modules/administration";
 import { changeAdministrationUserRole, getAdministrationUser } from "@/modules/administration";
 export const dynamic = "force-dynamic";
 export async function GET(request, { params }) { const admin = await requireAdmin(request); if (!admin.authorized) return NextResponse.json({ error: admin.reason }, { status: 401 }); const { id } = await params; const user = await getAdministrationUser(id); return user ? NextResponse.json({ user }) : NextResponse.json({ error: "User not found" }, { status: 404 }); }

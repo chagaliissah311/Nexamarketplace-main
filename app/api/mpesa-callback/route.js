@@ -19,7 +19,7 @@ import {
   markCallbackProcessed,
   validateCallbackData
 } from "@/lib/mpesaIdempotency";
-import { createAuditLog } from "@/lib/auditLog";
+import { createAuditLog } from "@/modules/administration";
 import { settleMpesaContribution } from "@/lib/mpesaContributionSettlement";
 
 const log = logger.child({ route: "/api/mpesa-callback" });

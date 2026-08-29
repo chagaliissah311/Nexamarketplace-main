@@ -7,7 +7,10 @@ export const NOTIFICATION_TYPES = Object.freeze([
   "CONTRIBUTOR_APPROVED", "CONTRIBUTOR_REJECTED", "CONTRIBUTION_APPROVED", "CONTRIBUTION_REJECTED",
 ]);
 
-export async function sendNotification({ userId, type, title, body, message, isRead = false }) {
+export async function sendNotification({ userId, type, title, body, message, link, isRead = false }) {
+  // Links are currently delivered by web push; accept the field here to preserve
+  // the shared notification-call contract until notifications store deep links.
+  void link;
   if (!NOTIFICATION_TYPES.includes(type)) throw new Error(`Unsupported notification type: ${type}`);
   if (!await findUser(userId, { select: { id: true } })) throw new Error(`Notification recipient not found: ${userId}`);
   return insertNotification({ userId, type, title: title || type, body: body || message || "", read: isRead });

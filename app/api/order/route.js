@@ -4,7 +4,7 @@ import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { placeOrder } from "@/modules/orders/index.js";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
-import { createAuditLog } from "@/lib/auditLog";
+import { createAuditLog } from "@/modules/administration";
 
 const log = logger.child({ route: "/api/order" });
 const checkoutValidationMessages = new Set([
