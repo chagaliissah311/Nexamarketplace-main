@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { requireAdmin } from "@/lib/adminAuth";
-import { findAdminOrders, updateOrderStatus } from "@/services/adminOrder.service";
+import { findAdminOrders, updateOrderStatus } from "@/modules/orders";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 

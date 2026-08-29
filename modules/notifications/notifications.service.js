@@ -1,5 +1,5 @@
 import { findUser } from "@/modules/identity/index.js";
-import { findNotificationRelationship, findNotifications, findRentalBookingContext, insertNotification } from "./notifications.repository.js";
+import { findNotificationRelationship, findNotifications, findNotificationStore, findRentalBookingContext, insertNotification } from "./notifications.repository.js";
 
 export const NOTIFICATION_TYPES = Object.freeze([
   "ORDER_PLACED", "ORDER_COMPLETED", "ORDER_CANCELLED", "PAYOUT_SENT", "REVIEW_RECEIVED",
@@ -31,4 +31,17 @@ export async function notifyRentalBookingCreated(orderId, buyerId) {
     sendNotification({ userId: buyerId, type: "BOOKING_REQUESTED", title: "Booking Request Submitted", body: `Your viewing request for "${productName}"${date ? ` on ${date}` : ""} has been submitted and is awaiting landlord confirmation.` }),
     sendNotification({ userId: order.store.userId, type: "BOOKING_REQUESTED", title: "New Booking Request", body: `${order.user.name || "A buyer"} wants to schedule a viewing for "${productName}"${date ? ` on ${date}` : ""}. Please review and approve or reject.` }),
   ]);
+}
+
+export async function notifyRentalBookingDecided(orderId, buyerId, storeId, decidedByUserId, approved) {
+  const type = approved ? "BOOKING_APPROVED" : "BOOKING_REJECTED";
+  await sendNotification({ userId: buyerId, type, title: approved ? "Booking Approved" : "Booking Rejected", body: approved ? "Your landlord approved your viewing request. Please complete payment." : "Your landlord could not accommodate your viewing request." });
+  const [store, actor] = await Promise.all([findNotificationStore(storeId), findUser(decidedByUserId, { select: { name: true } })]);
+  if (store) await sendNotification({ userId: store.userId, type, title: approved ? "Booking Approved" : "Booking Rejected", body: `You ${approved ? "approved" : "rejected"} a viewing request from ${actor?.name || "a user"}.` });
+}
+
+export async function notifyRentalBookingCancelled(orderId, buyerId, storeId, cancelledByUserId, reason) {
+  await sendNotification({ userId: buyerId, type: "BOOKING_CANCELLED", title: "Booking Cancelled", body: `Your viewing request has been cancelled${reason ? `: ${reason}` : ""}.` });
+  const store = await findNotificationStore(storeId);
+  if (store) await sendNotification({ userId: store.userId, type: "BOOKING_CANCELLED", title: "Booking Cancelled", body: `A viewing request was cancelled by ${cancelledByUserId === store.userId ? "you" : "the buyer"}${reason ? `: ${reason}` : ""}.` });
 }

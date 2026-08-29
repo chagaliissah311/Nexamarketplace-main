@@ -8,6 +8,8 @@ export {
   listStoreOrders,
   updateStoreOrder,
   transitionOrder,
+  getReceiptVerification,
 } from "./orders.service.js";
 export { placeOrder } from "./checkout.service.js";
 export * from "./order-query.service.js";
+export { findAdminOrders, updateOrderStatus } from './admin-orders.service.js'

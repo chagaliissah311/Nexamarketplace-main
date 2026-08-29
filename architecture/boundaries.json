@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "rules": {
+    "publicModuleEntry": "modules/<module>/index.js",
+    "transportOwnsBusinessLogic": false,
+    "crossModulePrivateImports": false,
+    "repositoryMayImportTransport": false,
+    "newLegacyServiceDependencies": false,
+    "newPrismaCallers": false
+  },
+  "legacyRouteServiceExceptions": [],
+  "compatibilityAdapterExceptions": [
+    "services/order.service.js",
+    "services/pdfWatermark.service.js",
+    "services/product.service.js",
+    "services/rental-booking.service.js",
+    "services/rental.service.js",
+    "services/store.service.js"
+  ],
+  "prismaDebt": [
+    "app/actions/rental-flow.ts",
+    "lib/mpesaContributionSettlement.js",
+    "lib/pesapalContributionSettlement.js",
+    "lib/pesapalVoteSettlement.js",
+    "lib/push-notifications.ts",
+    "lib/queries.js",
+    "middlewares/authSeller.js"
+  ]
+}

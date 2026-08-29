@@ -2,7 +2,7 @@ import AdminLayout from "@/components/admin/AdminLayout";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import clientLogger from '@/lib/clientLogger'
-import { isUserAdmin } from "@/services/admin.service";
+import { isAdministrationUserAdmin } from "@/modules/administration";
 
 export const metadata = {
     title: "NexaAfriqa. - Admin",
@@ -40,7 +40,7 @@ export default async function AdminRootLayout({ children }) {
 
     let isAdminByDb = false;
     try {
-        isAdminByDb = await isUserAdmin(userId);
+        isAdminByDb = await isAdministrationUserAdmin(userId);
     } catch (err) {
         clientLogger.error("Admin layout isUserAdmin() failed:", err);
     }

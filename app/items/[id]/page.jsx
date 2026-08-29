@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
-import prisma from '@/lib/prisma'
+import { findCatalogProductById } from '@/modules/catalog'
 import { assets } from '@/assets/assets'
 
 // ISR: revalidate this product page every 60 seconds
@@ -64,9 +64,7 @@ export async function generateMetadata({ params }) {
     }
   }
   
-  const product = await prisma.product.findUnique({
-    where: { id: resolvedParams.id },
-  })
+  const product = await findCatalogProductById(resolvedParams.id)
   
   if (!product) {
     return { title: 'Product Not Found' }
@@ -89,12 +87,7 @@ const ProductPage = async ({ params }) => {
     product = staticBanners[idStr]
     isStaticBanner = true
   } else {
-    product = await prisma.product.findUnique({
-      where: { id: resolvedParams.id },
-      include: {
-        store: true,
-      },
-    })
+    product = await findCatalogProductById(resolvedParams.id, { include: { store: true } })
   }
 
   if (!product) {

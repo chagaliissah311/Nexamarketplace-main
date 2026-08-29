@@ -16,6 +16,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Validate load-test target
+        run: |
+          if [ -z "$BASE_URL" ]; then
+            echo "TEST_BASE_URL is required for scheduled production-like load tests."
+            exit 1
+          fi
+          case "$BASE_URL" in
+            https://*) ;;
+            *) echo "TEST_BASE_URL must use HTTPS."; exit 1 ;;
+          esac
+
       - name: Run k6 baseline
         env:
           BASE_URL: ${{ env.BASE_URL }}

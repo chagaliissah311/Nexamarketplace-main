@@ -19,3 +19,4 @@ export function findNotificationRelationship(senderId, recipientId) {
     { buyerId: recipientId, vendorId: senderId },
   ] }, select: { id: true } });
 }
+export function findNotificationStore(storeId) { return prisma.store.findUnique({ where: { id: storeId }, select: { userId: true } }); }

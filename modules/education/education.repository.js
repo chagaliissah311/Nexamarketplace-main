@@ -222,3 +222,4 @@ export function searchCourseUnits(where, take) {
   ])
 }
 export function findCourseUnitDownload(id) { return prisma.courseUnit.findUnique({ where: { id }, select: { title: true, pdfUrl: true } }) }
+export function findCourseUnitStudyMaterial(id) { return prisma.courseUnit.findUnique({ where: { id }, include: { course: { include: { institution: { select: { name: true } } } } } }) }

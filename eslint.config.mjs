@@ -65,10 +65,19 @@ export default defineConfig([
     ignores: ["app/api/**/*.test.{js,ts}"],
     rules: {
       "no-restricted-imports": [
-        "warn",
+        "error",
         {
-          name: "@/lib/prisma",
-          message: "Route handlers should call a module public API. Existing warnings are migration debt.",
+          paths: [{ name: "@/lib/prisma", message: "Route handlers must call a module public API; direct database access is forbidden." }],
+          patterns: [
+            {
+              group: ["@/modules/*/*.repository.js", "@/modules/*/*.service.js", "@/modules/*/domain/*"],
+              message: "Import modules through their public index.js API only.",
+            },
+            {
+              group: ["@/services/*"],
+              message: "Route handlers must call a module public API. Legacy service imports require an explicit architecture exception.",
+            },
+          ],
         },
       ],
     },

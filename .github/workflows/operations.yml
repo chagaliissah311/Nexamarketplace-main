@@ -1,0 +1,40 @@
+name: Production Operations
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+    - cron: '15 2 * * *'
+  workflow_dispatch:
+
+jobs:
+  health:
+    if: github.event.schedule != '15 2 * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22.14.0' }
+      - run: npm run ops:health
+        env:
+          HEALTHCHECK_BASE_URL: ${{ secrets.PRODUCTION_BASE_URL }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+
+  backup:
+    if: github.event.schedule == '15 2 * * *' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22.14.0' }
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - run: npm run ops:backup
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      - name: Verify backup archive
+        run: npm run ops:backup:verify -- $(ls -t backups/*.dump | head -1)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: database-backup-${{ github.run_id }}
+          path: backups/*.dump
+          retention-days: 14

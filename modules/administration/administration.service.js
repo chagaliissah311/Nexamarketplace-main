@@ -1,4 +1,5 @@
-import { findAdministrationUser, listAdministrationAuditLogs, listAdministrationUsers, readActionQueue, readAdminDashboard, readPlatformAnalytics, searchAdministration, setAdministrationUserRole } from "./administration.repository.js";
+import { findAdministrationRole, findAdministrationUser, insertAdministrationAuditLog, listAdministrationAuditLogs, listAdministrationUsers, queryAdministrationAuditLogs, readActionQueue, readAdminDashboard, readPlatformAnalytics, searchAdministration, setAdministrationUserRole, upsertAdministrationUser } from "./administration.repository.js";
+import logger from '@/lib/logger'
 
 export async function getAdminDashboard() {
   const dashboard = await readAdminDashboard();
@@ -92,3 +93,19 @@ export function changeAdministrationUserRole(id, role) {
   return setAdministrationUserRole(id, role);
 }
 export async function getAdministrationAuditLogs(page = 1, limit = 50) { const resolvedPage = Math.max(Number(page) || 1, 1); const resolvedLimit = Math.min(Math.max(Number(limit) || 50, 1), 100); const [logs, total] = await listAdministrationAuditLogs((resolvedPage - 1) * resolvedLimit, resolvedLimit); return { logs, total, page: resolvedPage, pages: Math.max(Math.ceil(total / resolvedLimit), 1) }; }
+export async function isAdministrationUserAdmin(id) { return (await findAdministrationRole(id))?.role === "ADMIN"; }
+export const provisionAdministrationUser = (id, profile) => upsertAdministrationUser(id, profile);
+export async function createAuditLog({ userId, entityType, entityId, action, details = {}, ipAddress, userAgent }) {
+  try {
+    await insertAdministrationAuditLog({ userId: userId || null, entityType, entityId: entityId || 'unknown', action, details: { ...details, ...(ipAddress ? { ipAddress } : {}), ...(userAgent ? { userAgent } : {}) } });
+    return true;
+  } catch (error) {
+    logger.error({ err: error, entityType, entityId, action }, 'Failed to create audit log');
+    return false;
+  }
+}
+export async function getAuditLogs({ userId, entityType, entityId, action, page = 1, limit = 50 } = {}) {
+  const where = { ...(userId ? { userId } : {}), ...(entityType ? { entityType } : {}), ...(entityId && entityId !== 'unknown' ? { entityId } : {}), ...(action ? { action } : {}) };
+  const [logs, total] = await queryAdministrationAuditLogs(where, (page - 1) * limit, limit);
+  return { logs, total, page, limit };
+}

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { requireAdmin } from "@/lib/adminAuth";
-import { upsertAdminUser } from "@/services/admin.service";
+import { provisionAdministrationUser } from "@/modules/administration";
 import { createClerkClient } from "@clerk/nextjs/server";
 import logger from "@/lib/logger";
 
@@ -44,7 +44,7 @@ export async function POST(request) {
 
     if (!email) return NextResponse.json({ error: "Target user missing valid email on provider record" }, { status: 400 });
 
-    const result = await upsertAdminUser(targetUserId, { email, name, image });
+    const result = await provisionAdministrationUser(targetUserId, { email, name, image });
     log.info({ executorId, targetUserId }, "Admin role assigned");
     return NextResponse.json({ message: "Admin role assigned perfectly!", userId: result.id, role: result.role }, { status: 200 });
   } catch (error) {

@@ -116,4 +116,10 @@ export function findAdministrationUser(id) {
 }
 
 export function setAdministrationUserRole(id, role) { return prisma.user.update({ where: { id }, data: { role }, select: { id: true, name: true, email: true, role: true } }); }
+export function findAdministrationRole(id) { return prisma.user.findUnique({ where: { id }, select: { role: true } }); }
+export function upsertAdministrationUser(id, { email, name, image }) {
+  return prisma.user.upsert({ where: { id }, update: { role: "ADMIN" }, create: { id, email: email.toLowerCase(), name, image, role: "ADMIN" } });
+}
 export function listAdministrationAuditLogs(skip, take) { return Promise.all([prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, skip, take }), prisma.auditLog.count()]); }
+export function insertAdministrationAuditLog(data) { return prisma.auditLog.create({ data }); }
+export function queryAdministrationAuditLogs(where, skip, take) { return Promise.all([prisma.auditLog.findMany({ where, orderBy: { createdAt: "desc" }, skip, take }), prisma.auditLog.count({ where })]); }

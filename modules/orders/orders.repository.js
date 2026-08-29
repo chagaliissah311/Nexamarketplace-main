@@ -51,6 +51,10 @@ export function findOrderForInvoice(id) {
   });
 }
 
+export function findReceiptByCode(invoiceCode) {
+  return prisma.order.findUnique({ where: { invoiceCode }, select: { invoiceCode: true, invoiceNumber: true, isPaid: true, total: true, generatedAt: true, store: { select: { name: true } }, orderItems: { select: { product: { select: { name: true } }, quantity: true, price: true } } } });
+}
+
 export function findUserRole(id) {
   return prisma.user.findUnique({ where: { id }, select: { role: true } });
 }

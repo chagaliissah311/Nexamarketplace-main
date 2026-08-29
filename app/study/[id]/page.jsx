@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getContributionById } from '@/modules/contributions/index.js'
-import prisma from '@/lib/prisma'
+import { findCourseUnitStudyMaterial } from '@/modules/education'
 import StudyPaymentButton from '@/components/StudyPaymentButton'
 
 export const dynamic = 'force-dynamic'
@@ -20,10 +20,7 @@ async function getStudyMaterial(id) {
   }
 
   if (id.startsWith('courseunit-')) {
-    const unit = await prisma.courseUnit.findUnique({
-      where: { id: id.slice('courseunit-'.length) },
-      include: { course: { include: { institution: { select: { name: true } } } } },
-    })
+    const unit = await findCourseUnitStudyMaterial(id.slice('courseunit-'.length))
     if (!unit) return null
     return {
       id: unit.id,

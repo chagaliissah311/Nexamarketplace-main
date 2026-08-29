@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { prepareOrderPayment } from "@/modules/orders";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { createPesapalCheckout } from "@/services/pesapal-checkout.service";
+import { createPesapalCheckout } from "@/modules/payments";
 
 export const dynamic = "force-dynamic";
 

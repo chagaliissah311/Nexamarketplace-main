@@ -1,4 +1,4 @@
-import prisma from "@/lib/prisma";
+import { getReceiptVerification } from "@/modules/orders";
 
 export const dynamic = "force-dynamic";
 
@@ -9,20 +9,7 @@ export async function generateMetadata({ params }) {
 
 export default async function VerifyReceiptPage({ params }) {
   const { receiptCode } = await params;
-  const order = await prisma.order.findUnique({
-    where: { invoiceCode: receiptCode },
-    select: {
-      invoiceCode: true,
-      invoiceNumber: true,
-      isPaid: true,
-      total: true,
-      generatedAt: true,
-      store: { select: { name: true } },
-      orderItems: {
-        select: { product: { select: { name: true } }, quantity: true, price: true },
-      },
-    },
-  });
+  const order = await getReceiptVerification(receiptCode);
 
   if (!order) {
     return (

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
-import { getEntertainmentAdminAnalytics } from "@/services/adminAnalytics";
+import { getEntertainmentAdminAnalytics } from "@/modules/entertainment";
 
 export const dynamic = "force-dynamic";
 

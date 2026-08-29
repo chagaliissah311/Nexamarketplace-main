@@ -4,6 +4,7 @@ import {
   findOrderForCancellation,
   findOrderForPayment,
   findOrderForInvoice,
+  findReceiptByCode,
   findPaidOrderDownload,
   findPurchasedProduct,
   findUserRole,
@@ -92,3 +93,4 @@ export function updateStoreOrder(storeId, orderId, status) {
   if (!sellerStatuses.has(status)) throw new Error("INVALID_STATUS");
   return transitionStoreOrder(storeId, orderId, status);
 }
+export const getReceiptVerification = (receiptCode) => findReceiptByCode(receiptCode);

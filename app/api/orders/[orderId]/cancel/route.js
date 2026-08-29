@@ -3,7 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { cancelOrderWithRefund } from "@/modules/bookings/index.js";
 import { authorizeOrderCancellation } from "@/modules/orders/index.js";
-import { notifyRentalBookingCancelled } from "@/services/notification.service";
+import { notifyRentalBookingCancelled } from "@/modules/notifications";
 import { createAuditLog } from "@/lib/auditLog";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";

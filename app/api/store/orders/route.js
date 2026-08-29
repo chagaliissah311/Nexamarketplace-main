@@ -2,7 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import logger from '@/lib/logger'
 import { invalidateCacheTag } from '@/lib/cache';
-import { notifyRentalBookingDecided } from '@/services/notification.service';
+import { notifyRentalBookingDecided } from '@/modules/notifications';
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 import { getStoreForOwner } from "@/modules/stores";
 import { listStoreOrders, updateStoreOrder } from "@/modules/orders";

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { createPesapalCheckout } from "@/services/pesapal-checkout.service";
+import { createPesapalCheckout } from "@/modules/payments";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/pesapal/checkout" });

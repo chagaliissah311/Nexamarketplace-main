@@ -1,5 +1,9 @@
 import prisma from "@/lib/prisma";
 
+export function findPesapalCheckoutOrders(userId, orderIds) { return prisma.order.findMany({ where: { id: { in: orderIds }, userId, paymentMethod: "PESAPAL", isPaid: false }, select: { id: true, total: true } }); }
+export function findPesapalCheckoutUser(userId) { return prisma.user.findUnique({ where: { id: userId }, select: { email: true } }); }
+export function savePesapalCheckout(userId, orderIds, data) { return prisma.order.updateMany({ where: { id: { in: orderIds }, userId, isPaid: false }, data }); }
+
 export function findPesapalOrders(trackingId) {
   return prisma.order.findMany({
     where: { pesapalTrackingId: trackingId, paymentMethod: "PESAPAL" },
