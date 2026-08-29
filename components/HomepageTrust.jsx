@@ -16,7 +16,7 @@ export default function HomepageTrust() {
         <div className="mb-5 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">Built for confident transactions</p>
-            <h2 id="trust-heading" className="mt-1 text-xl font-bold text-slate-900">Know who you are dealing with—and what happens if something goes wrong.</h2>
+            <h2 id="trust-heading" className="mt-1 text-xl font-bold text-slate-900">Know who you are dealing with - and what happens if something goes wrong.</h2>
           </div>
           <Link href="/terms-of-service" className="text-sm font-semibold text-slate-700 underline-offset-4 hover:underline">Read our marketplace policies</Link>
         </div>
