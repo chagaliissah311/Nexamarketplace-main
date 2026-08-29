@@ -31,6 +31,7 @@ without a measured scaling, security, or independent-release requirement.
 | `creators` | Creator applications and public creator profiles |
 | `cart` | Cart persistence and item quantities |
 | `content` | Homepage configuration, featured content, and guides |
+| `administration` | Cross-capability administrative dashboard read models |
 
 Each module exposes its supported interface from `modules/<name>/index.js`.
 Other modules and route handlers must use that file. Repository files are

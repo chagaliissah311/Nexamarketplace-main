@@ -1,4 +1,5 @@
 import { discoverCoreTables, probeDatabase, readDatabasePoolStats } from "./operations.repository.js";
+import { isDbConnectionError } from "@/lib/prisma";
 
 export async function checkDatabaseConnection() {
   const started = Date.now();
@@ -18,3 +19,5 @@ export function getDatabasePoolStats() {
 export function getRuntimeMetrics() {
   return { pool: getDatabasePoolStats(), uptime: process.uptime(), memory: process.memoryUsage() };
 }
+
+export function isDatabaseConnectionError(error) { return isDbConnectionError(error); }

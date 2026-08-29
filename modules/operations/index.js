@@ -1,1 +1,1 @@
-export { checkCoreSchema, checkDatabaseConnection, getDatabasePoolStats, getRuntimeMetrics } from "./operations.service.js";
+export { checkCoreSchema, checkDatabaseConnection, getDatabasePoolStats, getRuntimeMetrics, isDatabaseConnectionError } from "./operations.service.js";
