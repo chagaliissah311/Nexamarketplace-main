@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { auth, currentUser } from '@clerk/nextjs/server'
-import prisma from '@/lib/prisma'
+import { findUser } from '@/modules/identity'
+import { listSubscribers, removeSubscriber } from '@/modules/newsletters'
 
 async function verifyAccess() {
   const { userId } = await auth()
@@ -16,10 +17,7 @@ async function verifyAccess() {
 
   if (clerkEmail && clerkEmail === adminEmail) return { allowed: true }
 
-  const dbUser = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { role: true }
-  })
+  const dbUser = await findUser(userId, { select: { role: true } })
 
   return { allowed: dbUser?.role === 'ADMIN' }
 }
@@ -31,9 +29,7 @@ export async function GET() {
     const { allowed } = await verifyAccess()
     if (!allowed) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    const subs = await prisma.newsletterSubscriber.findMany({
-      orderBy: { createdAt: 'desc' },
-    })
+    const subs = await listSubscribers()
     return NextResponse.json({ subscribers: subs.map(s => s.email), count: subs.length })
   } catch (err) {
     console.error('Admin newsletter get error:', err)
@@ -47,9 +43,7 @@ export async function DELETE(request) {
     if (!allowed) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const { email } = await request.json()
-    await prisma.newsletterSubscriber.delete({
-      where: { email: email.toLowerCase().trim() },
-    })
+    await removeSubscriber(email)
 
     return NextResponse.json({ ok: true })
   } catch (err) {
