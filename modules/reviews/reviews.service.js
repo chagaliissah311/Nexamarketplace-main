@@ -2,6 +2,7 @@ import { sanitizeText } from "@/lib/sanitize";
 import {
   aggregateReviews,
   aggregateMarketplaceReviews,
+  aggregateMarketplaceLegacyRatings,
   findLegacyPurchasedItem,
   findLegacyRating,
   findPurchasedItem,
@@ -11,6 +12,7 @@ import {
   insertLegacyRating,
   insertReview,
   listPublicReviews,
+  listPublicLegacyRatings,
   patchLegacyRating,
   patchReview,
   removeReview,
@@ -18,8 +20,24 @@ import {
 
 export async function getMarketplaceReviews(limit = 50) {
   const take = Math.min(Math.max(Number(limit) || 50, 1), 100);
-  const [reviews, stats] = await Promise.all([listPublicReviews(take), aggregateMarketplaceReviews()]);
-  return { reviews, stats: { average: stats._avg.rating || 0, count: stats._count.rating || 0 } };
+  const [reviews, legacyRatings, stats, legacyStats] = await Promise.all([
+    listPublicReviews(take),
+    listPublicLegacyRatings(take),
+    aggregateMarketplaceReviews(),
+    aggregateMarketplaceLegacyRatings(),
+  ]);
+  const normalizedLegacy = legacyRatings.map(({ review, ...rating }) => ({
+    ...rating,
+    id: `legacy-${rating.id}`,
+    body: review,
+    verified: true,
+  }));
+  const combined = [...reviews, ...normalizedLegacy]
+    .sort((a, b) => Number(Boolean(b.verified)) - Number(Boolean(a.verified)) || new Date(b.createdAt) - new Date(a.createdAt))
+    .slice(0, take);
+  const count = (stats._count.rating || 0) + (legacyStats._count.rating || 0);
+  const total = (stats._avg.rating || 0) * (stats._count.rating || 0) + (legacyStats._avg.rating || 0) * (legacyStats._count.rating || 0);
+  return { reviews: combined, stats: { average: count ? total / count : 0, count } };
 }
 
 export async function getProductReviews(productId) {
