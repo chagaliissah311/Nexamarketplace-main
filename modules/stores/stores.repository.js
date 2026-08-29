@@ -7,6 +7,8 @@ export function findApprovedStoreForOwner(userId) {
 export function findStoreById(id, options = {}) {
   return prisma.store.findUnique({ where: { id }, ...options });
 }
+export function findLandlordVerification(storeId) { return prisma.landlordVerification.findUnique({ where: { storeId } }); }
+export function updateLandlordVerification(storeId, data) { return prisma.landlordVerification.update({ where: { storeId }, data }); }
 
 export function findApprovedStores(options = {}) {
   return prisma.store.findMany({ where: { isActive: true, status: "approved" }, ...options });

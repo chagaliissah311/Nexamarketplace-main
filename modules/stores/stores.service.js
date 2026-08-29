@@ -8,12 +8,14 @@ import {
   findStoreDashboard,
   findStoreForOwner,
   findStoreByUsername,
+  findLandlordVerification,
   findPublicMarketplaceStores,
   findOwnerDashboardSummary,
   findOwnerStoreProfile,
   findVendorBalance,
   updateApprovedStoreActivity,
   updateOwnerStore,
+  updateLandlordVerification,
   moderateStore,
   createStoreApplication,
   ensureVendorUser,
@@ -45,6 +47,15 @@ export function saveOwnerStoreProfile(id, data) { return updateOwnerStore(id, da
 export function getOwnerDashboardSummary(userId) { return findOwnerDashboardSummary(userId); }
 export function setApprovedStoreActivity(userId, isActive) { return updateApprovedStoreActivity(userId, isActive); }
 export function getStoreForOwner(userId) { return findStoreForOwner(userId); }
+export function getLandlordVerification(storeId) { return findLandlordVerification(storeId); }
+export function reviewLandlordVerification(storeId, status, actorId, reason) {
+  return updateLandlordVerification(storeId, {
+    status,
+    reviewedAt: status === "pending" ? null : new Date(),
+    reviewedBy: status === "pending" ? null : actorId,
+    rejectionReason: status === "rejected" ? String(reason || "Documents rejected") : null,
+  });
+}
 
 export function updateStoreModeration(id, status) { return moderateStore(id, status); }
 export function removeStore(id) { return deactivateStore(id); }

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
-import prisma from "@/lib/prisma";
 import { r2UrlToKey, downloadPdfFromR2 } from "@/lib/r2";
+import { getLandlordVerification, reviewLandlordVerification } from "@/modules/stores";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,7 @@ export async function GET(request, { params }) {
   const field = documentTypes[type];
   if (!field) return NextResponse.json({ error: "Invalid document type" }, { status: 400 });
 
-  const verification = await prisma.landlordVerification.findUnique({ where: { storeId } });
+  const verification = await getLandlordVerification(storeId);
   if (!verification?.[field]) return NextResponse.json({ error: "Document not found" }, { status: 404 });
 
   const sourceUrl = verification[field];
@@ -61,14 +61,6 @@ export async function PATCH(request, { params }) {
     return NextResponse.json({ error: "Invalid verification status" }, { status: 400 });
   }
 
-  const verification = await prisma.landlordVerification.update({
-    where: { storeId },
-    data: {
-      status: body.status,
-      reviewedAt: body.status === "pending" ? null : new Date(),
-      reviewedBy: body.status === "pending" ? null : admin.userId,
-      rejectionReason: body.status === "rejected" ? String(body.reason || "Documents rejected") : null,
-    },
-  });
+  const verification = await reviewLandlordVerification(storeId, body.status, admin.userId, body.reason);
   return NextResponse.json({ verification });
 }

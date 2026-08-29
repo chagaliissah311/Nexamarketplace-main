@@ -5,5 +5,6 @@ export {
   getOwnerDashboardSummary, getOwnerStoreProfile, saveOwnerStoreProfile, setApprovedStoreActivity,
   getStoreRegistrationStatus, submitStoreApplication,
   getStoreForOwner,
+  getLandlordVerification, reviewLandlordVerification,
 } from "./stores.service.js";
 export * from "./storefront.service.js";
