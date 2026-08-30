@@ -19,7 +19,6 @@ export default function Orders() {
     const [actionError, setActionError] = useState('');
     const [activeTab, setActiveTab] = useState("all"); // Options: "all", "products", "viewings"
     const [processingOrderId, setProcessingOrderId] = useState(null);
-    const [dismissedSuccessBanner, setDismissedSuccessBanner] = useState(false);
 
     const fetchOrders = useCallback(async (background = false) => {
         if (!background) setLoading(true)
@@ -67,14 +66,6 @@ export default function Orders() {
             return () => clearTimeout(poll);
         }
     }, [fetchOrders, orders, router, searchParams]);
-
-    useEffect(() => {
-        const paymentStatus = searchParams.get("payment");
-        const hasPaidEventOrder = orders.some((order) => order.isPaid && order.orderItems?.some((item) => ['IN_PERSON_SESSION', 'LIVE_STREAM_EVENT'].includes(item?.product?.type)));
-        if (dismissedSuccessBanner || (paymentStatus !== "success" && !hasPaidEventOrder)) return;
-        const timer = setTimeout(() => setDismissedSuccessBanner(true), 9000);
-        return () => clearTimeout(timer);
-    }, [dismissedSuccessBanner, orders, searchParams]);
 
     const startPayment = async (order) => {
         setProcessingOrderId(order.id)
@@ -201,7 +192,7 @@ export default function Orders() {
     const ticketCount = latestPaidEventOrder ? latestPaidEventOrder.orderItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0) : 0;
     const totalPaid = latestPaidEventOrder ? Number(latestPaidEventOrder.total || 0) : 0;
     const hasPaidEventOrder = paidEventOrders.length > 0;
-    const showPaymentSuccessBanner = (paymentStatus === 'success' || hasPaidEventOrder) && !dismissedSuccessBanner;
+    const showPaymentSuccessBanner = paymentStatus === 'success' || hasPaidEventOrder;
 
     return (
         <div className="min-h-[70vh] px-4 sm:px-6">
