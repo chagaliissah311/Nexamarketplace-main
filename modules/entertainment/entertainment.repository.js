@@ -3,12 +3,12 @@ import prisma from "@/lib/prisma";
 export function findPublishedEvents(status, limit) {
   return prisma.event.findMany({
     where: { status, ticketingEnabled: true }, orderBy: { startsAt: "asc" }, take: limit,
-    include: {
-      sessions: { select: { id: true, title: true, startsAt: true, endsAt: true, capacity: true } },
+    select: {
+      id: true, title: true, slug: true, description: true, venue: true, category: true,
+      heroImage: true, promoVideoUrl: true, organizerName: true, startsAt: true,
+      latitude: true, longitude: true,
       product: { select: { images: true, category: true } },
-      store: { select: { id: true, name: true, status: true, createdAt: true, _count: { select: { events: true } } } },
       ticketTiers: { select: { id: true, name: true, description: true, benefits: true, price: true, capacity: true, soldCount: true, isActive: true, saleStartsAt: true, saleEndsAt: true }, where: { isActive: true } },
-      _count: { select: { tickets: true } },
     },
   });
 }

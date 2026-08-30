@@ -15,7 +15,7 @@ export async function GET(request) {
     if (slug) {
       const event = await getPublicEvent(slug, searchParams.get("utm_campaign"));
       if (!event) return NextResponse.json({ error: "Event not found" }, { status: 404 });
-      return NextResponse.json({ event }, { headers: { "Cache-Control": "private, no-store" } });
+      return NextResponse.json({ event }, { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=300" } });
     }
     const limit = Math.min(50, Math.max(1, Number(searchParams.get("limit")) || 20));
 
