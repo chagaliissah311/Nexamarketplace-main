@@ -35,7 +35,7 @@ export async function settlePesapalPayment(trackingId) {
     for (const order of pendingOrders) for (const item of order.orderItems) quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
     const listingKinds = new Map();
     for (const productId of [...quantities.keys()].sort()) {
-      const rows = await tx.$queryRaw`SELECT "type", "category", "isCustomService", "ticketsSold", "maxCapacity" FROM "Product" WHERE "id" = ${productId} FOR UPDATE`;
+      const rows = await tx.$queryRaw`SELECT "type", "category", "ticketsSold", "maxCapacity" FROM "Product" WHERE "id" = ${productId} FOR UPDATE`;
       const product = rows[0];
       const kind = classifyListing(product);
       listingKinds.set(productId, kind);
