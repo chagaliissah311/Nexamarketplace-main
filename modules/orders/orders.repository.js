@@ -13,7 +13,7 @@ export function findPurchasedProduct(userId, productId) {
 export function findOrderForCancellation(id) {
   return prisma.order.findUnique({
     where: { id },
-    include: { store: { select: { userId: true, name: true } } },
+    include: { store: { select: { userId: true, name: true } }, tickets: { include: { event: { select: { startsAt: true, allowCancellation: true, refundPolicy: true } } } } },
   });
 }
 

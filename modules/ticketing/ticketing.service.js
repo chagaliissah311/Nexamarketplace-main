@@ -1,4 +1,5 @@
-import { consumeTicket, findCheckInActor, findTicketForCheckIn } from "./ticketing.repository.js";
+import { consumeTicket, findCheckInActor, findEventOperations, findOwnedTicket, findTicketForCheckIn, findTicketRecipient, markTicketResent, transferTicket } from "./ticketing.repository.js";
+import { sendTicketEmail } from "@/lib/ticketEmail";
 
 export function canCheckInTicket(actor, ticket, userId) {
   return actor?.role === "ADMIN" || ticket?.event?.store?.userId === userId || Boolean(ticket?.event?.staff?.length);
@@ -15,4 +16,31 @@ export async function checkInTicket(userId, ticketCode) {
   if (!canCheckInTicket(actor, ticket, userId)) throw new Error("TICKET_FORBIDDEN");
   const checkIn = await consumeTicket(ticket, userId);
   return { checkIn, ticket: { ...ticket, status: "USED" } };
+}
+
+export async function getEventOperations(userId, eventId) {
+  const [event, actor, tickets] = await findEventOperations(eventId, userId);
+  if (!event) throw new Error("EVENT_NOT_FOUND");
+  if (actor?.role !== "ADMIN" && event.store?.userId !== userId && !event.staff.length) throw new Error("TICKET_FORBIDDEN");
+  return { event: { id: event.id, title: event.title, venue: event.venue, startsAt: event.startsAt }, counts: { issued: event._count.tickets, checkedIn: event._count.checkIns, remaining: Math.max(event._count.tickets - event._count.checkIns, 0) }, tickets };
+}
+
+export function getOwnedTicket(userId, ticketCode) { return findOwnedTicket(userId, ticketCode); }
+export async function resendOwnedTicket(userId, ticketCode, origin) {
+  const ticket = await findOwnedTicket(userId, ticketCode);
+  if (!ticket) throw new Error("TICKET_NOT_FOUND");
+  const email = ticket.attendeeEmail || ticket.user.email;
+  const delivery = await sendTicketEmail({ to: email, attendeeName: ticket.attendeeName || ticket.user.name, eventTitle: ticket.event.title, ticketCode, ticketTier: ticket.tier.name, eventDate: new Date(ticket.event.startsAt).toLocaleString("en-KE"), venue: ticket.event.venue, qrCodeUrl: ticket.qrCode, receiptUrl: `${origin}/orders` });
+  await markTicketResent(ticket, userId);
+  return delivery;
+}
+export async function transferOwnedTicket(userId, ticketCode, emailValue, attendeeName, origin) {
+  const ticket = await findOwnedTicket(userId, ticketCode);
+  if (!ticket) throw new Error("TICKET_NOT_FOUND");
+  if (ticket.status !== "ACTIVE" || new Date(ticket.event.startsAt) <= new Date()) throw new Error("TICKET_NOT_TRANSFERABLE");
+  const email = String(emailValue || "").trim().toLowerCase();
+  const recipient = await findTicketRecipient(email);
+  if (!recipient) throw new Error("RECIPIENT_NOT_FOUND");
+  await transferTicket(ticket, userId, recipient, attendeeName);
+  await sendTicketEmail({ to: recipient.email, attendeeName: attendeeName || recipient.name, eventTitle: ticket.event.title, ticketCode, ticketTier: ticket.tier.name, eventDate: new Date(ticket.event.startsAt).toLocaleString("en-KE"), venue: ticket.event.venue, qrCodeUrl: ticket.qrCode, receiptUrl: `${origin}/access` });
 }

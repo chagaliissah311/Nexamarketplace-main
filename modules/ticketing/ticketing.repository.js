@@ -19,13 +19,28 @@ export function findCheckInActor(userId) {
   return prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
 }
 
+export function findEventOperations(eventId, userId) {
+  return Promise.all([
+    prisma.event.findUnique({ where: { id: eventId }, include: { store: { select: { userId: true } }, staff: { where: { userId, isActive: true }, select: { role: true } }, _count: { select: { tickets: true, checkIns: true } } } }),
+    findCheckInActor(userId),
+    prisma.ticket.findMany({ where: { eventId }, orderBy: { createdAt: "asc" }, select: { ticketCode: true, attendeeName: true, attendeeEmail: true, status: true, seatLabel: true, tier: { select: { name: true } }, checkIn: { select: { checkedInAt: true, checkedInBy: true } } } }),
+  ]);
+}
+
+export function findOwnedTicket(userId, ticketCode) { return prisma.ticket.findFirst({ where: { ticketCode, userId }, include: { user: { select: { name: true, email: true } }, tier: true, order: true, event: true } }); }
+export function findTicketRecipient(email) { return prisma.user.findUnique({ where: { email }, select: { id: true, name: true, email: true } }); }
+export function markTicketResent(ticket, actorId) { return prisma.$transaction([prisma.ticket.update({ where: { id: ticket.id }, data: { resentAt: new Date() } }), prisma.eventAuditLog.create({ data: { eventId: ticket.eventId, ticketId: ticket.id, actorId, action: "TICKET_RESENT", details: { email: ticket.attendeeEmail || ticket.user.email } } })]); }
+export function transferTicket(ticket, actorId, recipient, attendeeName) { return prisma.$transaction([prisma.ticket.update({ where: { id: ticket.id }, data: { userId: recipient.id, attendeeName: attendeeName || recipient.name, attendeeEmail: recipient.email, transferredFromUserId: actorId, transferredAt: new Date() } }), prisma.eventAuditLog.create({ data: { eventId: ticket.eventId, ticketId: ticket.id, actorId, action: "TICKET_TRANSFERRED", details: { recipientId: recipient.id } } })]); }
+
 export function consumeTicket(ticket, checkedInBy) {
   return prisma.$transaction(async (tx) => {
     const consumed = await tx.ticket.updateMany({
       where: { id: ticket.id, status: { not: "USED" } },
-      data: { status: "USED", checkedInAt: new Date(), checkedInBy },
+      data: { status: "USED" },
     });
     if (consumed.count !== 1) throw new Error("TICKET_ALREADY_USED");
-    return tx.eventCheckIn.create({ data: { eventId: ticket.eventId, ticketId: ticket.id, checkedInBy } });
+    const checkIn = await tx.eventCheckIn.create({ data: { eventId: ticket.eventId, ticketId: ticket.id, checkedInBy } });
+    await tx.eventAuditLog.create({ data: { eventId: ticket.eventId, ticketId: ticket.id, actorId: checkedInBy, action: "TICKET_CHECKED_IN" } });
+    return checkIn;
   });
 }

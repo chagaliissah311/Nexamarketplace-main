@@ -1,12 +1,91 @@
 import { randomUUID } from "crypto";
 import qrcode from "qrcode";
 import prisma from "@/lib/prisma";
+import { sendTicketEmail } from "@/lib/ticketEmail";
 import { buildAccessMetadata } from "./purchase-experience.js";
 import { findUser } from "@/modules/identity";
-import { disableEventStaff, findEvent, findEventBySlug, findEventStaff, findPublishedEvents, findRecentEvents, insertEvent, upsertEventStaff } from "./entertainment.repository.js";
+import { createOrganizerCampaign, createOrganizerCoupon, createOrganizerTier, disableEventStaff, findEvent, findEventBySlug, findEventPreference, findEventStaff, findOrganizerEvent, findOrganizerWorkspace, findPublishedEventBySlug, findPublishedEvents, findRecentEvents, followOrganizer, insertEvent, recordCampaignClick, recordEventView, removeEventPreference, removeOrganizerTier, saveEventPreference, unfollowOrganizer, updateOrganizerEvent, updateOrganizerTier, upsertEventStaff } from "./entertainment.repository.js";
 
 export function listEvents({ status = "PUBLISHED", limit = 20 } = {}) {
   return findPublishedEvents(status, Math.min(50, Math.max(1, Number(limit) || 20)));
+}
+
+export async function getPublicEvent(slug, campaign) {
+  const event = await findPublishedEventBySlug(String(slug || "").trim());
+  if (!event) return null;
+  await Promise.allSettled([recordEventView(event.id), campaign ? recordCampaignClick(event.id, String(campaign).slice(0, 100)) : Promise.resolve()]);
+  return event;
+}
+
+export async function getOrganizerDashboard(userId) {
+  const workspace = await findOrganizerWorkspace(userId);
+  if (!workspace) return { store: null, events: [], coupons: [], analytics: { salesByDay: [], salesByHour: [], customerLocations: [], funnel: [] }, summary: { views: 0, ticketsSold: 0, revenue: 0, conversion: 0, checkIns: 0, noShows: 0, refunds: 0, failedPayments: 0, returningAttendees: 0 } };
+  const views = workspace.events.reduce((sum, event) => sum + event.viewCount, 0);
+  const tickets = workspace.events.flatMap((event) => event.tickets);
+  const ticketsSold = tickets.length;
+  const revenue = tickets.reduce((sum, ticket) => sum + Number(ticket.price), 0);
+  const buyerCounts = tickets.reduce((counts, ticket) => counts.set(ticket.userId, (counts.get(ticket.userId) || 0) + 1), new Map());
+  const checkIns = workspace.events.reduce((sum, event) => sum + event.checkIns.length, 0);
+  const group = (items, label) => Object.entries(items.reduce((result, item) => { const key = label(item); result[key] = (result[key] || 0) + 1; return result; }, {})).map(([name, value]) => ({ name, value })).sort((a, b) => a.name.localeCompare(b.name));
+  const paidOrders = workspace.orders.filter((order) => order.isPaid).length;
+  return { ...workspace, analytics: { salesByDay: group(tickets, (ticket) => new Date(ticket.createdAt).toISOString().slice(0, 10)), salesByHour: group(tickets, (ticket) => `${String(new Date(ticket.createdAt).getHours()).padStart(2, "0")}:00`), customerLocations: group(tickets.filter((ticket) => ticket.customerLocation), (ticket) => ticket.customerLocation), funnel: [{ name: "Views", value: views }, { name: "Checkouts", value: workspace.orders.length }, { name: "Purchases", value: paidOrders }, { name: "Tickets", value: ticketsSold }] }, summary: { views, ticketsSold, revenue, conversion: views ? Math.round((ticketsSold / views) * 1000) / 10 : 0, checkIns, noShows: Math.max(ticketsSold - checkIns, 0), refunds: workspace.orders.filter((order) => order.status === "REFUNDED").length, failedPayments: workspace.orders.filter((order) => !order.isPaid && ["CANCELLED", "EXPIRED", "REQUIRES_REVIEW"].includes(order.status)).length, returningAttendees: [...buyerCounts.values()].filter((count) => count > 1).length } };
+}
+
+export async function addOrganizerCampaign(userId, input) {
+  const event = await findOrganizerEvent(String(input.eventId || ""), userId);
+  if (!event) throw new Error("EVENT_FORBIDDEN");
+  const campaign = String(input.campaign || "").trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+  if (!campaign) throw new Error("CAMPAIGN_REQUIRED");
+  const scheduledAt = input.scheduledAt ? new Date(input.scheduledAt) : null;
+  return createOrganizerCampaign({ eventId: event.id, name: String(input.name || campaign).slice(0, 100), source: String(input.source || "organic").slice(0, 50), medium: String(input.medium || "event-promotion").slice(0, 50), campaign, scheduledAt, status: scheduledAt ? "SCHEDULED" : "ACTIVE" });
+}
+
+export async function addOrganizerPromoCode(userId, input) {
+  const event = await findOrganizerEvent(String(input.eventId || ""), userId);
+  if (!event) throw new Error("EVENT_FORBIDDEN");
+  const code = String(input.code || "").trim().toUpperCase();
+  const discount = Number(input.discount);
+  if (!/^[A-Z0-9_-]{3,24}$/.test(code) || !Number.isFinite(discount) || discount <= 0 || discount > 100) throw new Error("INVALID_PROMO");
+  return createOrganizerCoupon({ code, description: String(input.description || `${event.title} promotion`), discount, forNewUser: false, forMember: false, isPublic: true, expiresAt: new Date(input.expiresAt), storeId: event.storeId, eventId: event.id });
+}
+
+export async function getEventPreferences(userId, eventId, storeId) {
+  const [saved, followed] = await findEventPreference(userId, eventId, storeId);
+  return { saved: Boolean(saved), reminderAt: saved?.reminderAt || null, followed: Boolean(followed) };
+}
+
+export async function changeEventPreference(userId, input) {
+  if (input.action === "save") {
+    const event = await findEvent(input.eventId);
+    if (!event) throw new Error("EVENT_NOT_FOUND");
+    const reminderAt = input.reminderAt ? new Date(input.reminderAt) : null;
+    return saveEventPreference(userId, input.eventId, reminderAt);
+  }
+  if (input.action === "unsave") return removeEventPreference(userId, input.eventId);
+  if (input.action === "follow" && input.storeId) return followOrganizer(userId, input.storeId);
+  if (input.action === "unfollow" && input.storeId) return unfollowOrganizer(userId, input.storeId);
+  throw new Error("INVALID_PREFERENCE_ACTION");
+}
+
+const cleanText = (value, length = 2000) => value == null ? null : String(value).trim().slice(0, length) || null;
+export async function editOrganizerEvent(userId, eventId, input) {
+  const event = await findOrganizerEvent(eventId, userId);
+  if (!event) throw new Error("EVENT_FORBIDDEN");
+  const data = {};
+  for (const field of ["title", "description", "venue", "category", "heroImage", "promoVideoUrl", "organizerName", "ageRestriction", "accessibility", "venueRules", "venueInstructions", "supportEmail", "refundPolicy", "cancellationPolicy"]) if (field in input) data[field] = cleanText(input[field], field === "description" ? 10000 : 2000);
+  if (Array.isArray(input.performers)) data.performers = input.performers.map((item) => cleanText(item, 120)).filter(Boolean).slice(0, 50);
+  for (const field of ["startsAt", "endsAt"]) if (input[field]) { const value = new Date(input[field]); if (Number.isNaN(value.getTime())) throw new Error("INVALID_EVENT_DATE"); data[field] = value; }
+  return updateOrganizerEvent(event.id, event.storeId, data);
+}
+
+export async function manageOrganizerTier(userId, input) {
+  const event = await findOrganizerEvent(String(input.eventId || ""), userId);
+  if (!event) throw new Error("EVENT_FORBIDDEN");
+  if (input.action === "delete") return removeOrganizerTier(String(input.tierId || ""), event.id);
+  const price = Number(input.price); const capacity = input.capacity === "" || input.capacity == null ? null : Number(input.capacity);
+  if (!String(input.name || "").trim() || !Number.isFinite(price) || price < 0 || (capacity != null && (!Number.isInteger(capacity) || capacity < 0))) throw new Error("INVALID_TIER");
+  const data = { name: cleanText(input.name, 80), description: cleanText(input.description, 500), benefits: Array.isArray(input.benefits) ? input.benefits.map((item) => cleanText(item, 120)).filter(Boolean) : [], price, capacity, saleStartsAt: input.saleStartsAt ? new Date(input.saleStartsAt) : null, saleEndsAt: input.saleEndsAt ? new Date(input.saleEndsAt) : null, isActive: true };
+  return input.tierId ? updateOrganizerTier(input.tierId, event.id, data) : createOrganizerTier({ ...data, eventId: event.id });
 }
 
 export async function getEventStaffAdministration(eventId) {
@@ -109,8 +188,8 @@ export async function createEventForProduct(product, extra = {}, db = prisma) {
   return event;
 }
 
-export async function createPurchaseEntitlements({ userId, orderId, product, quantity = 1 }) {
-  if (!product?.id) return [];
+export async function createPurchaseEntitlements({ userId, orderId, product, quantity = 1, ticketTierId = null, attendeeData = null, db = prisma }) {
+  if (!product?.id || !orderId) return [];
 
   const metadata = buildAccessMetadata(product, quantity);
   const created = [];
@@ -128,12 +207,12 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
       refundPolicy: "Ticket exchanges are allowed before the event starts.",
       reminderEnabled: true,
       calendarIntegration: true,
-    });
+    }, db);
 
     if (event) {
-      let tier = await prisma.eventTicketTier.findFirst({ where: { eventId: event.id, name: "Standard Admission" } });
+      let tier = ticketTierId ? await db.eventTicketTier.findFirst({ where: { id: ticketTierId, eventId: event.id, isActive: true } }) : await db.eventTicketTier.findFirst({ where: { eventId: event.id, name: "Standard Admission" } });
       if (!tier) {
-        tier = await prisma.eventTicketTier.create({
+        tier = await db.eventTicketTier.create({
           data: {
             eventId: event.id,
             name: "Standard Admission",
@@ -144,11 +223,21 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
         });
       }
 
+      const existingTickets = await db.ticket.findMany({
+        where: { eventId: event.id, orderId },
+        select: { id: true, ticketCode: true, status: true },
+        orderBy: { createdAt: "asc" },
+      });
+      if (existingTickets.length >= quantity) {
+        return existingTickets;
+      }
+
+      const remainingToCreate = quantity - existingTickets.length;
       const maxCapacity = Number(product.maxCapacity || 0);
-      const sold = await prisma.ticket.count({ where: { eventId: event.id } });
+      const sold = await db.ticket.count({ where: { eventId: event.id } });
       const available = maxCapacity > 0 ? maxCapacity - sold : Number.MAX_SAFE_INTEGER;
-      if (maxCapacity > 0 && available < quantity) {
-        await prisma.eventWaitlistEntry.create({
+      if (maxCapacity > 0 && available < remainingToCreate) {
+        await db.eventWaitlistEntry.create({
           data: {
             eventId: event.id,
             userId,
@@ -156,28 +245,57 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
             status: "WAITING",
           },
         });
-        return created;
+        return existingTickets;
       }
 
-      for (let index = 0; index < quantity; index += 1) {
+      let buyer = null;
+      try { buyer = await findUser(userId, { select: { id: true, name: true, email: true } }); }
+      catch { buyer = null; }
+
+      for (let index = 0; index < remainingToCreate; index += 1) {
         const ticketCode = randomUUID().slice(0, 12).toUpperCase();
         const qrPayload = `https://nexafriqa.com/check-in/${ticketCode}`;
         const qrCode = await qrcode.toDataURL(qrPayload);
-        const ticket = await prisma.ticket.create({
+        const ticket = await db.ticket.create({
           data: {
             eventId: event.id,
             tierId: tier.id,
             orderId,
             userId,
             ticketCode,
-            price: product.price,
-            seatLabel: index === 0 ? "General Admission" : `Seat ${index + 1}`,
+            price: tier.price ?? product.price,
+            seatLabel: existingTickets.length + index === 0 ? "General Admission" : `Seat ${existingTickets.length + index + 1}`,
             qrCode,
+            attendeeName: attendeeData?.name || buyer?.name || null,
+            attendeeEmail: attendeeData?.email || buyer?.email || null,
+            customerLocation: attendeeData?.location ? String(attendeeData.location).trim().slice(0, 120) : null,
             status: "ACTIVE",
           },
         });
         created.push(ticket);
+
+        if (db.eventTicketTier.update) await db.eventTicketTier.update({ where: { id: tier.id }, data: { soldCount: { increment: 1 } } });
+        if (db.eventAuditLog?.create) await db.eventAuditLog.create({ data: { eventId: event.id, ticketId: ticket.id, actorId: userId, action: "TICKET_ISSUED", details: { orderId, tier: tier.name } } });
+
+        if (attendeeData?.email || buyer?.email) {
+          try {
+            await sendTicketEmail({
+              to: attendeeData?.email || buyer.email,
+              attendeeName: attendeeData?.name || buyer.name || "Guest",
+              eventTitle: event.title || product.name || "Event ticket",
+              ticketCode: ticket.ticketCode,
+              ticketTier: tier.name || "Standard Admission",
+              eventDate: event.startsAt ? new Date(event.startsAt).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" }) : product.eventDate ? new Date(product.eventDate).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" }) : "To be confirmed",
+              venue: event.venue || product.location || "Venue to be confirmed",
+              qrCodeUrl: ticket.qrCode || qrCode,
+              receiptUrl: `https://nexafriqa.com/orders?ticket=${ticket.ticketCode}`,
+            });
+          } catch (error) {
+            if (db.eventAuditLog?.create) await db.eventAuditLog.create({ data: { eventId: event.id, ticketId: ticket.id, actorId: userId, action: "TICKET_EMAIL_FAILED", details: { message: String(error?.message || "Delivery failed").slice(0, 300) } } });
+          }
+        }
       }
+      return [...existingTickets, ...created];
     }
   }
 

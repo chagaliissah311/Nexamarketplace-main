@@ -28,8 +28,13 @@ export async function authorizeOrderCancellation(userId, orderId) {
   const order = await findOrderForCancellation(orderId);
   if (!order) throw new Error("ORDER_NOT_FOUND");
   if (order.userId !== userId) throw new Error("ORDER_FORBIDDEN");
-  if (!["BOOKING_REQUESTED", "VIEWING_SCHEDULED", "VIEWING_COMPLETED", "ORDER_PLACED"].includes(order.status)) {
+  if (!["BOOKING_REQUESTED", "VIEWING_SCHEDULED", "VIEWING_COMPLETED", "ORDER_PLACED", "CONFIRMED"].includes(order.status)) {
     throw new Error("ORDER_NOT_CANCELLABLE");
+  }
+  if (order.tickets?.length) {
+    const event = order.tickets[0].event;
+    if (!event?.allowCancellation || new Date(event.startsAt).getTime() - Date.now() < 48 * 60 * 60 * 1000) throw new Error("ORDER_NOT_CANCELLABLE");
+    if (order.tickets.some((ticket) => ticket.status === "USED")) throw new Error("ORDER_NOT_CANCELLABLE");
   }
   return order;
 }

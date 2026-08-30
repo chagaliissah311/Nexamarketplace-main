@@ -61,6 +61,44 @@ export default function Cart() {
     }
   };
 
+  const handleMpesaCheckout = async (orderData = {}) => {
+    setIsProcessing(true);
+    try {
+      const orderDataResult = await handleCreateOrder(undefined, { ...orderData, paymentMethod: "MPESA", paymentPhone: mpesaPhone }, {
+        redirectOnSuccess: false,
+        clearCartOnSuccess: false,
+        successMessage: "",
+        manageProcessing: false,
+      });
+      const orders = orderDataResult?.orders || [];
+      if (orders.length === 0) return;
+
+      const response = await fetch("/api/stkpush", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amount: Number(totalPrice),
+          phone: mpesaPhone,
+          orderIds: orders.map((order) => order.id),
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) {
+        toast.error(result.error || "M-Pesa checkout could not be started.");
+        return;
+      }
+
+      toast.success("M-Pesa payment prompt sent. Complete the payment on your phone.");
+      dispatch(clearCart());
+      router.push("/orders?payment=success");
+    } catch (error) {
+      clientLogger.error("M-Pesa checkout error:", error);
+      toast.error("A server communication error occurred.");
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
    const createCartArray = useCallback(async () => {
      if (Object.keys(cartItems).length === 0) {
        setCartArray([]);
@@ -252,6 +290,7 @@ export default function Cart() {
             setMpesaPhone={setMpesaPhone}
             isProcessing={isProcessing}
             onPesapalPay={handlePesapalCheckout}
+            onMpesaPay={handleMpesaCheckout}
             onCreateOrder={handleCreateOrder}
           />
         </div>

@@ -319,3 +319,36 @@ export const expireStaleVotes = inngest.createFunction(
     return result;
   }
 );
+
+export const eventJourneyAutomation = inngest.createFunction(
+  { id: "event-journey-automation", name: "Event reminders and campaign announcements", cron: "*/15 * * * *" },
+  async ({ step }) => step.run("process-event-journey", async () => {
+    const now = new Date();
+    const reminderEnd = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+    const tickets = await prisma.ticket.findMany({
+      where: { status: "ACTIVE", event: { startsAt: { gt: now, lte: reminderEnd }, reminderEnabled: true }, auditLogs: { none: { action: "EVENT_REMINDER_SENT" } } },
+      include: { event: true }, take: 500,
+    });
+    for (const ticket of tickets) await prisma.$transaction([
+      prisma.notification.create({ data: { userId: ticket.userId, type: "EVENT_REMINDER", title: `${ticket.event.title} is coming up`, body: `${ticket.event.venue || "Venue TBC"} · ${new Date(ticket.event.startsAt).toLocaleString("en-KE")}` } }),
+      prisma.eventAuditLog.create({ data: { eventId: ticket.eventId, ticketId: ticket.id, actorId: ticket.userId, action: "EVENT_REMINDER_SENT" } }),
+    ]);
+    const savedEvents = await prisma.savedEvent.findMany({ where: { reminderSentAt: null, reminderAt: { lte: now }, event: { startsAt: { gt: now }, reminderEnabled: true } }, include: { event: true }, take: 500 });
+    for (const saved of savedEvents) await prisma.$transaction([
+      prisma.notification.create({ data: { userId: saved.userId, type: "SAVED_EVENT_REMINDER", title: `${saved.event.title} is coming up`, body: `${saved.event.venue || "Venue TBC"} · ${new Date(saved.event.startsAt).toLocaleString("en-KE")}` } }),
+      prisma.savedEvent.update({ where: { id: saved.id }, data: { reminderSentAt: now } }),
+    ]);
+    const campaigns = await prisma.eventCampaign.findMany({ where: { status: "SCHEDULED", scheduledAt: { lte: now } }, include: { event: { include: { tickets: { where: { status: "ACTIVE" }, select: { userId: true } } } } }, take: 100 });
+    for (const campaign of campaigns) {
+      const followers = campaign.event.storeId ? await prisma.organizerFollow.findMany({ where: { storeId: campaign.event.storeId }, select: { userId: true } }) : [];
+      for (const userId of [...new Set([...campaign.event.tickets.map((ticket) => ticket.userId), ...followers.map((follow) => follow.userId)])]) await prisma.notification.create({ data: { userId, type: "EVENT_ANNOUNCEMENT", title: campaign.name, body: `Update for ${campaign.event.title}` } });
+      await prisma.eventCampaign.update({ where: { id: campaign.id }, data: { status: "SENT" } });
+    }
+    const abandoned = await prisma.order.findMany({ where: { isPaid: false, status: "ORDER_PLACED", paymentExpiresAt: { gt: now, lte: new Date(now.getTime() + 5 * 60 * 1000) } }, select: { id: true, userId: true }, take: 500 });
+    for (const order of abandoned) await prisma.notification.create({ data: { userId: order.userId, type: "CHECKOUT_REMINDER", title: "Complete your event checkout", body: "Your reserved checkout is about to expire. Return to Orders to complete payment." } });
+    const milestoneEvents = await prisma.event.findMany({ where: { status: "PUBLISHED", startsAt: { gt: now }, storeId: { not: null } }, include: { ticketTiers: true, store: { select: { userId: true } }, auditLogs: { where: { action: { startsWith: "SALES_MILESTONE_" } }, select: { action: true } } }, take: 200 });
+    let milestones = 0;
+    for (const event of milestoneEvents) { const capacity = event.ticketTiers.reduce((sum, tier) => sum + Number(tier.capacity || 0), 0); const sold = event.ticketTiers.reduce((sum, tier) => sum + tier.soldCount, 0); if (!capacity) continue; const percent = sold / capacity * 100; const reached = [100, 75, 50, 25].find((value) => percent >= value && !event.auditLogs.some((log) => log.action === `SALES_MILESTONE_${value}`)); if (!reached) continue; await prisma.$transaction([prisma.notification.create({ data: { userId: event.store.userId, type: "TICKET_SALES_MILESTONE", title: `${event.title}: ${reached}% sold`, body: `${sold} of ${capacity} available tickets have sold.` } }), prisma.eventAuditLog.create({ data: { eventId: event.id, actorId: event.store.userId, action: `SALES_MILESTONE_${reached}`, details: { sold, capacity } } })]); milestones += 1; }
+    return { reminders: tickets.length, savedReminders: savedEvents.length, campaigns: campaigns.length, abandoned: abandoned.length, milestones };
+  })
+);

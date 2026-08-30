@@ -9,6 +9,7 @@ import {
   expireStaleVotes,
   onRentalBookingDecided,
   sendNotification,
+  eventJourneyAutomation,
 } from "../../../inngest/functions"; 
 
 // Forces Next.js App Router to process every incoming Clerk/Inngest sync as dynamic execution
@@ -25,5 +26,6 @@ export const { GET, POST, PUT } = serve({
     expireStaleVotes,
     onRentalBookingDecided,
     sendNotification,
+    eventJourneyAutomation,
   ],
 });

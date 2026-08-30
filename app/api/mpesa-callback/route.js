@@ -21,6 +21,7 @@ import {
 } from "@/lib/mpesaIdempotency";
 import { createAuditLog } from "@/modules/administration";
 import { settleMpesaContribution } from "@/lib/mpesaContributionSettlement";
+import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
 
 const log = logger.child({ route: "/api/mpesa-callback" });
 
@@ -110,6 +111,7 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
       for (const item of order.orderItems) {
         quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
       }
+      if (order.marketingCampaign) await tx.eventCampaign.updateMany({ where: { campaign: order.marketingCampaign, event: { storeId: order.storeId } }, data: { conversions: { increment: 1 }, revenue: { increment: order.total } } });
     }
     let capacityExceeded = false;
     for (const productId of [...quantities.keys()].sort()) {
@@ -180,6 +182,17 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
           where: { id: item.productId },
           data: { ticketsSold: { increment: item.quantity } },
         });
+      }
+    }
+
+    const confirmedOrders = await tx.order.findMany({
+      where: { id: { in: matchedOrders.map((order) => order.id) } },
+      include: { orderItems: { include: { product: true } } },
+    });
+    for (const order of confirmedOrders) {
+      for (const item of order.orderItems) {
+        if (!item.product) continue;
+        await createPurchaseEntitlements({ userId: order.userId, orderId: order.id, product: item.product, quantity: item.quantity, ticketTierId: item.ticketTierId, attendeeData: item.attendeeData, db: tx });
       }
     }
   } else {

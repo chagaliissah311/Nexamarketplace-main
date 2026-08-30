@@ -99,7 +99,7 @@ export async function cancelOrderWithRefund(orderId, reason = "Buyer cancelled")
   return prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({
       where: { id: orderId },
-      include: { refunds: true, bookingSlots: true, orderItems: true },
+      include: { refunds: true, bookingSlots: true, orderItems: { include: { product: true } }, tickets: true },
     });
 
     if (!order) throw new Error("Order not found");
@@ -116,6 +116,14 @@ export async function cancelOrderWithRefund(orderId, reason = "Buyer cancelled")
       where: { orderId, status: { not: "CANCELLED" } },
       data: { status: "CANCELLED" },
     });
+
+    for (const ticket of order.tickets) {
+      if (ticket.status === "CANCELLED") continue;
+      await tx.ticket.update({ where: { id: ticket.id }, data: { status: "CANCELLED" } });
+      await tx.eventTicketTier.update({ where: { id: ticket.tierId }, data: { soldCount: { decrement: 1 } } });
+      await tx.eventAuditLog.create({ data: { eventId: ticket.eventId, ticketId: ticket.id, actorId: order.userId, action: "TICKET_CANCELLED", details: { orderId, reason } } });
+    }
+    for (const item of order.orderItems) if (item.product?.type === "IN_PERSON_SESSION" && Number(item.product.ticketsSold || 0) > 0) await tx.product.update({ where: { id: item.productId }, data: { ticketsSold: { decrement: item.quantity } } });
 
     if (order.isPaid) {
       const existingPendingRefund = order.refunds.find((r) => r.status === "PENDING" || r.status === "PROCESSING");

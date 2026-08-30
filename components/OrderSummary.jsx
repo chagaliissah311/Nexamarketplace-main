@@ -13,6 +13,7 @@ const OrderSummary = ({
     setMpesaPhone,
     isProcessing,
     onPesapalPay,
+    onMpesaPay,
     onCreateOrder
 }) => {
 
@@ -86,6 +87,11 @@ const OrderSummary = ({
             return;
         }
 
+        if (paymentMethod === 'MPESA') {
+            onMpesaPay(orderData);
+            return;
+        }
+
         await onCreateOrder(undefined, orderData);
     };
 
@@ -96,12 +102,15 @@ const OrderSummary = ({
             <p className='text-slate-400 text-xs my-4'>Payment Method</p>
             
             <div className='flex gap-2 items-center mt-1'>
+                <input type="radio" id="MPESA" name='payment' onChange={() => setPaymentMethod('MPESA')} checked={paymentMethod === 'MPESA'} className='accent-gray-500' />
+                <label htmlFor="MPESA" className='cursor-pointer font-medium text-slate-700'>M-Pesa STK</label>
+            </div>
+            <div className='flex gap-2 items-center mt-2'>
                 <input type="radio" id="PESAPAL" name='payment' onChange={() => setPaymentMethod('PESAPAL')} checked={paymentMethod === 'PESAPAL'} className='accent-gray-500' />
-                <label htmlFor="PESAPAL" className='cursor-pointer font-medium text-slate-700'>Pesapal Payment</label>
+                <label htmlFor="PESAPAL" className='cursor-pointer font-medium text-slate-700'>Pesapal</label>
             </div>
 
-            {/* ➕ Conditional M-Pesa Input Field */}
-            {paymentMethod === 'PESAPAL' && (
+            {(paymentMethod === 'MPESA' || paymentMethod === 'PESAPAL') && (
                 <div className='mt-2 animate-fadeIn'>
                     <label className='text-xs text-slate-400 block mb-1'>Payment Phone Number</label>
                     <input 

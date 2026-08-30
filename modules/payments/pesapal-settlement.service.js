@@ -24,7 +24,7 @@ export async function settlePesapalPayment(trackingId) {
   const result = await runPaymentTransaction(async (tx) => {
     const pendingOrders = await tx.order.findMany({
       where: { id: { in: orders.map(({ id }) => id) }, isPaid: false },
-      include: { orderItems: true, store: { select: { userId: true } } },
+      include: { orderItems: { include: { product: true } }, store: { select: { userId: true } } },
     });
     if (!pendingOrders.length) {
       await tx.order.updateMany({ where: { id: { in: orders.map(({ id }) => id) }, isPaid: true, status: "REQUIRES_REVIEW" }, data: { status: "CONFIRMED", paymentExpiresAt: null } });
@@ -51,6 +51,16 @@ export async function settlePesapalPayment(trackingId) {
       await tx.order.update({ where: { id: order.id }, data: { isPaid: true, status: paidOrderStatus(order.status), paymentExpiresAt: null, generatedAt: now } });
       if (order.store?.userId) await tx.vendorBalance.upsert({ where: { userId: order.store.userId }, create: { userId: order.store.userId, balance: order.total, heldAmount: 0 }, update: { balance: { increment: order.total } } });
       for (const item of order.orderItems) if (listingKinds.get(item.productId) === LISTING_KIND.EVENT) await tx.product.update({ where: { id: item.productId }, data: { ticketsSold: { increment: item.quantity } } });
+      if (order.marketingCampaign) await tx.eventCampaign.updateMany({ where: { campaign: order.marketingCampaign, event: { storeId: order.storeId } }, data: { conversions: { increment: 1 }, revenue: { increment: order.total } } });
+    }
+
+    for (const order of pendingOrders) {
+      for (const item of order.orderItems) {
+        if (!item.product) continue;
+        await import("@/modules/entertainment/index.js").then(({ createPurchaseEntitlements }) =>
+          createPurchaseEntitlements({ userId: order.userId, orderId: order.id, product: item.product, quantity: item.quantity, ticketTierId: item.ticketTierId, attendeeData: item.attendeeData, db: tx })
+        );
+      }
     }
     return { orderIds: pendingOrders.map(({ id }) => id) };
   });

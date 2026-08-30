@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { attachStkCheckout, claimVotePayment, findPaymentOrders, findPaymentVotes, findProcessingVotes, releaseVotePayment } from "@/modules/payments";
 import logger from "@/lib/logger";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 import { createAuditLog } from "@/modules/administration";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
-import { handleVotePaymentSuccess } from "@/modules/voting/index.js";
+import { attachStkCheckout, claimVotePayment, findPaymentOrders, findPaymentVotes, findProcessingVotes, releaseVotePayment } from "@/modules/payments";
+import { handleVotePaymentSuccess } from "@/modules/voting";
 
 const log = logger.child({ route: "/api/stkpush" });
 
@@ -184,7 +184,6 @@ export async function POST(request) {
     const tokenResponse = await fetch(tokenUrl, {
       method: "GET",
       headers: { Authorization: `Basic ${authBase64}` },
-      signal: AbortSignal.timeout(10_000),
     });
 
     const tokenData = await tokenResponse.json();
@@ -233,7 +232,6 @@ export async function POST(request) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(stkPayload),
-        signal: AbortSignal.timeout(15_000),
       }
     );
 

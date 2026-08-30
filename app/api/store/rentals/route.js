@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { findRentalsForStore, createRental, updateRentalAvailability } from "@/modules/rentals/index.js";
-import { getOwnerStoreProfile } from "@/modules/stores";
+import { createRental, findRentalsForStore, findVendorStore, updateRentalAvailability } from "@/modules/rentals";
+import imagekit from "@/configs/imageKit";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/store/rentals" });
@@ -16,7 +16,7 @@ export async function GET(request) {
     const limit = await checkRateLimit(`store-rentals:${userId}:${ip}`, 60, 60000);
     if (!limit.allowed) return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429 });
 
-    const store = await getOwnerStoreProfile(userId);
+    const store = await findVendorStore(userId);
     if (!store) return NextResponse.json({ rentals: [] }, { status: 200 });
 
     const rentals = await findRentalsForStore(store.id);
@@ -28,13 +28,8 @@ export async function GET(request) {
   }
 }
 
+const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 const MAX_FILES = 5;
-function trustedImageUrl(value) {
-  try {
-    const url = new URL(String(value));
-    return url.protocol === "https:" && url.hostname === "ik.imagekit.io" && url.href.length <= 2048 ? url.href : null;
-  } catch { return null; }
-}
 
 function validateCsrfToken(request) {
   const headerToken = request.headers.get('x-csrf-token');
@@ -68,27 +63,51 @@ export async function POST(request) {
     const limit = await checkRateLimit(`store-rentals-create:${userId}:${ip}`, 10, 60000);
     if (!limit.allowed) return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429 });
 
-    if (!request.headers.get("content-type")?.includes("application/json")) {
-      return NextResponse.json({ error: "Upload images directly, then submit JSON metadata" }, { status: 415 });
-    }
-    const body = await request.json();
-    const name = String(body.name || "").trim();
-    const description = String(body.description || "").trim();
-    const location = String(body.location || "").trim();
-    const price = Number(body.price || 0);
-    const bedrooms = body.bedrooms ? Number(body.bedrooms) : null;
-    const bathrooms = body.bathrooms ? Number(body.bathrooms) : null;
-    const viewingFee = body.viewingFee ? Number(body.viewingFee) : undefined;
-    const isAvailable = body.isAvailable !== false;
+    const formData = await request.formData();
+
+    const name = String(formData.get("name") || "").trim();
+    const description = String(formData.get("description") || "").trim();
+    const location = String(formData.get("location") || "").trim();
+    const price = parseFloat(formData.get("price") || 0);
+    const bedrooms = formData.get("bedrooms") ? Number(formData.get("bedrooms")) : null;
+    const bathrooms = formData.get("bathrooms") ? Number(formData.get("bathrooms")) : null;
+    const viewingFee = formData.get("viewingFee") ? parseFloat(formData.get("viewingFee")) : undefined;
+    const isAvailable = formData.get("isAvailable") !== "false";
 
     if (!name || !description || !price || !location) {
       logger.warn({ userId, requestId, name, price, location }, 'Validation failed for rental creation');
       return NextResponse.json({ error: "Missing required fields: name, description, price, location" }, { status: 400 });
     }
 
-    const uploadedUrls = Array.isArray(body.images) ? body.images.map(trustedImageUrl).filter(Boolean) : [];
-    if (uploadedUrls.length !== (body.images?.length || 0) || uploadedUrls.length > MAX_FILES) {
+    const imageFiles = [];
+    for (const [key, value] of formData.entries()) {
+      if (key.startsWith("images") && value && typeof value === "object" && typeof value.arrayBuffer === "function") {
+        imageFiles.push(value);
+      }
+    }
+
+    if (imageFiles.length > MAX_FILES) {
       return NextResponse.json({ error: `Too many files (max ${MAX_FILES})` }, { status: 400 });
+    }
+
+    const uploadedUrls = [];
+    for (const image of imageFiles) {
+      if (image.size > MAX_FILE_SIZE) {
+        logger.warn({ userId, requestId, name: image.name, size: image.size }, 'Upload rejected - file too large');
+        return NextResponse.json({ error: `File too large: ${image.name}` }, { status: 400 });
+      }
+      try {
+        const buffer = Buffer.from(await image.arrayBuffer());
+        const response = await imagekit.upload({
+          file: buffer,
+          fileName: image.name || `rental-${Date.now()}`,
+          folder: "rentals/images",
+        });
+        if (response && response.url) uploadedUrls.push(response.url);
+      } catch (uploadErr) {
+        logger.error({ userId, requestId, err: uploadErr, file: image.name }, 'ImageKit upload failed');
+        return NextResponse.json({ error: `Failed to upload image: ${image.name}` }, { status: 502 });
+      }
     }
 
     const rental = await createRental(userId, {
@@ -135,7 +154,7 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "rentalId and isAvailable are required" }, { status: 400 });
     }
 
-    const store = await getOwnerStoreProfile(userId);
+    const store = await findVendorStore(userId);
     if (!store) {
       logger.warn({ userId, requestId }, 'Store not found for user');
       return NextResponse.json({ error: "Store not found" }, { status: 404 });

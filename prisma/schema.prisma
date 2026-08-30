@@ -40,49 +40,11 @@ model User {
   votes                   Vote[]
   voteAuditLogs           VoteAuditLog[]
   tickets                 Ticket[]
-  eventStaffAssignments   EventStaff[]
-  subscriptions           UserSubscription[]
+  eventWaitlist           EventWaitlistEntry[]
+  eventStaff              EventStaff[]
   accessGrants            AccessGrant[]
-  serviceBookingsAsBuyer  ServiceBooking[]         @relation("ServiceBookingBuyer")
-  serviceBookingsAsSeller ServiceBooking[]         @relation("ServiceBookingSeller")
-  verificationProfile     VerificationProfile?
-  referralsMade           Referral[]               @relation("ReferralReferrer")
-  referralReceived        Referral?                @relation("ReferralReferred")
-  loyaltyPoint            LoyaltyPoint?
-  loyaltyTransactions     LoyaltyTransaction[]
-  fanComments             FanComment[]
-  creatorProfile          CreatorProfile?
-  creatorApplications     CreatorApplication[]
-}
-
-model CreatorProfile {
-  id          String   @id @default(cuid())
-  userId      String   @unique
-  bio         String?
-  portfolio   Json     @default("[]")
-  socialLinks Json?
-  skills      String[] @default([])
-  verified    Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-model CreatorApplication {
-  id         String    @id @default(cuid())
-  userId     String?
-  name       String
-  email      String
-  phone      String?
-  bio        String?
-  portfolio  Json?
-  status     String    @default("pending")
-  reviewedBy String?
-  reviewedAt DateTime?
-  createdAt  DateTime  @default(now())
-  user       User?     @relation(fields: [userId], references: [id])
-
-  @@index([userId])
+  savedEvents             SavedEvent[]
+  organizerFollows        OrganizerFollow[]
 }
 
 model Product {
@@ -100,7 +62,6 @@ model Product {
   subCategory     String
   type            EntertainmentType @default(DIGITAL_DOWNLOAD)
   isAvailable     Boolean           @default(true)
-  isCustomService Boolean           @default(false)
   eventDate       DateTime?
   maxCapacity     Int?
   downloadUrl     String?
@@ -114,14 +75,14 @@ model Product {
   bathrooms  Int?
   viewingFee Decimal? @default(200.00) @db.Decimal(10, 2)
 
-  orderItems      OrderItem[]
-  store           Store?           @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  rating          Rating[]
-  reviews         Review[]
-  bookingSlots    BookingSlot[]
-  favorites       Favorite[]
-  events          Event[]
-  serviceBookings ServiceBooking[]
+  orderItems   OrderItem[]
+  store        Store?        @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  rating       Rating[]
+  reviews      Review[]
+  bookingSlots BookingSlot[]
+  favorites    Favorite[]
+  event        Event?
+  accessGrants AccessGrant[]
 
   @@index([storeId])
   @@index([category])
@@ -129,7 +90,6 @@ model Product {
   @@index([type])
   @@index([category, isAvailable])
   @@index([storeId, isAvailable])
-  @@index([isAvailable, createdAt])
 }
 
 model Order {
@@ -163,7 +123,9 @@ model Order {
   pickupLocation           String?
   eventLocation            String?
   buyerNotes               String?
-  shippingAddress          Json?
+  marketingSource          String?
+  marketingMedium          String?
+  marketingCampaign        String?
   eventDate                DateTime?
   dispute                  Dispute?
 
@@ -172,6 +134,7 @@ model Order {
   orderItems   OrderItem[]
   bookingSlots BookingSlot[]
   refunds      Refund[]
+  tickets      Ticket[]
 
   @@index([userId])
   @@index([storeId])
@@ -179,18 +142,19 @@ model Order {
   @@index([checkoutRequestId])
   @@index([isPaid])
   @@index([paymentExpiresAt]) // Index for TTL cleanup queries
-  @@index([storeId, status])
-  @@index([paymentMethod, isPaid, createdAt])
+  @@index([marketingCampaign])
 }
 
 model OrderItem {
-  orderId   String
-  productId String
-  quantity  Int
-  price     Decimal @db.Decimal(10, 2)
-  accessKey String?
-  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product   Product @relation(fields: [productId], references: [id])
+  orderId      String
+  productId    String
+  quantity     Int
+  price        Decimal @db.Decimal(10, 2)
+  accessKey    String?
+  ticketTierId String?
+  attendeeData Json?
+  order        Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product      Product @relation(fields: [productId], references: [id])
 
   @@id([orderId, productId])
 }
@@ -236,62 +200,41 @@ model Coupon {
   isPublic    Boolean
   expiresAt   DateTime
   createdAt   DateTime @default(now())
+  storeId     String?
+  eventId     String?
+
+  @@index([storeId])
+  @@index([eventId])
 }
 
 model Store {
-  id                    String                @id @default(cuid())
-  userId                String                @unique
+  id                    String         @id @default(cuid())
+  userId                String         @unique
   name                  String
-  username              String                @unique
+  username              String         @unique
   description           String
-  status                String                @default("pending")
-  isActive              Boolean               @default(false)
-  storeType             StoreType             @default(GENERAL)
-  landlordVerification  LandlordVerification?
+  status                String         @default("pending")
+  isActive              Boolean        @default(false)
+  storeType             StoreType      @default(GENERAL)
   logo                  String
   email                 String
   contact               String
   websiteUrl            String?
   bannerImage           String?
-  gallery               String[]              @default([])
-  createdAt             DateTime              @default(now())
-  updatedAt             DateTime              @updatedAt
+  gallery               String[]       @default([])
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
   address               String
   town                  String?
   city                  String?
   subCounty             String?
   orders                Order[]
   products              Product[]
-  user                  User                  @relation("StoreUser", fields: [userId], references: [id])
-  conversationsAsVendor Conversation[]        @relation("VendorStore")
   events                Event[]
-  subscriptionPlans     SubscriptionPlan[]
-  serviceBookings       ServiceBooking[]
+  user                  User           @relation("StoreUser", fields: [userId], references: [id])
+  conversationsAsVendor Conversation[] @relation("VendorStore")
 
   @@index([name])
-}
-
-model LandlordVerification {
-  id                   String    @id @default(cuid())
-  storeId              String    @unique
-  landlordFullName     String
-  nationalIdNumber     String
-  propertyName         String
-  ownershipDetails     String
-  nationalIdFrontUrl   String
-  nationalIdBackUrl    String
-  propertyPhotoUrl     String
-  ownershipDocumentUrl String
-  status               String    @default("pending")
-  reviewedAt           DateTime?
-  reviewedBy           String?
-  rejectionReason      String?
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
-
-  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
-
-  @@index([status])
 }
 
 model SavedSearch {
@@ -302,8 +245,6 @@ model SavedSearch {
   lastChecked DateTime @default(now())
   createdAt   DateTime @default(now())
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, createdAt])
 }
 
 model VendorBalance {
@@ -367,7 +308,6 @@ model Conversation {
 
   @@index([buyerId])
   @@index([vendorId])
-  @@index([storeId, createdAt])
 }
 
 model Message {
@@ -397,37 +337,8 @@ model Dispute {
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
 
-  order    Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  opener   User              @relation("OpenedBy", fields: [openedBy], references: [id])
-  evidence DisputeEvidence[]
-  timeline DisputeTimeline[]
-}
-
-model DisputeEvidence {
-  id          String   @id @default(cuid())
-  disputeId   String
-  submittedBy String
-  kind        String
-  url         String?
-  note        String?
-  createdAt   DateTime @default(now())
-  dispute     Dispute  @relation(fields: [disputeId], references: [id], onDelete: Cascade)
-
-  @@index([disputeId, createdAt])
-}
-
-model DisputeTimeline {
-  id         String   @id @default(cuid())
-  disputeId  String
-  actorId    String
-  action     String
-  fromStatus String?
-  toStatus   String?
-  note       String?
-  createdAt  DateTime @default(now())
-  dispute    Dispute  @relation(fields: [disputeId], references: [id], onDelete: Cascade)
-
-  @@index([disputeId, createdAt])
+  order  Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  opener User  @relation("OpenedBy", fields: [openedBy], references: [id])
 }
 
 model Refund {
@@ -462,8 +373,6 @@ model BookingSlot {
   order   Order?  @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([orderId])
-  @@index([productId, status, startDate, endDate])
-  @@index([buyerId, createdAt])
 }
 
 model InvoiceCounter {
@@ -484,8 +393,6 @@ model Notification {
   createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, createdAt])
 }
 
 model Favorite {
@@ -753,257 +660,6 @@ model InstitutionDocument {
   @@index([institutionId])
 }
 
-model VerificationProfile {
-  id             String              @id @default(cuid())
-  userId         String              @unique
-  profileType    String
-  identityStatus String              @default("PENDING")
-  phoneVerified  Boolean             @default(false)
-  payoutVerified Boolean             @default(false)
-  verifiedAt     DateTime?
-  reviewedBy     String?
-  metadata       Json                @default("{}")
-  createdAt      DateTime            @default(now())
-  updatedAt      DateTime            @updatedAt
-  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  auditLogs      VerificationAudit[]
-
-  @@index([profileType, identityStatus])
-}
-
-model VerificationAudit {
-  id             String              @id @default(cuid())
-  verificationId String
-  actorId        String
-  fromStatus     String
-  toStatus       String
-  reason         String?
-  createdAt      DateTime            @default(now())
-  verification   VerificationProfile @relation(fields: [verificationId], references: [id], onDelete: Cascade)
-
-  @@index([verificationId, createdAt])
-  @@index([actorId, createdAt])
-}
-
-model Event {
-  id                  String               @id @default(cuid())
-  productId           String?
-  storeId             String?
-  title               String
-  slug                String               @unique
-  description         String?
-  venue               String?
-  startsAt            DateTime
-  endsAt              DateTime?
-  status              EventStatus          @default(DRAFT)
-  ticketingEnabled    Boolean              @default(true)
-  allowWaitlist       Boolean              @default(true)
-  allowCancellation   Boolean              @default(true)
-  cancellationPolicy  String?
-  refundPolicy        String?
-  reminderEnabled     Boolean              @default(true)
-  calendarIntegration Boolean              @default(false)
-  checkInMode         String               @default("qr")
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
-  product             Product?             @relation(fields: [productId], references: [id])
-  store               Store?               @relation(fields: [storeId], references: [id], onDelete: SetNull)
-  sessions            EventSession[]
-  ticketTiers         EventTicketTier[]
-  tickets             Ticket[]
-  staff               EventStaff[]
-  checkIns            EventCheckIn[]
-  waitlist            EventWaitlistEntry[]
-}
-
-model EventSession {
-  id        String    @id @default(cuid())
-  eventId   String
-  title     String?
-  startsAt  DateTime
-  endsAt    DateTime?
-  capacity  Int?
-  createdAt DateTime  @default(now())
-  event     Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
-
-  @@index([eventId, startsAt])
-}
-
-model EventTicketTier {
-  id          String   @id @default(cuid())
-  eventId     String
-  name        String
-  description String?
-  price       Decimal  @db.Decimal(10, 2)
-  capacity    Int?
-  soldCount   Int      @default(0)
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  event       Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  tickets     Ticket[]
-
-  @@unique([eventId, name])
-  @@index([eventId, isActive])
-}
-
-model Ticket {
-  id          String           @id @default(cuid())
-  eventId     String
-  tierId      String?
-  orderId     String?
-  userId      String?
-  ticketCode  String           @unique
-  price       Decimal          @db.Decimal(10, 2)
-  seatLabel   String?
-  qrCode      String?
-  status      TicketStatus     @default(ACTIVE)
-  checkedInAt DateTime?
-  checkedInBy String?
-  createdAt   DateTime         @default(now())
-  event       Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  tier        EventTicketTier? @relation(fields: [tierId], references: [id])
-  user        User?            @relation(fields: [userId], references: [id])
-  checkIn     EventCheckIn[]
-
-  @@index([eventId, status])
-  @@index([userId, createdAt])
-  @@index([orderId])
-}
-
-model EventStaff {
-  id        String   @id @default(cuid())
-  eventId   String
-  userId    String
-  role      String   @default("SCANNER")
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([eventId, userId])
-  @@index([userId, isActive])
-}
-
-model EventCheckIn {
-  id          String   @id @default(cuid())
-  eventId     String
-  ticketId    String
-  checkedInBy String?
-  checkedInAt DateTime @default(now())
-  event       Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  ticket      Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-}
-
-model EventWaitlistEntry {
-  id        String   @id @default(cuid())
-  eventId   String
-  userId    String
-  email     String
-  status    String   @default("WAITING")
-  createdAt DateTime @default(now())
-  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
-}
-
-model SubscriptionPlan {
-  id            String             @id @default(cuid())
-  storeId       String
-  name          String
-  slug          String             @unique
-  description   String?
-  price         Decimal            @db.Decimal(10, 2)
-  currency      String             @default("KES")
-  interval      String             @default("month")
-  trialDays     Int                @default(0)
-  renewalMode   String             @default("auto")
-  isActive      Boolean            @default(true)
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
-  store         Store              @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  subscriptions UserSubscription[]
-
-  @@index([storeId, isActive])
-}
-
-model UserSubscription {
-  id            String             @id @default(cuid())
-  userId        String
-  planId        String
-  status        SubscriptionStatus @default(ACTIVE)
-  startsAt      DateTime           @default(now())
-  endsAt        DateTime?
-  trialEndsAt   DateTime?
-  renewalCount  Int                @default(0)
-  lastRenewedAt DateTime?
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
-  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  plan          SubscriptionPlan   @relation(fields: [planId], references: [id], onDelete: Cascade)
-
-  @@index([userId, status])
-  @@index([planId, status])
-}
-
-model AccessGrant {
-  id              String    @id @default(cuid())
-  userId          String
-  productId       String?
-  entitlementType String
-  grantKey        String    @unique
-  expiresAt       DateTime?
-  accessLimit     Int?
-  unlockedAt      DateTime  @default(now())
-  createdAt       DateTime  @default(now())
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, entitlementType])
-}
-
-model ServiceBooking {
-  id                 String             @id @default(cuid())
-  productId          String
-  storeId            String
-  buyerId            String
-  sellerId           String
-  status             String             @default("INQUIRY")
-  eventDate          DateTime?
-  durationMinutes    Int?
-  location           String?
-  requirements       String?
-  quotedAmount       Decimal?           @db.Decimal(10, 2)
-  depositAmount      Decimal?           @db.Decimal(10, 2)
-  currency           String             @default("KES")
-  cancellationPolicy String?
-  idempotencyKey     String             @unique
-  acceptedAt         DateTime?
-  completedAt        DateTime?
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
-  product            Product            @relation(fields: [productId], references: [id], onDelete: Restrict)
-  store              Store              @relation(fields: [storeId], references: [id], onDelete: Restrict)
-  buyer              User               @relation("ServiceBookingBuyer", fields: [buyerId], references: [id])
-  seller             User               @relation("ServiceBookingSeller", fields: [sellerId], references: [id])
-  milestones         ServiceMilestone[]
-
-  @@index([buyerId, status, createdAt])
-  @@index([sellerId, status, eventDate])
-  @@index([productId, eventDate])
-}
-
-model ServiceMilestone {
-  id         String         @id @default(cuid())
-  bookingId  String
-  title      String
-  amount     Decimal        @db.Decimal(10, 2)
-  status     String         @default("PENDING")
-  dueAt      DateTime?
-  releasedAt DateTime?
-  createdAt  DateTime       @default(now())
-  booking    ServiceBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-
-  @@index([bookingId, status])
-}
-
 enum StoreType {
   GENERAL
   RENTALS
@@ -1188,6 +844,260 @@ model VoteCategoryAdmin {
   @@unique([category])
 }
 
+model Event {
+  id                  String    @id @default(cuid())
+  productId           String?   @unique
+  storeId             String?
+  title               String
+  slug                String    @unique
+  description         String?
+  venue               String?
+  category            String?
+  heroImage           String?
+  promoVideoUrl       String?
+  performers          Json?
+  organizerName       String?
+  organizerVerified   Boolean   @default(false)
+  ageRestriction      String?
+  accessibility       String?
+  venueRules          String?
+  venueInstructions   String?
+  supportEmail        String?
+  latitude            Decimal?  @db.Decimal(10, 7)
+  longitude           Decimal?  @db.Decimal(10, 7)
+  viewCount           Int       @default(0)
+  startsAt            DateTime
+  endsAt              DateTime?
+  status              String    @default("DRAFT")
+  ticketingEnabled    Boolean   @default(true)
+  allowWaitlist       Boolean   @default(false)
+  allowCancellation   Boolean   @default(true)
+  cancellationPolicy  String?
+  refundPolicy        String?
+  reminderEnabled     Boolean   @default(true)
+  calendarIntegration Boolean   @default(true)
+  checkInMode         String    @default("qr")
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  product         Product?             @relation(fields: [productId], references: [id], onDelete: SetNull)
+  store           Store?               @relation(fields: [storeId], references: [id], onDelete: SetNull)
+  ticketTiers     EventTicketTier[]
+  tickets         Ticket[]
+  staff           EventStaff[]
+  checkIns        EventCheckIn[]
+  waitlistEntries EventWaitlistEntry[]
+  sessions        EventSession[]
+  campaigns       EventCampaign[]
+  auditLogs       EventAuditLog[]
+  saves           SavedEvent[]
+
+  @@index([storeId])
+  @@index([status])
+  @@index([startsAt])
+}
+
+model EventStaff {
+  id        String   @id @default(cuid())
+  eventId   String
+  userId    String
+  role      String   @default("SCANNER")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+  @@index([userId])
+  @@index([isActive])
+}
+
+model EventSession {
+  id        String    @id @default(cuid())
+  eventId   String
+  title     String
+  startsAt  DateTime
+  endsAt    DateTime?
+  capacity  Int?
+  createdAt DateTime  @default(now())
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+}
+
+model EventTicketTier {
+  id           String    @id @default(cuid())
+  eventId      String
+  name         String
+  description  String?
+  benefits     Json?
+  price        Decimal   @db.Decimal(10, 2)
+  capacity     Int?
+  soldCount    Int       @default(0)
+  isActive     Boolean   @default(true)
+  saleStartsAt DateTime?
+  saleEndsAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  event   Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tickets Ticket[]
+
+  @@index([eventId])
+  @@index([isActive])
+}
+
+model Ticket {
+  id                    String    @id @default(cuid())
+  eventId               String
+  tierId                String
+  orderId               String
+  userId                String
+  ticketCode            String    @unique
+  price                 Decimal   @db.Decimal(10, 2)
+  seatLabel             String?
+  qrCode                String?
+  attendeeName          String?
+  attendeeEmail         String?
+  customerLocation      String?
+  transferredFromUserId String?
+  transferredAt         DateTime?
+  resentAt              DateTime?
+  status                String    @default("ACTIVE")
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  event     Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tier      EventTicketTier @relation(fields: [tierId], references: [id], onDelete: Restrict)
+  order     Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  checkIn   EventCheckIn?
+  auditLogs EventAuditLog[]
+
+  @@index([eventId])
+  @@index([tierId])
+  @@index([orderId])
+  @@index([userId])
+  @@index([status])
+}
+
+model EventCheckIn {
+  id          String   @id @default(cuid())
+  eventId     String
+  ticketId    String   @unique
+  checkedInBy String?
+  checkedInAt DateTime @default(now())
+
+  event  Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+  @@index([ticketId])
+}
+
+model EventCampaign {
+  id          String    @id @default(cuid())
+  eventId     String
+  name        String
+  source      String
+  medium      String
+  campaign    String
+  promoCode   String?
+  clicks      Int       @default(0)
+  conversions Int       @default(0)
+  revenue     Decimal   @default(0) @db.Decimal(12, 2)
+  scheduledAt DateTime?
+  status      String    @default("ACTIVE")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  event       Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, campaign])
+  @@index([eventId])
+  @@index([status])
+}
+
+model EventAuditLog {
+  id        String   @id @default(cuid())
+  eventId   String
+  ticketId  String?
+  actorId   String?
+  action    String
+  details   Json?
+  createdAt DateTime @default(now())
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  ticket    Ticket?  @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+
+  @@index([eventId, createdAt])
+  @@index([ticketId])
+}
+
+model EventWaitlistEntry {
+  id        String   @id @default(cuid())
+  eventId   String
+  userId    String
+  email     String
+  status    String   @default("WAITING")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+  @@index([userId])
+  @@index([status])
+}
+
+model SavedEvent {
+  id             String    @id @default(cuid())
+  userId         String
+  eventId        String
+  reminderAt     DateTime?
+  reminderSentAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event          Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+  @@index([eventId])
+  @@index([reminderAt, reminderSentAt])
+}
+
+model OrganizerFollow {
+  id        String   @id @default(cuid())
+  userId    String
+  storeId   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, storeId])
+  @@index([storeId])
+}
+
+model AccessGrant {
+  id              String    @id @default(cuid())
+  userId          String
+  productId       String
+  entitlementType String
+  grantKey        String    @unique
+  expiresAt       DateTime?
+  accessLimit     Int       @default(1)
+  unlockedAt      DateTime
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([productId])
+  @@index([expiresAt])
+}
+
 enum MainCategory {
   DRAMA_AND_THEATER
   MUSIC
@@ -1268,82 +1178,9 @@ enum DisputeStatus {
   CANCELLED
 }
 
-model NewsletterSubscriber {
-  email     String   @id
-  createdAt DateTime @default(now())
-}
-
-model Referral {
-  id           String   @id @default(cuid())
-  referrerId   String
-  referredId   String   @unique
-  rewardAmount Decimal  @default(0) @db.Decimal(10, 2)
-  status       String   @default("PENDING")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  referrer     User     @relation("ReferralReferrer", fields: [referrerId], references: [id], onDelete: Cascade)
-  referred     User     @relation("ReferralReferred", fields: [referredId], references: [id], onDelete: Cascade)
-
-  @@index([referrerId, createdAt])
-  @@index([status])
-}
-
-model LoyaltyPoint {
-  userId    String   @id
-  balance   Int      @default(0)
-  updatedAt DateTime @updatedAt
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-model LoyaltyTransaction {
-  id        String   @id @default(cuid())
-  userId    String
-  type      String
-  amount    Int
-  reason    String?
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, createdAt])
-}
-
-model FanComment {
-  id         String   @id @default(cuid())
-  userId     String
-  targetType String
-  targetId   String
-  body       String
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([targetType, targetId, createdAt])
-  @@index([userId, createdAt])
-}
-
 enum BookingStatus {
   PENDING
   CONFIRMED
   CANCELLED
   COMPLETED
-}
-
-enum EventStatus {
-  DRAFT
-  PUBLISHED
-  CANCELLED
-}
-
-enum TicketStatus {
-  ACTIVE
-  USED
-  CANCELLED
-  REFUNDED
-}
-
-enum SubscriptionStatus {
-  ACTIVE
-  CANCELED
-  EXPIRED
-  PAST_DUE
 }

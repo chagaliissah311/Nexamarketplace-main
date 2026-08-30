@@ -1,14 +1,45 @@
 'use client'
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import Loading from "@/components/Loading";
 import PageTitle from "@/components/PageTitle";
-import { CalendarDaysIcon, DownloadIcon, TicketIcon, SparklesIcon } from "lucide-react";
+import { CalendarDaysIcon, DownloadIcon, ExternalLinkIcon, TicketIcon, SparklesIcon, MailIcon, SendIcon } from "lucide-react";
 
-export default function AccessPage() {
+const statusStyles = {
+  ACTIVE: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
+  USED: "bg-slate-200 text-slate-700 ring-1 ring-slate-300",
+  CANCELLED: "bg-rose-50 text-rose-700 ring-1 ring-rose-200",
+  PENDING: "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
+  DEFAULT: "bg-violet-50 text-violet-700 ring-1 ring-violet-200",
+};
+
+function formatEventDate(dateString) {
+  if (!dateString) return "Date pending";
+  const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return "Date pending";
+  return new Intl.DateTimeFormat("en-KE", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function AccessPage() {
   const [data, setData] = useState({ grants: [], tickets: [], subscriptions: [] });
   const [loading, setLoading] = useState(true);
+
+  async function ticketAction(ticketCode, action, extra = {}) {
+    const response = await fetch(`/api/tickets/${ticketCode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...extra }) });
+    const payload = await response.json();
+    if (!response.ok) return window.alert(payload.error || "Ticket action failed");
+    window.alert(action === "resend" ? "Ticket email queued." : "Ticket transferred successfully.");
+    if (action === "transfer") window.location.reload();
+  }
 
   useEffect(() => {
     async function load() {
@@ -59,26 +90,74 @@ export default function AccessPage() {
                 <TicketIcon className="text-violet-600" size={18} />
                 <h2 className="text-lg font-semibold text-slate-800">Event tickets</h2>
               </div>
-              <div className="mt-4 space-y-3">
-                {data.tickets.map((ticket) => (
-                  <div key={ticket.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <p className="font-semibold text-slate-800">{ticket.event?.title || "Event ticket"}</p>
-                        <p className="text-sm text-slate-500">{ticket.event?.venue || "Venue pending"}</p>
+
+              <div className="mt-4 grid gap-4 xl:grid-cols-2">
+                {data.tickets.map((ticket) => {
+                  const event = ticket.event || {};
+                  const statusKey = ticket.status || "DEFAULT";
+                  const badgeClass = statusStyles[statusKey] || statusStyles.DEFAULT;
+
+                  return (
+                    <div key={ticket.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4 shadow-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <p className="font-semibold text-slate-800">{event.title || "Event ticket"}</p>
+                          <p className="text-sm text-slate-500">{event.venue || "Venue pending"}</p>
+                        </div>
+                        <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${badgeClass}`}>
+                          {String(ticket.status || "Active").toUpperCase()}
+                        </span>
                       </div>
-                      <div className="text-sm text-slate-600">
-                        <p className="font-medium">Code: {ticket.ticketCode}</p>
-                        <p>{ticket.status}</p>
+
+                      <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                        <div className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 ring-1 ring-slate-200">
+                          <CalendarDaysIcon size={12} />
+                          {formatEventDate(event.startsAt)}
+                        </div>
+                        <div className="rounded-full bg-white px-2.5 py-1 ring-1 ring-slate-200">
+                          Code: {ticket.ticketCode}
+                        </div>
+                      </div>
+
+                      <div className="mt-4 grid gap-4 rounded-xl border border-dashed border-slate-300 bg-white p-3 sm:grid-cols-[120px_1fr] sm:items-center">
+                        {ticket.qrCode ? (
+                          <div className="flex items-center justify-center rounded-lg bg-white p-2 ring-1 ring-slate-200">
+                            <Image src={ticket.qrCode} alt="QR code for event ticket" width={110} height={110} className="rounded-md" />
+                          </div>
+                        ) : null}
+
+                        <div className="space-y-2">
+                          <p className="text-sm text-slate-500">Ticket info</p>
+                          <p className="text-base font-semibold text-slate-800">{ticket.ticketCode}</p>
+                          <p className="text-sm text-slate-600">{ticket.tier?.name || "General Admission"} · {ticket.attendeeName || "Ticket holder"}</p>
+                          <p className="text-sm text-slate-600">Entry approved for {event.title || "this event"}</p>
+                          {event.slug ? (
+                            <Link href={`/events/${event.slug}`} className="inline-flex items-center gap-1 text-sm font-medium text-violet-700 hover:underline">
+                              View event <ExternalLinkIcon size={13} />
+                            </Link>
+                          ) : null}
+                          {ticket.qrCode ? (
+                            <a
+                              href={ticket.qrCode}
+                              target="_blank"
+                              rel="noreferrer"
+                              download={`ticket-${ticket.ticketCode}.png`}
+                              className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 hover:text-slate-900"
+                            >
+                              <DownloadIcon size={14} /> Download QR
+                            </a>
+                          ) : null}
+                          <div className="flex flex-wrap gap-3 pt-1">
+                            <a href={`/api/tickets/${ticket.ticketCode}?format=pdf`} className="inline-flex items-center gap-1 text-sm font-medium text-violet-700"><DownloadIcon size={14} /> Ticket PDF</a>
+                            <a href={`/api/tickets/${ticket.ticketCode}?format=calendar`} className="inline-flex items-center gap-1 text-sm font-medium text-violet-700"><CalendarDaysIcon size={14} /> Add to calendar</a>
+                            <button onClick={() => ticketAction(ticket.ticketCode, "resend")} className="inline-flex items-center gap-1 text-sm font-medium text-violet-700"><MailIcon size={14} /> Resend</button>
+                            {ticket.status === "ACTIVE" && <button onClick={() => { const email = window.prompt("Recipient's NexaAfriqa account email"); if (email) ticketAction(ticket.ticketCode, "transfer", { email }); }} className="inline-flex items-center gap-1 text-sm font-medium text-violet-700"><SendIcon size={14} /> Transfer</button>}
+                          </div>
+                        </div>
                       </div>
                     </div>
-                    {ticket.qrCode && (
-                      <div className="mt-3 rounded-lg border border-dashed border-slate-300 bg-white p-3">
-                        <Image src={ticket.qrCode} alt="QR code" width={96} height={96} className="rounded" />
-                      </div>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
           )}
@@ -135,8 +214,18 @@ export default function AccessPage() {
               </div>
             </section>
           )}
+
+          {data.grants.length === 0 && data.tickets.length === 0 && data.subscriptions.length === 0 && (
+            <section className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center shadow-sm">
+              <TicketIcon className="mx-auto text-slate-400" size={32} />
+              <h2 className="mt-3 text-lg font-semibold text-slate-700">No access items yet</h2>
+              <p className="mt-2 text-sm text-slate-500">Your purchased tickets, subscriptions, and digital access will appear here after checkout.</p>
+            </section>
+          )}
         </div>
       </div>
     </div>
   );
 }
+
+export default AccessPage;

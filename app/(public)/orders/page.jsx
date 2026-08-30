@@ -3,19 +3,22 @@ import PageTitle from "@/components/PageTitle"
 import { useCallback, useEffect, useState } from "react";
 import OrderItem from "@/components/OrderItem";
 import Loading from "@/components/Loading";
-import { ShoppingBagIcon, CalendarDaysIcon, CheckCircle2Icon, LayersIcon, AlertTriangle } from "lucide-react";
+import { ShoppingBagIcon, CalendarDaysIcon, CheckCircle2Icon, LayersIcon, AlertTriangle, TicketIcon, ArrowRightIcon } from "lucide-react";
 import clientLogger from '@/lib/clientLogger'
 import { useAuth } from '@clerk/nextjs';
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 
 export default function Orders() {
     const { userId } = useAuth();
+    const searchParams = useSearchParams();
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [actionError, setActionError] = useState('');
     const [activeTab, setActiveTab] = useState("all"); // Options: "all", "products", "viewings"
     const [processingOrderId, setProcessingOrderId] = useState(null);
+    const [dismissedSuccessBanner, setDismissedSuccessBanner] = useState(false);
 
     const fetchOrders = useCallback(async () => {
         setLoading(true)
@@ -168,9 +171,52 @@ export default function Orders() {
     });
 
     const paymentOrders = filteredOrders.filter(order => isAwaitingPayment(order) || isExpiredOrder(order) || isViewingPaymentDue(order));
+    const paymentStatus = searchParams.get("payment");
+    const paidEventOrders = orders.filter((order) => order.isPaid && Array.isArray(order.orderItems) && order.orderItems.some((item) => ['IN_PERSON_SESSION', 'LIVE_STREAM_EVENT'].includes(item?.product?.type)));
+    const latestPaidEventOrder = [...paidEventOrders].sort((a, b) => new Date(b.generatedAt || b.updatedAt || b.createdAt).getTime() - new Date(a.generatedAt || a.updatedAt || a.createdAt).getTime())[0] || null;
+    const ticketCount = latestPaidEventOrder ? latestPaidEventOrder.orderItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0) : 0;
+    const totalPaid = latestPaidEventOrder ? Number(latestPaidEventOrder.total || 0) : 0;
+    const hasPaidEventOrder = paidEventOrders.length > 0;
+    const showPaymentSuccessBanner = (paymentStatus === 'success' || hasPaidEventOrder) && !dismissedSuccessBanner;
+
+    useEffect(() => {
+        if (!showPaymentSuccessBanner) return;
+        const timer = setTimeout(() => setDismissedSuccessBanner(true), 9000);
+        return () => clearTimeout(timer);
+    }, [showPaymentSuccessBanner]);
 
     return (
         <div className="min-h-[70vh] px-4 sm:px-6">
+            {showPaymentSuccessBanner && (
+                <div className="mx-auto mt-6 max-w-5xl rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex items-start gap-3">
+                            <div className="rounded-full bg-emerald-100 p-2 text-emerald-700">
+                                <CheckCircle2Icon size={22} />
+                            </div>
+                            <div>
+                                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">Payment successful</p>
+                                <h2 className="mt-1 text-xl font-semibold text-slate-800">Your ticket is ready.</h2>
+                                <div className="mt-2 flex flex-wrap gap-2 text-sm text-slate-600">
+                                    <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-emerald-200">{ticketCount} ticket{ticketCount === 1 ? "" : "s"}</span>
+                                    <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-emerald-200">Total paid: KES {Number(totalPaid || 0).toLocaleString()}</span>
+                                </div>
+                                <p className="mt-2 text-sm text-slate-600">Your event access has been confirmed. View it in My Access and keep your QR ticket handy at the venue.</p>
+                            </div>
+                        </div>
+                        <div className="flex flex-wrap gap-3">
+                            <Link href="/access" className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+                                <TicketIcon size={16} />
+                                View my ticket
+                            </Link>
+                            <Link href="/events" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                                Explore more
+                                <ArrowRightIcon size={16} />
+                            </Link>
+                        </div>
+                    </div>
+                </div>
+            )}
             {actionError && (
                 <div role="alert" className="mx-auto mt-6 flex max-w-5xl items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
                     <span>{actionError}</span>

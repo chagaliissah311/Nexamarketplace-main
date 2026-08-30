@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import logger from "@/lib/logger";
-import { createStandaloneEvent, listEvents } from "@/modules/entertainment/index.js";
+import { createStandaloneEvent, getPublicEvent, listEvents } from "@/modules/entertainment/index.js";
 
 const log = logger.child({ route: "/api/events" });
 
@@ -11,6 +11,12 @@ export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status") || "PUBLISHED";
+    const slug = searchParams.get("slug");
+    if (slug) {
+      const event = await getPublicEvent(slug, searchParams.get("utm_campaign"));
+      if (!event) return NextResponse.json({ error: "Event not found" }, { status: 404 });
+      return NextResponse.json({ event }, { headers: { "Cache-Control": "private, no-store" } });
+    }
     const limit = Math.min(50, Math.max(1, Number(searchParams.get("limit")) || 20));
 
     const events = await listEvents({ status, limit });
