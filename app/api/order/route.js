@@ -5,6 +5,7 @@ import { placeOrder } from "@/modules/orders/index.js";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 import { createAuditLog } from "@/modules/administration";
+import { ensureAuthenticatedUser } from "@/lib/ensureAuthenticatedUser";
 
 const log = logger.child({ route: "/api/order" });
 const checkoutValidationMessages = new Set([
@@ -40,6 +41,11 @@ export async function POST(request) {
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    // Clerk can authenticate a buyer before the asynchronous user webhook has
+    // populated our database. Orders reference the local User row, so make the
+    // checkout resilient to that synchronization race.
+    await ensureAuthenticatedUser(userId);
 
     const ip = request.headers.get("x-forwarded-for") || "global";
     const limit = await checkRateLimit(`order:${userId}:${ip}`, 10, 60000);
