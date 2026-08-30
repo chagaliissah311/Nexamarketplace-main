@@ -52,6 +52,16 @@ export function updateOrganizerEvent(eventId, storeId, data) { return prisma.eve
 export function createOrganizerTier(data) { return prisma.eventTicketTier.create({ data }); }
 export function updateOrganizerTier(id, eventId, data) { return prisma.eventTicketTier.update({ where: { id, eventId }, data }); }
 export function removeOrganizerTier(id, eventId) { return prisma.eventTicketTier.update({ where: { id, eventId }, data: { isActive: false } }); }
+export async function createOrganizerEventWithProduct(userId, data) {
+  const store = await prisma.store.findUnique({ where: { userId }, select: { id: true, name: true, status: true } });
+  if (!store) throw new Error("ORGANIZER_STORE_REQUIRED");
+  return prisma.$transaction(async (tx) => {
+    const product = await tx.product.create({ data: { name: data.title, description: data.description, mrp: data.price, price: data.price, images: data.heroImage ? [data.heroImage] : [], videoPreviewUrl: data.promoVideoUrl, category: data.category, subCategory: "Events", type: "IN_PERSON_SESSION", isAvailable: true, eventDate: data.startsAt, maxCapacity: data.capacity, storeId: store.id, location: data.venue } });
+    const event = await tx.event.create({ data: { productId: product.id, storeId: store.id, title: data.title, slug: data.slug, description: data.description, venue: data.venue, category: data.category, heroImage: data.heroImage, promoVideoUrl: data.promoVideoUrl, organizerName: store.name, organizerVerified: store.status === "approved", startsAt: data.startsAt, endsAt: data.endsAt, status: data.status, supportEmail: data.supportEmail, ageRestriction: data.ageRestriction, accessibility: data.accessibility, venueRules: data.venueRules, refundPolicy: data.refundPolicy, cancellationPolicy: data.cancellationPolicy, performers: data.performers, ticketingEnabled: true, allowCancellation: true, reminderEnabled: true, calendarIntegration: true } });
+    const tier = await tx.eventTicketTier.create({ data: { eventId: event.id, name: data.tierName, description: data.tierDescription, benefits: data.tierBenefits, price: data.price, capacity: data.capacity, saleEndsAt: data.saleEndsAt, isActive: true } });
+    return { event, tier, product };
+  });
+}
 
 export function findEventBySlug(slug) { return prisma.event.findUnique({ where: { slug }, select: { id: true } }); }
 export function insertEvent(data) { return prisma.event.create({ data, include: { sessions: true, ticketTiers: true } }); }

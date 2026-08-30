@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import { sendTicketEmail } from "@/lib/ticketEmail";
 import { buildAccessMetadata } from "./purchase-experience.js";
 import { findUser } from "@/modules/identity";
-import { createOrganizerCampaign, createOrganizerCoupon, createOrganizerTier, disableEventStaff, findEvent, findEventBySlug, findEventPreference, findEventStaff, findOrganizerEvent, findOrganizerWorkspace, findPublishedEventBySlug, findPublishedEvents, findRecentEvents, followOrganizer, insertEvent, recordCampaignClick, recordEventView, removeEventPreference, removeOrganizerTier, saveEventPreference, unfollowOrganizer, updateOrganizerEvent, updateOrganizerTier, upsertEventStaff } from "./entertainment.repository.js";
+import { createOrganizerCampaign, createOrganizerCoupon, createOrganizerEventWithProduct, createOrganizerTier, disableEventStaff, findEvent, findEventBySlug, findEventPreference, findEventStaff, findOrganizerEvent, findOrganizerWorkspace, findPublishedEventBySlug, findPublishedEvents, findRecentEvents, followOrganizer, insertEvent, recordCampaignClick, recordEventView, removeEventPreference, removeOrganizerTier, saveEventPreference, unfollowOrganizer, updateOrganizerEvent, updateOrganizerTier, upsertEventStaff } from "./entertainment.repository.js";
 
 export function listEvents({ status = "PUBLISHED", limit = 20 } = {}) {
   return findPublishedEvents(status, Math.min(50, Math.max(1, Number(limit) || 20)));
@@ -47,6 +47,24 @@ export async function addOrganizerPromoCode(userId, input) {
   const discount = Number(input.discount);
   if (!/^[A-Z0-9_-]{3,24}$/.test(code) || !Number.isFinite(discount) || discount <= 0 || discount > 100) throw new Error("INVALID_PROMO");
   return createOrganizerCoupon({ code, description: String(input.description || `${event.title} promotion`), discount, forNewUser: false, forMember: false, isPublic: true, expiresAt: new Date(input.expiresAt), storeId: event.storeId, eventId: event.id });
+}
+
+export async function createOrganizerEvent(userId, input) {
+  const title = cleanText(input.title, 160);
+  const description = cleanText(input.description, 10000);
+  const venue = cleanText(input.venue, 500);
+  const startsAt = new Date(input.startsAt);
+  const endsAt = input.endsAt ? new Date(input.endsAt) : null;
+  const price = Number(input.price);
+  const capacity = Number(input.capacity);
+  if (!title || !description || !venue || Number.isNaN(startsAt.getTime()) || startsAt <= new Date() || (endsAt && (Number.isNaN(endsAt.getTime()) || endsAt <= startsAt))) throw new Error("INVALID_EVENT_DETAILS");
+  if (!Number.isFinite(price) || price < 0 || !Number.isInteger(capacity) || capacity < 1) throw new Error("INVALID_TICKET_DETAILS");
+  const allowedCategories = new Set(["DRAMA_AND_THEATER", "MUSIC", "DANCE", "FILM_AND_MEDIA", "LIVE_ENTERTAINMENT", "COACHING_AND_MASTERCLASSES", "FASHION_AND_BEAUTY", "ART_AND_CULTURE", "COMEDY"]);
+  const category = allowedCategories.has(input.category) ? input.category : "LIVE_ENTERTAINMENT";
+  const baseSlug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 55) || "event";
+  let slug = baseSlug;
+  if (await findEventBySlug(slug)) slug = `${baseSlug}-${Math.random().toString(36).slice(2, 7)}`;
+  return createOrganizerEventWithProduct(userId, { title, slug, description, venue, category, startsAt, endsAt, price, capacity, heroImage: cleanText(input.heroImage, 2000), promoVideoUrl: cleanText(input.promoVideoUrl, 2000), supportEmail: cleanText(input.supportEmail, 320), ageRestriction: cleanText(input.ageRestriction, 500), accessibility: cleanText(input.accessibility, 2000), venueRules: cleanText(input.venueRules, 2000), refundPolicy: cleanText(input.refundPolicy, 2000) || "Refunds are available up to 48 hours before the event.", cancellationPolicy: cleanText(input.cancellationPolicy, 2000) || "Cancellation requests close 48 hours before the event.", performers: Array.isArray(input.performers) ? input.performers.map((item) => cleanText(item, 120)).filter(Boolean).slice(0, 50) : [], tierName: cleanText(input.tierName, 80) || "Regular", tierDescription: cleanText(input.tierDescription, 500) || "General event admission", tierBenefits: Array.isArray(input.tierBenefits) ? input.tierBenefits.map((item) => cleanText(item, 120)).filter(Boolean) : [], saleEndsAt: input.saleEndsAt ? new Date(input.saleEndsAt) : startsAt, status: input.publishNow === false ? "DRAFT" : "PUBLISHED" });
 }
 
 export async function getEventPreferences(userId, eventId, storeId) {
