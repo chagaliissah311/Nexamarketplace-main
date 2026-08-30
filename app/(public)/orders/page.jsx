@@ -7,10 +7,11 @@ import { ShoppingBagIcon, CalendarDaysIcon, CheckCircle2Icon, LayersIcon, AlertT
 import clientLogger from '@/lib/clientLogger'
 import { useAuth } from '@clerk/nextjs';
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 export default function Orders() {
     const { userId } = useAuth();
+    const router = useRouter();
     const searchParams = useSearchParams();
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -20,8 +21,8 @@ export default function Orders() {
     const [processingOrderId, setProcessingOrderId] = useState(null);
     const [dismissedSuccessBanner, setDismissedSuccessBanner] = useState(false);
 
-    const fetchOrders = useCallback(async () => {
-        setLoading(true)
+    const fetchOrders = useCallback(async (background = false) => {
+        if (!background) setLoading(true)
         setError('')
         try {
             const res = await fetch("/api/user/orders", {
@@ -44,13 +45,36 @@ export default function Orders() {
             clientLogger.error("Orders fetch error:", error)
             setError(error.message || 'Unable to load your order history')
         } finally {
-            setLoading(false)
+            if (!background) setLoading(false)
         }
     }, [userId])
 
     useEffect(() => {
         fetchOrders()
     }, [fetchOrders]);
+
+    useEffect(() => {
+        const paymentStatus = searchParams.get("payment");
+        const hasPaidEventOrder = orders.some((order) => order.isPaid && order.orderItems?.some((item) => ['IN_PERSON_SESSION', 'LIVE_STREAM_EVENT'].includes(item?.product?.type)));
+
+        if (paymentStatus === "pending" && hasPaidEventOrder) {
+            router.replace("/access?payment=success");
+            return;
+        }
+
+        if (paymentStatus === "pending") {
+            const poll = setTimeout(() => fetchOrders(true), 3000);
+            return () => clearTimeout(poll);
+        }
+    }, [fetchOrders, orders, router, searchParams]);
+
+    useEffect(() => {
+        const paymentStatus = searchParams.get("payment");
+        const hasPaidEventOrder = orders.some((order) => order.isPaid && order.orderItems?.some((item) => ['IN_PERSON_SESSION', 'LIVE_STREAM_EVENT'].includes(item?.product?.type)));
+        if (dismissedSuccessBanner || (paymentStatus !== "success" && !hasPaidEventOrder)) return;
+        const timer = setTimeout(() => setDismissedSuccessBanner(true), 9000);
+        return () => clearTimeout(timer);
+    }, [dismissedSuccessBanner, orders, searchParams]);
 
     const startPayment = async (order) => {
         setProcessingOrderId(order.id)
@@ -97,7 +121,7 @@ export default function Orders() {
         <div className="min-h-[60vh] flex flex-col items-center justify-center text-center gap-3 px-4">
             <h1 className="text-xl sm:text-2xl font-medium text-slate-700">Order history unavailable</h1>
             <p className="text-sm text-slate-500">{error}</p>
-            <button onClick={fetchOrders} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+            <button onClick={() => fetchOrders()} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
                 Try again
             </button>
         </div>
@@ -178,12 +202,6 @@ export default function Orders() {
     const totalPaid = latestPaidEventOrder ? Number(latestPaidEventOrder.total || 0) : 0;
     const hasPaidEventOrder = paidEventOrders.length > 0;
     const showPaymentSuccessBanner = (paymentStatus === 'success' || hasPaidEventOrder) && !dismissedSuccessBanner;
-
-    useEffect(() => {
-        if (!showPaymentSuccessBanner) return;
-        const timer = setTimeout(() => setDismissedSuccessBanner(true), 9000);
-        return () => clearTimeout(timer);
-    }, [showPaymentSuccessBanner]);
 
     return (
         <div className="min-h-[70vh] px-4 sm:px-6">

@@ -34,7 +34,7 @@ async function handleCallback(request, { redirect }) {
       const contributionId = url.searchParams.get("contributionId");
       const destination = contributionId
         ? `/study/contribution-${encodeURIComponent(contributionId)}?payment=${result.settled || result.alreadyPaid ? "success" : "pending"}`
-        : (result.settled || result.alreadyPaid ? "/orders?payment=success" : "/orders?payment=pending");
+        : (result.settled || result.alreadyPaid ? "/access?payment=success" : "/orders?payment=pending");
       return NextResponse.redirect(new URL(destination, request.url));
     }
     return NextResponse.json({ orderNotificationType: "IPNCHANGE", orderTrackingId: trackingId, status: result.settled ? 1 : 0 });
