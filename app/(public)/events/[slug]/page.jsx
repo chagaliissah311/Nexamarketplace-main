@@ -134,7 +134,7 @@ export default function EventDetailPage() {
                 <p className="mt-3 whitespace-pre-line leading-7 text-slate-600">{event.description || "The organizer has not added an event description yet."}</p>
               </section>
 
-              {schedule.length > 0 && (
+              {(event.ticketTiers || []).length > 0 && (
                 <section className="rounded-2xl border border-slate-200 bg-white p-5">
                   <h2 className="text-lg font-semibold text-slate-800">Ticket tiers</h2>
                   <div className="mt-4 space-y-3">
@@ -164,7 +164,7 @@ export default function EventDetailPage() {
                 </section>
               )}
 
-              <section className="rounded-2xl border border-slate-200 bg-white p-5">
+              {schedule.length > 0 && <section className="rounded-2xl border border-slate-200 bg-white p-5">
                 <h2 className="text-lg font-semibold text-slate-800">Schedule</h2>
                 <div className="mt-4 space-y-3">
                   {schedule.map((slot) => (
@@ -174,7 +174,7 @@ export default function EventDetailPage() {
                     </div>
                   ))}
                 </div>
-              </section>
+              </section>}
 
               {performers.length > 0 && (
                 <section className="rounded-2xl border border-slate-200 bg-white p-5">

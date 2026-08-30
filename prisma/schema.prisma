@@ -972,9 +972,9 @@ model EventTicketTier {
 model Ticket {
   id                    String    @id @default(cuid())
   eventId               String
-  tierId                String
-  orderId               String
-  userId                String
+  tierId                String?
+  orderId               String?
+  userId                String?
   ticketCode            String    @unique
   price                 Decimal   @db.Decimal(10, 2)
   seatLabel             String?
@@ -987,12 +987,12 @@ model Ticket {
   resentAt              DateTime?
   status                String    @default("ACTIVE")
   createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
+  updatedAt             DateTime?
 
   event     Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  tier      EventTicketTier @relation(fields: [tierId], references: [id], onDelete: Restrict)
-  order     Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tier      EventTicketTier? @relation(fields: [tierId], references: [id], onDelete: Restrict)
+  order     Order?          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user      User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
   checkIn   EventCheckIn?
   auditLogs EventAuditLog[]
 
@@ -1108,7 +1108,7 @@ model AccessGrant {
   accessLimit     Int       @default(1)
   unlockedAt      DateTime
   createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  updatedAt       DateTime?
 
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)

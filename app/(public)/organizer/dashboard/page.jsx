@@ -1,24 +1,74 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { BarChart3, Gift, Megaphone, QrCode, Share2, Ticket, TrendingUp, Users } from "lucide-react";
 import { buildCampaignTrackingUrl } from "@/lib/eventDiscovery";
 
+const EMPTY_WORKSPACE = { store: null, events: [], coupons: [], analytics: { salesByDay: [], salesByHour: [], customerLocations: [], funnel: [] }, summary: { views: 0, ticketsSold: 0, revenue: 0, conversion: 0, checkIns: 0, noShows: 0, refunds: 0, failedPayments: 0, returningAttendees: 0 } };
+
 export default function OrganizerDashboardPage() {
+  const router = useRouter();
   const [data, setData] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
   const [campaign, setCampaign] = useState({ eventId: "", name: "", source: "whatsapp", medium: "social", campaign: "", scheduledAt: "" });
   const [promo, setPromo] = useState({ eventId: "", code: "", discount: 10, expiresAt: "" });
   const [eventForm, setEventForm] = useState({ eventId: "", description: "", venue: "", heroImage: "", promoVideoUrl: "", performers: "", ageRestriction: "", accessibility: "", venueRules: "", refundPolicy: "", supportEmail: "" });
   const [tierForm, setTierForm] = useState({ eventId: "", name: "Regular", description: "", benefits: "", price: "", capacity: "", saleEndsAt: "" });
   const [message, setMessage] = useState("");
-  const load = () => fetch("/api/organizer/events").then((r) => r.json()).then((value) => { setData(value); if (value.events?.[0]) { const first = value.events[0]; setCampaign((current) => ({ ...current, eventId: current.eventId || first.id })); setPromo((current) => ({ ...current, eventId: current.eventId || first.id })); setTierForm((current) => ({ ...current, eventId: current.eventId || first.id })); setEventForm((current) => current.eventId ? current : { eventId: first.id, description: first.description || "", venue: first.venue || "", heroImage: first.heroImage || "", promoVideoUrl: first.promoVideoUrl || "", performers: Array.isArray(first.performers) ? first.performers.join(", ") : "", ageRestriction: first.ageRestriction || "", accessibility: first.accessibility || "", venueRules: first.venueRules || "", refundPolicy: first.refundPolicy || "", supportEmail: first.supportEmail || "" }); } });
-  useEffect(() => { load(); }, []);
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/organizer/events", { cache: "no-store" });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.error || `Request failed (${response.status})`);
+      }
+      const value = await response.json();
+      const workspace = value && Object.keys(value).length ? value : EMPTY_WORKSPACE;
+      setData(workspace);
+      if (workspace.events?.[0]) {
+        const first = workspace.events[0];
+        setCampaign((current) => ({ ...current, eventId: current.eventId || first.id }));
+        setPromo((current) => ({ ...current, eventId: current.eventId || first.id }));
+        setTierForm((current) => ({ ...current, eventId: current.eventId || first.id }));
+        setEventForm((current) => current.eventId ? current : { eventId: first.id, description: first.description || "", venue: first.venue || "", heroImage: first.heroImage || "", promoVideoUrl: first.promoVideoUrl || "", performers: Array.isArray(first.performers) ? first.performers.join(", ") : "", ageRestriction: first.ageRestriction || "", accessibility: first.accessibility || "", venueRules: first.venueRules || "", refundPolicy: first.refundPolicy || "", supportEmail: first.supportEmail || "" });
+      }
+    } catch (fetchError) {
+      setData(EMPTY_WORKSPACE);
+      setError(fetchError.message === "Unauthorized" ? "Please sign in to access your organizer workspace." : "We couldn’t load your organizer workspace. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+  useEffect(() => { load(); }, [load]);
   async function createCampaign(event) { event.preventDefault(); setMessage(""); const response = await fetch("/api/organizer/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(campaign) }); const payload = await response.json(); setMessage(response.ok ? "Campaign link created." : payload.error); if (response.ok) load(); }
   async function createPromo(event) { event.preventDefault(); const response = await fetch("/api/organizer/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...promo, kind: "promo" }) }); const payload = await response.json(); setMessage(response.ok ? "Promo code created." : payload.error); if (response.ok) load(); }
   async function submit(kind, payload) { const response = await fetch("/api/organizer/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, kind }) }); const result = await response.json(); setMessage(response.ok ? `${kind === "tier" ? "Ticket tier" : "Event"} saved.` : result.error); if (response.ok) load(); }
   function selectEvent(eventId) { const selected = data.events.find((event) => event.id === eventId); if (!selected) return; setEventForm({ eventId, description: selected.description || "", venue: selected.venue || "", heroImage: selected.heroImage || "", promoVideoUrl: selected.promoVideoUrl || "", performers: Array.isArray(selected.performers) ? selected.performers.join(", ") : "", ageRestriction: selected.ageRestriction || "", accessibility: selected.accessibility || "", venueRules: selected.venueRules || "", refundPolicy: selected.refundPolicy || "", supportEmail: selected.supportEmail || "" }); }
-  if (!data) return <div className="mx-auto max-w-7xl px-4 py-16 text-slate-500">Loading organizer workspace…</div>;
+  if (isLoading && !data) return <div className="mx-auto max-w-7xl px-4 py-16 text-slate-500">Loading organizer workspace…</div>;
+  if (error) {
+    const isUnauthorized = error.includes("sign in") || error.includes("Unauthorized");
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-20 text-center">
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-8 text-left shadow-sm">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-rose-600">Organizer workspace</p>
+          <h1 className="mt-3 text-2xl font-bold text-slate-900">Unable to load dashboard</h1>
+          <p className="mt-3 text-slate-600">{error}</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            {isUnauthorized ? (
+              <button onClick={() => router.push("/sign-in?redirect_url=/organizer/dashboard")} className="ui-button ui-button-primary">Sign in</button>
+            ) : (
+              <button onClick={load} className="ui-button ui-button-primary">Retry</button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
   const summary = data.summary;
   const cards = [["Tickets sold", summary.ticketsSold, Ticket], ["Revenue", `KES ${Number(summary.revenue).toLocaleString()}`, BarChart3], ["Conversion", `${summary.conversion}%`, TrendingUp], ["Check-ins", summary.checkIns, Users]];
   return <main className="mx-auto max-w-7xl px-4 py-10 text-slate-700">
