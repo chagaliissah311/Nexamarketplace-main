@@ -6,12 +6,14 @@ import Image from "next/image"
 import toast from "react-hot-toast"
 import Loading from "@/components/Loading"
 import { useRouter } from "next/navigation"
+import { uploadToImageKit } from "@/lib/imageKitClientUpload"
 
 export default function CreateStore() {
   const [alreadySubmitted, setAlreadySubmitted] = useState(false)
   const [status, setStatus] = useState("")
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState("")
+  const [submitting, setSubmitting] = useState(false)
   const router = useRouter()
 
   const [storeInfo, setStoreInfo] = useState({
@@ -98,9 +100,29 @@ export default function CreateStore() {
     formData.append("image", storeInfo.image)
 
     try {
+      if (!["image/jpeg", "image/png", "image/webp"].includes(storeInfo.image.type) || storeInfo.image.size > 5 * 1024 * 1024) {
+        toast.error("Logo must be a JPG, PNG, or WebP image no larger than 5 MB")
+        return
+      }
+
+      setSubmitting(true)
+      const uploadedLogo = await uploadToImageKit(storeInfo.image, "/stores/logos")
       const res = await fetch("/api/store/create", {
         method: "POST",
-        body: formData,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: storeInfo.name,
+          username: storeInfo.username,
+          description: storeInfo.description,
+          email: storeInfo.email,
+          contact: storeInfo.contact,
+          address: storeInfo.address,
+          town: storeInfo.town,
+          city: storeInfo.city,
+          subCounty: storeInfo.subCounty,
+          storeType: storeInfo.storeType,
+          logoUrl: uploadedLogo.url,
+        }),
       })
       const text = await res.text()
       let data = {}
@@ -118,7 +140,10 @@ export default function CreateStore() {
         toast.error(data.error || `Failed to submit (status: ${res.status})`)
       }
     } catch (error) {
-      toast.error("Something went wrong")
+      clientLogger.error("Store application error:", error)
+      toast.error(error.message || "Something went wrong")
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -185,8 +210,8 @@ export default function CreateStore() {
             <div className="flex flex-col sm:flex-row gap-4 w-full max-w-lg">
               <label className={`flex-1 flex items-center justify-between p-4 border rounded-xl cursor-pointer transition-all ${storeInfo.storeType === "GENERAL" ? "border-slate-800 bg-slate-50 text-slate-900 font-medium ring-1 ring-slate-800" : "border-slate-200 hover:border-slate-300"}`}>
                 <div className="flex flex-col text-left pr-2">
-                  <span className="text-sm font-semibold text-slate-800">General Marketplace</span>
-                  <span className="text-[11px] text-slate-400 font-normal mt-0.5">Digital resources, masterclasses, physical art tools</span>
+                  <span className="text-sm font-semibold text-slate-800">Events &amp; General Marketplace</span>
+                  <span className="text-[11px] text-slate-400 font-normal mt-0.5">Organize events, sell tickets, resources, masterclasses or art tools</span>
                 </div>
                 <input
                   type="radio"
@@ -318,8 +343,8 @@ export default function CreateStore() {
               required
             />
 
-            <button className="bg-slate-800 text-white px-12 py-2 rounded mt-10 mb-40 active:scale-95 hover:bg-slate-900 transition">
-              Submit Application
+            <button disabled={submitting} className="bg-slate-800 text-white px-12 py-2 rounded mt-10 mb-40 active:scale-95 hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-60 transition">
+              {submitting ? "Uploading logo and submitting..." : "Submit Application"}
             </button>
           </form>
         </div>
