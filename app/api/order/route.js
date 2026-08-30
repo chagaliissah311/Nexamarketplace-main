@@ -96,7 +96,9 @@ export async function POST(request) {
   } catch (error) {
     if (isCheckoutValidationError(error)) {
       log.warn({ error: { message: error.message } }, "Order validation failed");
-      return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 400 });
+      // isCheckoutValidationError is an explicit allowlist, so these messages
+      // are safe and useful to return to the buyer without generic sanitizing.
+      return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
     log.error({ error: { message: error.message, stack: error.stack } }, "Order creation error");

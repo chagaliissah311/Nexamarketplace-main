@@ -39,4 +39,21 @@ describe("order route buyer synchronization", () => {
     expect(ensureUserMock).toHaveBeenCalledWith("buyer-1");
     expect(ensureUserMock.mock.invocationCallOrder[0]).toBeLessThan(placeOrderMock.mock.invocationCallOrder[0]);
   });
+
+  it("returns the allowlisted own-store validation message instead of a generic 500", async () => {
+    placeOrderMock.mockRejectedValue(new Error("You cannot order your own products."));
+    const request = new Request("http://localhost/api/order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: [{ productId: "product-1", quantity: 1 }],
+        paymentMethod: "MPESA",
+      }),
+    });
+
+    const response = await POST(request);
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({ error: "You cannot order your own products." });
+  });
 });

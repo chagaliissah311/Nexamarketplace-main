@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { buildEventPurchaseUrl } from "@/lib/eventPurchase";
+import { getYouTubeEmbedUrl } from "@/lib/youtube";
 import { CalendarDays, MapPin, ShieldCheck, Ticket, Share2, Clock3, Sparkles, Users, ChevronRight, Heart, BadgeCheck, Map, CircleDollarSign, CheckCircle2, Ear, Accessibility, UserRoundCheck, Download, CalendarPlus } from "lucide-react";
 
 export default function EventDetailPage() {
@@ -69,6 +70,8 @@ export default function EventDetailPage() {
 
   const performers = Array.isArray(event?.performers) ? event.performers : [];
   const schedule = event?.sessions || [];
+  const youtubeEmbedUrl = getYouTubeEmbedUrl(event?.promoVideoUrl);
+  const heroImage = event?.heroImage || event?.product?.images?.[0];
 
   if (loading) {
     return <div className="mx-auto max-w-5xl px-4 py-16 text-sm text-slate-500">Loading event…</div>;
@@ -86,10 +89,10 @@ export default function EventDetailPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 text-slate-700">
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-        <div className="relative h-64 overflow-hidden bg-gradient-to-br from-violet-500 via-indigo-500 to-slate-900 bg-cover bg-center md:h-[22rem]" style={!event.promoVideoUrl && (event.heroImage || event.product?.images?.[0]) ? { backgroundImage: `linear-gradient(to top, rgba(15,23,42,.8), rgba(15,23,42,.1)), url(${event.heroImage || event.product.images[0]})` } : undefined}>
-          {event.promoVideoUrl && <video src={event.promoVideoUrl} poster={event.heroImage || event.product?.images?.[0]} controls playsInline className="absolute inset-0 h-full w-full object-cover" />}
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(255,255,255,0.2),_transparent_55%)]" />
-          <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between gap-4 md:left-8 md:right-8">
+        <div className="relative h-64 overflow-hidden bg-gradient-to-br from-violet-500 via-indigo-500 to-slate-900 bg-cover bg-center md:h-[22rem]" style={!event.promoVideoUrl && heroImage ? { backgroundImage: `linear-gradient(to top, rgba(15,23,42,.8), rgba(15,23,42,.1)), url(${heroImage})` } : undefined}>
+          {youtubeEmbedUrl ? <iframe src={youtubeEmbedUrl} title={`${event.title} promotional video`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 h-full w-full border-0" /> : event.promoVideoUrl ? <video src={event.promoVideoUrl} poster={heroImage} controls playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" /> : null}
+          {!event.promoVideoUrl && <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(255,255,255,0.2),_transparent_55%)]" />}
+          <div className="absolute left-5 right-5 top-5 flex items-center justify-between gap-4 md:left-8 md:right-8">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-white backdrop-blur-sm">
               <Sparkles className="h-3.5 w-3.5" /> Featured event
             </span>
