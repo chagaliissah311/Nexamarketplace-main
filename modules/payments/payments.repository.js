@@ -11,6 +11,13 @@ export function findPesapalOrders(trackingId) {
   });
 }
 
+export function findOrdersForEntitlements(orderIds) {
+  return prisma.order.findMany({
+    where: { id: { in: orderIds }, isPaid: true },
+    include: { orderItems: { include: { product: true } } },
+  });
+}
+
 export function runPaymentTransaction(work) { return prisma.$transaction(work); }
 export function findPaymentOrders(ids) { return prisma.order.findMany({ where: { id: { in: ids } }, select: { id: true, userId: true, total: true, isPaid: true } }); }
 export function findPaymentVotes(ids) { return prisma.vote.findMany({ where: { id: { in: ids } }, select: { id: true, userId: true, totalPrice: true, paymentStatus: true, paymentExpiresAt: true } }); }

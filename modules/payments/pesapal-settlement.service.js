@@ -3,7 +3,7 @@ import { paidOrderStatus } from "@/modules/orders/index.js";
 import { getPesapalTransactionStatus } from "@/lib/pesapal";
 import logger from "@/lib/logger";
 import { amountsMatch, normalizePesapalStatus, PAYMENT_RESULT } from "./payment-state.js";
-import { findPesapalOrders, runPaymentTransaction } from "./payments.repository.js";
+import { findOrdersForEntitlements, findPesapalOrders, runPaymentTransaction } from "./payments.repository.js";
 
 const log = logger.child({ module: "payments.pesapal" });
 
@@ -54,15 +54,34 @@ export async function settlePesapalPayment(trackingId) {
       if (order.marketingCampaign) await tx.eventCampaign.updateMany({ where: { campaign: order.marketingCampaign, event: { storeId: order.storeId } }, data: { conversions: { increment: 1 }, revenue: { increment: order.total } } });
     }
 
-    for (const order of pendingOrders) {
-      for (const item of order.orderItems) {
-        if (!item.product) continue;
-        await import("@/modules/entertainment/index.js").then(({ createPurchaseEntitlements }) =>
-          createPurchaseEntitlements({ userId: order.userId, orderId: order.id, product: item.product, quantity: item.quantity, ticketTierId: item.ticketTierId, attendeeData: item.attendeeData, db: tx })
-        );
-      }
-    }
     return { orderIds: pendingOrders.map(({ id }) => id) };
   });
-  return { settled: !result.capacityExceeded, ...result, providerResult };
+
+  // Payment settlement must commit independently of slower ticket/QR/email work.
+  // Entitlement creation is idempotent, so callbacks and reconciliation can retry it safely.
+  const entitlementErrors = [];
+  if (!result.capacityExceeded) {
+    const paidOrders = await findOrdersForEntitlements(result.orderIds || orders.map(({ id }) => id));
+    const { createPurchaseEntitlements } = await import("@/modules/entertainment/index.js");
+    for (const order of paidOrders) {
+      for (const item of order.orderItems) {
+        if (!item.product) continue;
+        try {
+          await createPurchaseEntitlements({
+            userId: order.userId,
+            orderId: order.id,
+            product: item.product,
+            quantity: item.quantity,
+            ticketTierId: item.ticketTierId,
+            attendeeData: item.attendeeData,
+          });
+        } catch (error) {
+          entitlementErrors.push({ orderId: order.id, productId: item.productId });
+          log.error({ err: error, trackingId, orderId: order.id, productId: item.productId }, "Paid order entitlement creation failed");
+        }
+      }
+    }
+  }
+
+  return { settled: !result.capacityExceeded, ...result, entitlementPending: entitlementErrors.length > 0, providerResult };
 }
