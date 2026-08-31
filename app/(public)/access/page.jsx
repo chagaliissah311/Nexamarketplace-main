@@ -32,6 +32,7 @@ function formatEventDate(dateString) {
 function AccessPage() {
   const [data, setData] = useState({ grants: [], tickets: [], subscriptions: [] });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   async function ticketAction(ticketCode, action, extra = {}) {
     const response = await fetch(`/api/tickets/${ticketCode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...extra }) });
@@ -44,16 +45,18 @@ function AccessPage() {
   useEffect(() => {
     async function load() {
       setLoading(true);
+      setError("");
       try {
-        const res = await fetch("/api/user/access");
+        const res = await fetch("/api/user/access", { cache: "no-store" });
         const payload = await res.json();
-        if (res.ok) {
-          setData({
-            grants: payload.grants || [],
-            tickets: payload.tickets || [],
-            subscriptions: payload.subscriptions || [],
-          });
-        }
+        if (!res.ok) throw new Error(payload.error || "Unable to load your tickets");
+        setData({
+          grants: payload.grants || [],
+          tickets: payload.tickets || [],
+          subscriptions: payload.subscriptions || [],
+        });
+      } catch {
+        setError("We couldn’t load your tickets. Please refresh and try again.");
       } finally {
         setLoading(false);
       }
@@ -62,6 +65,18 @@ function AccessPage() {
   }, []);
 
   if (loading) return <Loading />;
+
+  if (error) return (
+    <div className="min-h-[70vh] px-4 py-10 sm:px-6">
+      <div className="mx-auto max-w-6xl">
+        <PageTitle heading="My Access" text="Your purchased events, subscriptions, and digital content live here." linkText="Go to home" />
+        <div className="mt-8 rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-700">
+          <p className="font-semibold">{error}</p>
+          <button type="button" onClick={() => window.location.reload()} className="mt-4 rounded-lg bg-rose-700 px-4 py-2 text-sm font-semibold text-white">Retry</button>
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <div className="min-h-[70vh] px-4 sm:px-6 py-10">

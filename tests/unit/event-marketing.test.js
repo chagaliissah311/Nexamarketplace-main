@@ -31,4 +31,11 @@ describe('event marketing helpers', () => {
     expect(eventMatchesFilters(event, { search: 'jazz', location: 'Nairobi', priceMax: 2000, dateRange: 'this-weekend' }, new Date('2026-08-30T10:00:00Z'))).toBe(true);
     expect(eventMatchesFilters(event, { priceMax: 1000 })).toBe(false);
   });
+
+  it('searches organizer names, performers, and words in any order', () => {
+    const event = { title: 'Jazz Under the Stars', venue: 'Nairobi Arboretum', organizerName: 'Nexa Live', performers: ['Amani Quartet'], startsAt: '2026-09-05T18:00:00Z' };
+    expect(eventMatchesFilters(event, { search: 'live nexa' })).toBe(true);
+    expect(eventMatchesFilters(event, { search: 'amani' })).toBe(true);
+    expect(eventMatchesFilters(event, { search: 'missing artist' })).toBe(false);
+  });
 });

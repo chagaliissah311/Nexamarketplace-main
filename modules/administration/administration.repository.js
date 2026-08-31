@@ -58,8 +58,8 @@ export async function readPlatformAnalytics() {
     prisma.contributionDownload.count(), prisma.vote.count(), prisma.vote.count({ where: { paymentStatus: "COMPLETED" } }),
     prisma.vote.aggregate({ where: { paymentStatus: "COMPLETED" }, _sum: { totalPrice: true, voteCount: true } }),
     prisma.event.count(), prisma.ticket.count(), prisma.ticket.aggregate({ _sum: { price: true } }),
-    prisma.eventCheckIn.count(), prisma.serviceBooking.count(), prisma.userSubscription.count(),
-    prisma.userSubscription.count({ where: { status: "ACTIVE" } }),
+    prisma.eventCheckIn.count(), safeCount(prisma.serviceBooking), safeCount(prisma.userSubscription),
+    safeCount(prisma.userSubscription, { where: { status: "ACTIVE" } }),
     prisma.order.findMany({ where: { createdAt: { gte: thirtyDaysAgo } }, select: { createdAt: true, total: true, isPaid: true } }),
   ]);
   return { users, stores, products, orders, paidOrders, marketplaceRevenue: marketplaceRevenue._sum.total || 0,
