@@ -21,7 +21,7 @@ function pdfText(value, fallback = "") {
 function calendar(ticket) {
   const stamp = (value) => new Date(value).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const clean = (value) => String(value || "").replace(/[\\,;]/g, " ").replace(/\n/g, "\\n");
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//NexaAfriqa//Events//EN", "BEGIN:VEVENT", `UID:${ticket.ticketCode}@nexafriqa.com`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(ticket.event.startsAt)}`, `DTEND:${stamp(ticket.event.endsAt || new Date(new Date(ticket.event.startsAt).getTime() + 7200000))}`, `SUMMARY:${clean(ticket.event.title)}`, `LOCATION:${clean(ticket.event.venue)}`, `DESCRIPTION:${clean(ticket.event.venueInstructions || "Present your secure QR ticket at entry.")}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//NexaAfriqa//Events//EN", "BEGIN:VEVENT", `UID:${ticket.ticketCode}@nexaafriqa.com`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(ticket.event.startsAt)}`, `DTEND:${stamp(ticket.event.endsAt || new Date(new Date(ticket.event.startsAt).getTime() + 7200000))}`, `SUMMARY:${clean(ticket.event.title)}`, `LOCATION:${clean(ticket.event.venue)}`, `DESCRIPTION:${clean(ticket.event.venueInstructions || "Present your secure QR ticket at entry.")}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
 }
 
 export async function GET(request, context) {

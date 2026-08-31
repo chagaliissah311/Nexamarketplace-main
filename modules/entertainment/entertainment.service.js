@@ -278,7 +278,7 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
 
       for (let index = 0; index < remainingToCreate; index += 1) {
         const ticketCode = randomUUID().slice(0, 12).toUpperCase();
-        const qrPayload = `https://nexafriqa.com/check-in/${ticketCode}`;
+        const qrPayload = `https://www.nexaafriqa.com/check-in/${ticketCode}`;
         const qrCode = await qrcode.toDataURL(qrPayload);
         const ticket = await db.ticket.create({
           data: {
@@ -312,7 +312,7 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
               eventDate: event.startsAt ? new Date(event.startsAt).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" }) : product.eventDate ? new Date(product.eventDate).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" }) : "To be confirmed",
               venue: event.venue || product.location || "Venue to be confirmed",
               qrCodeUrl: ticket.qrCode || qrCode,
-              receiptUrl: `https://nexafriqa.com/orders?ticket=${ticket.ticketCode}`,
+              receiptUrl: `https://www.nexaafriqa.com/orders?ticket=${ticket.ticketCode}`,
             });
           } catch (error) {
             if (db.eventAuditLog?.create) await db.eventAuditLog.create({ data: { eventId: event.id, ticketId: ticket.id, actorId: userId, action: "TICKET_EMAIL_FAILED", details: { message: String(error?.message || "Delivery failed").slice(0, 300) } } });
