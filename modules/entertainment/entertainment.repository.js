@@ -42,7 +42,7 @@ export async function findOrganizerWorkspace(userId) {
 
 export function createOrganizerCampaign(data) { return prisma.eventCampaign.create({ data }); }
 export function createOrganizerCoupon(data) { return prisma.coupon.create({ data }); }
-export function findOrganizerEvent(eventId, userId) { return prisma.event.findFirst({ where: { id: eventId, store: { userId } }, select: { id: true, storeId: true, slug: true, title: true } }); }
+export function findOrganizerEvent(eventId, userId) { return prisma.event.findFirst({ where: { id: eventId, store: { userId } }, select: { id: true, storeId: true, productId: true, slug: true, title: true } }); }
 export function findEventPreference(userId, eventId, storeId) { return Promise.all([prisma.savedEvent.findUnique({ where: { userId_eventId: { userId, eventId } }, select: { id: true, reminderAt: true } }), storeId ? prisma.organizerFollow.findUnique({ where: { userId_storeId: { userId, storeId } }, select: { id: true } }) : null]); }
 export function saveEventPreference(userId, eventId, reminderAt) { return prisma.savedEvent.upsert({ where: { userId_eventId: { userId, eventId } }, update: { reminderAt, reminderSentAt: null }, create: { userId, eventId, reminderAt } }); }
 export function removeEventPreference(userId, eventId) { return prisma.savedEvent.deleteMany({ where: { userId, eventId } }); }
@@ -52,6 +52,18 @@ export function updateOrganizerEvent(eventId, storeId, data) { return prisma.eve
 export function createOrganizerTier(data) { return prisma.eventTicketTier.create({ data }); }
 export function updateOrganizerTier(id, eventId, data) { return prisma.eventTicketTier.update({ where: { id, eventId }, data }); }
 export function removeOrganizerTier(id, eventId) { return prisma.eventTicketTier.update({ where: { id, eventId }, data: { isActive: false } }); }
+export function deleteOrganizerEventRecord(eventId, storeId, productId) {
+  return prisma.$transaction(async (tx) => {
+    const [tickets, orderItems] = await Promise.all([
+      tx.ticket.count({ where: { eventId } }),
+      productId ? tx.orderItem.count({ where: { productId } }) : 0,
+    ]);
+    if (tickets > 0 || orderItems > 0) throw new Error("EVENT_HAS_ACTIVITY");
+    await tx.event.delete({ where: { id: eventId, storeId } });
+    if (productId) await tx.product.delete({ where: { id: productId, storeId } });
+    return { id: eventId };
+  });
+}
 export async function createOrganizerEventWithProduct(userId, data) {
   const store = await prisma.store.findUnique({ where: { userId }, select: { id: true, name: true, status: true } });
   if (!store) throw new Error("ORGANIZER_STORE_REQUIRED");

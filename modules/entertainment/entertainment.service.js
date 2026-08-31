@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import { sendTicketEmail } from "@/lib/ticketEmail";
 import { buildAccessMetadata } from "./purchase-experience.js";
 import { findUser } from "@/modules/identity";
-import { createOrganizerCampaign, createOrganizerCoupon, createOrganizerEventWithProduct, createOrganizerTier, disableEventStaff, findEvent, findEventBySlug, findEventPreference, findEventStaff, findOrganizerEvent, findOrganizerWorkspace, findPublishedEventBySlug, findPublishedEvents, findRecentEvents, followOrganizer, insertEvent, recordCampaignClick, recordEventView, removeEventPreference, removeOrganizerTier, saveEventPreference, unfollowOrganizer, updateOrganizerEvent, updateOrganizerTier, upsertEventStaff } from "./entertainment.repository.js";
+import { createOrganizerCampaign, createOrganizerCoupon, createOrganizerEventWithProduct, createOrganizerTier, deleteOrganizerEventRecord, disableEventStaff, findEvent, findEventBySlug, findEventPreference, findEventStaff, findOrganizerEvent, findOrganizerWorkspace, findPublishedEventBySlug, findPublishedEvents, findRecentEvents, followOrganizer, insertEvent, recordCampaignClick, recordEventView, removeEventPreference, removeOrganizerTier, saveEventPreference, unfollowOrganizer, updateOrganizerEvent, updateOrganizerTier, upsertEventStaff } from "./entertainment.repository.js";
 
 export function listEvents({ status = "PUBLISHED", limit = 20 } = {}) {
   return findPublishedEvents(status, Math.min(50, Math.max(1, Number(limit) || 20)));
@@ -94,6 +94,12 @@ export async function editOrganizerEvent(userId, eventId, input) {
   if (Array.isArray(input.performers)) data.performers = input.performers.map((item) => cleanText(item, 120)).filter(Boolean).slice(0, 50);
   for (const field of ["startsAt", "endsAt"]) if (input[field]) { const value = new Date(input[field]); if (Number.isNaN(value.getTime())) throw new Error("INVALID_EVENT_DATE"); data[field] = value; }
   return updateOrganizerEvent(event.id, event.storeId, data);
+}
+
+export async function deleteOrganizerEvent(userId, eventId) {
+  const event = await findOrganizerEvent(String(eventId || ""), userId);
+  if (!event) throw new Error("EVENT_FORBIDDEN");
+  return deleteOrganizerEventRecord(event.id, event.storeId, event.productId);
 }
 
 export async function manageOrganizerTier(userId, input) {
