@@ -111,7 +111,6 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
       for (const item of order.orderItems) {
         quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
       }
-      if (order.marketingCampaign) await tx.eventCampaign.updateMany({ where: { campaign: order.marketingCampaign, event: { storeId: order.storeId } }, data: { conversions: { increment: 1 }, revenue: { increment: order.total } } });
     }
     let capacityExceeded = false;
     for (const productId of [...quantities.keys()].sort()) {
@@ -192,7 +191,7 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
     for (const order of confirmedOrders) {
       for (const item of order.orderItems) {
         if (!item.product) continue;
-        await createPurchaseEntitlements({ userId: order.userId, orderId: order.id, product: item.product, quantity: item.quantity, ticketTierId: item.ticketTierId, attendeeData: item.attendeeData, db: tx });
+        await createPurchaseEntitlements({ userId: order.userId, orderId: order.id, product: item.product, quantity: item.quantity });
       }
     }
   } else {

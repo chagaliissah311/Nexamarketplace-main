@@ -49,22 +49,38 @@ model User {
 }
 
 model VerificationProfile {
-  id                String   @id @default(cuid())
-  userId            String   @unique
-  profileType       String
-  identityStatus    String   @default("PENDING")
-  phoneVerified     Boolean  @default(false)
-  payoutVerified    Boolean  @default(false)
-  verifiedAt        DateTime?
-  reviewedBy        String?
-  metadata          Json     @default("{}")
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id             String    @id @default(cuid())
+  userId         String    @unique
+  profileType    String
+  identityStatus String    @default("PENDING")
+  phoneVerified  Boolean   @default(false)
+  payoutVerified Boolean   @default(false)
+  verifiedAt     DateTime?
+  reviewedBy     String?
+  metadata       Json      @default("{}")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
-  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  auditLogs VerificationAudit[]
+
   @@index([identityStatus])
   @@index([profileType, identityStatus])
+}
+
+model VerificationAudit {
+  id             String   @id @default(cuid())
+  verificationId String
+  actorId        String
+  fromStatus     String
+  toStatus       String
+  reason         String?
+  createdAt      DateTime @default(now())
+
+  verification VerificationProfile @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+
+  @@index([verificationId, createdAt])
+  @@index([actorId, createdAt])
 }
 
 model Product {
@@ -228,22 +244,22 @@ model Coupon {
 }
 
 model Store {
-  id                    String         @id @default(cuid())
-  userId                String         @unique
+  id                    String                @id @default(cuid())
+  userId                String                @unique
   name                  String
-  username              String         @unique
+  username              String                @unique
   description           String
-  status                String         @default("pending")
-  isActive              Boolean        @default(false)
-  storeType             StoreType      @default(GENERAL)
+  status                String                @default("pending")
+  isActive              Boolean               @default(false)
+  storeType             StoreType             @default(GENERAL)
   logo                  String
   email                 String
   contact               String
   websiteUrl            String?
   bannerImage           String?
-  gallery               String[]       @default([])
-  createdAt             DateTime       @default(now())
-  updatedAt             DateTime       @updatedAt
+  gallery               String[]              @default([])
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
   address               String
   town                  String?
   city                  String?
@@ -251,10 +267,34 @@ model Store {
   orders                Order[]
   products              Product[]
   events                Event[]
-  user                  User           @relation("StoreUser", fields: [userId], references: [id])
-  conversationsAsVendor Conversation[] @relation("VendorStore")
+  user                  User                  @relation("StoreUser", fields: [userId], references: [id])
+  conversationsAsVendor Conversation[]        @relation("VendorStore")
+  landlordVerification  LandlordVerification?
 
   @@index([name])
+}
+
+model LandlordVerification {
+  id                   String    @id @default(cuid())
+  storeId              String    @unique
+  nationalIdFrontUrl   String
+  nationalIdBackUrl    String
+  propertyPhotoUrl     String
+  ownershipDocumentUrl String
+  landlordFullName     String
+  nationalIdNumber     String
+  propertyName         String
+  ownershipDetails     String
+  status               String    @default("pending")
+  reviewedAt           DateTime?
+  reviewedBy           String?
+  rejectionReason      String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([status])
 }
 
 model SavedSearch {
@@ -989,10 +1029,10 @@ model Ticket {
   createdAt             DateTime  @default(now())
   updatedAt             DateTime?
 
-  event     Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  event     Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
   tier      EventTicketTier? @relation(fields: [tierId], references: [id], onDelete: Restrict)
-  order     Order?          @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  user      User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order     Order?           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user      User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
   checkIn   EventCheckIn?
   auditLogs EventAuditLog[]
 

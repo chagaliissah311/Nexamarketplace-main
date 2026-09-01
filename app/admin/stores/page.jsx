@@ -1,6 +1,7 @@
 'use client'
 import StoreInfo from "@/components/admin/StoreInfo"
 import Loading from "@/components/Loading"
+import AsyncState from "@/components/ui/AsyncState"
 import { useEffect, useState } from "react"
 import clientLogger from '@/lib/clientLogger'
 import toast from "react-hot-toast"
@@ -9,21 +10,20 @@ export default function AdminStores() {
 
     const [stores, setStores] = useState([])
     const [loading, setLoading] = useState(true)
+    const [error, setError] = useState("")
 
     const fetchStores = async () => {
         setLoading(true)
+        setError("")
         try {
             const res = await fetch("/api/admin/stores")
-            const text = await res.text()
-            try {
-                const data = JSON.parse(text)
-                setStores(data.stores || [])
-            } catch {
-                clientLogger.error("Invalid JSON response")
-                setStores([])
-            }
+            const data = await res.json().catch(() => ({}))
+            if (!res.ok) throw new Error(data.error || "Unable to load stores")
+            setStores(data.stores || [])
         } catch (error) {
             clientLogger.error("Stores fetch error:", error)
+            setError(error.message || "Unable to load stores")
+            setStores([])
         } finally {
             setLoading(false)
         }
@@ -82,9 +82,13 @@ export default function AdminStores() {
 
     return (
         <div className="text-slate-500 mb-28">
-            <h1 className="text-2xl">Live <span className="text-slate-800 font-medium">Stores</span></h1>
+            <h1 className="text-2xl">All <span className="text-slate-800 font-medium">Stores</span></h1>
 
-            {stores.length ? (
+            {error ? (
+                <div className="mt-8">
+                    <AsyncState type="error" title="Could not load stores" message={error} action={<button className="ui-button ui-button-secondary" onClick={fetchStores}>Try again</button>} />
+                </div>
+            ) : stores.length ? (
                 <div className="flex flex-col gap-4 mt-4">
                     {stores.map((store) => (
                         <div key={store.id} className="bg-white border border-slate-200 rounded-lg shadow-sm p-6 flex max-md:flex-col gap-4 md:items-end max-w-4xl" >
@@ -186,7 +190,7 @@ export default function AdminStores() {
                 </div>
             ) : (
                 <div className="flex items-center justify-center h-80">
-                    <h1 className="text-3xl text-slate-400 font-medium">No pending stores</h1>
+                    <h1 className="text-3xl text-slate-400 font-medium">No stores found</h1>
                 </div>
             )}
         </div>

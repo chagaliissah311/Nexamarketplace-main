@@ -3,7 +3,7 @@ import { paidOrderStatus } from "@/modules/orders/index.js";
 import { getPesapalTransactionStatus } from "@/lib/pesapal";
 import logger from "@/lib/logger";
 import { amountsMatch, normalizePesapalStatus, PAYMENT_RESULT } from "./payment-state.js";
-import { findOrdersForEntitlements, findPesapalOrders, runPaymentTransaction } from "./payments.repository.js";
+import { findPesapalOrders, runPaymentTransaction } from "./payments.repository.js";
 
 const log = logger.child({ module: "payments.pesapal" });
 
@@ -35,7 +35,7 @@ export async function settlePesapalPayment(trackingId) {
     for (const order of pendingOrders) for (const item of order.orderItems) quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
     const listingKinds = new Map();
     for (const productId of [...quantities.keys()].sort()) {
-      const rows = await tx.$queryRaw`SELECT "type", "category", "ticketsSold", "maxCapacity" FROM "Product" WHERE "id" = ${productId} FOR UPDATE`;
+      const rows = await tx.$queryRaw`SELECT "type", "category", "isCustomService", "ticketsSold", "maxCapacity" FROM "Product" WHERE "id" = ${productId} FOR UPDATE`;
       const product = rows[0];
       const kind = classifyListing(product);
       listingKinds.set(productId, kind);
@@ -51,37 +51,17 @@ export async function settlePesapalPayment(trackingId) {
       await tx.order.update({ where: { id: order.id }, data: { isPaid: true, status: paidOrderStatus(order.status), paymentExpiresAt: null, generatedAt: now } });
       if (order.store?.userId) await tx.vendorBalance.upsert({ where: { userId: order.store.userId }, create: { userId: order.store.userId, balance: order.total, heldAmount: 0 }, update: { balance: { increment: order.total } } });
       for (const item of order.orderItems) if (listingKinds.get(item.productId) === LISTING_KIND.EVENT) await tx.product.update({ where: { id: item.productId }, data: { ticketsSold: { increment: item.quantity } } });
-      if (order.marketingCampaign) await tx.eventCampaign.updateMany({ where: { campaign: order.marketingCampaign, event: { storeId: order.storeId } }, data: { conversions: { increment: 1 }, revenue: { increment: order.total } } });
     }
 
-    return { orderIds: pendingOrders.map(({ id }) => id) };
-  });
-
-  // Payment settlement must commit independently of slower ticket/QR/email work.
-  // Entitlement creation is idempotent, so callbacks and reconciliation can retry it safely.
-  const entitlementErrors = [];
-  if (!result.capacityExceeded) {
-    const paidOrders = await findOrdersForEntitlements(result.orderIds || orders.map(({ id }) => id));
-    const { createPurchaseEntitlements } = await import("@/modules/entertainment/index.js");
-    for (const order of paidOrders) {
+    for (const order of pendingOrders) {
       for (const item of order.orderItems) {
         if (!item.product) continue;
-        try {
-          await createPurchaseEntitlements({
-            userId: order.userId,
-            orderId: order.id,
-            product: item.product,
-            quantity: item.quantity,
-            ticketTierId: item.ticketTierId,
-            attendeeData: item.attendeeData,
-          });
-        } catch (error) {
-          entitlementErrors.push({ orderId: order.id, productId: item.productId });
-          log.error({ err: error, trackingId, orderId: order.id, productId: item.productId }, "Paid order entitlement creation failed");
-        }
+        await import("@/modules/entertainment/index.js").then(({ createPurchaseEntitlements }) =>
+          createPurchaseEntitlements({ userId: order.userId, orderId: order.id, product: item.product, quantity: item.quantity })
+        );
       }
     }
-  }
-
-  return { settled: !result.capacityExceeded, ...result, entitlementPending: entitlementErrors.length > 0, providerResult };
+    return { orderIds: pendingOrders.map(({ id }) => id) };
+  });
+  return { settled: !result.capacityExceeded, ...result, providerResult };
 }
