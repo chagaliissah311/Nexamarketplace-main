@@ -1,11 +1,15 @@
 import { describe, it, expect, vi } from "vitest";
 import { createEventForProduct, createPurchaseEntitlements } from "@/services/entertainmentFlow.js";
 
+vi.mock("@/modules/identity", () => ({
+  findUser: vi.fn().mockResolvedValue(null),
+}));
+
 vi.mock("@/lib/prisma", () => ({
   default: {
     event: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
     eventTicketTier: { findFirst: vi.fn(), create: vi.fn() },
-    ticket: { count: vi.fn(), create: vi.fn() },
+    ticket: { count: vi.fn(), create: vi.fn(), findMany: vi.fn() },
     eventWaitlistEntry: { create: vi.fn() },
     subscriptionPlan: { findFirst: vi.fn(), create: vi.fn() },
     userSubscription: { create: vi.fn() },
@@ -46,6 +50,7 @@ describe("entertainment flow", () => {
   it("does not duplicate tickets when an order already produced entitlements", async () => {
     const prisma = (await import("@/lib/prisma")).default;
     prisma.event.findFirst.mockResolvedValue({ id: "event_1" });
+    prisma.event.update.mockResolvedValue({ id: "event_1", title: "Launch Night", venue: "Nairobi" });
     prisma.ticket.count.mockResolvedValue(2);
     prisma.ticket.findMany.mockResolvedValue([{ id: "existing_ticket" }]);
     prisma.eventTicketTier.findFirst.mockResolvedValue({ id: "tier_1", name: "Standard Admission" });

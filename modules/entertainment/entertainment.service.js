@@ -3,6 +3,8 @@ import qrcode from "qrcode";
 import prisma from "@/lib/prisma";
 import { buildAccessMetadata } from "./purchase-experience.js";
 import { findUser } from "@/modules/identity";
+import { sendTicketEmail } from "@/lib/ticketEmail";
+import logger from "@/lib/logger";
 import {
   createOrganizerCampaign,
   createOrganizerCoupon,
@@ -396,6 +398,25 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
           },
         });
         created.push(ticket);
+
+        try {
+          const recipient = await findUser(userId, { select: { name: true, email: true } });
+          if (recipient?.email) {
+            await sendTicketEmail({
+              to: recipient.email,
+              attendeeName: recipient.name,
+              eventTitle: event.title || product.name,
+              ticketCode,
+              ticketTier: tier.name || "Standard Admission",
+              eventDate: new Date(event.startsAt || product.eventDate || Date.now()).toLocaleString("en-KE"),
+              venue: event.venue || product.location || "Venue to be confirmed",
+              qrCodeUrl: qrCode,
+              receiptUrl: `${process.env.NEXT_PUBLIC_SITE_URL || "https://www.nexaafriqa.com"}/orders`,
+            });
+          }
+        } catch (error) {
+          logger.error({ err: error, ticketId: ticket.id, userId, eventId: event.id }, "Ticket issued but email delivery failed");
+        }
       }
       return [...existingTickets, ...created];
     }

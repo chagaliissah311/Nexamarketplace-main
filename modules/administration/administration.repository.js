@@ -133,29 +133,14 @@ export function upsertAdministrationUser(id, { email, name, image }) {
   return prisma.user.upsert({ where: { id }, update: { role: "ADMIN" }, create: { id, email: email.toLowerCase(), name, image, role: "ADMIN" } });
 }
 
-export async function listAdministrationAuditLogs(skip, take) {
-  if (!prisma.auditLog) return [[], 0];
-  try {
-    return await Promise.all([prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, skip, take }), prisma.auditLog.count()]);
-  } catch {
-    return [[], 0];
-  }
+export function listAdministrationAuditLogs(skip, take) {
+  return Promise.all([prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, skip, take }), prisma.auditLog.count()]);
 }
 
-export async function insertAdministrationAuditLog(data) {
-  if (!prisma.auditLog) return false;
-  try {
-    return await prisma.auditLog.create({ data });
-  } catch {
-    return false;
-  }
+export function insertAdministrationAuditLog(data) {
+  return prisma.auditLog.create({ data });
 }
 
-export async function queryAdministrationAuditLogs(where, skip, take) {
-  if (!prisma.auditLog) return [[], 0];
-  try {
-    return await Promise.all([prisma.auditLog.findMany({ where, orderBy: { createdAt: "desc" }, skip, take }), prisma.auditLog.count({ where })]);
-  } catch {
-    return [[], 0];
-  }
+export function queryAdministrationAuditLogs(where, skip, take) {
+  return Promise.all([prisma.auditLog.findMany({ where, orderBy: { createdAt: "desc" }, skip, take }), prisma.auditLog.count({ where })]);
 }
