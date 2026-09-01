@@ -2,7 +2,7 @@
 import prisma from "@/lib/prisma";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
 
-const supportedPaymentMethods = ["PESAPAL"];
+const supportedPaymentMethods = ["PESAPAL", "MPESA"];
 
 function isValidItem(item) {
   if (!item || typeof item !== "object") return false;
@@ -13,7 +13,7 @@ function isValidItem(item) {
   return true;
 }
 
-export async function placeOrder(userId, { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, shippingAddress, couponCode, checkoutRequestId }) {
+export async function placeOrder(userId, { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, shippingAddress, couponCode, checkoutRequestId, marketingSource, marketingMedium, marketingCampaign }) {
   if (!Array.isArray(items) || items.length === 0) {
     throw new Error("Invalid items");
   }
@@ -26,6 +26,8 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
     .map((item) => ({
       productId: String(item.productId).trim(),
       quantity: Number(item.quantity),
+      ticketTierId: item.ticketTierId ? String(item.ticketTierId).trim() : null,
+      attendeeData: item.attendeeData && typeof item.attendeeData === "object" ? item.attendeeData : null,
     }))
     .filter(isValidItem);
 
@@ -47,7 +49,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
   const [products, checkingUser] = await Promise.all([
     prisma.product.findMany({
       where: { id: { in: productIds }, isAvailable: true },
-      select: { id: true, price: true, type: true, maxCapacity: true, name: true, storeId: true, ticketsSold: true },
+      select: { id: true, price: true, type: true, maxCapacity: true, name: true, storeId: true, ticketsSold: true, event: { select: { id: true, ticketTiers: true } } },
     }),
     prisma.user.findUnique({ where: { id: userId }, select: { role: true } }),
   ]);
@@ -55,6 +57,8 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
   if (products.length !== productIds.length) {
     throw new Error("One or more products are unavailable or invalid");
   }
+  if (coupon?.storeId && products.some((product) => product.storeId !== coupon.storeId)) throw new Error("Coupon does not apply to every item in this checkout");
+  if (coupon?.eventId && products.some((product) => product.event?.id !== coupon.eventId)) throw new Error("Coupon does not apply to this event");
 
   if (checkingUser?.role === "ADMIN") {
     throw new Error("Admin accounts cannot place orders. Use a buyer account.");
@@ -81,10 +85,21 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
       throw new Error(`Product "${product.name}" is missing storeId and cannot be ordered.`);
     }
 
+    let unitPrice = Number(product.price) || 0;
+    if (item.ticketTierId) {
+      const tier = product.event?.ticketTiers?.find((candidate) => candidate.id === item.ticketTierId && candidate.isActive);
+      if (!tier) throw new Error(`Ticket tier is unavailable for "${product.name}"`);
+      const now = new Date();
+      if (tier.saleStartsAt && new Date(tier.saleStartsAt) > now) throw new Error(`Ticket sales have not started for "${tier.name}"`);
+      if (tier.saleEndsAt && new Date(tier.saleEndsAt) <= now) throw new Error(`Ticket sales have ended for "${tier.name}"`);
+      const remaining = tier.capacity == null ? Number.MAX_SAFE_INTEGER : Number(tier.capacity) - Number(tier.soldCount || 0);
+      if (remaining < item.quantity) throw new Error(`Not enough ${tier.name} tickets available. Only ${Math.max(remaining, 0)} left.`);
+      unitPrice = Number(tier.price);
+    }
     if (!itemsByStore[product.storeId]) {
       itemsByStore[product.storeId] = [];
     }
-    itemsByStore[product.storeId].push({ item, product });
+    itemsByStore[product.storeId].push({ item, product, unitPrice });
   }
 
   const transactionActions = [];
@@ -93,14 +108,14 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
   const paymentTTL = 15 * 60 * 1000; // 15 minutes in milliseconds
   const now = new Date();
   const paymentExpiresAt = new Date(now.getTime() + paymentTTL);
-  const grandTotal = Object.values(itemsByStore).flat().reduce((sum, { item, product }) => sum + (Number(product.price) || 0) * item.quantity, 0);
+  const grandTotal = Object.values(itemsByStore).flat().reduce((sum, { item, unitPrice }) => sum + unitPrice * item.quantity, 0);
 
   for (const storeId of Object.keys(itemsByStore)) {
     const storeGroup = itemsByStore[storeId];
     let storeTotal = 0;
     const orderItemsCreate = [];
 
-    for (const { item, product } of storeGroup) {
+    for (const { item, product, unitPrice } of storeGroup) {
       if (product.type === "IN_PERSON_SESSION") {
         const maxCapacity = Number(product.maxCapacity) || 0;
         const ticketsSold = Number(product.ticketsSold) || 0;
@@ -114,11 +129,13 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
         }
       }
 
-      storeTotal += (Number(product.price) || 0) * item.quantity;
+      storeTotal += unitPrice * item.quantity;
       orderItemsCreate.push({
         productId: item.productId,
         quantity: item.quantity,
-        price: product.price,
+        price: unitPrice,
+        ticketTierId: item.ticketTierId,
+        attendeeData: item.attendeeData,
       });
     }
 
@@ -140,6 +157,9 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
           eventLocation,
           eventDate: eventDate ? new Date(eventDate) : undefined,
           buyerNotes,
+          marketingSource: marketingSource ? String(marketingSource).slice(0, 50) : undefined,
+          marketingMedium: marketingMedium ? String(marketingMedium).slice(0, 50) : undefined,
+          marketingCampaign: marketingCampaign ? String(marketingCampaign).slice(0, 100) : undefined,
           shippingAddress: shippingAddress || undefined,
           isCouponUsed: Boolean(coupon),
           coupon: coupon ? { code: coupon.code, description: coupon.description, discount: Number(coupon.discount) } : undefined,
