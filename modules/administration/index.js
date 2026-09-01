@@ -4,6 +4,7 @@ export {
   getAdminCommandCenter,
   getAdminDashboard,
   getAdministrationAuditLogs,
+  getAdministrationDependencyHealth,
   getAdministrationUser,
   getAdministrationUsers,
   getAuditLogs,

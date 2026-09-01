@@ -8,9 +8,27 @@ on:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    environment: production
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       DIRECT_URL: ${{ secrets.DIRECT_URL }}
+      NEXT_PUBLIC_BASE_URL: ${{ secrets.NEXT_PUBLIC_BASE_URL }}
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      CLERK_WEBHOOK_SECRET: ${{ secrets.CLERK_WEBHOOK_SECRET }}
+      SIGNING_SECRET: ${{ secrets.SIGNING_SECRET }}
+      MPESA_CONSUMER_KEY: ${{ secrets.MPESA_CONSUMER_KEY }}
+      MPESA_CONSUMER_SECRET: ${{ secrets.MPESA_CONSUMER_SECRET }}
+      MPESA_SHORTCODE: ${{ secrets.MPESA_SHORTCODE }}
+      MPESA_PASSKEY: ${{ secrets.MPESA_PASSKEY }}
+      MPESA_ENVIRONMENT: production
+      MPESA_CALLBACK_URL: ${{ secrets.MPESA_CALLBACK_URL }}
+      MPESA_CALLBACK_SECRET: ${{ secrets.MPESA_CALLBACK_SECRET }}
+      INTERNAL_SERVICE_SECRET: ${{ secrets.INTERNAL_SERVICE_SECRET }}
+      UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+      UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+      SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+      INNGEST_SIGNING_KEY: ${{ secrets.INNGEST_SIGNING_KEY }}
     outputs:
       docker-pushed: ${{ steps.docker-status.outputs.enabled }}
     steps:
@@ -28,6 +46,12 @@ jobs:
 
       - name: Generate Prisma client
         run: npx prisma generate
+
+      - name: Validate production environment
+        run: npm run validate:production-env
+
+      - name: Apply database migrations
+        run: npm run db:deploy
 
       - name: Run lint
         run: npm run lint

@@ -40,6 +40,8 @@ jobs:
         run: npx prisma generate
       - name: Build application
         run: npm run build
+        env:
+          ALLOW_EMPTY_STOREFRONT_BUILD: 'true'
       - name: Start application
         run: |
           npm run start > /tmp/nexamarketplace-next.log 2>&1 &

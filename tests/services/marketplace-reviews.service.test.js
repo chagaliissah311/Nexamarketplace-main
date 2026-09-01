@@ -9,7 +9,7 @@ const repository = vi.hoisted(() => ({
 
 vi.mock("@/modules/reviews/reviews.repository.js", () => repository);
 
-import { getMarketplaceReviews } from "@/modules/reviews/reviews.service.js";
+import { getMarketplaceReviews } from "@/modules/reviews/index.js";
 
 describe("marketplace reviews", () => {
   it("combines current reviews with legacy ratings and calculates weighted stats", async () => {

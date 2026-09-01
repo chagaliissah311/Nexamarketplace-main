@@ -1,4 +1,4 @@
-import ImageKit from "imagekit";
+import ImageKit from "@imagekit/nodejs";
 
 const missingEnv = !process.env.IMAGEKIT_PUBLIC_KEY || !process.env.IMAGEKIT_PRIVATE_KEY || !process.env.IMAGEKIT_URL_ENDPOINT;
 
@@ -13,10 +13,21 @@ const createFallbackClient = () => ({
 
 const imagekit = missingEnv
   ? createFallbackClient()
-  : new ImageKit({
-      publicKey: process.env.IMAGEKIT_PUBLIC_KEY,
-      privateKey: process.env.IMAGEKIT_PRIVATE_KEY,
-      urlEndpoint: process.env.IMAGEKIT_URL_ENDPOINT,
-    });
+  : (() => {
+      const client = new ImageKit({ privateKey: process.env.IMAGEKIT_PRIVATE_KEY });
+      const urlEndpoint = process.env.IMAGEKIT_URL_ENDPOINT;
+      return {
+        upload: (options) => client.files.upload(options),
+        deleteFile: (fileId) => client.files.delete(fileId),
+        getFileDetails: (fileId) => client.files.get(fileId),
+        getAuthenticationParameters: (...args) => client.helper.getAuthenticationParameters(...args),
+        url: ({ path, expireSeconds, ...options }) => client.helper.buildSrc({
+          ...options,
+          src: path,
+          urlEndpoint,
+          ...(expireSeconds ? { expiresIn: expireSeconds } : {}),
+        }),
+      };
+    })();
 
 export default imagekit;

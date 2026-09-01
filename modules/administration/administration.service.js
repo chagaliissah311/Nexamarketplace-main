@@ -1,5 +1,18 @@
-import { findAdministrationRole, findAdministrationUser, insertAdministrationAuditLog, listAdministrationAuditLogs, listAdministrationUsers, queryAdministrationAuditLogs, readActionQueue, readAdminDashboard, readPlatformAnalytics, searchAdministration, setAdministrationUserRole, upsertAdministrationUser } from "./administration.repository.js";
+import { checkAdministrationDatabase, checkAdministrationSchema, findAdministrationRole, findAdministrationUser, insertAdministrationAuditLog, listAdministrationAuditLogs, listAdministrationUsers, queryAdministrationAuditLogs, readActionQueue, readAdminDashboard, readPlatformAnalytics, searchAdministration, setAdministrationUserRole, upsertAdministrationUser } from "./administration.repository.js";
 import logger from '@/lib/logger'
+import { getPoolStats } from '@/lib/prisma'
+
+export async function getAdministrationDependencyHealth() {
+  const dbStart = Date.now();
+  await checkAdministrationDatabase();
+  const database = { status: "up", durationMs: Date.now() - dbStart };
+  const tables = await checkAdministrationSchema();
+  const schema = {
+    status: tables.length === 5 ? "ok" : "partial",
+    tablesFound: tables.map((row) => row.table_name),
+  };
+  return { database, schema, pool: getPoolStats() };
+}
 
 export async function getAdminDashboard() {
   const dashboard = await readAdminDashboard();

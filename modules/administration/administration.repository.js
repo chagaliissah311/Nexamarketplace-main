@@ -1,5 +1,18 @@
 import prisma from "@/lib/prisma";
 
+export async function checkAdministrationDatabase() {
+  await prisma.$queryRaw`SELECT 1`;
+}
+
+export function checkAdministrationSchema() {
+  return prisma.$queryRaw`
+    SELECT table_name
+    FROM information_schema.tables
+    WHERE table_schema = 'public'
+    AND table_name IN ('Order', 'Product', 'Store', 'User', 'invoice_counters')
+  `;
+}
+
 async function safeCount(model, args = {}) {
   try { return await model.count(args); } catch { return 0; }
 }
