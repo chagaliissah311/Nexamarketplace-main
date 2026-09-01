@@ -1,16 +1,5 @@
-import Banner from "@/components/Banner";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
-import ClientLayoutShell from "@/components/ClientLayoutShell";
+import PublicLayoutClient from '@/components/PublicLayoutClient'
 
 export default function PublicLayout({ children }) {
-
-    return (
-        <ClientLayoutShell>
-            <Banner />
-            <Navbar />
-            {children}
-            <Footer />
-        </ClientLayoutShell>
-    );
+  return <PublicLayoutClient>{children}</PublicLayoutClient>
 }
