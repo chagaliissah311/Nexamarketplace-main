@@ -23,7 +23,16 @@ export default function NotificationsBell() {
   }
 
   useEffect(() => {
-    refreshNotifications()
+    const scheduleRefresh = () => {
+      if ('requestIdleCallback' in window) {
+        const handle = window.requestIdleCallback(() => refreshNotifications())
+        return () => window.cancelIdleCallback(handle)
+      }
+      const timeout = window.setTimeout(refreshNotifications, 1500)
+      return () => window.clearTimeout(timeout)
+    }
+
+    const cleanup = scheduleRefresh()
     const refreshWhenVisible = () => {
       if (document.visibilityState === 'visible') refreshNotifications()
     }
@@ -32,6 +41,7 @@ export default function NotificationsBell() {
     document.addEventListener('visibilitychange', refreshWhenVisible)
 
     return () => {
+      cleanup?.()
       window.clearInterval(interval)
       window.removeEventListener('focus', refreshWhenVisible)
       document.removeEventListener('visibilitychange', refreshWhenVisible)

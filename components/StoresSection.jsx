@@ -4,7 +4,7 @@ import { findFeaturedStores } from '@/services/store.service'
 import { StoreVerifiedBadge } from '@/components/VerifiedBadge'
 
 const StoresSection = async () => {
-  const stores = await findFeaturedStores()
+  const stores = await findFeaturedStores().catch(() => [])
 
   return (
     <section className="py-16">

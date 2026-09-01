@@ -9,6 +9,8 @@ import HomepageTrust from '@/components/HomepageTrust'
 import PlatformHubs from '@/components/PlatformHubs'
 import { listCatalog } from '@/modules/catalog/index.js'
 
+export const dynamic = 'force-dynamic'
+
 async function FeaturedProducts() {
   const featuredProducts = await listCatalog({
     where: { isAvailable: true },

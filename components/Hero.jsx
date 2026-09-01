@@ -180,11 +180,11 @@ const Hero = ({ config }) => {
               <div className="absolute top-0 right-0 w-[45%] sm:w-[50%] h-full overflow-hidden">
                 <Image
                   fill
+                  priority={current === 0}
                   sizes="(max-width: 768px) 100vw, 50vw"
                   className="absolute inset-0 h-full w-full object-cover object-center pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)]"
                   src={slide.image}
                   alt={slide.imageAlt || slide.headline || 'Hero slide'}
-                  preload={current === 0}
                   fetchPriority={current === 0 ? "high" : "auto"}
                 />
               </div>
