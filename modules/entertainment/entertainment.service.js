@@ -3,7 +3,197 @@ import qrcode from "qrcode";
 import prisma from "@/lib/prisma";
 import { buildAccessMetadata } from "./purchase-experience.js";
 import { findUser } from "@/modules/identity";
-import { disableEventStaff, findEvent, findEventBySlug, findEventStaff, findPublishedEvents, findRecentEvents, insertEvent, upsertEventStaff } from "./entertainment.repository.js";
+import {
+  createOrganizerCampaign,
+  createOrganizerCoupon,
+  createOrganizerEventWithProduct,
+  createOrganizerTier,
+  deleteOrganizerEventRecord,
+  disableEventStaff,
+  findEvent,
+  findEventBySlug,
+  findEventPreference,
+  findEventStaff,
+  findOrganizerEvent,
+  findOrganizerWorkspace,
+  findPublishedEvents,
+  findRecentEvents,
+  followOrganizer,
+  insertEvent,
+  removeEventPreference,
+  removeOrganizerTier,
+  saveEventPreference,
+  unfollowOrganizer,
+  updateOrganizerEvent,
+  updateOrganizerTier,
+  upsertEventStaff,
+} from "./entertainment.repository.js";
+
+export async function getOrganizerDashboard(userId) {
+  const workspace = await findOrganizerWorkspace(userId);
+  if (!workspace) {
+    return { store: null, events: [], orders: [], coupons: [] };
+  }
+  return workspace;
+}
+
+export async function createOrganizerEvent(userId, data = {}) {
+  const payload = {
+    ...data,
+    title: String(data.title || "").trim(),
+    description: String(data.description || "").trim(),
+    slug: String(data.slug || "").trim(),
+    venue: String(data.venue || "").trim(),
+    price: Number(data.price ?? 0),
+    capacity: Number(data.capacity ?? 0),
+    startsAt: data.startsAt ? new Date(data.startsAt) : null,
+    endsAt: data.endsAt ? new Date(data.endsAt) : null,
+  };
+
+  if (!payload.title || !payload.slug || !payload.startsAt || Number.isNaN(payload.startsAt.getTime())) {
+    throw new Error("INVALID_EVENT_DETAILS");
+  }
+  if (payload.endsAt && (Number.isNaN(payload.endsAt.getTime()) || payload.endsAt <= payload.startsAt)) {
+    throw new Error("INVALID_EVENT_DETAILS");
+  }
+  if (payload.price <= 0 || payload.capacity <= 0) {
+    throw new Error("INVALID_TICKET_DETAILS");
+  }
+
+  return createOrganizerEventWithProduct(userId, payload);
+}
+
+export async function editOrganizerEvent(userId, eventId, data = {}) {
+  const event = await findOrganizerEvent(eventId, userId);
+  if (!event) throw new Error("EVENT_FORBIDDEN");
+
+  const updates = {
+    title: data.title,
+    description: data.description,
+    venue: data.venue,
+    startsAt: data.startsAt ? new Date(data.startsAt) : undefined,
+    endsAt: data.endsAt ? new Date(data.endsAt) : undefined,
+    status: data.status,
+    slug: data.slug,
+  };
+
+  const payload = Object.fromEntries(Object.entries(updates).filter(([, value]) => value !== undefined && value !== ""));
+  if (payload.startsAt && Number.isNaN(new Date(payload.startsAt).getTime())) {
+    throw new Error("INVALID_EVENT_DETAILS");
+  }
+  if (payload.endsAt && Number.isNaN(new Date(payload.endsAt).getTime())) {
+    throw new Error("INVALID_EVENT_DETAILS");
+  }
+
+  return updateOrganizerEvent(event.storeId, eventId, payload);
+}
+
+export async function addOrganizerPromoCode(userId, data = {}) {
+  const store = await prisma.store.findUnique({ where: { userId }, select: { id: true } });
+  if (!store) throw new Error("ORGANIZER_STORE_REQUIRED");
+
+  const code = String(data.code || "").trim().toUpperCase();
+  const description = String(data.description || "").trim();
+  const discount = Number(data.discount ?? 0);
+  const expiresAt = data.expiresAt ? new Date(data.expiresAt) : null;
+
+  if (!code || !description || !expiresAt || Number.isNaN(expiresAt.getTime()) || discount <= 0) {
+    throw new Error("INVALID_TICKET_DETAILS");
+  }
+
+  return createOrganizerCoupon({
+    code,
+    description,
+    discount,
+    forNewUser: Boolean(data.forNewUser),
+    forMember: Boolean(data.forMember),
+    isPublic: Boolean(data.isPublic),
+    expiresAt,
+    storeId: store.id,
+  });
+}
+
+export async function addOrganizerCampaign(userId, data = {}) {
+  const store = await prisma.store.findUnique({ where: { userId }, select: { id: true } });
+  if (!store) throw new Error("ORGANIZER_STORE_REQUIRED");
+
+  return createOrganizerCampaign({
+    storeId: store.id,
+    eventId: data.eventId || null,
+    campaign: data.campaign || "DEFAULT",
+    title: data.title || "Campaign",
+    message: data.message || "",
+    status: data.status || "DRAFT",
+    scheduledAt: data.scheduledAt ? new Date(data.scheduledAt) : null,
+  });
+}
+
+export async function deleteOrganizerEvent(userId, eventId) {
+  if (!eventId) throw new Error("INVALID_EVENT_DETAILS");
+  const event = await findOrganizerEvent(eventId, userId);
+  if (!event) throw new Error("EVENT_FORBIDDEN");
+  return deleteOrganizerEventRecord(eventId, event.storeId, event.productId);
+}
+
+export async function manageOrganizerTier(userId, data = {}) {
+  const event = await findOrganizerEvent(data.eventId, userId);
+  if (!event) throw new Error("EVENT_FORBIDDEN");
+
+  const tierData = {
+    name: String(data.name || "").trim(),
+    description: String(data.description || "").trim(),
+    benefits: Array.isArray(data.benefits) ? data.benefits : [],
+    price: Number(data.price ?? 0),
+    capacity: Number(data.capacity ?? 0),
+    saleEndsAt: data.saleEndsAt ? new Date(data.saleEndsAt) : null,
+  };
+
+  if (!tierData.name || tierData.price <= 0 || tierData.capacity <= 0) {
+    throw new Error("INVALID_TICKET_DETAILS");
+  }
+
+  if (data.id) {
+    return updateOrganizerTier(data.id, data.eventId, tierData);
+  }
+  return createOrganizerTier({ eventId: data.eventId, ...tierData, isActive: true });
+}
+
+export async function getEventPreferences(userId, eventId, storeId) {
+  if (!eventId && !storeId) {
+    return { saved: false, followed: false, reminderAt: null };
+  }
+
+  const [savedEntry, followEntry] = await findEventPreference(userId, eventId, storeId);
+  return {
+    saved: Boolean(savedEntry),
+    followed: Boolean(followEntry),
+    reminderAt: savedEntry?.reminderAt || null,
+  };
+}
+
+export async function changeEventPreference(userId, payload = {}) {
+  const eventId = payload.eventId || null;
+  const storeId = payload.storeId || null;
+  const reminderAt = payload.reminderAt ? new Date(payload.reminderAt) : null;
+
+  if (storeId) {
+    if (payload.follow === true) {
+      await followOrganizer(userId, storeId);
+    } else if (payload.follow === false) {
+      await unfollowOrganizer(userId, storeId);
+    }
+  }
+
+  if (eventId) {
+    if (payload.saved === false) {
+      await removeEventPreference(userId, eventId);
+    } else if (payload.saved === true || payload.reminderAt !== undefined) {
+      await saveEventPreference(userId, eventId, reminderAt);
+    }
+  }
+
+  return true;
+}
 
 export function listEvents({ status = "PUBLISHED", limit = 20 } = {}) {
   return findPublishedEvents(status, Math.min(50, Math.max(1, Number(limit) || 20)));
@@ -38,6 +228,26 @@ export async function createStandaloneEvent(data) {
     description: data.description || null, venue: data.venue || null,
     status: data.eventStatus || "DRAFT", ticketingEnabled: data.ticketingEnabled ?? true,
   });
+}
+
+export async function getPublicEvent(slug, utmCampaign) {
+  const event = await prisma.event.findFirst({
+    where: { slug, status: "PUBLISHED", ticketingEnabled: true },
+    include: {
+      sessions: { orderBy: { startsAt: "asc" } },
+      ticketTiers: { where: { isActive: true }, orderBy: { price: "asc" } },
+      product: { select: { id: true, images: true, category: true, description: true, location: true, maxCapacity: true, type: true, storeId: true, price: true } },
+      store: { select: { id: true, name: true, status: true, createdAt: true, _count: { select: { events: true } } } },
+      _count: { select: { tickets: true, checkIns: true } },
+    },
+  });
+
+  if (!event) return null;
+
+  return {
+    ...event,
+    utmCampaign: utmCampaign || null,
+  };
 }
 
 export async function createEventForProduct(product, extra = {}, db = prisma) {
