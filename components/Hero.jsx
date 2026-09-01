@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useCallback, useMemo, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { assets } from "@/assets/assets";
 import { ArrowRightIcon, ChevronRightIcon } from "lucide-react";
 import Image from "next/image";
@@ -9,30 +8,8 @@ import CategoriesMarquee from "./CategoriesMarquee";
 import Link from "next/link";
 import { optimizeImageUrl as buildOptimizedImageUrl } from "@/lib/imageOptimizer";
 
-const variants = {
-  enter: (direction) => ({
-    rotateY: direction > 0 ? 45 : -45,
-    opacity: 0,
-    scale: 0.95,
-    zIndex: 0,
-  }),
-  center: {
-    rotateY: 0,
-    opacity: 1,
-    scale: 1,
-    zIndex: 1,
-  },
-  exit: (direction) => ({
-    rotateY: direction > 0 ? -45 : 45,
-    opacity: 0,
-    scale: 0.95,
-    zIndex: 0,
-  }),
-};
-
 const Hero = ({ config }) => {
   const [current, setCurrent] = useState(0);
-  const [direction, setDirection] = useState(1);
   const [isPaused, setIsPaused] = useState(false);
 
   const heroText = config?.heroText || ''
@@ -92,7 +69,6 @@ const Hero = ({ config }) => {
 
   const paginate = useCallback(
     (newDirection) => {
-      setDirection(newDirection);
       setCurrent((prev) => {
         if (newDirection > 0) return (prev + 1) % slides.length;
         return prev === 0 ? slides.length - 1 : prev - 1;
@@ -112,7 +88,6 @@ const Hero = ({ config }) => {
   }, [isPaused, slides.length, paginate]);
 
   const goToSlide = (index) => {
-    setDirection(index > current ? 1 : -1);
     setCurrent(index);
   };
 
@@ -137,20 +112,8 @@ const Hero = ({ config }) => {
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
         >
-          <AnimatePresence initial={false} mode="wait" custom={direction}>
-            <motion.div
+            <div
               key={slide.id}
-              custom={direction}
-              variants={variants}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              transition={{ duration: 0.8, ease: [0.4, 0, 0.2, 1] }}
-              style={{
-                transformOrigin: "left center",
-                backfaceVisibility: "hidden",
-                transformStyle: "preserve-3d",
-              }}
               className={`absolute inset-0 flex flex-col ${slide.bgColor} rounded-3xl overflow-hidden`}
             >
               <div className="p-5 sm:p-16 relative z-10">
@@ -221,8 +184,8 @@ const Hero = ({ config }) => {
                   className="absolute inset-0 h-full w-full object-cover object-center pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)]"
                   src={slide.image}
                   alt={slide.imageAlt || slide.headline || 'Hero slide'}
-                  loading="eager"
-                  priority
+                  preload={current === 0}
+                  fetchPriority={current === 0 ? "high" : "auto"}
                 />
               </div>
 
@@ -230,8 +193,7 @@ const Hero = ({ config }) => {
                 className="absolute inset-0 pointer-events-none z-20 rounded-3xl"
                 style={{ background: "linear-gradient(to right, rgba(0,0,0,0.08) 0%, transparent 15%, transparent 85%, rgba(0,0,0,0.08) 100%)" }}
               />
-            </motion.div>
-          </AnimatePresence>
+            </div>
 
           <button
             onClick={() => paginate(-1)}
@@ -262,12 +224,12 @@ const Hero = ({ config }) => {
           </div>
 
           <div className="absolute bottom-0 left-0 right-0 h-1 bg-slate-300/30 z-30 rounded-b-3xl overflow-hidden">
-            <motion.div
+            <div
               className="h-full bg-slate-800"
-              initial={{ width: "0%" }}
-              animate={{ width: isPaused ? "0%" : "100%" }}
-              transition={{ duration: 6, ease: "linear" }}
               key={current}
+              style={{
+                animation: isPaused ? "none" : "heroProgress 6s linear forwards",
+              }}
             />
           </div>
         </div>

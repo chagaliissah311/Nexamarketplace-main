@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import Hero from '@/components/Hero'
 import BestSelling from '@/components/BestSelling'
 import HowItWorks from '@/components/HowItWorks'
@@ -8,7 +9,7 @@ import HomepageTrust from '@/components/HomepageTrust'
 import PlatformHubs from '@/components/PlatformHubs'
 import { listCatalog } from '@/modules/catalog/index.js'
 
-export default async function Home() {
+async function FeaturedProducts() {
   const featuredProducts = await listCatalog({
     where: { isAvailable: true },
     pageSize: 8,
@@ -17,12 +18,18 @@ export default async function Home() {
     orderBy: { createdAt: 'desc' },
   }).then((result) => result.products.map((product) => JSON.parse(JSON.stringify(product)))).catch(() => [])
 
+  return <BestSelling products={featuredProducts} />
+}
+
+export default function Home() {
   return (
     <main>
       <Hero />
       <HomepageTrust />
       <PlatformHubs />
-      <BestSelling products={featuredProducts} />
+      <Suspense fallback={null}>
+        <FeaturedProducts />
+      </Suspense>
       <StoresSection />
       <CreatorsSection />
       <HowItWorks />
