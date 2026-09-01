@@ -49,11 +49,12 @@ const Navbar = () => {
         <div className="flex items-center justify-between max-w-7xl mx-auto py-4 transition-all">
 
           {/* Logo */}
-          <Link href="/" prefetch={false} className="relative text-4xl font-semibold text-slate-700">
-            NexaAfriqa
-            <span className="text-green-600 text-5xl leading-0">.</span>
-            <p className="absolute text-xs font-semibold -top-1 -right-8 px-3 p-0.5 rounded-full flex items-center gap-2 text-white bg-green-500">plus
-            </p>
+          <Link href="/" prefetch={false} className="relative flex items-center gap-2 text-slate-700">
+            <span className="relative text-4xl font-semibold leading-none">
+              NexaAfriqa
+              <span className="text-green-600 text-5xl leading-0">.</span>
+            </span>
+            <span className="hidden rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-700 sm:inline-flex">Marketplace</span>
           </Link>
 
           <div className="flex items-center gap-3">

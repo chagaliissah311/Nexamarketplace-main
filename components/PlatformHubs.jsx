@@ -7,14 +7,14 @@ import creatorsImage from "@/assets/IMG_1115_JPG.jpeg";
 import learningImage from "@/assets/community1.jpeg";
 
 const hubs = [
-  { image: marketVendorImage, imageAlt: "Local vendor displaying products at an African market", title: "Shop the marketplace", text: "Products and bookable services from local sellers.", href: "/shop" },
-  { image: rentalsImage, imageAlt: "Apartment buildings in Nairobi, Kenya", title: "Find rentals", text: "Browse Kenyan properties and arrange viewings.", href: "/rentals" },
-  { image: creatorsImage, imageAlt: "Kenyan performers presenting a creative production", title: "Discover creators", text: "Find talent, entertainment, events, and creative services.", href: "/creators" },
+  { image: marketVendorImage, imageAlt: "Local vendor displaying products at an African market", title: "Marketplace", text: "Shop products, services, and experiences from trusted local sellers across Kenya.", href: "/shop" },
+  { image: rentalsImage, imageAlt: "Apartment buildings in Nairobi, Kenya", title: "Rentals", text: "Browse homes and spaces in Kenya and arrange your next viewing with confidence.", href: "/rentals" },
+  { image: creatorsImage, imageAlt: "Kenyan performers presenting a creative production", title: "Creators & events", text: "Find creative talent, entertainment, and event services built for memorable experiences.", href: "/creators" },
   {
     image: learningImage,
     imageAlt: "Students building a learning community together",
-    title: "Learn and contribute",
-    text: "Study trusted resources or share academic materials as a contributor.",
+    title: "Learning & community",
+    text: "Explore trusted resources, academic materials, and contributor opportunities that support growth.",
     href: "/study",
     actions: [
       { label: "Study Hub", href: "/study" },
@@ -28,9 +28,9 @@ export default function PlatformHubs() {
   return (
     <section className="mx-auto max-w-7xl px-6 py-16" aria-labelledby="hubs-heading">
       <div className="max-w-2xl">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">Choose your path</p>
-        <h2 id="hubs-heading" className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Everything is organized into four simple hubs.</h2>
-        <p className="mt-3 text-slate-600">Start with what you need today. You can explore the rest when you are ready.</p>
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">One platform, many needs</p>
+        <h2 id="hubs-heading" className="mt-2 text-3xl font-bold tracking-tight text-slate-900">NexaAfriqa brings commerce, creativity, rentals, and learning into one trusted ecosystem.</h2>
+        <p className="mt-3 text-slate-600">Choose the hub that matches your next move, then explore the rest when you are ready.</p>
       </div>
       <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {hubs.map(({ image, imageAlt, title, text, href, actions }) => (

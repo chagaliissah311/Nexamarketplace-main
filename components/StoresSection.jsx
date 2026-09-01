@@ -11,11 +11,11 @@ const StoresSection = async () => {
       <div className="max-w-6xl mx-auto px-4">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-2xl font-semibold mb-3">Business & Stores</h3>
-            <p className="text-slate-600 mb-6 max-w-2xl">Discover verified local businesses and storefronts across multiple categories.</p>
+            <h3 className="text-2xl font-semibold mb-3">Trusted stores</h3>
+            <p className="text-slate-600 mb-6 max-w-2xl">Explore verified businesses, creators, and local sellers behind the next product, booking, or rental you need.</p>
           </div>
           <Link href="/stores" className="inline-block bg-purple-600 hover:bg-purple-700 text-white px-5 py-3 rounded">
-            Browse Stores
+            Browse stores
           </Link>
         </div>
 

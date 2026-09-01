@@ -79,13 +79,13 @@ export default function Footer() {
 
   const footer = config?.footer || {
     brandName: "NexaAfriqa",
-    description: "Welcome to Nexa, the ultimate launchpad for creative talent and artistic innovation. From breathtaking choreography and original scripts to custom beats and session artists, we bring the best of the creative industry together—all in one seamless marketplace.",
+    description: "NexaAfriqa connects Kenyan creators, service providers, and local businesses in one trusted marketplace for experiences, products, rentals, and community growth.",
     links: {
       services: [
-        { label: "Home", href: "/" },
-        { label: "Privacy Policy", href: "/privacy-policy" },
-        { label: "Become Plus Member", href: "/pricing" },
-        { label: "Create Your Store", href: "/create-store" }
+        { label: "Marketplace", href: "/explore" },
+        { label: "Shop", href: "/shop" },
+        { label: "Stores", href: "/stores" },
+        { label: "Pricing", href: "/pricing" }
       ]
     },
     contact: {
@@ -96,17 +96,25 @@ export default function Footer() {
     copyright: "© 2026 NexaAfriqa. All Rights Reserved."
   }
 
-  const servicesLinks = (config?.services || ["Drama & Theatre", "Music & Live Entertainment", "Photography & Video", "Education", "Agriculture", "Community Resources", "Events", "Kenyan rental services"]).map(text => ({ label: text, href: "/" }))
+  const servicesLinks = [
+    { label: "Creative marketplace", href: "/explore" },
+    { label: "Events & tickets", href: "/events" },
+    { label: "Rentals", href: "/rentals" },
+    { label: "Education", href: "/education" },
+    { label: "Agriculture", href: "/agriculture" },
+    { label: "Community & resources", href: "/resources" }
+  ]
 
   const configSocialLinks = config?.footer?.socialLinks || []
   const socialLinksToRender = configSocialLinks.length > 0 ? configSocialLinks : socialIcons
 
   const websiteLinks = ((config?.footer && config.footer.links && config.footer.links.services) || [
     { label: "Home", href: "/" },
-    { label: "Terms of Service", href: "/terms-of-service" },
-    { label: "Privacy Policy", href: "/privacy-policy" },
     { label: "About", href: "/about" },
-    { label: "Create Your Store", href: "/create-store" }
+    { label: "Shop", href: "/shop" },
+    { label: "Stores", href: "/stores" },
+    { label: "Terms of Service", href: "/terms-of-service" },
+    { label: "Privacy Policy", href: "/privacy-policy" }
   ])
 
   const linkSections = [

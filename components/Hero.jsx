@@ -26,8 +26,8 @@ const Hero = ({ config }) => {
       {
         id: 1,
         tag: "NEXA MARKETPLACE",
-        tagText: "One trusted place to discover and transact",
-        headline: "Shop, book, learn and connect across Kenya.",
+        tagText: "Trusted commerce for Kenya",
+        headline: "Shop, book, learn, and grow with one local platform.",
         price: "50,000",
         image: assets.hero_model_img3,
         bgColor: "bg-green-200",
@@ -165,15 +165,15 @@ const Hero = ({ config }) => {
                 ) : null}
 
                 <div className="text-slate-800 text-sm font-medium mt-4 sm:mt-8">
-                  <p>Local sellers. Clear choices. Protected transactions.</p>
-                  <p className="text-2xl sm:text-3xl">Everything you need, one trusted marketplace.</p>
+                  <p>Creative services. Everyday essentials. Verified local sellers.</p>
+                  <p className="text-2xl sm:text-3xl">One trusted marketplace for Kenya’s next opportunity.</p>
                 </div>
 
                 <Link
                   href={config?.featuredProductId ? `/items/${config.featuredProductId}` : "/shop"}
                   className="inline-block bg-slate-800 text-white text-sm py-2.5 px-7 sm:py-5 sm:px-12 mt-6 sm:mt-16 rounded-md hover:bg-slate-900 hover:scale-103 active:scale-95 transition md:pb-10"
                 >
-                  EXPLORE MARKETPLACE
+                  EXPLORE THE MARKETPLACE
                 </Link>
               </div>
 

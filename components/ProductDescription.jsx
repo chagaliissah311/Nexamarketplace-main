@@ -135,7 +135,7 @@ const ProductDescription = ({ product }) => {
 
                 <div className="flex flex-wrap gap-2 pt-2">
                   <span className="px-3 py-1 rounded-full bg-green-50 text-green-700 text-xs font-medium border border-green-100">
-                    {product.category?.replace(/_/g, ' ')}
+                    {product.category ? product.category.replace(/[_-]+/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase()) : 'Marketplace'}
                   </span>
                   {product.subCategory ? (
                     <span className="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-medium border border-indigo-100">

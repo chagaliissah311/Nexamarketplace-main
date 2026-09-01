@@ -122,8 +122,7 @@ export function findAdministrationUser(id) {
     buyerOrders: { orderBy: { createdAt: "desc" }, take: 20, include: { store: { select: { name: true } }, refunds: true } },
     votes: { orderBy: { createdAt: "desc" }, take: 20, include: { option: { select: { name: true } } } },
     contributorProfiles: true, contributorApplications: true, contributions: { orderBy: { createdAt: "desc" }, take: 20 },
-    refunds: { orderBy: { createdAt: "desc" }, take: 20 }, loyaltyPoint: true,
-    loyaltyTransactions: { orderBy: { createdAt: "desc" }, take: 20 },
+    refunds: { orderBy: { createdAt: "desc" }, take: 20 },
     _count: { select: { buyerOrders: true, votes: true, contributions: true, reviews: true, favorites: true, notifications: true } },
   } });
 }
@@ -133,6 +132,30 @@ export function findAdministrationRole(id) { return prisma.user.findUnique({ whe
 export function upsertAdministrationUser(id, { email, name, image }) {
   return prisma.user.upsert({ where: { id }, update: { role: "ADMIN" }, create: { id, email: email.toLowerCase(), name, image, role: "ADMIN" } });
 }
-export function listAdministrationAuditLogs(skip, take) { return Promise.all([prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, skip, take }), prisma.auditLog.count()]); }
-export function insertAdministrationAuditLog(data) { return prisma.auditLog.create({ data }); }
-export function queryAdministrationAuditLogs(where, skip, take) { return Promise.all([prisma.auditLog.findMany({ where, orderBy: { createdAt: "desc" }, skip, take }), prisma.auditLog.count({ where })]); }
+
+export async function listAdministrationAuditLogs(skip, take) {
+  if (!prisma.auditLog) return [[], 0];
+  try {
+    return await Promise.all([prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, skip, take }), prisma.auditLog.count()]);
+  } catch {
+    return [[], 0];
+  }
+}
+
+export async function insertAdministrationAuditLog(data) {
+  if (!prisma.auditLog) return false;
+  try {
+    return await prisma.auditLog.create({ data });
+  } catch {
+    return false;
+  }
+}
+
+export async function queryAdministrationAuditLogs(where, skip, take) {
+  if (!prisma.auditLog) return [[], 0];
+  try {
+    return await Promise.all([prisma.auditLog.findMany({ where, orderBy: { createdAt: "desc" }, skip, take }), prisma.auditLog.count({ where })]);
+  } catch {
+    return [[], 0];
+  }
+}

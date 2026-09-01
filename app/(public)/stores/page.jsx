@@ -16,8 +16,19 @@ export default async function StoresPage() {
  
   return (
     <div className="max-w-6xl mx-auto px-4 py-16">
-      <h1 className="text-3xl font-semibold mb-4">Stores</h1>
-      {!stores.length && <AsyncState type="empty" title="No stores available" message="Approved stores will appear here when they begin publishing." />}
+      <div className="mb-8">
+        <h1 className="text-3xl font-semibold mb-4">Stores</h1>
+        <p className="max-w-2xl text-slate-600">
+          Discover verified businesses, creators, and local sellers behind the products and experiences you see on NexaAfriqa.
+        </p>
+      </div>
+      {!stores.length && (
+        <AsyncState
+          type="empty"
+          title="No stores published yet"
+          message="Approved stores will appear here as soon as they begin publishing products and services."
+        />
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {stores.map(s => (
           <div key={s.id} className="ui-card p-4 transition hover:-translate-y-0.5 hover:shadow-lg">
@@ -30,8 +41,8 @@ export default async function StoresPage() {
                   <h3 className="font-semibold">{s.name}</h3>
                   <StoreVerifiedBadge verification={s.user?.verificationProfile} compact />
                 </div>
-                <p className="text-sm text-slate-500">{s.address || s.username}</p>
-                <p className="text-sm text-slate-400 mt-1">{s.description?.slice(0, 140)}</p>
+                <p className="text-sm text-slate-500">{s.address || s.username || 'Verified seller'}</p>
+                <p className="mt-1 text-sm text-slate-400">{s.description?.slice(0, 140) || 'Store profile is being updated.'}</p>
               </div>
             </div>
             <div className="mt-4 flex items-center justify-between gap-4">
