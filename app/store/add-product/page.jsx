@@ -10,7 +10,7 @@ export default function StoreAddProduct() {
     const entertainmentTypes = ["DIGITAL_DOWNLOAD", "LIVE_STREAM_EVENT", "IN_PERSON_SESSION", "SUBSCRIPTION"];
     
     const [images, setImages] = useState({ 1: null, 2: null, 3: null, 4: null })
-    const [videos, setVideos] = useState({ 1: null, 2: null })
+    const [videos, setVideos] = useState({ 1: null })
     const [storeType, setStoreType] = useState("GENERAL") // ⚡ ADDED: State to track landlord vs general merchant status
     
     const [productInfo, setProductInfo] = useState({
@@ -38,6 +38,7 @@ export default function StoreAddProduct() {
         calendarIntegration: true
     })
     const [loading, setLoading] = useState(false)
+    const [formMessage, setFormMessage] = useState(null)
 
     // ⚡ ADDED: Fetch the store configuration layout on mount
     useEffect(() => {
@@ -72,8 +73,18 @@ export default function StoreAddProduct() {
 
     const onSubmitHandler = async (e) => {
         e.preventDefault()
+        setFormMessage(null)
+
+        const price = Number(productInfo.price)
+        if (!productInfo.name.trim() || !productInfo.description.trim() || !productInfo.category || !Number.isFinite(price) || price <= 0) {
+            const message = "Add a name, description, category, and a price greater than zero."
+            setFormMessage({ type: "error", text: message })
+            toast.error(message)
+            return
+        }
+
         setLoading(true)
-        
+
         try {
             const imageFiles = Object.values(images).filter(Boolean)
             const videoFiles = Object.values(videos).filter(Boolean)
@@ -97,10 +108,11 @@ export default function StoreAddProduct() {
                  body: JSON.stringify(payload)
              })
 
-            const data = await res.json()
+            const data = await res.json().catch(() => ({}))
             
             if (res.ok) {
                 toast.success(storeType === "RENTALS" ? "Rental property added successfully!" : "Product added successfully!")
+                setFormMessage({ type: "success", text: storeType === "RENTALS" ? "Rental property published successfully." : "Product added successfully." })
                 setProductInfo({
                     name: "", description: "", mrp: 0, price: 0, 
                     category: storeType === "RENTALS" ? "KENYAN_RENTAL_HOUSES" : "", 
@@ -108,13 +120,17 @@ export default function StoreAddProduct() {
                     isAvailable: true, isCustomService: false, eventDate: "", eventVenue: "", maxCapacity: "", downloadUrl: "", ticketTierName: "Standard Admission", ticketTierPrice: "", ticketTierCapacity: "", allowWaitlist: true, allowCancellation: true, cancellationPolicy: "Refunds available up to 24 hours before the event.", refundPolicy: "Tickets are refundable before the event starts if canceled within 24 hours.", reminderEnabled: true, calendarIntegration: true
                 })
                 setImages({ 1: null, 2: null, 3: null, 4: null })
-                setVideos({ 1: null, 2: null })
+                setVideos({ 1: null })
             } else {
-                toast.error(data.error || "Failed to add product")
+                const message = data.error || `Failed to add product (status ${res.status})`
+                setFormMessage({ type: "error", text: message })
+                toast.error(message)
             }
         } catch (error) {
             clientLogger.error("Error submitting store product form:", error)
-            toast.error(error.message || "Something went wrong")
+            const message = error.message || "Something went wrong"
+            setFormMessage({ type: "error", text: message })
+            toast.error(message)
         } finally {
             setLoading(false)
         }
@@ -126,7 +142,7 @@ export default function StoreAddProduct() {
         : categories.filter(cat => cat !== "KENYAN_RENTAL_HOUSES");
 
     return (
-        <form onSubmit={onSubmitHandler} className="text-slate-500 mb-28">
+        <form onSubmit={onSubmitHandler} noValidate className="text-slate-500 mb-28">
             <h1 className="text-2xl">
                 Add New {storeType === "RENTALS" ? <span className="text-slate-800 font-medium">Rental Property</span> : <span className="text-slate-800 font-medium">Product</span>}
             </h1>
@@ -186,7 +202,7 @@ export default function StoreAddProduct() {
                 </label>
                 <label className="flex flex-col gap-2">
                     {storeType === "RENTALS" ? "Monthly Rent (kshs)" : "Offer Price (kshs)"}
-                    <input type="number" name="price" onChange={onChangeHandler} value={productInfo.price} 
+                    <input type="number" min="0.01" step="0.01" name="price" onChange={onChangeHandler} value={productInfo.price}
                         placeholder="0" className="w-full max-w-45 p-2 px-4 outline-none border border-slate-200 rounded" required />
                 </label>
             </div>
@@ -297,8 +313,17 @@ export default function StoreAddProduct() {
                 </label>
             </div>
 
-            <button data-testid="submit-product" disabled={loading} className="bg-slate-800 text-white px-6 mt-7 py-2 hover:bg-slate-900 rounded transition disabled:opacity-50">
-                {storeType === "RENTALS" ? "Publish Housing Listing" : "Add Product"}
+            {formMessage && (
+                <p
+                    role={formMessage.type === "error" ? "alert" : "status"}
+                    className={`mt-6 max-w-lg rounded-lg border px-4 py-3 text-sm ${formMessage.type === "error" ? "border-red-200 bg-red-50 text-red-700" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}
+                >
+                    {formMessage.text}
+                </p>
+            )}
+
+            <button type="submit" data-testid="submit-product" disabled={loading} aria-busy={loading} className="bg-slate-800 text-white px-6 mt-7 py-2 hover:bg-slate-900 rounded transition disabled:cursor-not-allowed disabled:opacity-50">
+                {loading ? "Submitting..." : storeType === "RENTALS" ? "Publish Housing Listing" : "Add Product"}
             </button>
         </form>
     )

@@ -8,6 +8,7 @@ import SellerNavbar from "./StoreNavbar"
 import SellerSidebar from "./StoreSidebar"
 import { useAuth } from "@clerk/nextjs"
 import { usePathname, useRouter } from "next/navigation"
+import { Toaster } from "react-hot-toast"
 
 const StoreLayout = ({ children }) => {
 
@@ -109,6 +110,7 @@ const StoreLayout = ({ children }) => {
 
     return (
         <div className="dashboard-shell flex flex-col h-screen bg-slate-50 text-slate-900">
+            <Toaster position="top-center" />
             {/* You can pass down the type property if your global header links ever change contextual layout rules too */}
             <SellerNavbar storeType={storeInfo?.storeType || "GENERAL"} />
             
