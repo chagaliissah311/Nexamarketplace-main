@@ -2,6 +2,7 @@
 import "./globals.css"; 
 import { initSentry } from "@/lib/sentry"; 
 import { ClerkProvider } from '@clerk/nextjs';
+import { ui } from '@clerk/ui';
 import WebVitals from '@/components/WebVitals';
 
 initSentry(); 
@@ -16,8 +17,8 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <ClerkProvider
-      prefetchUI={false}
       publishableKey={publishableKey || undefined}
+      ui={ui}
     >
       <html lang="en">
         <body className="antialiased">

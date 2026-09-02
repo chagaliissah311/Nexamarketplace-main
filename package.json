@@ -44,6 +44,7 @@
     "@clerk/clerk-sdk-node": "^5.1.6",
     "@clerk/nextjs": "^7.5.12",
     "@clerk/shared": "^4.23.0",
+    "@clerk/ui": "1.30.8",
     "@imagekit/nodejs": "^7.9.0",
     "@prisma/adapter-pg": "^7.10.0",
     "@prisma/client": "^7.10.0",
