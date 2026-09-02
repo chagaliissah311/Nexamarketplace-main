@@ -30,7 +30,7 @@ vi.mock('@/modules/stores/stores.repository.js', () => storeRepository)
 
 import { createPesapalCheckout } from '@/modules/payments/index.js'
 import { updateOrderStatus } from '@/modules/orders/index.js'
-import { submitStoreApplication } from '@/modules/stores/index.js'
+import { getStoreRegistrationStatus, submitStoreApplication } from '@/modules/stores/index.js'
 
 describe('critical payment contract', () => {
   beforeEach(() => vi.clearAllMocks())
@@ -81,6 +81,13 @@ describe('critical vendor onboarding contract', () => {
       existing: true,
       store: { id: 'store-1', status: 'pending' },
     })
+    expect(storeRepository.createStoreApplication).not.toHaveBeenCalled()
+  })
+
+  it('checks registration without creating or promoting a vendor account', async () => {
+    storeRepository.findStoreForOwner.mockResolvedValue(null)
+
+    await expect(getStoreRegistrationStatus('buyer-1')).resolves.toBe('not registered')
     expect(storeRepository.createStoreApplication).not.toHaveBeenCalled()
   })
 

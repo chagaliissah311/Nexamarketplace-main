@@ -18,7 +18,6 @@ import {
   updateLandlordVerification,
   moderateStore,
   createStoreApplication,
-  ensureVendorUser,
 } from "./stores.repository.js";
 
 export { findApprovedStoreForOwner, findApprovedStores };
@@ -70,7 +69,6 @@ export async function submitStoreApplication(userId, data) {
 export async function getStoreRegistrationStatus(userId) {
   const store = await findStoreForOwner(userId);
   if (store) return store.status;
-  await ensureVendorUser(userId);
   return "not registered";
 }
 

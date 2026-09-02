@@ -99,18 +99,11 @@ export function findStoreForOwner(userId) { return prisma.store.findFirst({ wher
 export function findStoreByUsername(username) {
   return prisma.store.findFirst({ where: { username: { equals: username, mode: "insensitive" } }, select: { id: true } });
 }
-export function ensureVendorUser(userId, profile = {}) {
-  return prisma.user.upsert({
-    where: { id: userId },
-    update: { role: "VENDOR" },
-    create: { id: userId, email: profile.email || "", name: profile.name || "Clerk User", image: profile.image || "", role: "VENDOR" },
-  });
-}
 export function createStoreApplication(userId, data) {
   return prisma.$transaction(async (tx) => {
     await tx.user.upsert({
-      where: { id: userId }, update: { role: "VENDOR" },
-      create: { id: userId, email: data.email || "", name: data.name, image: data.logo || "", role: "VENDOR" },
+      where: { id: userId }, update: {},
+      create: { id: userId, email: data.email || "", name: data.name, image: data.logo || "", role: "BUYER" },
     });
     const store = await tx.store.create({
       data: {
