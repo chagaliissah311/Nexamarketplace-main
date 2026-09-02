@@ -16,7 +16,6 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <ClerkProvider
-      prefetchUI={false}
       publishableKey={publishableKey || undefined}
     >
       <html lang="en">
