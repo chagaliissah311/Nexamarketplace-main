@@ -1,9 +1,8 @@
 // app/layout.jsx
 import "./globals.css"; 
 import { initSentry } from "@/lib/sentry"; 
-import { ClerkProvider } from '@clerk/nextjs';
-import { ui } from '@clerk/ui';
 import WebVitals from '@/components/WebVitals';
+import ClerkBootstrap from '@/components/ClerkBootstrap';
 
 initSentry(); 
 
@@ -16,16 +15,13 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <ClerkProvider
-      publishableKey={publishableKey || undefined}
-      ui={ui}
-    >
+    <ClerkBootstrap publishableKey={publishableKey || undefined}>
       <html lang="en">
         <body className="antialiased">
           <WebVitals />
           <div>{children}</div>
         </body>
       </html>
-    </ClerkProvider>
+    </ClerkBootstrap>
   );
 }
