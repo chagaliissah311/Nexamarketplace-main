@@ -2,6 +2,7 @@ import { clerkMiddleware, type ClerkMiddlewareAuth } from '@clerk/nextjs/server'
 import { NextResponse, type NextRequest } from 'next/server'
 import logger from './lib/logger'
 import { checkRateLimit } from '@/lib/redisRateLimiter'
+import { buildCsp } from '@/lib/contentSecurityPolicy'
 
 const ALLOWED_ORIGINS = [
   process.env.NEXT_PUBLIC_SITE_URL || 'https://nexamarketplace-main.vercel.app',
@@ -99,37 +100,6 @@ function validateCsrfToken(req: NextRequest) {
   if (req.headers.get('sec-fetch-site') === 'same-origin') return true
 
   return false
-}
-
-function buildCsp() {
-  const isDev = process.env.NODE_ENV === 'development'
-
-  if (isDev) {
-    return [
-      "default-src 'self'",
-      "script-src 'self' 'unsafe-eval' 'unsafe-inline' https:",
-      "worker-src 'self' blob:",
-      "style-src 'self' 'unsafe-inline' https:",
-      "img-src 'self' data: https: blob:",
-      "font-src 'self' data: https:",
-      "connect-src 'self' https: wss:",
-      "frame-src 'self' https:"
-    ].join('; ')
-  }
-
-  return [
-    "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://clerk.accounts.dev https://clerk.nexaafriqa.com https://*.clerk.accounts.dev https://*.clerk.com https://*.clerkusercontent.com https://*.vercel.com https://*.vercel.app",
-    "worker-src 'self' blob:",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.googleapis.com",
-    "img-src 'self' data: https: blob:",
-    "font-src 'self' data: https:",
-    "connect-src 'self' https://upload.imagekit.io https://clerk.accounts.dev https://clerk.nexaafriqa.com https://*.clerk.accounts.dev https://*.clerk.com https://*.clerkusercontent.com https://clerk-telemetry.com https://*.clerk-telemetry.com https://*.vercel.com https://*.vercel.app wss:",
-    "frame-src 'self' https://clerk.accounts.dev https://clerk.nexaafriqa.com https://*.clerk.accounts.dev https://*.clerk.com https://www.youtube-nocookie.com",
-    "object-src 'none'",
-    "base-uri 'self'",
-    "form-action 'self' https://*.clerk.accounts.dev https://clerk.nexaafriqa.com"
-  ].join('; ')
 }
 
 async function proxyHandler(auth: ClerkMiddlewareAuth, req: NextRequest) {
