@@ -119,16 +119,16 @@ function buildCsp() {
 
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://clerk.accounts.dev https://*.clerk.accounts.dev https://*.clerk.com https://*.clerkusercontent.com https://*.vercel.com https://*.vercel.app",
+    "script-src 'self' 'unsafe-inline' https://clerk.accounts.dev https://clerk.nexaafriqa.com https://*.clerk.accounts.dev https://*.clerk.com https://*.clerkusercontent.com https://*.vercel.com https://*.vercel.app",
     "worker-src 'self' blob:",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.googleapis.com",
     "img-src 'self' data: https: blob:",
     "font-src 'self' data: https:",
-    "connect-src 'self' https://upload.imagekit.io https://clerk.accounts.dev https://*.clerk.accounts.dev https://*.clerk.com https://*.clerkusercontent.com https://clerk-telemetry.com https://*.clerk-telemetry.com https://*.vercel.com https://*.vercel.app wss:",
-    "frame-src 'self' https://clerk.accounts.dev https://*.clerk.accounts.dev https://*.clerk.com https://www.youtube-nocookie.com",
+    "connect-src 'self' https://upload.imagekit.io https://clerk.accounts.dev https://clerk.nexaafriqa.com https://*.clerk.accounts.dev https://*.clerk.com https://*.clerkusercontent.com https://clerk-telemetry.com https://*.clerk-telemetry.com https://*.vercel.com https://*.vercel.app wss:",
+    "frame-src 'self' https://clerk.accounts.dev https://clerk.nexaafriqa.com https://*.clerk.accounts.dev https://*.clerk.com https://www.youtube-nocookie.com",
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self' https://*.clerk.accounts.dev"
+    "form-action 'self' https://*.clerk.accounts.dev https://clerk.nexaafriqa.com"
   ].join('; ')
 }
 

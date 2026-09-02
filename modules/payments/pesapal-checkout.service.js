@@ -1,4 +1,4 @@
-import { getPesapalConfig, submitPesapalOrder } from '@/lib/pesapal'
+import { getPesapalConfig, normalizePesapalBillingAddress, submitPesapalOrder } from '@/lib/pesapal'
 import { findPesapalCheckoutOrders, findPesapalCheckoutUser, savePesapalCheckout } from './payments.repository.js'
 
 export async function createPesapalCheckout({ userId, orderIds, paymentPhone = '', origin }) {
@@ -11,11 +11,12 @@ export async function createPesapalCheckout({ userId, orderIds, paymentPhone = '
   const { ipnId } = getPesapalConfig()
   const merchantReference = `NEXA-${orders[0].id}-${Date.now()}`
   const user = await findPesapalCheckoutUser(userId)
+  const billingAddress = normalizePesapalBillingAddress({ email: user?.email, phone: paymentPhone })
   const result = await submitPesapalOrder({
     id: merchantReference, currency: process.env.PESAPAL_CURRENCY?.trim() || 'KES', amount: Number(amount.toFixed(2)),
     description: `NexaAfriqa order ${orders[0].id}`, callback_url: process.env.PESAPAL_CALLBACK_URL?.trim() || `${origin}/api/pesapal/callback`,
     cancellation_url: process.env.PESAPAL_CANCEL_URL?.trim() || `${origin}/orders?payment=cancelled`, notification_id: ipnId,
-    billing_address: { email_address: user?.email || '', phone_number: paymentPhone || undefined },
+    billing_address: billingAddress,
   })
   if (!result.order_tracking_id || !result.redirect_url) throw new Error('Pesapal did not return a payment redirect URL')
   await savePesapalCheckout(userId, ids, { pesapalTrackingId: String(result.order_tracking_id), pesapalMerchantReference: merchantReference, paymentRedirectUrl: String(result.redirect_url), paymentInitiatedAt: new Date(), paymentExpiresAt: new Date(Date.now() + 15 * 60 * 1000) })

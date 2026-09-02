@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { getPesapalConfig, submitPesapalOrder } from "@/lib/pesapal";
+import { getPesapalConfig, normalizePesapalBillingAddress, submitPesapalOrder } from "@/lib/pesapal";
 import { createPendingContributionOrder, prepareContributionPesapalCheckout } from "@/modules/contributions/index.js";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +25,7 @@ export async function POST(request) {
       origin
     );
     callbackUrl.searchParams.set("contributionId", contributionId);
+    const billingAddress = normalizePesapalBillingAddress({ email: checkout.email });
     const result = await submitPesapalOrder({
       id: merchantReference,
       currency: "KES",
@@ -33,7 +34,7 @@ export async function POST(request) {
       callback_url: callbackUrl.toString(),
       cancellation_url: process.env.PESAPAL_CANCEL_URL?.trim() || `${origin}/study/${`contribution-${contributionId}`}?payment=cancelled`,
       notification_id: ipnId,
-      billing_address: { email_address: checkout.email },
+      billing_address: billingAddress,
     });
     if (!result.order_tracking_id || !result.redirect_url) throw new Error("Pesapal did not return a payment redirect URL");
     await checkout.saveTracking(String(result.order_tracking_id), merchantReference);

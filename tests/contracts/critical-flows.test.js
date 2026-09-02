@@ -1,7 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const paymentRepository = vi.hoisted(() => ({ findPesapalCheckoutOrders: vi.fn(), findPesapalCheckoutUser: vi.fn(), savePesapalCheckout: vi.fn() }))
-const pesapal = vi.hoisted(() => ({ getPesapalConfig: vi.fn(), submitPesapalOrder: vi.fn() }))
+const pesapal = vi.hoisted(() => ({
+  getPesapalConfig: vi.fn(),
+  submitPesapalOrder: vi.fn(),
+  normalizePesapalBillingAddress: vi.fn((payload = {}) => {
+    const { email = '', phone = '' } = payload
+    const normalizedEmail = typeof email === 'string' ? email.trim() : ''
+    const normalizedPhone = typeof phone === 'string' ? phone.trim() : ''
+    const billingAddress = {}
+    if (normalizedEmail) billingAddress.email_address = normalizedEmail
+    if (normalizedPhone) billingAddress.phone_number = normalizedPhone
+    if (!Object.keys(billingAddress).length) throw new Error('Provide an email or phone number to continue with Pesapal checkout')
+    return billingAddress
+  }),
+}))
 vi.mock('@/modules/payments/payments.repository.js', () => paymentRepository)
 vi.mock('@/lib/pesapal', () => pesapal)
 
@@ -36,6 +49,13 @@ describe('critical payment contract', () => {
     const result = await createPesapalCheckout({ userId: 'buyer-1', orderIds: ['order-1'], paymentPhone: '254700000000', origin: 'https://example.test' })
     expect(result).toEqual({ redirectUrl: 'https://pay.example.test/1', trackingId: 'track-1' })
     expect(paymentRepository.savePesapalCheckout).toHaveBeenCalledOnce()
+  })
+
+  it('rejects checkout when no usable billing contact is available', async () => {
+    paymentRepository.findPesapalCheckoutOrders.mockResolvedValue([{ id: 'order-1', total: 250 }])
+    paymentRepository.findPesapalCheckoutUser.mockResolvedValue({ email: '' })
+    await expect(createPesapalCheckout({ userId: 'buyer-1', orderIds: ['order-1'], paymentPhone: '', origin: 'https://example.test' })).rejects.toThrow('Provide an email or phone number')
+    expect(pesapal.submitPesapalOrder).not.toHaveBeenCalled()
   })
 })
 
