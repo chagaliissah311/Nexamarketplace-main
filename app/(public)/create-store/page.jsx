@@ -28,6 +28,14 @@ export default function CreateStore() {
     subCounty: "",
     storeType: "GENERAL", // 🏷️ Tracks choice matching schema enum options (GENERAL | RENTALS)
     image: null,
+    landlordFullName: "",
+    nationalIdNumber: "",
+    propertyName: "",
+    ownershipDetails: "",
+    nationalIdFront: null,
+    nationalIdBack: null,
+    propertyPhoto: null,
+    ownershipDocument: null,
   })
 
   const onChangeHandler = (e) => {
@@ -84,6 +92,20 @@ export default function CreateStore() {
       return
     }
 
+    if (storeInfo.storeType === "RENTALS" && (
+      !storeInfo.landlordFullName ||
+      !storeInfo.nationalIdNumber ||
+      !storeInfo.propertyName ||
+      !storeInfo.ownershipDetails ||
+      !storeInfo.nationalIdFront ||
+      !storeInfo.nationalIdBack ||
+      !storeInfo.propertyPhoto ||
+      !storeInfo.ownershipDocument
+    )) {
+      toast.error("All landlord details and verification documents are required for rental stores")
+      return
+    }
+
     const formData = new FormData()
     formData.append("name", storeInfo.name)
     formData.append("username", storeInfo.username)
@@ -107,6 +129,14 @@ export default function CreateStore() {
 
       setSubmitting(true)
       const uploadedLogo = await uploadToImageKit(storeInfo.image, "/stores/logos")
+      const rentalUploads = storeInfo.storeType === "RENTALS"
+        ? await Promise.all([
+            uploadToImageKit(storeInfo.nationalIdFront, "/stores/verification"),
+            uploadToImageKit(storeInfo.nationalIdBack, "/stores/verification"),
+            uploadToImageKit(storeInfo.propertyPhoto, "/stores/verification"),
+            uploadToImageKit(storeInfo.ownershipDocument, "/stores/verification"),
+          ])
+        : []
       const res = await fetch("/api/store/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -122,6 +152,16 @@ export default function CreateStore() {
           subCounty: storeInfo.subCounty,
           storeType: storeInfo.storeType,
           logoUrl: uploadedLogo.url,
+          ...(storeInfo.storeType === "RENTALS" ? {
+            landlordFullName: storeInfo.landlordFullName,
+            nationalIdNumber: storeInfo.nationalIdNumber,
+            propertyName: storeInfo.propertyName,
+            ownershipDetails: storeInfo.ownershipDetails,
+            nationalIdFrontUrl: rentalUploads[0].url,
+            nationalIdBackUrl: rentalUploads[1].url,
+            propertyPhotoUrl: rentalUploads[2].url,
+            ownershipDocumentUrl: rentalUploads[3].url,
+          } : {}),
         }),
       })
       const text = await res.text()
@@ -342,6 +382,42 @@ export default function CreateStore() {
               className="border border-slate-300 outline-slate-400 w-full max-w-lg p-2 rounded resize-none"
               required
             />
+
+            {storeInfo.storeType === "RENTALS" && (
+              <div className="mt-6 w-full max-w-lg space-y-4 rounded-xl border border-amber-200 bg-amber-50 p-5">
+                <div>
+                  <h2 className="text-lg font-semibold text-slate-800">Landlord verification</h2>
+                  <p className="mt-1 text-sm text-slate-600">Provide property ownership details and supporting documents for rental listings.</p>
+                </div>
+                <div>
+                  <p>Landlord full name</p>
+                  <input name="landlordFullName" onChange={onChangeHandler} value={storeInfo.landlordFullName} className="border border-slate-300 outline-slate-400 w-full p-2 rounded" required />
+                </div>
+                <div>
+                  <p>National ID number</p>
+                  <input name="nationalIdNumber" onChange={onChangeHandler} value={storeInfo.nationalIdNumber} className="border border-slate-300 outline-slate-400 w-full p-2 rounded" required />
+                </div>
+                <div>
+                  <p>Property name</p>
+                  <input name="propertyName" onChange={onChangeHandler} value={storeInfo.propertyName} className="border border-slate-300 outline-slate-400 w-full p-2 rounded" required />
+                </div>
+                <div>
+                  <p>Ownership details</p>
+                  <textarea name="ownershipDetails" onChange={onChangeHandler} value={storeInfo.ownershipDetails} rows={3} className="border border-slate-300 outline-slate-400 w-full p-2 rounded resize-none" required />
+                </div>
+                {[
+                  ["nationalIdFront", "National ID front", "image/*,.pdf"],
+                  ["nationalIdBack", "National ID back", "image/*,.pdf"],
+                  ["propertyPhoto", "Property photo", "image/*"],
+                  ["ownershipDocument", "Ownership document", "image/*,.pdf"],
+                ].map(([name, label, accept]) => (
+                  <div key={name}>
+                    <p>{label}</p>
+                    <input type="file" accept={accept} onChange={(e) => setStoreInfo({ ...storeInfo, [name]: e.target.files?.[0] || null })} className="block w-full text-sm" required />
+                  </div>
+                ))}
+              </div>
+            )}
 
             <button disabled={submitting} className="bg-slate-800 text-white px-12 py-2 rounded mt-10 mb-40 active:scale-95 hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-60 transition">
               {submitting ? "Uploading logo and submitting..." : "Submit Application"}
