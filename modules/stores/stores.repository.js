@@ -40,7 +40,7 @@ export function updateOwnerStore(id, data) {
 export function updateApprovedStoreActivity(userId, isActive) { return prisma.store.updateMany({ where: { userId, status: "approved" }, data: { isActive } }); }
 export function findOwnerDashboardSummary(userId) {
   return prisma.$transaction(async (tx) => {
-    const store = await tx.store.findFirst({ where: { userId, status: "approved" }, include: { _count: { select: { products: true, orders: true, conversations: true } } } });
+    const store = await tx.store.findFirst({ where: { userId, status: "approved" }, include: { _count: { select: { products: true, orders: true, conversationsAsVendor: true } } } });
     if (!store) return null;
     const [revenue, pendingOrders, activeProducts] = await Promise.all([
       tx.order.aggregate({ where: { storeId: store.id, status: "COMPLETED", isPaid: true }, _sum: { totalPrice: true } }),
