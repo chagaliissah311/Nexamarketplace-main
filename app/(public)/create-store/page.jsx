@@ -128,15 +128,15 @@ export default function CreateStore() {
       }
 
       setSubmitting(true)
-      const uploadedLogo = await uploadToImageKit(storeInfo.image, "/stores/logos")
-      const rentalUploads = storeInfo.storeType === "RENTALS"
-        ? await Promise.all([
-            uploadToImageKit(storeInfo.nationalIdFront, "/stores/verification"),
-            uploadToImageKit(storeInfo.nationalIdBack, "/stores/verification"),
-            uploadToImageKit(storeInfo.propertyPhoto, "/stores/verification"),
-            uploadToImageKit(storeInfo.ownershipDocument, "/stores/verification"),
-          ])
-        : []
+      const uploads = await Promise.all([
+        uploadToImageKit(storeInfo.image, "/stores/logos"),
+        ...(storeInfo.storeType === "RENTALS" ? [
+          uploadToImageKit(storeInfo.nationalIdFront, "/stores/verification"),
+          uploadToImageKit(storeInfo.nationalIdBack, "/stores/verification"),
+          uploadToImageKit(storeInfo.propertyPhoto, "/stores/verification"),
+          uploadToImageKit(storeInfo.ownershipDocument, "/stores/verification"),
+        ] : []),
+      ])
       const res = await fetch("/api/store/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -151,16 +151,16 @@ export default function CreateStore() {
           city: storeInfo.city,
           subCounty: storeInfo.subCounty,
           storeType: storeInfo.storeType,
-          logoUrl: uploadedLogo.url,
+          logoUrl: uploads[0].url,
           ...(storeInfo.storeType === "RENTALS" ? {
             landlordFullName: storeInfo.landlordFullName,
             nationalIdNumber: storeInfo.nationalIdNumber,
             propertyName: storeInfo.propertyName,
             ownershipDetails: storeInfo.ownershipDetails,
-            nationalIdFrontUrl: rentalUploads[0].url,
-            nationalIdBackUrl: rentalUploads[1].url,
-            propertyPhotoUrl: rentalUploads[2].url,
-            ownershipDocumentUrl: rentalUploads[3].url,
+            nationalIdFrontUrl: uploads[1].url,
+            nationalIdBackUrl: uploads[2].url,
+            propertyPhotoUrl: uploads[3].url,
+            ownershipDocumentUrl: uploads[4].url,
           } : {}),
         }),
       })
