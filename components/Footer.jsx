@@ -108,7 +108,7 @@ export default function Footer() {
   const configSocialLinks = config?.footer?.socialLinks || []
   const socialLinksToRender = configSocialLinks.length > 0 ? configSocialLinks : socialIcons
 
-  const websiteLinks = ((config?.footer && config.footer.links && config.footer.links.services) || [
+  const configuredWebsiteLinks = ((config?.footer && config.footer.links && config.footer.links.services) || [
     { label: "Home", href: "/" },
     { label: "About", href: "/about" },
     { label: "Shop", href: "/shop" },
@@ -116,6 +116,9 @@ export default function Footer() {
     { label: "Terms of Service", href: "/terms-of-service" },
     { label: "Privacy Policy", href: "/privacy-policy" }
   ])
+  const websiteLinks = configuredWebsiteLinks.some((link) => link.href === "/create-store")
+    ? configuredWebsiteLinks
+    : [...configuredWebsiteLinks, { label: "Create a store", href: "/create-store" }]
 
   const linkSections = [
     { title: "SERVICES", links: servicesLinks },
