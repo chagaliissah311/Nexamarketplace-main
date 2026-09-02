@@ -5,7 +5,7 @@ import NotificationsBell from './NotificationsBell'
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useSelector } from "react-redux";
-import { useUser, useClerk, UserButton } from "@clerk/nextjs";
+import { useUser, UserButton } from "@clerk/nextjs";
 
 function MobileLink({ href, close, children, className = '' }) {
   return (
@@ -21,8 +21,7 @@ function MobileLink({ href, close, children, className = '' }) {
 }
 
 const Navbar = () => {
-  const { isLoaded, user } = useUser();
-  const { openSignIn } = useClerk();
+  const { user } = useUser();
   const router = useRouter();
 
   const [search, setSearch] = useState('');
@@ -108,13 +107,12 @@ const Navbar = () => {
               ) : null}
 
               {!user ? (
-                <button
-                  type="button"
-                  onClick={() => { if (!isLoaded) return; openSignIn({ redirectUrl: window.location.href }); }}
+                <Link
+                  href="/sign-in"
                   className="px-5 py-2 bg-orange-500 hover:bg-orange-600 transition text-white rounded-full text-sm"
                 >
                   Login
-                </button>
+                </Link>
               ) : (
                 <UserButton>
                   <UserButton.MenuItems>
@@ -284,13 +282,13 @@ const Navbar = () => {
 
                 <div className="border-t border-slate-100 pt-2 mt-3">
                   {!user ? (
-                    <button
-                      type="button"
-                      onClick={() => { if (isLoaded) { openSignIn({ redirectUrl: window.location.href }); setMobileOpen(false); } }}
+                    <Link
+                      href="/sign-in"
+                      onClick={() => setMobileOpen(false)}
                       className="w-full px-4 py-2.5 bg-orange-500 hover:bg-orange-600 transition text-white rounded-full text-sm"
                     >
                       Login
-                    </button>
+                    </Link>
                   ) : (
                     <UserButton>
                       <UserButton.MenuItems>
