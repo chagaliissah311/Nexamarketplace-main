@@ -60,10 +60,11 @@ export async function getInstitutionSlugs() {
 
 export async function getEducationInstitutions() {
   try {
-    return prisma.institution.findMany({
+    const institutions = await prisma.institution.findMany({
       select: { id: true, slug: true, name: true, description: true },
       orderBy: { name: 'asc' },
     });
+    return institutions.length ? institutions : getStaticEducationInstitutions();
   } catch {
     return getStaticEducationInstitutions();
   }

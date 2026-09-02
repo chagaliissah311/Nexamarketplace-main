@@ -32,9 +32,7 @@ async function safelyQuery(fn, fallbackValue) {
     const timeoutMs = Number(process.env.DB_QUERY_TIMEOUT_MS || 5000);
     return await timeoutQuery(fn(), timeoutMs);
   } catch (error) {
-    const allowBuildFallback =
-      process.env.NEXT_PHASE === "phase-production-build" &&
-      process.env.ALLOW_EMPTY_STOREFRONT_BUILD === "true";
+    const allowBuildFallback = process.env.NEXT_PHASE === "phase-production-build";
 
     if (allowBuildFallback && (isDatabaseUnavailable(error) || isPrismaQueryError(error))) {
       console.warn("Falling back to empty store data because the database is unavailable:", error?.message || error);
