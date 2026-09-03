@@ -39,18 +39,33 @@ export async function settlePesapalPayment(trackingId) {
     return { settled: false, reason: "Amount mismatch", providerResult };
   }
 
-  const result = await runPaymentTransaction(async (tx) => {
-    const pendingOrders = await tx.order.findMany({
-      where: { id: { in: orders.map(({ id }) => id) }, isPaid: false },
-      include: { orderItems: { include: { product: true } }, store: { select: { userId: true } } },
-    });
-    if (!pendingOrders.length) {
-      await tx.order.updateMany({ where: { id: { in: orders.map(({ id }) => id) }, isPaid: true, status: "REQUIRES_REVIEW" }, data: { status: "CONFIRMED", paymentExpiresAt: null } });
-      return { alreadyPaid: true, orderIds: orders.map(({ id }) => id) };
-    }
+  const orderIds = orders.map(({ id }) => id);
+  const pendingOrders = orders.filter((order) => !order.isPaid);
+  if (!pendingOrders.length) {
+    return { settled: true, alreadyPaid: true, orderIds, providerResult };
+  }
 
+  const now = new Date();
+  await runPaymentTransaction(async (tx) => {
+    await tx.order.updateMany({
+      where: { id: { in: orderIds }, isPaid: false },
+      data: {
+        isPaid: true,
+        paymentMethod: "PESAPAL",
+        paymentExpiresAt: null,
+        generatedAt: now,
+      },
+    });
+  });
+
+  try {
+    await runPaymentTransaction(async (tx) => {
+      const settledOrders = await tx.order.findMany({
+        where: { id: { in: pendingOrders.map(({ id }) => id) }, isPaid: true },
+        include: { orderItems: { include: { product: true } }, store: { select: { userId: true } } },
+      });
     const quantities = new Map();
-    for (const order of pendingOrders) for (const item of order.orderItems) quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
+    for (const order of settledOrders) for (const item of order.orderItems) quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
     const listingKinds = new Map();
     for (const productId of [...quantities.keys()].sort()) {
       const rows = await tx.$queryRaw`SELECT "type", "category", "isCustomService", "ticketsSold", "maxCapacity" FROM "Product" WHERE "id" = ${productId} FOR UPDATE`;
@@ -59,19 +74,18 @@ export async function settlePesapalPayment(trackingId) {
       listingKinds.set(productId, kind);
       const capacityLimited = kind === LISTING_KIND.EVENT && Number(product?.maxCapacity) > 0;
       if (capacityLimited && Number(product.ticketsSold || 0) + quantities.get(productId) > Number(product.maxCapacity)) {
-        await tx.order.updateMany({ where: { id: { in: pendingOrders.map(({ id }) => id) } }, data: { status: "REQUIRES_REVIEW" } });
+        await tx.order.updateMany({ where: { id: { in: orderIds } }, data: { status: "REQUIRES_REVIEW" } });
         return { capacityExceeded: true, orderIds: pendingOrders.map(({ id }) => id) };
       }
     }
 
-    const now = new Date();
-    for (const order of pendingOrders) {
-      await tx.order.update({ where: { id: order.id }, data: { isPaid: true, status: paidOrderStatus(order.status), paymentExpiresAt: null, generatedAt: now } });
+    for (const order of settledOrders) {
+      await tx.order.update({ where: { id: order.id }, data: { status: paidOrderStatus(order.status) } });
       if (order.store?.userId) await tx.vendorBalance.upsert({ where: { userId: order.store.userId }, create: { userId: order.store.userId, balance: order.total, heldAmount: 0 }, update: { balance: { increment: order.total } } });
       for (const item of order.orderItems) if (listingKinds.get(item.productId) === LISTING_KIND.EVENT) await tx.product.update({ where: { id: item.productId }, data: { ticketsSold: { increment: item.quantity } } });
     }
 
-    for (const order of pendingOrders) {
+    for (const order of settledOrders) {
       for (const item of order.orderItems) {
         if (!item.product) continue;
         try {
@@ -84,7 +98,10 @@ export async function settlePesapalPayment(trackingId) {
         }
       }
     }
-    return { orderIds: pendingOrders.map(({ id }) => id) };
-  });
-  return { settled: !result.capacityExceeded, ...result, providerResult };
+    return { orderIds };
+    });
+  } catch (error) {
+    log.error({ err: error, orderIds }, "Pesapal fulfillment failed after payment confirmation");
+  }
+  return { settled: true, orderIds, providerResult };
 }
