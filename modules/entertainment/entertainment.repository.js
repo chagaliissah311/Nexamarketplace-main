@@ -2,7 +2,10 @@ import prisma from "@/lib/prisma";
 
 export function findPublishedEvents(status, limit) {
   return prisma.event.findMany({
-    where: { status, ticketingEnabled: true }, orderBy: { startsAt: "asc" }, take: limit,
+    // Store and admin product publishing can create Event records to support
+    // ticket entitlements. Only organizer-created records have an organizer
+    // identity, so keep product-backed entitlement records out of discovery.
+    where: { status, ticketingEnabled: true, storeId: { not: null }, organizerName: { not: null } }, orderBy: { startsAt: "asc" }, take: limit,
     select: {
       id: true, title: true, slug: true, description: true, venue: true, category: true,
       heroImage: true, promoVideoUrl: true, organizerName: true, startsAt: true,
@@ -15,7 +18,7 @@ export function findPublishedEvents(status, limit) {
 
 export function findPublishedEventBySlug(slug) {
   return prisma.event.findFirst({
-    where: { slug, status: "PUBLISHED", ticketingEnabled: true },
+    where: { slug, status: "PUBLISHED", ticketingEnabled: true, storeId: { not: null }, organizerName: { not: null } },
     include: {
       sessions: { orderBy: { startsAt: "asc" } },
       ticketTiers: { where: { isActive: true }, orderBy: { price: "asc" } },
