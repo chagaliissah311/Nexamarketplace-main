@@ -91,7 +91,8 @@ export async function POST(request) {
     log.info({ userId, conversationId: conversation.id }, "Message sent");
     return NextResponse.json({ conversation, message }, { status: 201 });
   } catch (error) {
-    if (["Recipient not found", "Buyer not found", "Vendor not found"].includes(error.message)) return NextResponse.json({ error: error.message }, { status: 404 });
+    if (["Recipient not found", "Buyer not found", "Vendor not found", "Vendor user not found", "Authenticated user not found"].includes(error.message)) return NextResponse.json({ error: error.message }, { status: 404 });
+    if (["Buyer ID is required", "Vendor ID is required", "You cannot message yourself", "Selected buyer account is invalid", "Selected vendor account is invalid"].includes(error.message)) return NextResponse.json({ error: error.message }, { status: 400 });
     if (error.message === "Forbidden") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     log.error({ error: { message: error.message, stack: error.stack } }, "Message POST error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
