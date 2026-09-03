@@ -74,9 +74,14 @@ export async function settlePesapalPayment(trackingId) {
     for (const order of pendingOrders) {
       for (const item of order.orderItems) {
         if (!item.product) continue;
-        await import("@/modules/entertainment/index.js").then(({ createPurchaseEntitlements }) =>
-          createPurchaseEntitlements({ userId: order.userId, orderId: order.id, product: item.product, quantity: item.quantity })
-        );
+        try {
+          await import("@/modules/entertainment/index.js").then(({ createPurchaseEntitlements }) =>
+            createPurchaseEntitlements({ userId: order.userId, orderId: order.id, product: item.product, quantity: item.quantity })
+          );
+        } catch (error) {
+          // Payment settlement must not roll back because entitlement fulfillment failed.
+          log.error({ err: error, orderId: order.id, productId: item.product.id }, "Pesapal entitlement fulfillment failed after payment");
+        }
       }
     }
     return { orderIds: pendingOrders.map(({ id }) => id) };
