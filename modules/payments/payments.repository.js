@@ -16,6 +16,15 @@ export function findPesapalOrders(trackingId, merchantReference) {
   });
 }
 
+export async function findPesapalTrackingIdByMerchantReference(merchantReference) {
+  if (!merchantReference) return null;
+  const order = await prisma.order.findFirst({
+    where: { pesapalMerchantReference: merchantReference },
+    select: { pesapalTrackingId: true },
+  });
+  return order?.pesapalTrackingId || null;
+}
+
 export function findPendingPesapalTrackingIds(userId, limit = 3, now = new Date()) {
   const reconciliationCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
   return prisma.order.findMany({

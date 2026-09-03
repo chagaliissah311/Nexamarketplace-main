@@ -3,7 +3,7 @@ import { paidOrderStatus } from "@/modules/orders/index.js";
 import { getPesapalTransactionStatus } from "@/lib/pesapal";
 import logger from "@/lib/logger";
 import { amountsMatch, getPesapalAmount, normalizePesapalStatus, PAYMENT_RESULT } from "./payment-state.js";
-import { findPendingPesapalTrackingIds, findPesapalOrders, runPaymentTransaction } from "./payments.repository.js";
+import { findPendingPesapalTrackingIds, findPesapalOrders, findPesapalTrackingIdByMerchantReference, runPaymentTransaction } from "./payments.repository.js";
 
 const log = logger.child({ module: "payments.pesapal" });
 
@@ -25,6 +25,7 @@ export async function reconcilePendingPesapalOrdersForUser(userId) {
 }
 
 export async function settlePesapalPayment(trackingId, merchantReference) {
+  trackingId ||= await findPesapalTrackingIdByMerchantReference(merchantReference);
   if (!trackingId) return { settled: false, reason: "Tracking ID is required" };
   const providerResult = await getPesapalTransactionStatus(trackingId);
   const providerStatus = normalizePesapalStatus(providerResult);

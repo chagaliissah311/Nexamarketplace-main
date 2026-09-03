@@ -21,9 +21,9 @@ async function handleCallback(request, { redirect }) {
     url.searchParams.get("orderMerchantReference") ||
     body.OrderMerchantReference ||
     body.orderMerchantReference;
-  if (!trackingId) {
+  if (!trackingId && !merchantReference) {
     if (redirect) return NextResponse.redirect(new URL("/orders?payment=missing", request.url));
-    return NextResponse.json({ error: "OrderTrackingId is required" }, { status: 400 });
+    return NextResponse.json({ error: "OrderTrackingId or OrderMerchantReference is required" }, { status: 400 });
   }
 
   try {
