@@ -2,7 +2,7 @@ import { classifyListing, LISTING_KIND } from "@/modules/catalog/index.js";
 import { paidOrderStatus } from "@/modules/orders/index.js";
 import { getPesapalTransactionStatus } from "@/lib/pesapal";
 import logger from "@/lib/logger";
-import { amountsMatch, normalizePesapalStatus, PAYMENT_RESULT } from "./payment-state.js";
+import { amountsMatch, getPesapalAmount, normalizePesapalStatus, PAYMENT_RESULT } from "./payment-state.js";
 import { findPendingPesapalTrackingIds, findPesapalOrders, runPaymentTransaction } from "./payments.repository.js";
 
 const log = logger.child({ module: "payments.pesapal" });
@@ -33,8 +33,9 @@ export async function settlePesapalPayment(trackingId) {
   const orders = await findPesapalOrders(trackingId);
   if (!orders.length) return { settled: false, reason: "Order not found", providerResult };
   const expectedAmount = orders.reduce((sum, order) => sum + Number(order.total), 0);
-  if (!amountsMatch(expectedAmount, providerResult.amount)) {
-    log.error({ trackingId, expectedAmount, receivedAmount: providerResult.amount }, "Pesapal amount mismatch");
+  const receivedAmount = getPesapalAmount(providerResult);
+  if (!amountsMatch(expectedAmount, receivedAmount)) {
+    log.error({ trackingId, expectedAmount, receivedAmount }, "Pesapal amount mismatch");
     return { settled: false, reason: "Amount mismatch", providerResult };
   }
 
