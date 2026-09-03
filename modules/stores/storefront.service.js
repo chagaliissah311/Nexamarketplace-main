@@ -1,6 +1,7 @@
 // Public storefront queries. Consumers import through modules/stores/index.js.
 import prisma from "@/lib/prisma";
 import { getCached } from "@/lib/cache";
+import { publicProductWhere } from "@/lib/publicProductVisibility";
 
 function isDatabaseUnavailable(error) {
   const message = error?.message || "";
@@ -59,7 +60,7 @@ export async function findPublicStores() {
           subCounty: true,
           address: true,
           user: { select: { verificationProfile: { select: { identityStatus: true, profileType: true, verifiedAt: true } } } },
-          _count: { select: { products: true } },
+          _count: { select: { products: { where: publicProductWhere } } },
         },
       }),
     []
@@ -87,7 +88,7 @@ export async function findPublicStoreById(id) {
           createdAt: true,
           userId: true,
           user: { select: { verificationProfile: { select: { identityStatus: true, profileType: true, verifiedAt: true } } } },
-          _count: { select: { products: true } },
+          _count: { select: { products: { where: publicProductWhere } } },
         },
       });
       if (!store || !store.isActive || store.status !== "approved") return null;
@@ -127,7 +128,7 @@ export async function findPublicStoreServices(storeId) {
         where: {
           storeId,
           isAvailable: true,
-          NOT: { category: "KENYAN_RENTAL_HOUSES" },
+          ...publicProductWhere,
         },
         select: {
           id: true,

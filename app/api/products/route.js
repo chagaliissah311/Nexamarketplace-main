@@ -11,8 +11,8 @@ const log = logger.child({ route: "/api/products" });
 const CACHE_TTL = 300;
 const PAGE_SIZE = 24;
 // Version the cache whenever catalogue membership rules change so previously
-// cached rental-inclusive responses cannot leak back into product grids.
-const CACHE_PREFIX = "cache:products:v2:";
+// cached responses cannot leak excluded listings back into product grids.
+const CACHE_PREFIX = "cache:products:v3:";
 const STALE_CACHE_TTL = 3600;
 
 function boundedParam(value, maxLength) {

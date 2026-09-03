@@ -1,8 +1,7 @@
 import prisma from "@/lib/prisma";
+import { publicProductWhere } from "@/lib/publicProductVisibility";
 
-export const marketplaceWhere = Object.freeze({
-  NOT: { category: "KENYAN_RENTAL_HOUSES" },
-});
+export const marketplaceWhere = publicProductWhere;
 
 export function findCatalogProducts({ where = {}, skip = 0, take = 25, select, include, orderBy }) {
   return prisma.product.findMany({
