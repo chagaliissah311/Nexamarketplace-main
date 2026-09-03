@@ -29,9 +29,8 @@ export async function GET(request) {
         return NextResponse.json(
             {
                 error: "Internal Server Error",
-                ...(process.env.NODE_ENV !== "production" && {
-                    detail: error.message,
-                }),
+                detail: error.message,
+                stack: error.stack,
             },
             { status: 500 }
         );
