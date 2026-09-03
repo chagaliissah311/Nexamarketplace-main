@@ -3,9 +3,26 @@ import { paidOrderStatus } from "@/modules/orders/index.js";
 import { getPesapalTransactionStatus } from "@/lib/pesapal";
 import logger from "@/lib/logger";
 import { amountsMatch, normalizePesapalStatus, PAYMENT_RESULT } from "./payment-state.js";
-import { findPesapalOrders, runPaymentTransaction } from "./payments.repository.js";
+import { findPendingPesapalTrackingIds, findPesapalOrders, runPaymentTransaction } from "./payments.repository.js";
 
 const log = logger.child({ module: "payments.pesapal" });
+
+export async function reconcilePendingPesapalOrdersForUser(userId) {
+  if (!userId) return [];
+  const pending = await findPendingPesapalTrackingIds(userId);
+  const results = await Promise.allSettled(
+    pending.map(({ pesapalTrackingId }) => settlePesapalPayment(pesapalTrackingId))
+  );
+  results.forEach((result, index) => {
+    if (result.status === "rejected") {
+      log.warn(
+        { err: result.reason, trackingId: pending[index]?.pesapalTrackingId },
+        "Pending Pesapal payment reconciliation failed"
+      );
+    }
+  });
+  return results;
+}
 
 export async function settlePesapalPayment(trackingId) {
   if (!trackingId) return { settled: false, reason: "Tracking ID is required" };

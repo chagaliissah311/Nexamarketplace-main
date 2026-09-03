@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { findOrdersForUser } from "@/modules/orders/index.js";
+import { reconcilePendingPesapalOrdersForUser } from "@/modules/payments/index.js";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/user/orders" });
@@ -25,6 +26,9 @@ export async function GET(request) {
     const cursor = searchParams.get("cursor");
     const take = Math.min(parseInt(searchParams.get("limit") || "20", 10), 100);
 
+    // Pesapal can redirect the browser before its IPN status has reached us.
+    // Re-check only the user's few active tracking IDs before returning orders.
+    await reconcilePendingPesapalOrdersForUser(userId);
     const result = await findOrdersForUser(userId, { cursor, take });
 
     log.info({ userId, count: result.orders.length, hasMore: result.hasMore });

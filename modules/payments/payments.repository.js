@@ -11,6 +11,23 @@ export function findPesapalOrders(trackingId) {
   });
 }
 
+export function findPendingPesapalTrackingIds(userId, limit = 3, now = new Date()) {
+  const reconciliationCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  return prisma.order.findMany({
+    where: {
+      userId,
+      paymentMethod: "PESAPAL",
+      isPaid: false,
+      pesapalTrackingId: { not: null },
+      paymentInitiatedAt: { gte: reconciliationCutoff },
+    },
+    orderBy: { paymentInitiatedAt: "desc" },
+    take: Math.min(Math.max(Number(limit) || 3, 1), 5),
+    distinct: ["pesapalTrackingId"],
+    select: { pesapalTrackingId: true },
+  });
+}
+
 export function findOrdersForEntitlements(orderIds) {
   return prisma.order.findMany({
     where: { id: { in: orderIds }, isPaid: true },

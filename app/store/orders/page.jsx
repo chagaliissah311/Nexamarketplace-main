@@ -1,6 +1,6 @@
 'use client'
 import Image from "next/image"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import clientLogger from '@/lib/clientLogger'
 import Loading from "@/components/Loading"
 
@@ -26,14 +26,18 @@ export default function StoreOrders() {
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [updatingStatus, setUpdatingStatus] = useState(false)
 
-    const fetchOrders = async () => {
-        setLoading(true)
+    const fetchOrders = useCallback(async (background = false) => {
+        if (!background) setLoading(true)
         try {
-            const res = await fetch("/api/store/orders")
+            const res = await fetch("/api/store/orders", { cache: "no-store" })
             const text = await res.text()
             try {
                 const data = JSON.parse(text)
-                setOrders(data.orders || [])
+                const nextOrders = data.orders || []
+                setOrders(nextOrders)
+                setSelectedOrder((current) => current
+                    ? nextOrders.find((order) => order.id === current.id) || current
+                    : null)
             } catch {
                 clientLogger.error("Invalid JSON response")
                 setOrders([])
@@ -41,9 +45,9 @@ export default function StoreOrders() {
         } catch (error) {
             clientLogger.error("Orders fetch error:", error)
         } finally {
-            setLoading(false)
+            if (!background) setLoading(false)
         }
-    }
+    }, [])
 
     const updateOrderStatus = async (orderId, status) => {
         setUpdatingStatus(true)
@@ -100,7 +104,18 @@ export default function StoreOrders() {
 
     useEffect(() => {
         fetchOrders()
-    }, [])
+    }, [fetchOrders])
+
+    useEffect(() => {
+        const hasPendingPayment = orders.some((order) => {
+            if (order?.isPaid || !order?.paymentExpiresAt) return false
+            return new Date(order.paymentExpiresAt) > new Date()
+        })
+        if (!hasPendingPayment) return
+
+        const poll = setInterval(() => fetchOrders(true), 3000)
+        return () => clearInterval(poll)
+    }, [fetchOrders, orders])
 
     if (loading) return <Loading />
 

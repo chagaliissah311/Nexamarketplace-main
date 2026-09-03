@@ -55,13 +55,17 @@ export default function Orders() {
     useEffect(() => {
         const paymentStatus = searchParams.get("payment");
         const hasPaidEventOrder = orders.some((order) => order.isPaid && order.orderItems?.some((item) => ['IN_PERSON_SESSION', 'LIVE_STREAM_EVENT'].includes(item?.product?.type)));
+        const hasPendingOrder = orders.some((order) => {
+            if (order?.isPaid || !order?.paymentExpiresAt) return false
+            return new Date(order.paymentExpiresAt) > new Date()
+        })
 
         if (paymentStatus === "pending" && hasPaidEventOrder) {
             router.replace("/access?payment=success");
             return;
         }
 
-        if (paymentStatus === "pending") {
+        if (hasPendingOrder) {
             const poll = setTimeout(() => fetchOrders(true), 3000);
             return () => clearTimeout(poll);
         }
@@ -79,7 +83,10 @@ export default function Orders() {
             const data = await response.json()
             if (!response.ok) throw new Error(data.error || 'Payment could not be started')
             if (data.redirectUrl) window.location.assign(data.redirectUrl)
-            else await fetchOrders()
+            else {
+                router.replace("/orders?payment=pending")
+                await fetchOrders(true)
+            }
         } catch (paymentError) {
             setActionError(paymentError.message || 'Payment could not be started')
         } finally {
