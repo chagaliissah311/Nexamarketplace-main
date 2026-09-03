@@ -28,6 +28,54 @@ export function findPendingPesapalTrackingIds(userId, limit = 3, now = new Date(
   });
 }
 
+export function findPendingMpesaOrders(userId, limit = 10) {
+  return prisma.order.findMany({
+    where: {
+      userId,
+      paymentMethod: "MPESA",
+      isPaid: false,
+      checkoutRequestId: { not: null },
+      status: { notIn: ["CANCELLED", "REFUNDED", "REQUIRES_REVIEW"] },
+    },
+    orderBy: { paymentInitiatedAt: "desc" },
+    take: Math.min(Math.max(Number(limit) || 10, 1), 20),
+    select: { id: true, userId: true, storeId: true, total: true, status: true, checkoutRequestId: true },
+  });
+}
+
+export function settleVerifiedMpesaOrder(orderId, data) {
+  return prisma.$transaction(async (tx) => {
+    const order = await tx.order.findFirst({
+      where: { id: orderId, isPaid: false },
+      include: { store: { select: { userId: true } } },
+    });
+    if (!order) return null;
+
+    const updated = await tx.order.update({
+      where: { id: orderId },
+      data: {
+        isPaid: true,
+        paymentMethod: "MPESA",
+        mpesaReceipt: data.receipt || undefined,
+        mpesaPhone: data.phone || undefined,
+        mpesaCallbackProcessedAt: new Date(),
+        paymentExpiresAt: null,
+        status: order.status === "BOOKING_REQUESTED" ? "VIEWING_SCHEDULED" : order.status === "VIEWING_SCHEDULED" ? "CONFIRMED" : order.status,
+      },
+    });
+
+    if (order.store?.userId) {
+      await tx.vendorBalance.upsert({
+        where: { userId: order.store.userId },
+        create: { userId: order.store.userId, balance: order.total, heldAmount: 0 },
+        update: { balance: { increment: order.total } },
+      });
+    }
+
+    return updated;
+  });
+}
+
 export function findOrdersForEntitlements(orderIds) {
   return prisma.order.findMany({
     where: { id: { in: orderIds }, isPaid: true },

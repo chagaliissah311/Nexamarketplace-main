@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { findOrdersForUser } from "@/modules/orders/index.js";
-import { reconcilePendingPesapalOrdersForUser } from "@/modules/payments/index.js";
+import { reconcilePendingMpesaOrdersForUser, reconcilePendingPesapalOrdersForUser } from "@/modules/payments/index.js";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/user/orders" });
@@ -29,6 +29,8 @@ export async function GET(request) {
     // Pesapal can redirect the browser before its IPN status has reached us.
     // Re-check only the user's few active tracking IDs before returning orders.
     await reconcilePendingPesapalOrdersForUser(userId);
+    // Recover M-Pesa payments when Safaricom completed the STK request but the callback was delayed.
+    await reconcilePendingMpesaOrdersForUser(userId);
     const result = await findOrdersForUser(userId, { cursor, take });
 
     log.info({ userId, count: result.orders.length, hasMore: result.hasMore });

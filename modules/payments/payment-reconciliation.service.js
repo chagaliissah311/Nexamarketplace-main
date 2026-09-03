@@ -1,4 +1,6 @@
 import { applyOrderReconciliation, findOrderForReconciliation, findOrdersForReconciliation } from "./payments.repository.js";
+import { findPendingMpesaOrders, settleVerifiedMpesaOrder } from "./payments.repository.js";
+import { verifyStkPayment } from "@/lib/mpesaStkQuery";
 
 export const RECONCILIATION_ACTIONS = ["MARK_PAID", "CANCEL", "REFUND", "FLAG"];
 
@@ -30,4 +32,17 @@ export async function reconcilePaymentOrder({ orderId, action, receipt, reason }
 
   const updatedOrder = await applyOrderReconciliation(order, updateData, refundReason);
   return { order: updatedOrder, previousStatus: order.status };
+}
+
+export async function reconcilePendingMpesaOrdersForUser(userId) {
+  const orders = await findPendingMpesaOrders(userId);
+  const results = await Promise.allSettled(orders.map(async (order) => {
+    const verification = await verifyStkPayment(order.checkoutRequestId);
+    if (!verification.verified) return null;
+    const items = verification.result?.CallbackMetadata?.Item || [];
+    const receipt = items.find((item) => item.Name === "MpesaReceiptNumber")?.Value;
+    const phone = items.find((item) => item.Name === "PhoneNumber")?.Value;
+    return settleVerifiedMpesaOrder(order.id, { receipt, phone });
+  }));
+  return results.filter((result) => result.status === "fulfilled" && result.value).map((result) => result.value);
 }
