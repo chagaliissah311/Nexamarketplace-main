@@ -291,11 +291,16 @@ export async function sendConversationMessage(userId, input) {
 /**
  * Get all conversations belonging to the authenticated user.
  */
-export async function findConversationsForUser(userId) {
+export async function findConversationsForUser(
+  userId,
+  { page = 1, limit = 25, withPagination = false } = {}
+) {
   if (!userId) {
     throw new Error("User ID is required");
   }
 
+  const currentPage = Math.max(Number(page) || 1, 1);
+  const resolvedLimit = Math.min(Math.max(Number(limit) || 25, 1), 100);
   const conversations = await prisma.conversation.findMany({
     where: {
       OR: [
@@ -304,7 +309,15 @@ export async function findConversationsForUser(userId) {
       ],
     },
 
-    include: {
+    select: {
+      id: true,
+      buyerId: true,
+      vendorId: true,
+      productId: true,
+      storeId: true,
+      subject: true,
+      createdAt: true,
+      updatedAt: true,
       buyer: {
         select: {
           id: true,
@@ -335,7 +348,14 @@ export async function findConversationsForUser(userId) {
         orderBy: {
           createdAt: "desc",
         },
-        include: {
+        select: {
+          id: true,
+          conversationId: true,
+          senderId: true,
+          body: true,
+          attachmentUrl: true,
+          read: true,
+          createdAt: true,
           sender: {
             select: {
               id: true,
@@ -350,13 +370,24 @@ export async function findConversationsForUser(userId) {
     orderBy: {
       updatedAt: "desc",
     },
+    skip: (currentPage - 1) * resolvedLimit,
+    take: resolvedLimit + 1,
   });
 
-  return conversations.map((conversation) => ({
+  const hasMore = conversations.length > resolvedLimit;
+  const pageRows = hasMore ? conversations.slice(0, resolvedLimit) : conversations;
+  const normalized = pageRows.map((conversation) => ({
     ...conversation,
 
     messages: conversation.messages.map(normalizeMessage),
   }));
+
+  if (!withPagination) return normalized;
+
+  return {
+    conversations: normalized,
+    pagination: { page: currentPage, limit: resolvedLimit, hasMore },
+  };
 }
 
 /**

@@ -111,6 +111,7 @@ model Product {
   @@index([type])
   @@index([category, isAvailable])
   @@index([storeId, isAvailable])
+  @@index([storeId, category, createdAt])
 }
 
 model Order {
@@ -329,6 +330,8 @@ model Conversation {
 
   @@index([buyerId])
   @@index([vendorId])
+  @@index([buyerId, updatedAt])
+  @@index([vendorId, updatedAt])
 }
 
 model Message {
@@ -345,6 +348,8 @@ model Message {
 
   @@index([conversationId])
   @@index([senderId])
+  @@index([conversationId, createdAt])
+  @@index([conversationId, read, senderId])
 }
 
 model Dispute {

@@ -17,11 +17,14 @@ export async function GET(request) {
     if (!limit.allowed) return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429 });
 
     const store = await findVendorStore(userId);
-    if (!store) return NextResponse.json({ rentals: [] }, { status: 200 });
+    if (!store) return NextResponse.json({ rentals: [], pagination: { page: 1, limit: 25, hasMore: false } }, { status: 200 });
 
-    const rentals = await findRentalsForStore(store.id);
+    const searchParams = new URL(request.url).searchParams;
+    const page = Math.max(Number(searchParams.get("page")) || 1, 1);
+    const pageSize = Math.min(Math.max(Number(searchParams.get("limit")) || 25, 1), 100);
+    const { rentals, pagination } = await findRentalsForStore(store.id, { page, limit: pageSize });
     log.info({ userId, storeId: store.id, count: rentals.length }, "Rentals fetched");
-    return NextResponse.json({ rentals });
+    return NextResponse.json({ rentals, pagination });
   } catch (error) {
     log.error({ error: { message: error.message, stack: error.stack } }, "Store rentals error");
     return NextResponse.json({ error: "Failed to load rentals" }, { status: 500 });

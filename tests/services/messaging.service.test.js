@@ -30,7 +30,9 @@ describe("messaging inbox", () => {
 
     expect(prisma.conversation.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { OR: [{ buyerId: "user_1" }, { vendorId: "user_1" }] },
-      include: expect.objectContaining({ buyer: expect.any(Object), vendor: expect.any(Object) }),
+      select: expect.objectContaining({ buyer: expect.any(Object), vendor: expect.any(Object) }),
+      skip: 0,
+      take: 26,
     }));
   });
 

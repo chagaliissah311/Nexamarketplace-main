@@ -20,6 +20,13 @@ Response procedure:
 5. Roll back the application if the incident began immediately after deployment.
 6. Post an incident summary containing impact, timeline, cause, recovery, and prevention.
 
+Set `MONITOR_DB_QUERIES=true` in production and tune
+`DATABASE_SLOW_QUERY_THRESHOLD_MS` (default: 1000 ms). Slow-query logs contain
+the SQL shape and duration but intentionally omit bound parameters. Alert on a
+sustained rise in `nexa_db_pool_waiting`, slow-query volume, and database p95
+latency. Review slow queries with `EXPLAIN (ANALYZE, BUFFERS)` against a safe
+production-like database before adding more indexes.
+
 ## Backups
 
 The operations workflow creates and verifies a PostgreSQL custom-format dump daily. GitHub artifacts are retained for 14 days; production operators should additionally copy encrypted backups to an independent long-retention store.
@@ -52,6 +59,23 @@ After restoring:
 5. Record restore duration and evidence. Target RPO is 24 hours and initial RTO is 60 minutes until measured drills justify tighter objectives.
 
 Promotion to production requires an incident commander and a second operator to verify the target database URL.
+
+## Read-replica adoption
+
+Do not add a replica merely to hide inefficient queries. Add one when measured
+read load remains the primary bottleneck after indexing, pagination, query
+selection, and pool tuning. Route only stale-tolerant reads (public catalogues,
+search, and analytics) to the replica. Authentication, conversations, inventory,
+orders, payments, and any read-after-write flow must stay on the primary unless
+the provider guarantees the required consistency.
+
+Before enabling replica traffic:
+
+1. Measure replication lag and define a maximum acceptable lag.
+2. Use a separate least-privilege read-only connection string and pool budget.
+3. Add a health check that removes the replica when lag or errors exceed limits.
+4. Fall back to the primary for safe reads; never retry writes on a replica.
+5. Load-test total primary plus replica connections across all application instances.
 
 ## Load validation
 

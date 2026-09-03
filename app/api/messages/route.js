@@ -38,9 +38,16 @@ export async function GET(request) {
       return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } });
     }
 
-    const conversations = await findConversationsForUser(userId);
+    const searchParams = new URL(request.url).searchParams;
+    const page = Math.max(Number(searchParams.get("page")) || 1, 1);
+    const pageSize = Math.min(Math.max(Number(searchParams.get("limit")) || 25, 1), 100);
+    const { conversations, pagination } = await findConversationsForUser(userId, {
+      page,
+      limit: pageSize,
+      withPagination: true,
+    });
     log.info({ userId, count: conversations.length }, "Conversations fetched");
-    return NextResponse.json({ conversations }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
+    return NextResponse.json({ conversations, pagination }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     log.error({ error: { message: error.message, stack: error.stack } }, "Messages GET error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
