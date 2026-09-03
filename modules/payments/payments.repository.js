@@ -4,9 +4,14 @@ export function findPesapalCheckoutOrders(userId, orderIds) { return prisma.orde
 export function findPesapalCheckoutUser(userId) { return prisma.user.findUnique({ where: { id: userId }, select: { email: true } }); }
 export function savePesapalCheckout(userId, orderIds, data) { return prisma.order.updateMany({ where: { id: { in: orderIds }, userId, isPaid: false }, data }); }
 
-export function findPesapalOrders(trackingId) {
+export function findPesapalOrders(trackingId, merchantReference) {
   return prisma.order.findMany({
-    where: { pesapalTrackingId: trackingId },
+    where: {
+      OR: [
+        { pesapalTrackingId: trackingId },
+        ...(merchantReference ? [{ pesapalMerchantReference: merchantReference }] : []),
+      ],
+    },
     include: { orderItems: true }, orderBy: { createdAt: "asc" },
   });
 }

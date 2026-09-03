@@ -17,13 +17,17 @@ async function handleCallback(request, { redirect }) {
     url.searchParams.get("orderTrackingId") ||
     body.OrderTrackingId ||
     body.orderTrackingId;
+  const merchantReference = url.searchParams.get("OrderMerchantReference") ||
+    url.searchParams.get("orderMerchantReference") ||
+    body.OrderMerchantReference ||
+    body.orderMerchantReference;
   if (!trackingId) {
     if (redirect) return NextResponse.redirect(new URL("/orders?payment=missing", request.url));
     return NextResponse.json({ error: "OrderTrackingId is required" }, { status: 400 });
   }
 
   try {
-    let result = await settlePesapalPayment(trackingId);
+    let result = await settlePesapalPayment(trackingId, merchantReference);
     if (!result.settled && result.reason === "Order not found") {
       result = await settlePesapalVote(trackingId);
     }

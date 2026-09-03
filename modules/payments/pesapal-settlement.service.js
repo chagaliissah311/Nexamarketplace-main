@@ -24,13 +24,13 @@ export async function reconcilePendingPesapalOrdersForUser(userId) {
   return results;
 }
 
-export async function settlePesapalPayment(trackingId) {
+export async function settlePesapalPayment(trackingId, merchantReference) {
   if (!trackingId) return { settled: false, reason: "Tracking ID is required" };
   const providerResult = await getPesapalTransactionStatus(trackingId);
   const providerStatus = normalizePesapalStatus(providerResult);
   if (providerStatus !== PAYMENT_RESULT.COMPLETED) return { settled: false, statusCode: String(providerResult.status_code ?? providerResult.statusCode ?? ""), providerStatus, providerResult };
 
-  const orders = await findPesapalOrders(trackingId);
+  const orders = await findPesapalOrders(trackingId, merchantReference);
   if (!orders.length) return { settled: false, reason: "Order not found", providerResult };
   const expectedAmount = orders.reduce((sum, order) => sum + Number(order.total), 0);
   const receivedAmount = getPesapalAmount(providerResult);
