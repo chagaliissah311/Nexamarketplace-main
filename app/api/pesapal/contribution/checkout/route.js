@@ -21,7 +21,7 @@ export async function POST(request) {
     const origin = new URL(request.url).origin;
     const merchantReference = `STUDY-${order.id}-${Date.now()}`;
     const callbackUrl = new URL(
-      process.env.PESAPAL_CALLBACK_URL?.trim() || `${origin}/api/pesapal/callback`,
+      `${origin}/api/pesapal/callback`,
       origin
     );
     callbackUrl.searchParams.set("contributionId", contributionId);

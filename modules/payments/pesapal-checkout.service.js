@@ -14,7 +14,7 @@ export async function createPesapalCheckout({ userId, orderIds, paymentPhone = '
   const billingAddress = normalizePesapalBillingAddress({ email: user?.email, phone: paymentPhone })
   const result = await submitPesapalOrder({
     id: merchantReference, currency: process.env.PESAPAL_CURRENCY?.trim() || 'KES', amount: Number(amount.toFixed(2)),
-    description: `NexaAfriqa order ${orders[0].id}`, callback_url: process.env.PESAPAL_CALLBACK_URL?.trim() || `${origin}/api/pesapal/callback`,
+    description: `NexaAfriqa order ${orders[0].id}`, callback_url: `${origin}/api/pesapal/callback`,
     cancellation_url: process.env.PESAPAL_CANCEL_URL?.trim() || `${origin}/orders?payment=cancelled`, notification_id: ipnId,
     billing_address: billingAddress,
   })

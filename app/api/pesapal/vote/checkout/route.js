@@ -26,7 +26,7 @@ export async function POST(request) {
       currency: "KES",
       amount: Number((vote.totalPrice / 100).toFixed(2)),
       description: `NexaAfriqa vote ${vote.id}`,
-      callback_url: process.env.PESAPAL_CALLBACK_URL?.trim() || `${origin}/api/pesapal/callback`,
+      callback_url: `${origin}/api/pesapal/callback`,
       cancellation_url: process.env.PESAPAL_CANCEL_URL?.trim() || `${origin}/votes?payment=cancelled`,
       notification_id: ipnId,
       billing_address: billingAddress,
