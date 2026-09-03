@@ -6,7 +6,7 @@ export function savePesapalCheckout(userId, orderIds, data) { return prisma.orde
 
 export function findPesapalOrders(trackingId) {
   return prisma.order.findMany({
-    where: { pesapalTrackingId: trackingId, paymentMethod: "PESAPAL" },
+    where: { pesapalTrackingId: trackingId },
     include: { orderItems: true }, orderBy: { createdAt: "asc" },
   });
 }
@@ -16,7 +16,6 @@ export function findPendingPesapalTrackingIds(userId, limit = 3, now = new Date(
   return prisma.order.findMany({
     where: {
       userId,
-      paymentMethod: "PESAPAL",
       isPaid: false,
       pesapalTrackingId: { not: null },
       paymentInitiatedAt: { gte: reconciliationCutoff },
