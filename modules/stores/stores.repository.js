@@ -62,10 +62,6 @@ export function moderateStore(id, status) {
   return prisma.$transaction(async (tx) => {
     const store = await tx.store.findUnique({ where: { id }, select: { storeType: true, userId: true } });
     if (!store) return null;
-    if (status === "approved" && store.storeType === "RENTALS") {
-      const verification = await tx.landlordVerification.findUnique({ where: { storeId: id }, select: { status: true } });
-      if (verification?.status !== "approved") throw new Error("LANDLORD_VERIFICATION_REQUIRED");
-    }
     const updated = await tx.store.update({ where: { id }, data: { status, isActive: status === "approved" } });
     if (status === "approved") {
       await tx.user.updateMany({ where: { id: store.userId, role: "BUYER" }, data: { role: "VENDOR" } });

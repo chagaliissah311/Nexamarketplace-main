@@ -255,8 +255,32 @@ model Store {
   events                Event[]
   user                  User           @relation("StoreUser", fields: [userId], references: [id])
   conversationsAsVendor Conversation[] @relation("VendorStore")
+  landlordVerification  LandlordVerification?
 
   @@index([name])
+}
+
+model LandlordVerification {
+  id                   String   @id @default(cuid())
+  storeId              String   @unique
+  nationalIdFrontUrl   String
+  nationalIdBackUrl    String
+  propertyPhotoUrl     String
+  ownershipDocumentUrl String
+  landlordFullName     String
+  nationalIdNumber     String
+  propertyName         String
+  ownershipDetails     String
+  status               String   @default("pending")
+  reviewedAt           DateTime?
+  reviewedBy           String?
+  rejectionReason      String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([status])
 }
 
 model SavedSearch {
