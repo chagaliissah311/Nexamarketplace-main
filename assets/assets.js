@@ -55,6 +55,9 @@ export const assets = {
 }
 
 export const categories = [
+    "FASHION",
+    "HOME_AND_LIVING",
+    "ART_AND_DESIGN",
     "DRAMA_AND_THEATER",
     "MUSIC",
     "DANCE",

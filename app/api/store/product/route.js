@@ -25,6 +25,9 @@ function trustedMediaUrl(value) {
 export const dynamic = "force-dynamic";
 
 const mainCategories = [
+  "FASHION",
+  "HOME_AND_LIVING",
+  "ART_AND_DESIGN",
   "DRAMA_AND_THEATER",
   "MUSIC",
   "DANCE",
