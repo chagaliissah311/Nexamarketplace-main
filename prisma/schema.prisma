@@ -1119,6 +1119,9 @@ model AccessGrant {
 }
 
 enum MainCategory {
+  FASHION
+  HOME_AND_LIVING
+  ART_AND_DESIGN
   DRAMA_AND_THEATER
   MUSIC
   DANCE
