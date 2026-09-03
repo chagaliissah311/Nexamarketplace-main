@@ -9,7 +9,18 @@ import learningImage from "@/assets/community1.jpeg";
 const hubs = [
   { image: marketVendorImage, imageAlt: "Local vendor displaying products at an African market", title: "Marketplace", text: "Shop products, services, and experiences from trusted local sellers across Kenya.", href: "/shop" },
   { image: rentalsImage, imageAlt: "Apartment buildings in Nairobi, Kenya", title: "Rentals", text: "Browse homes and spaces in Kenya and arrange your next viewing with confidence.", href: "/rentals" },
-  { image: creatorsImage, imageAlt: "Kenyan performers presenting a creative production", title: "Creators & events", text: "Find creative talent, entertainment, and event services built for memorable experiences.", href: "/creators" },
+  {
+    image: creatorsImage,
+    imageAlt: "Kenyan performers presenting a creative production",
+    title: "Creators & events",
+    text: "Find creative talent, entertainment, and event services built for memorable experiences.",
+    href: "/creators",
+    actions: [
+      { label: "Discover creators", href: "/creators" },
+      { label: "Explore events", href: "/events" },
+      { label: "Create a store", href: "/create-store" },
+    ],
+  },
   {
     image: learningImage,
     imageAlt: "Students building a learning community together",
