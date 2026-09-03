@@ -1,106 +1,497 @@
-// Messaging application service. Consumers import through modules/messaging/index.js.
+// Messaging application service.
+// Consumers should import from modules/messaging/index.js.
+
 import prisma from "@/lib/prisma";
 import { decodeStoredText, sanitizeText } from "@/lib/sanitize";
 
+/**
+ * Normalize a message before returning it to the client.
+ */
 function normalizeMessage(message) {
-  return { ...message, body: decodeStoredText(message.body) };
+  return {
+    ...message,
+    body: decodeStoredText(message.body),
+  };
 }
 
-export async function ensureMessagingUser(userId, profile) {
-  const existing = await prisma.user.findUnique({ where: { id: userId } });
-  if (existing) return existing;
-  return prisma.user.create({ data: { id: userId, email: profile.email, name: profile.name, image: profile.image, role: "BUYER" } });
-}
-
-export async function sendConversationMessage(userId, input) {
-  const recipientId = input.vendorId || input.buyerId;
-  let vendorId = input.vendorId;
-  let buyerId = input.buyerId;
-  if (!vendorId || !buyerId) {
-    const recipient = await prisma.user.findUnique({ where: { id: recipientId }, include: { store: { select: { id: true } } } });
-    if (!recipient) throw new Error("Recipient not found");
-    vendorId = recipientId;
-    buyerId = userId;
+/**
+ * Ensure a Prisma user exists for the authenticated user.
+ *
+ * IMPORTANT:
+ * The role is only used when creating a new user.
+ * Existing users are never downgraded from VENDOR to BUYER.
+ */
+export async function ensureMessagingUser(
+  userId,
+  profile,
+  role = "BUYER"
+) {
+  if (!userId) {
+    throw new Error("User ID is required");
   }
-  if (buyerId !== userId && vendorId !== userId) throw new Error("Forbidden");
-  const [buyer, vendor] = await Promise.all([
-    prisma.user.findUnique({ where: { id: buyerId }, select: { id: true } }),
-    prisma.user.findUnique({ where: { id: vendorId }, include: { store: { select: { id: true } } } }),
-  ]);
-  if (!buyer) throw new Error("Buyer not found");
-  if (!vendor || vendor.role !== "VENDOR") throw new Error("Vendor not found");
-  return prisma.$transaction(async (tx) => {
-    const existing = await tx.conversation.findFirst({ where: { buyerId, vendorId, ...(input.productId ? { productId: input.productId } : {}) } });
-    const include = {
-      buyer: { select: { id: true, name: true, image: true } },
-      vendor: { select: { id: true, name: true, image: true } },
-      store: { select: { id: true, name: true } },
-    };
-    const conversation = existing
-      ? await tx.conversation.update({ where: { id: existing.id }, data: { updatedAt: new Date() }, include })
-      : await tx.conversation.create({ data: { buyerId, vendorId, productId: input.productId || null, storeId: input.storeId || vendor.store?.id, subject: input.subject || null }, include });
-    const message = await tx.message.create({ data: { conversationId: conversation.id, senderId: userId, body: sanitizeText(input.body) }, include: { sender: { select: { id: true, name: true, image: true } } } });
-    if (!conversation.subject) await tx.conversation.update({ where: { id: conversation.id }, data: { subject: input.body.slice(0, 40) } });
-    return { conversation, message };
+
+  const existing = await prisma.user.findUnique({
+    where: { id: userId },
+  });
+
+  if (existing) {
+    return existing;
+  }
+
+  return prisma.user.create({
+    data: {
+      id: userId,
+      email: profile?.email ?? null,
+      name: profile?.name ?? null,
+      image: profile?.image ?? null,
+      role,
+    },
   });
 }
 
-export async function findConversationsForUser(userId) {
-  const conversations = await prisma.conversation.findMany({
-    where: { OR: [{ buyerId: userId }, { vendorId: userId }] },
-    include: {
-      buyer: { select: { id: true, name: true, image: true, role: true } },
-      vendor: { select: { id: true, name: true, image: true, role: true } },
-      store: { select: { id: true, name: true } },
-      messages: { take: 1, orderBy: { createdAt: "desc" } },
+/**
+ * Send a message in a buyer/vendor conversation.
+ *
+ * Supported cases:
+ *
+ * Buyer -> Vendor:
+ * {
+ *   vendorId,
+ *   productId?,
+ *   storeId?,
+ *   subject?,
+ *   body
+ * }
+ *
+ * Vendor -> Buyer:
+ * {
+ *   buyerId,
+ *   productId?,
+ *   storeId?,
+ *   subject?,
+ *   body
+ * }
+ */
+export async function sendConversationMessage(userId, input) {
+  if (!userId) {
+    throw new Error("User ID is required");
+  }
+
+  if (!input?.body || !String(input.body).trim()) {
+    throw new Error("Message body is required");
+  }
+
+  const currentUser = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      role: true,
+      store: {
+        select: {
+          id: true,
+        },
+      },
     },
-    orderBy: { updatedAt: "desc" },
   });
+
+  if (!currentUser) {
+    throw new Error("Authenticated user not found");
+  }
+
+  let buyerId;
+  let vendorId;
+
+  /*
+   * Determine conversation participants.
+   *
+   * If the authenticated user is a vendor, buyerId must be supplied.
+   * Otherwise the authenticated user is treated as the buyer.
+   */
+  if (currentUser.role === "VENDOR") {
+    if (!input.buyerId) {
+      throw new Error("Buyer ID is required");
+    }
+
+    buyerId = input.buyerId;
+    vendorId = userId;
+  } else {
+    if (!input.vendorId) {
+      throw new Error("Vendor ID is required");
+    }
+
+    buyerId = userId;
+    vendorId = input.vendorId;
+  }
+
+  /*
+   * Prevent messaging yourself.
+   */
+  if (buyerId === vendorId) {
+    throw new Error("You cannot message yourself");
+  }
+
+  /*
+   * Load both participants.
+   */
+  const [buyer, vendor] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: buyerId },
+      select: {
+        id: true,
+        role: true,
+      },
+    }),
+
+    prisma.user.findUnique({
+      where: { id: vendorId },
+      select: {
+        id: true,
+        role: true,
+        name: true,
+        image: true,
+        store: {
+          select: {
+            id: true,
+          },
+        },
+      },
+    }),
+  ]);
+
+  if (!buyer) {
+    throw new Error("Buyer not found");
+  }
+
+  if (!vendor) {
+    throw new Error("Vendor user not found");
+  }
+
+  if (buyer.role !== "BUYER") {
+    throw new Error("Selected buyer account is invalid");
+  }
+
+  if (vendor.role !== "VENDOR") {
+    throw new Error("Selected vendor account is invalid");
+  }
+
+  /*
+   * Always use the vendor's actual store.
+   * This prevents a buyer from supplying an unrelated storeId.
+   */
+  const storeId = vendor.store?.id ?? null;
+
+  /*
+   * Find or create the conversation and message atomically.
+   */
+  return prisma.$transaction(async (tx) => {
+    const existingConversation = await tx.conversation.findFirst({
+      where: {
+        buyerId,
+        vendorId,
+        ...(input.productId
+          ? { productId: input.productId }
+          : {}),
+      },
+    });
+
+    const conversationInclude = {
+      buyer: {
+        select: {
+          id: true,
+          name: true,
+          image: true,
+        },
+      },
+
+      vendor: {
+        select: {
+          id: true,
+          name: true,
+          image: true,
+        },
+      },
+
+      store: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+    };
+
+    let conversation;
+
+    if (existingConversation) {
+      conversation = await tx.conversation.update({
+        where: {
+          id: existingConversation.id,
+        },
+        data: {
+          updatedAt: new Date(),
+        },
+        include: conversationInclude,
+      });
+    } else {
+      conversation = await tx.conversation.create({
+        data: {
+          buyerId,
+          vendorId,
+          productId: input.productId ?? null,
+          storeId,
+          subject: input.subject
+            ? sanitizeText(input.subject)
+            : null,
+        },
+        include: conversationInclude,
+      });
+    }
+
+    const message = await tx.message.create({
+      data: {
+        conversationId: conversation.id,
+        senderId: userId,
+        body: sanitizeText(input.body),
+      },
+
+      include: {
+        sender: {
+          select: {
+            id: true,
+            name: true,
+            image: true,
+          },
+        },
+      },
+    });
+
+    /*
+     * Use the first message as the conversation subject
+     * when no subject was supplied.
+     */
+    if (!conversation.subject) {
+      await tx.conversation.update({
+        where: {
+          id: conversation.id,
+        },
+        data: {
+          subject: sanitizeText(input.body).slice(0, 40),
+        },
+      });
+
+      conversation.subject = sanitizeText(input.body).slice(0, 40);
+    }
+
+    return {
+      conversation,
+      message: normalizeMessage(message),
+    };
+  });
+}
+
+/**
+ * Get all conversations belonging to the authenticated user.
+ */
+export async function findConversationsForUser(userId) {
+  if (!userId) {
+    throw new Error("User ID is required");
+  }
+
+  const conversations = await prisma.conversation.findMany({
+    where: {
+      OR: [
+        { buyerId: userId },
+        { vendorId: userId },
+      ],
+    },
+
+    include: {
+      buyer: {
+        select: {
+          id: true,
+          name: true,
+          image: true,
+          role: true,
+        },
+      },
+
+      vendor: {
+        select: {
+          id: true,
+          name: true,
+          image: true,
+          role: true,
+        },
+      },
+
+      store: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+
+      messages: {
+        take: 1,
+        orderBy: {
+          createdAt: "desc",
+        },
+        include: {
+          sender: {
+            select: {
+              id: true,
+              name: true,
+              image: true,
+            },
+          },
+        },
+      },
+    },
+
+    orderBy: {
+      updatedAt: "desc",
+    },
+  });
+
   return conversations.map((conversation) => ({
     ...conversation,
+
     messages: conversation.messages.map(normalizeMessage),
   }));
 }
 
-export async function findConversationWithMessages(conversationId, userId, { page = 1, limit = 50 } = {}) {
-  const resolvedLimit = Math.min(Math.max(limit, 10), 100);
-  const skip = (page - 1) * resolvedLimit;
+/**
+ * Get one conversation and its messages.
+ */
+export async function findConversationWithMessages(
+  conversationId,
+  userId,
+  { page = 1, limit = 50 } = {}
+) {
+  if (!conversationId) {
+    throw new Error("Conversation ID is required");
+  }
+
+  if (!userId) {
+    throw new Error("User ID is required");
+  }
+
+  const currentPage = Math.max(Number(page) || 1, 1);
+
+  const resolvedLimit = Math.min(
+    Math.max(Number(limit) || 50, 10),
+    100
+  );
+
+  const skip = (currentPage - 1) * resolvedLimit;
 
   const conversation = await prisma.conversation.findUnique({
-    where: { id: conversationId },
+    where: {
+      id: conversationId,
+    },
+
     include: {
-      buyer: { select: { id: true, name: true, image: true } },
-      vendor: { select: { id: true, name: true, image: true } },
-      store: { select: { id: true, name: true } },
+      buyer: {
+        select: {
+          id: true,
+          name: true,
+          image: true,
+        },
+      },
+
+      vendor: {
+        select: {
+          id: true,
+          name: true,
+          image: true,
+        },
+      },
+
+      store: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+
       messages: {
-        orderBy: { createdAt: "desc" },
+        orderBy: {
+          createdAt: "desc",
+        },
+
         skip,
         take: resolvedLimit,
-        include: { sender: { select: { id: true, name: true, image: true } } }
+
+        include: {
+          sender: {
+            select: {
+              id: true,
+              name: true,
+              image: true,
+            },
+          },
+        },
       },
+
       _count: {
-        select: { messages: true }
-      }
+        select: {
+          messages: true,
+        },
+      },
     },
   });
 
-  if (!conversation) throw new Error("Conversation not found");
-  if (conversation.buyerId !== userId && conversation.vendorId !== userId) throw new Error("Forbidden");
+  if (!conversation) {
+    throw new Error("Conversation not found");
+  }
 
-  await prisma.message.updateMany({
-    where: { conversationId, senderId: { not: userId }, read: false },
-    data: { read: true },
-  }).catch(() => {});
+  /*
+   * Only conversation participants can access the conversation.
+   */
+  if (
+    conversation.buyerId !== userId &&
+    conversation.vendorId !== userId
+  ) {
+    throw new Error("Forbidden");
+  }
+
+  /*
+   * Mark messages from the other participant as read.
+   */
+  await prisma.message
+    .updateMany({
+      where: {
+        conversationId,
+        senderId: {
+          not: userId,
+        },
+        read: false,
+      },
+
+      data: {
+        read: true,
+      },
+    })
+    .catch(() => {
+      // Reading a conversation should not fail just because
+      // updating read status failed.
+    });
+
+  const total = conversation._count.messages;
 
   return {
     ...conversation,
-    messages: conversation.messages.reverse().map(normalizeMessage),
+
+    messages: conversation.messages
+      .reverse()
+      .map(normalizeMessage),
+
     pagination: {
-      page,
+      page: currentPage,
       limit: resolvedLimit,
-      total: conversation._count.messages,
-      hasMore: skip + resolvedLimit < conversation._count.messages
+      total,
+      hasMore: skip + resolvedLimit < total,
     },
-    _count: undefined  // Remove the internal count from response
+
+    _count: undefined,
   };
 }
