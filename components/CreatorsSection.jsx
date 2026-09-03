@@ -24,13 +24,13 @@ const CreatorsSection = () => {
       <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="min-h-[520px] flex flex-col justify-center">
           <p className="text-sm uppercase tracking-[0.35em] text-violet-300 font-semibold mb-4">
-            Creators & Talent
+            Events & Tickets
           </p>
           <h3 className="text-4xl sm:text-5xl lg:text-6xl font-semibold leading-tight max-w-3xl">
-            Find dancers, musicians, writers and multimedia creators. Join the community and showcase your work.
+            Discover amazing events and secure your tickets. Join the community and experience unforgettable moments.
           </h3>
           <p className="mt-6 max-w-2xl text-slate-300 text-lg sm:text-xl">
-            Discover and collaborate with verified creative talent across art, film, music, events and more.
+            Find concerts, festivals, workshops, and live experiences near you. Book with confidence and never miss out.
           </p>
 
           <div className="mt-10 flex flex-wrap gap-4">
