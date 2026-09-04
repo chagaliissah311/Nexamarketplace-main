@@ -110,8 +110,8 @@ export async function POST(request) {
       return NextResponse.json({ error: "Store not found or not approved" }, { status: 403 });
     }
 
-    if (store.storeType !== "ORGANIZER" && ["LIVE_STREAM_EVENT", "IN_PERSON_SESSION"].includes(type)) {
-      return NextResponse.json({ error: "Events can only be posted from an organizer store" }, { status: 403 });
+    if (["LIVE_STREAM_EVENT", "IN_PERSON_SESSION"].includes(type)) {
+      return NextResponse.json({ error: "Events can only be posted from the organizer portal" }, { status: 403 });
     }
 
     if (uploadedImages.length !== (body.images?.length || 0) || uploadedImages.length > MAX_IMAGE_FILES) {

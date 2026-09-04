@@ -7,8 +7,6 @@ import clientLogger from '@/lib/clientLogger'
 import { uploadToImageKit } from '@/lib/imageKitClientUpload'
 
 export default function StoreAddProduct() {
-    const entertainmentTypes = ["DIGITAL_DOWNLOAD", "LIVE_STREAM_EVENT", "IN_PERSON_SESSION", "SUBSCRIPTION"];
-    
     const [images, setImages] = useState({ 1: null, 2: null, 3: null, 4: null })
     const [videos, setVideos] = useState({ 1: null })
     const [storeType, setStoreType] = useState("GENERAL") // ⚡ ADDED: State to track landlord vs general merchant status
@@ -136,7 +134,6 @@ export default function StoreAddProduct() {
         }
     }
 
-    const isOrganizerStore = storeType === "ORGANIZER"
     const filteredCategories = storeType === "RENTALS"
         ? categories.filter(cat => cat === "KENYAN_RENTAL_HOUSES")
         : categories.filter(cat => cat !== "KENYAN_RENTAL_HOUSES");
@@ -224,83 +221,7 @@ export default function StoreAddProduct() {
                     placeholder={storeType === "RENTALS" ? "e.g. Eldoret CBD, near Rupa Mall" : "e.g., Screenwriting, Vocal Coaching"} className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
             </label>
 
-            {isOrganizerStore ? (
-                <>
-                    <label className="flex flex-col gap-2 my-4">
-                        Service Type
-                        <select name="type" onChange={onChangeHandler} value={productInfo.type} 
-                            className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" required>
-                            {entertainmentTypes.map((type) => (
-                                <option key={type} value={type}>{type.replace(/_/g, ' ')}</option>
-                            ))}
-                        </select>
-                    </label>
-
-                    {productInfo.type === "IN_PERSON_SESSION" && (
-                        <>
-                            <label className="flex items-start gap-2 my-4 max-w-sm">
-                                <input type="checkbox" name="isCustomService" checked={productInfo.isCustomService} onChange={onChangeHandler} className="mt-1 w-4 h-4" />
-                                <span>
-                                    <span className="block font-medium text-slate-700">Custom bookable service</span>
-                                    <span className="block text-sm text-slate-500">Enable quote requests for performers, coaches, photographers, or event-production services. Leave off for fixed-price events and tickets.</span>
-                                </span>
-                            </label>
-                            <label className="flex flex-col gap-2 my-4">
-                                Event Date (for live sessions)
-                                <input type="datetime-local" name="eventDate" onChange={onChangeHandler} value={productInfo.eventDate} 
-                                    className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
-                            </label>
-                            <label className="flex flex-col gap-2 my-4">
-                                Event Venue
-                                <input type="text" name="eventVenue" onChange={onChangeHandler} value={productInfo.eventVenue} 
-                                    placeholder="Venue or link" className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
-                            </label>
-                            <label className="flex flex-col gap-2 my-4">
-                                Max Capacity
-                                <input type="number" name="maxCapacity" onChange={onChangeHandler} value={productInfo.maxCapacity} 
-                                    placeholder="Max attendees" className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
-                            </label>
-                            <label className="flex flex-col gap-2 my-4">
-                                Ticket Tier Name
-                                <input type="text" name="ticketTierName" onChange={onChangeHandler} value={productInfo.ticketTierName} 
-                                    className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
-                            </label>
-                            <label className="flex flex-col gap-2 my-4">
-                                Ticket Tier Price
-                                <input type="number" name="ticketTierPrice" onChange={onChangeHandler} value={productInfo.ticketTierPrice} 
-                                    placeholder="0" className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
-                            </label>
-                            <label className="flex flex-col gap-2 my-4">
-                                Ticket Tier Capacity
-                                <input type="number" name="ticketTierCapacity" onChange={onChangeHandler} value={productInfo.ticketTierCapacity} 
-                                    placeholder="Optional" className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
-                            </label>
-                            <div className="flex gap-4 my-4 flex-wrap">
-                                <label className="flex items-center gap-2"><input type="checkbox" name="allowWaitlist" checked={productInfo.allowWaitlist} onChange={onChangeHandler} className="w-4 h-4" />Allow waitlist</label>
-                                <label className="flex items-center gap-2"><input type="checkbox" name="allowCancellation" checked={productInfo.allowCancellation} onChange={onChangeHandler} className="w-4 h-4" />Allow cancellation</label>
-                                <label className="flex items-center gap-2"><input type="checkbox" name="reminderEnabled" checked={productInfo.reminderEnabled} onChange={onChangeHandler} className="w-4 h-4" />Enable reminders</label>
-                                <label className="flex items-center gap-2"><input type="checkbox" name="calendarIntegration" checked={productInfo.calendarIntegration} onChange={onChangeHandler} className="w-4 h-4" />Calendar integration</label>
-                            </div>
-                            <label className="flex flex-col gap-2 my-4">
-                                Cancellation Policy
-                                <input type="text" name="cancellationPolicy" onChange={onChangeHandler} value={productInfo.cancellationPolicy} 
-                                    className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
-                            </label>
-                            <label className="flex flex-col gap-2 my-4">
-                                Refund Policy
-                                <input type="text" name="refundPolicy" onChange={onChangeHandler} value={productInfo.refundPolicy} 
-                                    className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
-                            </label>
-                        </>
-                    )}
-
-                    <label className="flex flex-col gap-2 my-4">
-                        Download URL (for digital products)
-                        <input type="text" name="downloadUrl" onChange={onChangeHandler} value={productInfo.downloadUrl} 
-                            placeholder="Secure download link" className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
-                    </label>
-                </>
-            ) : storeType !== "RENTALS" ? (
+            {storeType !== "RENTALS" ? (
                 <label className="flex flex-col gap-2 my-4">
                     Product Type
                     <select name="type" onChange={onChangeHandler} value={productInfo.type} className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" required>

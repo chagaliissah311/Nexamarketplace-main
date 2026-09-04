@@ -263,21 +263,6 @@ export default function CreateStore() {
                 />
               </label>
 
-              <label className={`flex-1 flex items-center justify-between p-4 border rounded-xl cursor-pointer transition-all ${storeInfo.storeType === "ORGANIZER" ? "border-slate-800 bg-slate-50 text-slate-900 font-medium ring-1 ring-slate-800" : "border-slate-200 hover:border-slate-300"}`}>
-                <div className="flex flex-col text-left pr-2">
-                  <span className="text-sm font-semibold text-slate-800">Organizer Store</span>
-                  <span className="text-[11px] text-slate-400 font-normal mt-0.5">Create events, sell tickets, and manage event attendance</span>
-                </div>
-                <input
-                  type="radio"
-                  name="storeType"
-                  value="ORGANIZER"
-                  checked={storeInfo.storeType === "ORGANIZER"}
-                  onChange={onChangeHandler}
-                  className="accent-slate-800 h-4 w-4 shrink-0"
-                />
-              </label>
-
               <label className={`flex-1 flex items-center justify-between p-4 border rounded-xl cursor-pointer transition-all ${storeInfo.storeType === "RENTALS" ? "border-slate-800 bg-slate-50 text-slate-900 font-medium ring-1 ring-slate-800" : "border-slate-200 hover:border-slate-300"}`}>
                 <div className="flex flex-col text-left pr-2">
                   <span className="text-sm font-semibold text-slate-800">Kenyan Rentals</span>

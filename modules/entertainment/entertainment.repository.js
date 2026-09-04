@@ -33,8 +33,7 @@ export function recordEventView(id) { return prisma.event.update({ where: { id }
 export function recordCampaignClick(eventId, campaign) { return prisma.eventCampaign.updateMany({ where: { eventId, campaign, status: "ACTIVE" }, data: { clicks: { increment: 1 } } }); }
 
 export async function findOrganizerWorkspace(userId) {
-  const store = await prisma.store.findUnique({ where: { userId }, select: { id: true, name: true, storeType: true } });
-  if (store?.storeType !== "ORGANIZER") return null;
+  const store = await prisma.store.findFirst({ where: { userId, status: "approved" }, select: { id: true, name: true, storeType: true } });
   if (!store) return null;
   const [events, orders, coupons] = await Promise.all([
     prisma.event.findMany({ where: { storeId: store.id }, orderBy: { startsAt: "desc" }, include: { sessions: { orderBy: { startsAt: "asc" } }, ticketTiers: true, tickets: { select: { price: true, status: true, createdAt: true, userId: true, customerLocation: true } }, checkIns: { select: { id: true } }, campaigns: true } }),
@@ -69,9 +68,8 @@ export function deleteOrganizerEventRecord(eventId, storeId, productId) {
   });
 }
 export async function createOrganizerEventWithProduct(userId, data) {
-  const store = await prisma.store.findUnique({ where: { userId }, select: { id: true, name: true, status: true, storeType: true } });
+  const store = await prisma.store.findFirst({ where: { userId, status: "approved" }, select: { id: true, name: true, status: true, storeType: true } });
   if (!store) throw new Error("ORGANIZER_STORE_REQUIRED");
-  if (store.storeType !== "ORGANIZER") throw new Error("ORGANIZER_STORE_REQUIRED");
   return prisma.$transaction(async (tx) => {
     const product = await tx.product.create({ data: { name: data.title, description: data.description, mrp: data.price, price: data.price, images: data.heroImage ? [data.heroImage] : [], videoPreviewUrl: data.promoVideoUrl, category: data.category, subCategory: "Events", type: "IN_PERSON_SESSION", isAvailable: true, eventDate: data.startsAt, maxCapacity: data.capacity, storeId: store.id, location: data.venue } });
     const event = await tx.event.create({ data: { productId: product.id, storeId: store.id, title: data.title, slug: data.slug, description: data.description, venue: data.venue, category: data.category, heroImage: data.heroImage, promoVideoUrl: data.promoVideoUrl, organizerName: store.name, organizerVerified: store.status === "approved", startsAt: data.startsAt, endsAt: data.endsAt, status: data.status, supportEmail: data.supportEmail, ageRestriction: data.ageRestriction, accessibility: data.accessibility, venueRules: data.venueRules, refundPolicy: data.refundPolicy, cancellationPolicy: data.cancellationPolicy, performers: data.performers, ticketingEnabled: true, allowCancellation: true, reminderEnabled: true, calendarIntegration: true } });

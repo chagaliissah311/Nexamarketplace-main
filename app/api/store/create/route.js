@@ -83,7 +83,7 @@ export async function POST(request) {
 			);
 		}
 
-		if (!["GENERAL", "RENTALS", "ORGANIZER"].includes(storeType)) {
+		if (!["GENERAL", "RENTALS"].includes(storeType)) {
 			return NextResponse.json(
 				{ error: "Invalid business model configuration selected" },
 				{ status: 400 }
