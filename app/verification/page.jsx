@@ -54,6 +54,9 @@ export default function VerificationPage() {
     setBusy(true);
     try {
       const uploaded = await uploadToImageKit(document, "/verification-documents", { privateFile: true });
+      if (!uploaded.fileId || !uploaded.filePath) {
+        throw new Error("The document upload did not return a valid private file. Please try again.");
+      }
       const response = await fetch("/api/user/verification", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
