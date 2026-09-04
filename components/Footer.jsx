@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import Link from "next/link";
 import logger from "@/lib/logger";
 import { useHomepageConfig } from "@/hooks/useHomepageConfig";
+import StoreActionLink from "@/components/StoreActionLink";
 
 const log = logger.child({ component: "Footer" });
 
@@ -147,7 +148,11 @@ export default function Footer() {
           <ul className='space-y-2 text-sm'>
             {linkSections[1].links.map((link, i) => (
               <li key={i}>
-                <Link href={link.href || '#'} prefetch={false} className='hover:text-white transition'>{link.label || link.text}</Link>
+                {link.href === "/create-store" ? (
+                  <StoreActionLink className='hover:text-white transition' />
+                ) : (
+                  <Link href={link.href || '#'} prefetch={false} className='hover:text-white transition'>{link.label || link.text}</Link>
+                )}
               </li>
             ))}
           </ul>

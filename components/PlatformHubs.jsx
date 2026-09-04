@@ -5,6 +5,7 @@ import marketVendorImage from "@/assets/market_vendor.jpg";
 import rentalsImage from "@/assets/nairobi_rentals.jpg";
 import creatorsImage from "@/assets/IMG_1115_JPG.jpeg";
 import learningImage from "@/assets/community1.jpeg";
+import StoreActionLink from "@/components/StoreActionLink";
 
 const hubs = [
   { image: marketVendorImage, imageAlt: "Local vendor displaying products at an African market", title: "Marketplace", text: "Shop products, services, and experiences from trusted local sellers across Kenya.", href: "/shop" },
@@ -62,10 +63,12 @@ export default function PlatformHubs() {
               {actions ? (
                 <div className="mt-5 flex flex-col gap-2 border-t border-slate-100 pt-4">
                   {actions.map((action, index) => (
-                    <Link
+                    action.href === "/create-store" ? (
+                      <StoreActionLink key={action.href} arrow className={`${index === 0 ? "ui-button ui-button-primary" : "ui-button ui-button-secondary"} w-full`} />
+                    ) : <Link
                       key={action.href}
                       href={action.href}
-                      className={index === 0 ? "ui-button ui-button-primary w-full" : "ui-button ui-button-secondary w-full"}
+                      className={`${index === 0 ? "ui-button ui-button-primary" : "ui-button ui-button-secondary"} w-full`}
                     >
                       {action.label}<ArrowRight size={15} />
                     </Link>

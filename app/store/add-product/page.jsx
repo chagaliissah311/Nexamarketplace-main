@@ -136,8 +136,8 @@ export default function StoreAddProduct() {
         }
     }
 
-    // ⚡ ADDED: Compute filtered options list matching store profile settings
-    const filteredCategories = storeType === "RENTALS" 
+    const isOrganizerStore = storeType === "ORGANIZER"
+    const filteredCategories = storeType === "RENTALS"
         ? categories.filter(cat => cat === "KENYAN_RENTAL_HOUSES")
         : categories.filter(cat => cat !== "KENYAN_RENTAL_HOUSES");
 
@@ -224,7 +224,7 @@ export default function StoreAddProduct() {
                     placeholder={storeType === "RENTALS" ? "e.g. Eldoret CBD, near Rupa Mall" : "e.g., Screenwriting, Vocal Coaching"} className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
             </label>
 
-            {storeType !== "RENTALS" ? (
+            {isOrganizerStore ? (
                 <>
                     <label className="flex flex-col gap-2 my-4">
                         Service Type
@@ -300,6 +300,14 @@ export default function StoreAddProduct() {
                             placeholder="Secure download link" className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" />
                     </label>
                 </>
+            ) : storeType !== "RENTALS" ? (
+                <label className="flex flex-col gap-2 my-4">
+                    Product Type
+                    <select name="type" onChange={onChangeHandler} value={productInfo.type} className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" required>
+                        <option value="DIGITAL_DOWNLOAD">DIGITAL DOWNLOAD</option>
+                        <option value="SUBSCRIPTION">SUBSCRIPTION</option>
+                    </select>
+                </label>
             ) : (
                 /* Hidden safe fallback overrides to prevent Prisma model schema constraints from breaking */
                 <input type="hidden" name="type" value="DIGITAL_DOWNLOAD" />

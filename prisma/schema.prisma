@@ -729,6 +729,7 @@ model InstitutionDocument {
 enum StoreType {
   GENERAL
   RENTALS
+  ORGANIZER
 }
 
 enum ContributorRole {

@@ -26,7 +26,7 @@ export default function CreateStore() {
     town: "",
     city: "",
     subCounty: "",
-    storeType: "GENERAL", // 🏷️ Tracks choice matching schema enum options (GENERAL | RENTALS)
+    storeType: "GENERAL",
     image: null,
     landlordFullName: "",
     nationalIdNumber: "",
@@ -247,17 +247,32 @@ export default function CreateStore() {
 
             {/* 🏷️ Store Type Selection UI Segment */}
             <p className="mt-6 font-medium text-slate-700">Business Model / Store Type</p>
-            <div className="flex flex-col sm:flex-row gap-4 w-full max-w-lg">
+            <div className="flex flex-col gap-4 w-full max-w-lg">
               <label className={`flex-1 flex items-center justify-between p-4 border rounded-xl cursor-pointer transition-all ${storeInfo.storeType === "GENERAL" ? "border-slate-800 bg-slate-50 text-slate-900 font-medium ring-1 ring-slate-800" : "border-slate-200 hover:border-slate-300"}`}>
                 <div className="flex flex-col text-left pr-2">
-                  <span className="text-sm font-semibold text-slate-800">Events &amp; General Marketplace</span>
-                  <span className="text-[11px] text-slate-400 font-normal mt-0.5">Organize events, sell tickets, resources, masterclasses or art tools</span>
+                  <span className="text-sm font-semibold text-slate-800">General Marketplace</span>
+                  <span className="text-[11px] text-slate-400 font-normal mt-0.5">Sell products, services, resources, masterclasses, or art tools</span>
                 </div>
                 <input
                   type="radio"
                   name="storeType"
                   value="GENERAL"
                   checked={storeInfo.storeType === "GENERAL"}
+                  onChange={onChangeHandler}
+                  className="accent-slate-800 h-4 w-4 shrink-0"
+                />
+              </label>
+
+              <label className={`flex-1 flex items-center justify-between p-4 border rounded-xl cursor-pointer transition-all ${storeInfo.storeType === "ORGANIZER" ? "border-slate-800 bg-slate-50 text-slate-900 font-medium ring-1 ring-slate-800" : "border-slate-200 hover:border-slate-300"}`}>
+                <div className="flex flex-col text-left pr-2">
+                  <span className="text-sm font-semibold text-slate-800">Organizer Store</span>
+                  <span className="text-[11px] text-slate-400 font-normal mt-0.5">Create events, sell tickets, and manage event attendance</span>
+                </div>
+                <input
+                  type="radio"
+                  name="storeType"
+                  value="ORGANIZER"
+                  checked={storeInfo.storeType === "ORGANIZER"}
                   onChange={onChangeHandler}
                   className="accent-slate-800 h-4 w-4 shrink-0"
                 />
