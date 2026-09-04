@@ -1,6 +1,33 @@
 import { findUserAccess } from "./access.repository.js";
+import prisma from "@/lib/prisma";
+import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
+
+async function repairMissingEventEntitlements(userId) {
+  const paidOrders = await prisma.order.findMany({
+    where: {
+      userId,
+      isPaid: true,
+      orderItems: { some: { product: { type: { in: ["IN_PERSON_SESSION", "LIVE_STREAM_EVENT"] } } } },
+    },
+    select: {
+      id: true,
+      orderItems: {
+        select: { quantity: true, product: true },
+      },
+    },
+  });
+
+  for (const order of paidOrders) {
+    for (const item of order.orderItems) {
+      if (item.product) {
+        await createPurchaseEntitlements({ userId, orderId: order.id, product: item.product, quantity: item.quantity });
+      }
+    }
+  }
+}
 
 export async function getUserAccessLibrary(userId) {
+  await repairMissingEventEntitlements(userId);
   const [grants, tickets, subscriptions] = await findUserAccess(userId);
   return { grants, tickets, subscriptions };
 }

@@ -42,31 +42,35 @@ export async function settlePesapalPayment(trackingId, merchantReference) {
 
   const orderIds = orders.map(({ id }) => id);
   const pendingOrders = orders.filter((order) => !order.isPaid);
-  if (!pendingOrders.length) {
-    return { settled: true, alreadyPaid: true, orderIds, providerResult };
-  }
+  const ordersToFulfill = pendingOrders.length ? pendingOrders : orders;
+  const pendingOrderIds = new Set(pendingOrders.map(({ id }) => id));
 
   const now = new Date();
-  await runPaymentTransaction(async (tx) => {
-    await tx.order.updateMany({
-      where: { id: { in: orderIds }, isPaid: false },
-      data: {
-        isPaid: true,
-        paymentMethod: "PESAPAL",
-        paymentExpiresAt: null,
-        generatedAt: now,
-      },
+  if (pendingOrders.length) {
+    await runPaymentTransaction(async (tx) => {
+      await tx.order.updateMany({
+        where: { id: { in: orderIds }, isPaid: false },
+        data: {
+          isPaid: true,
+          paymentMethod: "PESAPAL",
+          paymentExpiresAt: null,
+          generatedAt: now,
+        },
+      });
     });
-  });
+  }
 
   try {
     await runPaymentTransaction(async (tx) => {
       const settledOrders = await tx.order.findMany({
-        where: { id: { in: pendingOrders.map(({ id }) => id) }, isPaid: true },
+        where: { id: { in: ordersToFulfill.map(({ id }) => id) }, isPaid: true },
         include: { orderItems: { include: { product: true } }, store: { select: { userId: true } } },
       });
     const quantities = new Map();
-    for (const order of settledOrders) for (const item of order.orderItems) quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
+    for (const order of settledOrders) {
+      if (!pendingOrderIds.has(order.id)) continue;
+      for (const item of order.orderItems) quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
+    }
     const listingKinds = new Map();
     for (const productId of [...quantities.keys()].sort()) {
       const rows = await tx.$queryRaw`SELECT "type", "category", "isCustomService", "ticketsSold", "maxCapacity" FROM "Product" WHERE "id" = ${productId} FOR UPDATE`;
