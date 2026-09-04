@@ -105,7 +105,7 @@ export default function VerificationPage() {
         <label className="ui-label">
           Account type
           <select value={form.profileType} onChange={(event) => setForm({ ...form, profileType: event.target.value })} className="ui-input">
-            {allowedTypes.map((value) => <option key={value}>{value.replace("_", " ")}</option>)}
+            {allowedTypes.map((value) => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}
           </select>
         </label>
         <label className="ui-label">
