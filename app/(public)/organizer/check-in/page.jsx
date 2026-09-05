@@ -12,6 +12,7 @@ export default function OrganizerCheckInPage() {
   const [offlineQueue, setOfflineQueue] = useState([]);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
+  const scannerRef = useRef(null);
   const scanFrameRef = useRef(null);
   const load = useCallback(async () => {
     if (!eventId) return;
@@ -21,7 +22,7 @@ export default function OrganizerCheckInPage() {
     else setMessage(payload.error);
   }, [eventId]);
   useEffect(() => { if (eventId) { load(); setOfflineQueue(JSON.parse(localStorage.getItem(`nexa-checkin-queue-${eventId}`) || "[]")); } }, [eventId, load]);
-  useEffect(() => () => { streamRef.current?.getTracks().forEach((track) => track.stop()); if (scanFrameRef.current) cancelAnimationFrame(scanFrameRef.current); }, []);
+  useEffect(() => () => { scannerRef.current?.stop(); scannerRef.current?.destroy(); streamRef.current?.getTracks().forEach((track) => track.stop()); if (scanFrameRef.current) cancelAnimationFrame(scanFrameRef.current); }, []);
   const storeQueue = (queue) => { setOfflineQueue(queue); localStorage.setItem(`nexa-checkin-queue-${eventId}`, JSON.stringify(queue)); };
   const extractCode = (value) => String(value || "").trim().split("/").filter(Boolean).at(-1);
   async function checkIn(codeValue = ticketCode, fromQueue = false) {
@@ -42,10 +43,30 @@ export default function OrganizerCheckInPage() {
     }
   }
   async function syncQueue() { if (!navigator.onLine) return setMessage("Still offline. Connect to sync queued scans."); const remaining = []; let synced = 0; for (const item of offlineQueue) { if (await checkIn(item.ticketCode, true)) synced += 1; else remaining.push(item); } storeQueue(remaining); await load(); setMessage(`${synced} offline scan${synced === 1 ? "" : "s"} validated; ${remaining.length} still pending.`); }
-  function stopCamera() { streamRef.current?.getTracks().forEach((track) => track.stop()); streamRef.current = null; if (scanFrameRef.current) cancelAnimationFrame(scanFrameRef.current); setScanning(false); }
+  function stopCamera() { scannerRef.current?.stop(); scannerRef.current?.destroy(); scannerRef.current = null; streamRef.current?.getTracks().forEach((track) => track.stop()); streamRef.current = null; if (scanFrameRef.current) cancelAnimationFrame(scanFrameRef.current); setScanning(false); }
   async function startCamera() {
-    if (!("BarcodeDetector" in window)) return setMessage("Camera QR detection is not supported in this browser. Use the ticket-code field.");
-    try { const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }); streamRef.current = stream; videoRef.current.srcObject = stream; await videoRef.current.play(); setScanning(true); const detector = new window.BarcodeDetector({ formats: ["qr_code"] }); const scan = async () => { if (!videoRef.current || !streamRef.current) return; try { const codes = await detector.detect(videoRef.current); if (codes[0]?.rawValue) { stopCamera(); await checkIn(codes[0].rawValue); return; } } catch {} scanFrameRef.current = requestAnimationFrame(scan); }; scan(); } catch { setMessage("Camera permission was denied or no camera is available."); }
+    try {
+      if ("BarcodeDetector" in window) {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        streamRef.current = stream;
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+        setScanning(true);
+        const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+        const scan = async () => { if (!videoRef.current || !streamRef.current) return; try { const codes = await detector.detect(videoRef.current); if (codes[0]?.rawValue) { stopCamera(); await checkIn(codes[0].rawValue); return; } } catch {} scanFrameRef.current = requestAnimationFrame(scan); };
+        scan();
+        return;
+      }
+
+      const { default: QrScanner } = await import("qr-scanner");
+      const scanner = new QrScanner(videoRef.current, async (result) => {
+        stopCamera();
+        await checkIn(result.data || result);
+      }, { preferredCamera: "environment", highlightScanRegion: true, highlightCodeOutline: true });
+      scannerRef.current = scanner;
+      await scanner.start();
+      setScanning(true);
+    } catch { stopCamera(); setMessage("Camera permission was denied or no camera is available. You can enter the ticket number manually."); }
   }
   function openOffline() { const cached = localStorage.getItem(`nexa-attendees-${eventId}`); if (cached) { setData(JSON.parse(cached)); setMessage("Showing the last offline attendee snapshot."); } }
   return <main className="mx-auto max-w-6xl px-4 py-10 text-slate-700">
