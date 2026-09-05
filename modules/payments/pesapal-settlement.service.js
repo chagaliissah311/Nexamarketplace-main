@@ -95,7 +95,7 @@ export async function settlePesapalPayment(trackingId, merchantReference) {
         if (!item.product) continue;
         try {
           await import("@/modules/entertainment/index.js").then(({ createPurchaseEntitlements }) =>
-            createPurchaseEntitlements({ userId: order.userId, orderId: order.id, product: item.product, quantity: item.quantity })
+            createPurchaseEntitlements({ userId: order.userId, orderId: order.id, product: item.product, quantity: item.quantity, db: tx })
           );
         } catch (error) {
           // Payment settlement must not roll back because entitlement fulfillment failed.

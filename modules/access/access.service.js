@@ -28,7 +28,7 @@ async function repairMissingEventEntitlements(userId) {
 }
 
 export async function getUserAccessLibrary(userId) {
-  await Promise.all([
+  await Promise.allSettled([
     reconcilePendingPesapalOrdersForUser(userId),
     reconcilePendingMpesaOrdersForUser(userId),
   ]);
