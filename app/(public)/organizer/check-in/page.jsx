@@ -51,6 +51,20 @@ export default function OrganizerCheckInPage() {
     event.target.value = "";
     if (!file) return;
     try {
+      const objectUrl = URL.createObjectURL(file);
+      try {
+        const { BrowserQRCodeReader } = await import("@zxing/browser");
+        const reader = new BrowserQRCodeReader();
+        const image = new Image();
+        image.src = objectUrl;
+        await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; });
+        const decoded = await reader.decodeFromImageElement(image);
+        if (decoded?.getText()) {
+          URL.revokeObjectURL(objectUrl);
+          return checkIn(decoded.getText());
+        }
+      } catch {}
+      URL.revokeObjectURL(objectUrl);
       const image = await createImageBitmap(file, { imageOrientation: "from-image" });
       const canvas = canvasRef.current;
       const context = canvas.getContext("2d", { willReadFrequently: true });

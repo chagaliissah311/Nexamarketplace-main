@@ -51,6 +51,7 @@
     "@reduxjs/toolkit": "^2.8.2",
     "@sentry/nextjs": "^10.62.0",
     "@upstash/redis": "^1.38.0",
+    "@zxing/browser": "^0.2.1",
     "algoliasearch": "^5.55.1",
     "concurrently": "^10.0.3",
     "date-fns": "^4.4.0",
