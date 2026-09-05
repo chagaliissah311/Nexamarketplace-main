@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, Download, QrCode, RefreshCw, Users, WifiOff } from "lucide-react";
+import jsQR from "jsqr";
 
 export default function OrganizerCheckInPage() {
   const [eventId, setEventId] = useState("");
@@ -51,14 +52,7 @@ export default function OrganizerCheckInPage() {
       videoRef.current.srcObject = stream;
       await videoRef.current.play();
       setScanning(true);
-      if ("BarcodeDetector" in window) {
-        const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
-        const scan = async () => { if (!videoRef.current || !streamRef.current) return; try { const codes = await detector.detect(videoRef.current); if (codes[0]?.rawValue) { stopCamera(); await checkIn(codes[0].rawValue); return; } } catch {} scanFrameRef.current = requestAnimationFrame(scan); };
-        scan();
-        return;
-      }
-
-      const { default: jsQR } = await import("jsqr");
+      setMessage("Camera active. Point it at the buyer's QR code.");
       const canvas = canvasRef.current;
       const context = canvas.getContext("2d", { willReadFrequently: true });
       const scan = () => {
