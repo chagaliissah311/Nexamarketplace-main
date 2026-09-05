@@ -2,28 +2,35 @@ import { findUserAccess } from "./access.repository.js";
 import prisma from "@/lib/prisma";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
 import { reconcilePendingMpesaOrdersForUser, reconcilePendingPesapalOrdersForUser } from "@/modules/payments/index.js";
+import logger from "@/lib/logger";
+
+const log = logger.child({ module: "access" });
 
 async function repairMissingEventEntitlements(userId) {
-  const paidOrders = await prisma.order.findMany({
-    where: {
-      userId,
-      isPaid: true,
-      orderItems: { some: { product: { type: { in: ["IN_PERSON_SESSION", "LIVE_STREAM_EVENT"] } } } },
-    },
-    select: {
-      id: true,
-      orderItems: {
-        select: { quantity: true, product: true },
+  try {
+    const paidOrders = await prisma.order.findMany({
+      where: {
+        userId,
+        isPaid: true,
+        orderItems: { some: { product: { type: { in: ["IN_PERSON_SESSION", "LIVE_STREAM_EVENT"] } } } },
       },
-    },
-  });
+      select: {
+        id: true,
+        orderItems: {
+          select: { quantity: true, product: true },
+        },
+      },
+    });
 
-  for (const order of paidOrders) {
-    for (const item of order.orderItems) {
-      if (item.product) {
-        await createPurchaseEntitlements({ userId, orderId: order.id, product: item.product, quantity: item.quantity });
+    for (const order of paidOrders) {
+      for (const item of order.orderItems) {
+        if (item.product) {
+          await createPurchaseEntitlements({ userId, orderId: order.id, product: item.product, quantity: item.quantity });
+        }
       }
     }
+  } catch (error) {
+    log.warn({ err: error, userId }, "Access entitlement repair failed; returning existing access");
   }
 }
 
