@@ -1,7 +1,11 @@
 "use client";
 
 import { useState, useCallback, useMemo, useEffect } from "react";
-import { assets } from "@/assets/assets";
+import heroModelImage from "@/assets/hero_model_img3.png";
+import governorImage from "@/assets/gavanor_img.jpeg";
+import vocalImage from "@/assets/vocal_img3.jpeg";
+import danceImage from "@/assets/IMG_1065_JPG.jpeg";
+import theatreImage from "@/assets/IMG_1115_JPG.jpeg";
 import { ArrowRightIcon, ChevronRightIcon } from "lucide-react";
 import Image from "next/image";
 import CategoriesMarquee from "./CategoriesMarquee";
@@ -29,7 +33,7 @@ const Hero = ({ config }) => {
         tagText: "Trusted commerce for Kenya",
         headline: "Shop, book, learn, and grow with one local platform.",
         price: "50,000",
-        image: assets.hero_model_img3,
+        image: heroModelImage,
         bgColor: "bg-green-200",
         tagBg: "bg-green-300",
         tagTextColor: "text-green-600",
@@ -42,7 +46,7 @@ const Hero = ({ config }) => {
         tag: "NEW",
         tagText: "Support the 2027 vision",
         headline: "Leadership that delivers.",
-        image: assets.gavanor_img,
+        image: governorImage,
         bgColor: "bg-blue-200",
         tagBg: "bg-blue-300",
         tagTextColor: "text-blue-600",
@@ -56,7 +60,7 @@ const Hero = ({ config }) => {
         tagText: "Live bands now available for booking",
         headline: "Live music. Unforgettable moments.",
         price: "75,000",
-        image: assets.vocal_img3,
+        image: vocalImage,
         bgColor: "bg-purple-200",
         tagBg: "bg-purple-300",
         tagTextColor: "text-purple-600",
@@ -237,7 +241,7 @@ const Hero = ({ config }) => {
         <div className="flex flex-col md:flex-row xl:flex-col gap-5 w-full xl:max-w-sm text-sm text-slate-600">
           <div className="relative overflow-hidden flex-1 flex items-stretch justify-between w-full bg-orange-200 rounded-3xl p-6 px-8 group h-56">
             <Image
-              src={assets.IMG_1065_jpg}
+              src={danceImage}
               alt="Best products"
               fill
               sizes="(max-width: 768px) 100vw, 33vw"
@@ -259,7 +263,7 @@ const Hero = ({ config }) => {
 
           <div className="relative overflow-hidden flex-1 flex items-stretch justify-between w-full bg-blue-200 rounded-3xl p-6 px-8 group h-56">
             <Image
-              src={assets.IMG_1115_jpg}
+              src={theatreImage}
               alt="20% discounts"
               fill
               sizes="(max-width: 768px) 100vw, 33vw"
