@@ -1,6 +1,7 @@
 import { findUserAccess } from "./access.repository.js";
 import prisma from "@/lib/prisma";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
+import { reconcilePendingMpesaOrdersForUser, reconcilePendingPesapalOrdersForUser } from "@/modules/payments/index.js";
 
 async function repairMissingEventEntitlements(userId) {
   const paidOrders = await prisma.order.findMany({
@@ -27,6 +28,10 @@ async function repairMissingEventEntitlements(userId) {
 }
 
 export async function getUserAccessLibrary(userId) {
+  await Promise.all([
+    reconcilePendingPesapalOrdersForUser(userId),
+    reconcilePendingMpesaOrdersForUser(userId),
+  ]);
   await repairMissingEventEntitlements(userId);
   const [grants, tickets, subscriptions] = await findUserAccess(userId);
   return { grants, tickets, subscriptions };
