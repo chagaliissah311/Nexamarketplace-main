@@ -51,16 +51,32 @@ export default function OrganizerCheckInPage() {
     event.target.value = "";
     if (!file) return;
     try {
-      const image = await createImageBitmap(file);
+      const image = await createImageBitmap(file, { imageOrientation: "from-image" });
       const canvas = canvasRef.current;
       const context = canvas.getContext("2d", { willReadFrequently: true });
-      const scale = Math.min(1, 1200 / image.width);
-      canvas.width = Math.max(1, Math.round(image.width * scale));
-      canvas.height = Math.max(1, Math.round(image.height * scale));
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const scale = Math.min(1, 1800 / image.width);
+      const width = Math.max(1, Math.round(image.width * scale));
+      const height = Math.max(1, Math.round(image.height * scale));
+      const regions = [
+        [0, 0, width, height],
+        [0, 0, Math.round(width * 0.7), Math.round(height * 0.7)],
+        [Math.round(width * 0.3), 0, width, Math.round(height * 0.7)],
+        [0, Math.round(height * 0.3), Math.round(width * 0.7), height],
+        [Math.round(width * 0.3), Math.round(height * 0.3), width, height],
+      ];
+      for (const [left, top, right, bottom] of regions) {
+        const regionWidth = right - left;
+        const regionHeight = bottom - top;
+        canvas.width = regionWidth;
+        canvas.height = regionHeight;
+        context.drawImage(image, left / scale, top / scale, regionWidth / scale, regionHeight / scale, 0, 0, regionWidth, regionHeight);
+        const result = jsQR(context.getImageData(0, 0, regionWidth, regionHeight).data, regionWidth, regionHeight, { inversionAttempts: "attemptBoth" });
+        if (result?.data) {
+          image.close();
+          return checkIn(result.data);
+        }
+      }
       image.close();
-      const result = jsQR(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: "attemptBoth" });
-      if (result?.data) return checkIn(result.data);
       setMessage("No QR code found in that photo. Move closer, keep the code bright, and try again.");
     } catch (error) {
       setMessage(`QR photo could not be read: ${error?.message || "try again"}.`);
