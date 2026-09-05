@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
 import { reconcilePendingMpesaOrdersForUser, reconcilePendingPesapalOrdersForUser } from "@/modules/payments/index.js";
 import logger from "@/lib/logger";
+import { createTicketQrCode } from "@/lib/ticketQr";
 
 const log = logger.child({ module: "access" });
 
@@ -41,5 +42,6 @@ export async function getUserAccessLibrary(userId) {
   ]);
   await repairMissingEventEntitlements(userId);
   const [grants, tickets, subscriptions] = await findUserAccess(userId);
-  return { grants, tickets, subscriptions };
+  const refreshedTickets = await Promise.all(tickets.map(async (ticket) => ({ ...ticket, qrCode: await createTicketQrCode(ticket.ticketCode) })));
+  return { grants, tickets: refreshedTickets, subscriptions };
 }

@@ -1,5 +1,6 @@
 import { consumeTicket, findCheckInActor, findEventOperations, findOwnedTicket, findTicketForCheckIn, findTicketRecipient, markTicketResent, transferTicket } from "./ticketing.repository.js";
 import { sendTicketEmail } from "@/lib/ticketEmail";
+import { createTicketQrCode } from "@/lib/ticketQr";
 
 export function canCheckInTicket(actor, ticket, userId) {
   return actor?.role === "ADMIN" || ticket?.event?.store?.userId === userId || Boolean(ticket?.event?.staff?.length);
@@ -30,7 +31,8 @@ export async function resendOwnedTicket(userId, ticketCode, origin) {
   const ticket = await findOwnedTicket(userId, ticketCode);
   if (!ticket) throw new Error("TICKET_NOT_FOUND");
   const email = ticket.attendeeEmail || ticket.user.email;
-  const delivery = await sendTicketEmail({ to: email, attendeeName: ticket.attendeeName || ticket.user.name, eventTitle: ticket.event.title, ticketCode, ticketTier: ticket.tier.name, eventDate: new Date(ticket.event.startsAt).toLocaleString("en-KE"), venue: ticket.event.venue, qrCodeUrl: ticket.qrCode, receiptUrl: `${origin}/orders` });
+  const qrCode = await createTicketQrCode(ticketCode);
+  const delivery = await sendTicketEmail({ to: email, attendeeName: ticket.attendeeName || ticket.user.name, eventTitle: ticket.event.title, ticketCode, ticketTier: ticket.tier.name, eventDate: new Date(ticket.event.startsAt).toLocaleString("en-KE"), venue: ticket.event.venue, qrCodeUrl: qrCode, receiptUrl: `${origin}/orders` });
   await markTicketResent(ticket, userId);
   return delivery;
 }
@@ -41,6 +43,7 @@ export async function transferOwnedTicket(userId, ticketCode, emailValue, attend
   const email = String(emailValue || "").trim().toLowerCase();
   const recipient = await findTicketRecipient(email);
   if (!recipient) throw new Error("RECIPIENT_NOT_FOUND");
+  const qrCode = await createTicketQrCode(ticketCode);
   await transferTicket(ticket, userId, recipient, attendeeName);
-  await sendTicketEmail({ to: recipient.email, attendeeName: attendeeName || recipient.name, eventTitle: ticket.event.title, ticketCode, ticketTier: ticket.tier.name, eventDate: new Date(ticket.event.startsAt).toLocaleString("en-KE"), venue: ticket.event.venue, qrCodeUrl: ticket.qrCode, receiptUrl: `${origin}/access` });
+  await sendTicketEmail({ to: recipient.email, attendeeName: attendeeName || recipient.name, eventTitle: ticket.event.title, ticketCode, ticketTier: ticket.tier.name, eventDate: new Date(ticket.event.startsAt).toLocaleString("en-KE"), venue: ticket.event.venue, qrCodeUrl: qrCode, receiptUrl: `${origin}/access` });
 }

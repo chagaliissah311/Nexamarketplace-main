@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { getOwnedTicket, resendOwnedTicket, transferOwnedTicket } from "@/modules/ticketing";
+import { createTicketQrCode } from "@/lib/ticketQr";
 import logger from "@/lib/logger";
 
 export const runtime = "nodejs";
@@ -47,8 +48,9 @@ export async function GET(request, context) {
     const rows = [["Event", ticket.event?.title || "Event ticket"], ["Ticket", ticket.ticketCode], ["Tier", ticket.tier?.name || "General Admission"], ["Attendee", ticket.attendeeName || ticket.user?.name || "Guest"], ["Date", date], ["Venue", ticket.event?.venue || "To be confirmed"], ["Receipt", receipt]];
     let y = 515;
     for (const [label, value] of rows) { page.drawText(label.toUpperCase(), { x: 28, y, size: 8, font: bold, color: rgb(.4, .45, .55) }); page.drawText(pdfText(value).slice(0, 58), { x: 28, y: y - 18, size: 12, font: regular, color: rgb(.08, .1, .16) }); y -= 58; }
-    if (ticket.qrCode?.startsWith("data:image/png;base64,")) {
-      try { const image = await pdf.embedPng(Buffer.from(ticket.qrCode.split(",")[1], "base64")); page.drawImage(image, { x: 270, y: 35, width: 115, height: 115 }); }
+    const qrCode = await createTicketQrCode(ticket.ticketCode);
+    if (qrCode.startsWith("data:image/png;base64,")) {
+      try { const image = await pdf.embedPng(Buffer.from(qrCode.split(",")[1], "base64")); page.drawImage(image, { x: 270, y: 35, width: 115, height: 115 }); }
       catch (error) { log.warn({ err: error, ticketCode }, "Ticket QR could not be embedded in PDF"); }
     }
     page.drawText(pdfText(ticket.event?.venueInstructions, "Present this ticket and QR code at the entrance. QR codes permit one check-in only."), { x: 28, y: 45, size: 9, font: regular, maxWidth: 225, lineHeight: 13, color: rgb(.3, .35, .42) });
