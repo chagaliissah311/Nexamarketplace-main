@@ -88,6 +88,14 @@ export default function AdminPolls() {
       toast.error("Title, category, and at least 2 options are required")
       return
     }
+    if (!form.startsAt || !form.endsAt) {
+      toast.error("Start and end times are required")
+      return
+    }
+    if (new Date(form.startsAt) >= new Date(form.endsAt)) {
+      toast.error("The end time must be after the start time")
+      return
+    }
 
     setSubmitting(true)
     try {
@@ -399,20 +407,22 @@ export default function AdminPolls() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-slate-600 mb-1">Starts At</label>
+            <label className="block text-sm font-medium text-slate-600 mb-1">Starts At *</label>
             <input
               type="datetime-local"
               value={form.startsAt}
               onChange={(e) => setForm({ ...form, startsAt: e.target.value })}
+              required
               className="w-full border border-slate-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-600 mb-1">Ends At</label>
+            <label className="block text-sm font-medium text-slate-600 mb-1">Ends At *</label>
             <input
               type="datetime-local"
               value={form.endsAt}
               onChange={(e) => setForm({ ...form, endsAt: e.target.value })}
+              required
               className="w-full border border-slate-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500"
             />
           </div>
