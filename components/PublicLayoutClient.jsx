@@ -3,7 +3,10 @@
 import { useEffect, useState } from 'react'
 import dynamic from 'next/dynamic'
 import StoreProvider from '@/app/StoreProvider'
-import { Toaster } from 'react-hot-toast'
+
+const ToastContainer = dynamic(() => import('react-hot-toast').then((module) => module.Toaster), {
+  ssr: false,
+})
 
 const Banner = dynamic(() => import('@/components/Banner'), {
   ssr: false,
@@ -21,38 +24,27 @@ const Footer = dynamic(() => import('@/components/Footer'), {
 })
 
 export default function PublicLayoutClient({ children }) {
-  const [ready, setReady] = useState(false)
+  const [showDeferredFooter, setShowDeferredFooter] = useState(false)
 
   useEffect(() => {
-    const activate = () => setReady(true)
+    const showFooter = () => setShowDeferredFooter(true)
 
     if ('requestIdleCallback' in window) {
-      const handle = window.requestIdleCallback(activate)
+      const handle = window.requestIdleCallback(showFooter, { timeout: 2000 })
       return () => window.cancelIdleCallback(handle)
     }
 
-    const timeout = window.setTimeout(activate, 1200)
+    const timeout = window.setTimeout(showFooter, 2000)
     return () => window.clearTimeout(timeout)
   }, [])
 
   return (
     <StoreProvider>
-      <Toaster />
-      {ready ? (
-        <>
-          <Banner />
-          <Navbar />
-          {children}
-          <Footer />
-        </>
-      ) : (
-        <>
-          <div className="h-12 w-full bg-slate-100 animate-pulse" aria-hidden="true" />
-          <header className="h-20 border-b border-slate-200 bg-white animate-pulse" aria-hidden="true" />
-          <main className="min-h-[40vh] bg-white" aria-hidden="true" />
-          <footer className="h-40 w-full bg-slate-100 animate-pulse" aria-hidden="true" />
-        </>
-      )}
+      <ToastContainer />
+      <Banner />
+      <Navbar />
+      {children}
+      {showDeferredFooter ? <Footer /> : null}
     </StoreProvider>
   )
 }

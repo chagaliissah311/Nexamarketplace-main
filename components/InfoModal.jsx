@@ -25,7 +25,7 @@ export default function InfoModal({ product, onClose }) {
               <p className='text-sm uppercase font-semibold tracking-[0.2em] text-slate-500'>Informational preview</p>
               <h2 className='mt-3 text-2xl font-semibold text-slate-900'>{product.name || 'Untitled product'}</h2>
             </div>
-            <button onClick={onClose} className='text-slate-400 hover:text-slate-700 transition'>
+            <button aria-label='Close product information' onClick={onClose} className='text-slate-400 hover:text-slate-700 transition'>
               <XIcon size={28} />
             </button>
           </div>
