@@ -245,7 +245,7 @@ const Hero = ({ config }) => {
               src={danceImage}
               alt="Best products"
               fill
-              sizes="(max-width: 768px) 100vw, 33vw"
+              sizes="(max-width: 768px) 50vw, 33vw"
               className="absolute inset-0 h-full w-full object-cover object-center"
               loading="lazy"
             />
@@ -267,7 +267,7 @@ const Hero = ({ config }) => {
               src={theatreImage}
               alt="20% discounts"
               fill
-              sizes="(max-width: 768px) 100vw, 33vw"
+              sizes="(max-width: 768px) 50vw, 33vw"
               className="absolute inset-0 h-full w-full object-cover object-center"
               loading="lazy"
             />
