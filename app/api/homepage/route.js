@@ -8,6 +8,7 @@ import { upsertFeaturedProducts, findUserStore, deleteHomepageItem } from "@/mod
 import redis from "@/lib/redisClient";
 import logger from "@/lib/logger";
 import { clearHomepageConfigCache, getHomepageConfig } from "@/modules/content/index.js";
+import { sanitizeHomepageConfig } from "@/lib/homepageConfig";
 
 const log = logger.child({ route: "/api/homepage" });
 const DATA_PATH = path.join(process.cwd(), "app", "(public)", "data", "homepage.json");
@@ -51,14 +52,15 @@ export async function GET() {
     try {
       const cached = await redis.get(cacheKey);
       if (cached) {
+        const safeCached = sanitizeHomepageConfig(JSON.parse(cached));
         log.info({ event: "cache_hit" }, "Homepage config served from Redis");
-        return NextResponse.json(JSON.parse(cached), {
+        return NextResponse.json(safeCached, {
           headers: { "Cache-Control": "public, max-age=300, stale-while-revalidate=1800" },
         });
       }
     } catch {}
 
-    const parsed = await getHomepageConfig();
+    const parsed = sanitizeHomepageConfig(await getHomepageConfig());
     try {
       await redis.setex(cacheKey, 300, JSON.stringify(parsed));
     } catch {}
@@ -119,9 +121,11 @@ export async function POST(request) {
       log.error({ error: { message: uploadError.message, stack: uploadError.stack } }, "Failed to migrate hero slide base64 images to ImageKit — writing without migration");
     }
 
+    const sanitizedBody = sanitizeHomepageConfig(migratedBody);
+
     const dirPath = path.dirname(DATA_PATH);
     await fs.mkdir(dirPath, { recursive: true }).catch(() => {});
-    await fs.writeFile(DATA_PATH, JSON.stringify(migratedBody, null, 2), "utf8");
+    await fs.writeFile(DATA_PATH, JSON.stringify(sanitizedBody, null, 2), "utf8");
     log.info("Homepage configurations saved successfully");
 
     try {

@@ -1,5 +1,6 @@
 'use client'
 import { useState, useEffect } from 'react'
+import { sanitizeHomepageConfig } from '@/lib/homepageConfig'
 
 const HOME_API = '/api/homepage'
 const SESSION_KEY = 'nexa:homepage:config:v1'
@@ -24,18 +25,26 @@ async function fetchJson(url, options = {}) {
   }
 }
 
-export function useHomepageConfig() {
+export function useHomepageConfig(options = {}) {
+  const { enabled = true } = options
   const [config, setConfig] = useState(null)
   const [useFallback, setUseFallback] = useState(false)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    if (!enabled) {
+      setConfig(null)
+      setUseFallback(false)
+      setLoading(false)
+      return undefined
+    }
+
     let cancelled = false
 
     const cached = sessionStorage.getItem(SESSION_KEY)
     if (cached) {
       try {
-        const parsed = JSON.parse(cached)
+        const parsed = sanitizeHomepageConfig(JSON.parse(cached))
         if (!cancelled) {
           setConfig(parsed)
           setUseFallback(false)
@@ -52,11 +61,12 @@ export function useHomepageConfig() {
     sharedPromise
       .then((data) => {
         if (cancelled) return
-        if (data) {
+        const safeData = sanitizeHomepageConfig(data)
+        if (safeData) {
           try {
-            sessionStorage.setItem(SESSION_KEY, JSON.stringify(data))
+            sessionStorage.setItem(SESSION_KEY, JSON.stringify(safeData))
           } catch {}
-          setConfig(data)
+          setConfig(safeData)
           setUseFallback(false)
         } else {
           setUseFallback(true)
@@ -73,7 +83,7 @@ export function useHomepageConfig() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [enabled])
 
   return { config, useFallback, loading }
 }
