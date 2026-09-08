@@ -1,8 +1,9 @@
 import nextDynamic from 'next/dynamic'
 import { Suspense } from 'react'
 import Hero from '@/components/Hero'
-import BestSelling from '@/components/BestSelling'
 import { listCatalog } from '@/modules/catalog/index.js'
+
+const BestSelling = nextDynamic(() => import('@/components/BestSelling'))
 
 const HomepageTrust = nextDynamic(() => import('@/components/HomepageTrust'), {
   loading: () => <div className="h-28 w-full" aria-label="Loading trust section" />,
