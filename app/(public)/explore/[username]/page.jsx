@@ -18,14 +18,17 @@ export default function StoreShop() {
     const fetchStoreData = useCallback(async () => {
         setLoading(true)
         try {
-                const [productsRes, storeRes] = await Promise.all([
-                    fetch(`/api/products?username=${encodeURIComponent(username)}`),
-                    fetch(`/api/stores/${encodeURIComponent(username)}`),
-                ])
-                const productsData = await productsRes.json()
+                const storeRes = await fetch(`/api/stores/${encodeURIComponent(username)}`)
                 const storeData = await storeRes.json()
+                if (!storeRes.ok || !storeData.store) {
+                    setProducts([])
+                    setStoreInfo(null)
+                    return
+                }
+                const productsRes = await fetch(`/api/products?storeId=${encodeURIComponent(storeData.store.id)}`)
+                const productsData = await productsRes.json()
                 setProducts(productsData.products || [])
-                setStoreInfo(storeData.store || productsData.products?.[0]?.store || null)
+                setStoreInfo(storeData.store)
         } catch (error) {
             clientLogger.error("Store fetch error:", error)
                 setProducts([])

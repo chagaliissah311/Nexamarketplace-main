@@ -50,6 +50,7 @@ export async function GET(request) {
     const search = boundedParam(searchParams.get("search"), 80) || "";
     const category = boundedParam(searchParams.get("category"), 64);
     const username = boundedParam(searchParams.get("username"), 64)?.toLowerCase() || null;
+    const storeId = boundedParam(searchParams.get("storeId"), 64);
     const storeName = boundedParam(searchParams.get("storeName"), 80);
     const type = boundedParam(searchParams.get("type"), 64);
     const priceMinParam = searchParams.get("priceMin");
@@ -61,10 +62,10 @@ export async function GET(request) {
     const available = searchParams.get("available") === "true";
     const parsedPage = Number.parseInt(searchParams.get("page") || "1", 10);
     const page = Number.isFinite(parsedPage) ? Math.min(Math.max(parsedPage, 1), 1000) : 1;
-    const canCache = !search && !username && !storeName && !category && !type && priceMin == null && priceMax == null && page <= 50;
+    const canCache = !search && !username && !storeId && !storeName && !category && !type && priceMin == null && priceMax == null && page <= 50;
 
     // 2. Unify cache keys globally across the route
-    const cacheKey = `${CACHE_PREFIX}${username}:${storeName}:${category}:${search}:${type}:${priceMin}:${priceMax}:${available}:${page}`;
+    const cacheKey = `${CACHE_PREFIX}${username}:${storeId}:${storeName}:${category}:${search}:${type}:${priceMin}:${priceMax}:${available}:${page}`;
     const staleCacheKey = `${cacheKey}:stale`;
 
     // 3. Circuit Breaker check (Fail-fast with accurate cache lookup)
@@ -119,6 +120,7 @@ export async function GET(request) {
     const storeFilter = {};
 
     if (username) storeFilter.username = username.toLowerCase();
+    if (storeId) storeFilter.id = storeId;
     if (storeName) storeFilter.name = { contains: storeName, mode: "insensitive" };
     if (Object.keys(storeFilter).length) where.store = storeFilter;
     if (search) {
