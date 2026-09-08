@@ -35,13 +35,13 @@ export default function Dashboard() {
   const isRentalStore = storeData?.store?.storeType === "RENTALS"
 
   const shareStore = async () => {
-    const username = profileData?.store?.username
-    if (!username) {
+    const storeId = profileData?.store?.id
+    if (!storeId) {
       setShareStatus("Store link is unavailable")
       return
     }
 
-    const url = `${window.location.origin}/explore/${encodeURIComponent(username)}`
+    const url = `${window.location.origin}/stores/${encodeURIComponent(storeId)}`
     try {
       if (navigator.share) {
         await navigator.share({ title: profileData.store.name, url })
