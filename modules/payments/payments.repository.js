@@ -64,8 +64,8 @@ export function settleVerifiedMpesaOrder(orderId, data) {
     });
     if (!order) return null;
 
-    const updated = await tx.order.update({
-      where: { id: orderId },
+    const claimed = await tx.order.updateMany({
+      where: { id: orderId, isPaid: false, mpesaCallbackProcessedAt: null },
       data: {
         isPaid: true,
         paymentMethod: "MPESA",
@@ -76,6 +76,7 @@ export function settleVerifiedMpesaOrder(orderId, data) {
         status: order.status === "BOOKING_REQUESTED" ? "VIEWING_SCHEDULED" : order.status === "VIEWING_SCHEDULED" ? "CONFIRMED" : order.status,
       },
     });
+    if (!claimed.count) return null;
 
     if (order.store?.userId) {
       await tx.vendorBalance.upsert({
@@ -85,7 +86,7 @@ export function settleVerifiedMpesaOrder(orderId, data) {
       });
     }
 
-    return updated;
+    return tx.order.findUnique({ where: { id: orderId } });
   });
 }
 

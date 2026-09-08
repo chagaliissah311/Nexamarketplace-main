@@ -43,20 +43,34 @@ export async function settlePesapalPayment(trackingId, merchantReference) {
   const orderIds = orders.map(({ id }) => id);
   const pendingOrders = orders.filter((order) => !order.isPaid);
   const ordersToFulfill = pendingOrders.length ? pendingOrders : orders;
-  const pendingOrderIds = new Set(pendingOrders.map(({ id }) => id));
+  const pendingOrderIds = new Set();
 
   const now = new Date();
   if (pendingOrders.length) {
     await runPaymentTransaction(async (tx) => {
-      await tx.order.updateMany({
-        where: { id: { in: orderIds }, isPaid: false },
-        data: {
-          isPaid: true,
-          paymentMethod: "PESAPAL",
-          paymentExpiresAt: null,
-          generatedAt: now,
-        },
-      });
+      for (const pendingOrder of [...pendingOrders].sort((a, b) => a.id.localeCompare(b.id))) {
+        const order = await tx.order.findUnique({
+          where: { id: pendingOrder.id },
+          include: { store: { select: { userId: true } } },
+        });
+        const claimed = await tx.order.updateMany({
+          where: { id: pendingOrder.id, isPaid: false },
+          data: {
+            isPaid: true,
+            paymentMethod: "PESAPAL",
+            paymentExpiresAt: null,
+            generatedAt: now,
+          },
+        });
+        if (!claimed.count) continue;
+        // Commit the credit with the unpaid-to-paid transition, once per order.
+        if (order.store?.userId) await tx.vendorBalance.upsert({
+          where: { userId: order.store.userId },
+          create: { userId: order.store.userId, balance: order.total, heldAmount: 0 },
+          update: { balance: { increment: order.total } },
+        });
+        pendingOrderIds.add(order.id);
+      }
     });
   }
 
@@ -86,8 +100,7 @@ export async function settlePesapalPayment(trackingId, merchantReference) {
 
     for (const order of settledOrders) {
       await tx.order.update({ where: { id: order.id }, data: { status: paidOrderStatus(order.status) } });
-      if (order.store?.userId) await tx.vendorBalance.upsert({ where: { userId: order.store.userId }, create: { userId: order.store.userId, balance: order.total, heldAmount: 0 }, update: { balance: { increment: order.total } } });
-      for (const item of order.orderItems) if (listingKinds.get(item.productId) === LISTING_KIND.EVENT) await tx.product.update({ where: { id: item.productId }, data: { ticketsSold: { increment: item.quantity } } });
+      for (const item of order.orderItems) if (pendingOrderIds.has(order.id) && listingKinds.get(item.productId) === LISTING_KIND.EVENT) await tx.product.update({ where: { id: item.productId }, data: { ticketsSold: { increment: item.quantity } } });
     }
 
     for (const order of settledOrders) {
