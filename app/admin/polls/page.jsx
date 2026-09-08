@@ -43,6 +43,7 @@ export default function AdminPolls() {
   const [optionForm, setOptionForm] = useState(emptyOptionForm)
   const [editingOptionId, setEditingOptionId] = useState(null)
   const [uploading, setUploading] = useState(false)
+  const [validationError, setValidationError] = useState("")
 
   const fetchPolls = useCallback(async () => {
     setLoading(true)
@@ -83,17 +84,24 @@ export default function AdminPolls() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    setValidationError("")
     const validOptions = form.optionNames.map((n) => n.trim()).filter(Boolean)
     if (!form.title || !form.category || validOptions.length < 2) {
-      toast.error("Title, category, and at least 2 options are required")
+      const message = "Title, category, and at least 2 option names are required"
+      setValidationError(message)
+      toast.error(message)
       return
     }
     if (!form.startsAt || !form.endsAt) {
-      toast.error("Start and end times are required")
+      const message = "Start and end times are required"
+      setValidationError(message)
+      toast.error(message)
       return
     }
     if (new Date(form.startsAt) >= new Date(form.endsAt)) {
-      toast.error("The end time must be after the start time")
+      const message = "The end time must be after the start time"
+      setValidationError(message)
+      toast.error(message)
       return
     }
 
@@ -121,9 +129,12 @@ export default function AdminPolls() {
       toast.success(editingId ? "Poll updated" : "Poll created")
       setForm(emptyForm)
       setEditingId(null)
+      setValidationError("")
       fetchPolls()
     } catch (err) {
-      toast.error(err.message || "Failed")
+      const message = err.message || "Failed to save poll"
+      setValidationError(message)
+      toast.error(message)
     } finally {
       setSubmitting(false)
     }
@@ -437,6 +448,7 @@ export default function AdminPolls() {
                   value={name}
                   onChange={(e) => updateOptionField(idx, e.target.value)}
                   placeholder={`Option ${idx + 1}`}
+                  required={idx < 2}
                   className="flex-1 border border-slate-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500"
                 />
                 <label className="cursor-pointer px-3 py-2 bg-slate-100 text-slate-700 rounded-md hover:bg-slate-200 transition text-xs whitespace-nowrap">
@@ -515,6 +527,11 @@ export default function AdminPolls() {
             </>
           )}
         </div>
+        {validationError && (
+          <p role="alert" className="text-sm text-red-600" aria-live="polite">
+            {validationError}
+          </p>
+        )}
       </form>
 
       {/* Filter + Actions */}
