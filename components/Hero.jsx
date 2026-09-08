@@ -23,7 +23,7 @@ const Hero = ({ config }) => {
     if (config?.heroSlides?.length) {
       return config.heroSlides.map((slide) => ({
         ...slide,
-        image: buildOptimizedImageUrl(slide.image, { width: 1200 }),
+        image: buildOptimizedImageUrl(slide.image || '/placeholder.png', { width: 1200 }),
       }));
     }
     return [
