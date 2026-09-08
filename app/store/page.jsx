@@ -1,6 +1,7 @@
 'use client'
 import Image from "next/image"
-import { CircleDollarSignIcon, ShoppingBasketIcon, StarIcon, TagsIcon, Wallet, MessageCircle } from "lucide-react"
+import { useState } from "react"
+import { CircleDollarSignIcon, ShoppingBasketIcon, StarIcon, TagsIcon, Wallet, MessageCircle, Share2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import useSWR from 'swr'
 import RentalFlowDashboard from '@/components/RentalFlowDashboard'
@@ -30,7 +31,28 @@ export default function Dashboard() {
 
   const { data: storeData } = useSWR("/api/store", fetcher, { revalidateOnFocus: true })
   const { data: profileData } = useSWR("/api/store/profile", fetcher, { revalidateOnFocus: true })
+  const [shareStatus, setShareStatus] = useState("")
   const isRentalStore = storeData?.store?.storeType === "RENTALS"
+
+  const shareStore = async () => {
+    const username = profileData?.store?.username
+    if (!username) {
+      setShareStatus("Store link is unavailable")
+      return
+    }
+
+    const url = `${window.location.origin}/explore/${encodeURIComponent(username)}`
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: profileData.store.name, url })
+      } else {
+        await navigator.clipboard.writeText(url)
+      }
+      setShareStatus("Store link copied")
+    } catch (error) {
+      if (error?.name !== "AbortError") setShareStatus("Unable to share store link")
+    }
+  }
 
   const currentProducts = productsData?.products || []
   const currentOrders = ordersData?.orders || []
@@ -100,7 +122,21 @@ export default function Dashboard() {
 
   return (
     <div className="text-slate-500 mb-28">
-      <h1 className="text-2xl">{isRentalStore ? 'Landlord' : 'Seller'} <span className="text-slate-800 font-medium">Dashboard</span></h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl">{isRentalStore ? 'Landlord' : 'Seller'} <span className="text-slate-800 font-medium">Dashboard</span></h1>
+        <div className="flex items-center gap-2">
+          {shareStatus && <span role="status" className="text-xs text-slate-500">{shareStatus}</span>}
+          <button
+            type="button"
+            onClick={shareStore}
+            className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            title="Share your public store link"
+          >
+            <Share2 size={16} />
+            Share store
+          </button>
+        </div>
+      </div>
 
       {(productsErr || ordersErr) && (
         <p className="text-red-500 text-xs mt-2 bg-red-50 p-2 rounded border border-red-100">
