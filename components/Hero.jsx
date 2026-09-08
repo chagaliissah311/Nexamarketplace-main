@@ -185,7 +185,8 @@ const Hero = ({ config }) => {
                 <Image
                   fill
                   priority={current === 0}
-                  sizes="(max-width: 768px) 100vw, 50vw"
+                  sizes="(max-width: 768px) 45vw, 50vw"
+                  quality={75}
                   className="absolute inset-0 h-full w-full object-cover object-center pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)]"
                   src={slide.image}
                   alt={slide.imageAlt || slide.headline || 'Hero slide'}
