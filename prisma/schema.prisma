@@ -320,6 +320,21 @@ model VendorBalance {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+model SellerLedgerEntry {
+  id            String                  @id @default(cuid())
+  userId        String
+  entryType     SellerLedgerEntryType
+  amount        Decimal                 @db.Decimal(10, 2)
+  referenceType String
+  referenceId   String
+  metadata      Json                    @default("{}")
+  createdAt     DateTime                @default(now())
+
+  @@unique([entryType, referenceType, referenceId])
+  @@index([userId, entryType, createdAt])
+  @@index([referenceType, referenceId])
+}
+
 model WithdrawalRequest {
   id          String           @id @default(cuid())
   userId      String
@@ -1223,6 +1238,13 @@ enum WithdrawalStatus {
   COMPLETED
   FAILED
   CANCELLED
+}
+
+enum SellerLedgerEntryType {
+  EARNING
+  PLATFORM_FEE
+  REFUND
+  WITHDRAWAL
 }
 
 enum RefundStatus {

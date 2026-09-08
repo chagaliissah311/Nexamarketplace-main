@@ -1,5 +1,6 @@
 // Compatibility booking operations pending consolidation into bookings.service.js.
 import prisma from "@/lib/prisma";
+import { recordRefundDebit } from "@/modules/earnings";
 
 export async function findRental(rentalId) {
   return prisma.product.findUnique({
@@ -128,7 +129,7 @@ export async function cancelOrderWithRefund(orderId, reason = "Buyer cancelled")
     if (order.isPaid) {
       const existingPendingRefund = order.refunds.find((r) => r.status === "PENDING" || r.status === "PROCESSING");
       if (!existingPendingRefund) {
-        await tx.refund.create({
+        const refund = await tx.refund.create({
           data: {
             orderId,
             userId: order.userId,
@@ -137,6 +138,7 @@ export async function cancelOrderWithRefund(orderId, reason = "Buyer cancelled")
             status: "PENDING",
           },
         });
+        await recordRefundDebit(tx, refund);
       }
     }
 

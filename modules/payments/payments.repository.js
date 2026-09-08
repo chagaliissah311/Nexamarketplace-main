@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { getSellerNetAmount, recordOrderEarnings, recordRefundDebit } from "@/modules/earnings";
 
 export function findPesapalCheckoutOrders(userId, orderIds) { return prisma.order.findMany({ where: { id: { in: orderIds }, userId, paymentMethod: "PESAPAL", isPaid: false }, select: { id: true, total: true } }); }
 export function findPesapalCheckoutUser(userId) { return prisma.user.findUnique({ where: { id: userId }, select: { email: true } }); }
@@ -81,9 +82,10 @@ export function settleVerifiedMpesaOrder(orderId, data) {
     if (order.store?.userId) {
       await tx.vendorBalance.upsert({
         where: { userId: order.store.userId },
-        create: { userId: order.store.userId, balance: order.total, heldAmount: 0 },
-        update: { balance: { increment: order.total } },
+        create: { userId: order.store.userId, balance: getSellerNetAmount(order), heldAmount: 0 },
+        update: { balance: { increment: getSellerNetAmount(order) } },
       });
+      await recordOrderEarnings(tx, order);
     }
 
     return tx.order.findUnique({ where: { id: orderId } });
@@ -140,7 +142,8 @@ export function findOrderForReconciliation(id) {
 export function applyOrderReconciliation(order, updateData, refundReason) {
   return prisma.$transaction(async (tx) => {
     if (refundReason) {
-      await tx.refund.create({ data: { orderId: order.id, userId: order.userId, amount: order.total, reason: refundReason, status: "PENDING" } });
+      const refund = await tx.refund.create({ data: { orderId: order.id, userId: order.userId, amount: order.total, reason: refundReason, status: "PENDING" } });
+      await recordRefundDebit(tx, refund);
     }
     return tx.order.update({
       where: { id: order.id }, data: updateData,

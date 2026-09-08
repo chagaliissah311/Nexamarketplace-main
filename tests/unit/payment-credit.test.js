@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { db, provider } = vi.hoisted(() => ({
-  db: { order: { findMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn(), update: vi.fn() }, vendorBalance: { upsert: vi.fn() }, $transaction: vi.fn() },
+  db: { order: { findMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn(), update: vi.fn() }, vendorBalance: { upsert: vi.fn() }, sellerLedgerEntry: { createMany: vi.fn() }, $transaction: vi.fn() },
   provider: vi.fn(),
 }));
 vi.mock("@/lib/prisma", () => ({ default: db }));

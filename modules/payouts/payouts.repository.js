@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { recordWithdrawalDebit } from "@/modules/earnings";
 
 export function listWithdrawalsForAdmin() {
   return prisma.withdrawalRequest.findMany({ orderBy: { createdAt: "desc" }, include: {
@@ -51,6 +52,7 @@ export function processWithdrawal(id, action, input) {
       fee: input.fee, netAmount: amount - input.fee,
       mpesaReceipt: input.mpesaReceipt || null, status: "COMPLETED", completedAt: new Date(),
     } });
+    await recordWithdrawalDebit(tx, withdrawal);
     return { payout, withdrawal: updatedWithdrawal };
   });
 }

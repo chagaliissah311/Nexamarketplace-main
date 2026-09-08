@@ -4,6 +4,7 @@ import { getPesapalTransactionStatus } from "@/lib/pesapal";
 import logger from "@/lib/logger";
 import { amountsMatch, getPesapalAmount, normalizePesapalStatus, PAYMENT_RESULT } from "./payment-state.js";
 import { findPendingPesapalTrackingIds, findPesapalOrders, findPesapalTrackingIdByMerchantReference, runPaymentTransaction } from "./payments.repository.js";
+import { getSellerNetAmount, recordOrderEarnings } from "@/modules/earnings";
 
 const log = logger.child({ module: "payments.pesapal" });
 
@@ -66,9 +67,10 @@ export async function settlePesapalPayment(trackingId, merchantReference) {
         // Commit the credit with the unpaid-to-paid transition, once per order.
         if (order.store?.userId) await tx.vendorBalance.upsert({
           where: { userId: order.store.userId },
-          create: { userId: order.store.userId, balance: order.total, heldAmount: 0 },
-          update: { balance: { increment: order.total } },
+          create: { userId: order.store.userId, balance: getSellerNetAmount(order), heldAmount: 0 },
+          update: { balance: { increment: getSellerNetAmount(order) } },
         });
+        if (order.store?.userId) await recordOrderEarnings(tx, order);
         pendingOrderIds.add(order.id);
       }
     });

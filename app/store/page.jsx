@@ -29,14 +29,15 @@ export default function Dashboard() {
   })
 
   const { data: storeData } = useSWR("/api/store", fetcher, { revalidateOnFocus: true })
+  const { data: profileData } = useSWR("/api/store/profile", fetcher, { revalidateOnFocus: true })
   const isRentalStore = storeData?.store?.storeType === "RENTALS"
 
   const currentProducts = productsData?.products || []
   const currentOrders = ordersData?.orders || []
 
-  const totalEarnings = currentOrders
-    .filter(o => o.isPaid)
-    .reduce((sum, o) => sum + (Number(o.total) || 0), 0)
+  const totalEarnings = profileData?.store?.earnings
+    ? Number(profileData.store.earnings.netEarnings) || 0
+    : currentOrders.filter(o => o.isPaid).reduce((sum, o) => sum + (Number(o.total) || 0), 0)
 
   const pendingEarnings = currentOrders
     .filter(o => !o.isPaid)

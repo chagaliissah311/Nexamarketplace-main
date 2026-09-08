@@ -19,6 +19,7 @@ import {
   moderateStore,
   createStoreApplication,
 } from "./stores.repository.js";
+import { getSellerEarningsSummary, summarizeSellerEarnings } from "@/modules/earnings";
 
 export { findApprovedStoreForOwner, findApprovedStores };
 
@@ -39,8 +40,15 @@ export function listPublicMarketplaceStores(location) { return findPublicMarketp
 export async function getOwnerStoreProfile(userId) {
   const store = await findOwnerStoreProfile(userId);
   if (!store) return null;
-  const balance = await findVendorBalance(userId);
-  return { ...store, vendorBalance: { balance: Number(balance?.balance || 0), heldAmount: Number(balance?.heldAmount || 0) } };
+  const [balance, ledgerEntries] = await Promise.all([
+    findVendorBalance(userId),
+    getSellerEarningsSummary(userId),
+  ]);
+  return {
+    ...store,
+    vendorBalance: { balance: Number(balance?.balance || 0), heldAmount: Number(balance?.heldAmount || 0) },
+    earnings: summarizeSellerEarnings(ledgerEntries),
+  };
 }
 export function saveOwnerStoreProfile(id, data) { return updateOwnerStore(id, data); }
 export function getOwnerDashboardSummary(userId) { return findOwnerDashboardSummary(userId); }
