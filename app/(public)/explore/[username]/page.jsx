@@ -18,21 +18,18 @@ export default function StoreShop() {
     const fetchStoreData = useCallback(async () => {
         setLoading(true)
         try {
-            const res = await fetch(`/api/products?username=${encodeURIComponent(username)}`)
-            const text = await res.text()
-            try {
-                const data = JSON.parse(text)
-                setProducts(data.products || [])
-                if (data.products?.length > 0) {
-                    const storeData = data.products[0].store
-                    setStoreInfo(storeData)
-                }
-            } catch {
-                clientLogger.error("Invalid JSON response")
-                setProducts([])
-            }
+                const [productsRes, storeRes] = await Promise.all([
+                    fetch(`/api/products?username=${encodeURIComponent(username)}`),
+                    fetch(`/api/stores/${encodeURIComponent(username)}`),
+                ])
+                const productsData = await productsRes.json()
+                const storeData = await storeRes.json()
+                setProducts(productsData.products || [])
+                setStoreInfo(storeData.store || productsData.products?.[0]?.store || null)
         } catch (error) {
             clientLogger.error("Store fetch error:", error)
+                setProducts([])
+                setStoreInfo(null)
         } finally {
             setLoading(false)
         }
@@ -77,9 +74,15 @@ export default function StoreShop() {
             {/* Products */}
             <div className=" max-w-7xl mx-auto mb-40">
                 <h1 className="text-2xl mt-12">Shop <span className="text-slate-800 font-medium">Products</span></h1>
-                <div className="mt-5 grid grid-cols-2 sm:flex flex-wrap gap-6 xl:gap-12 mx-auto">
-                    {products.map((product) => <ProductCard key={product.id} product={product} />)}
-                </div>
+                {products.length > 0 ? (
+                    <div className="mt-5 grid grid-cols-2 sm:flex flex-wrap gap-6 xl:gap-12 mx-auto">
+                        {products.map((product) => <ProductCard key={product.id} product={product} />)}
+                    </div>
+                ) : (
+                    <p className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-6 text-slate-600">
+                        This vendor has not listed products yet. Please check back soon.
+                    </p>
+                )}
             </div>
         </div>
     ) : <Loading />

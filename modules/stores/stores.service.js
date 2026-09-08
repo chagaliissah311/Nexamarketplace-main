@@ -28,6 +28,18 @@ export async function getPublicStore(id, options = {}) {
   return store?.isActive && store?.status === "approved" ? store : null;
 }
 
+export async function getPublicStoreByUsername(username) {
+  const store = await findStoreByUsername(username, {
+    select: {
+      id: true, name: true, username: true, description: true, logo: true,
+      bannerImage: true, websiteUrl: true, address: true, town: true, city: true,
+      subCounty: true, storeType: true,
+      user: { select: { verificationProfile: { select: { identityStatus: true, profileType: true } } } },
+    },
+  });
+  return store?.isActive && store?.status === "approved" ? store : null;
+}
+
 export function listStoresForAdmin() { return findAllStoresForAdmin(); }
 
 export function listApprovedStoreSummaries() {

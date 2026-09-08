@@ -92,8 +92,11 @@ export function findRatingsForProducts(productIds) {
 }
 
 export function findStoreForOwner(userId) { return prisma.store.findFirst({ where: { userId } }); }
-export function findStoreByUsername(username) {
-  return prisma.store.findFirst({ where: { username: { equals: username, mode: "insensitive" } }, select: { id: true } });
+export function findStoreByUsername(username, options = {}) {
+  return prisma.store.findFirst({
+    where: { username: { equals: username, mode: "insensitive" } },
+    ...options,
+  });
 }
 export function createStoreApplication(userId, data) {
   return prisma.$transaction(async (tx) => {

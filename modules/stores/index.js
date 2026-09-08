@@ -1,5 +1,5 @@
 export {
-  findApprovedStoreForOwner, findApprovedStores, getPublicStore, getStoreDashboard,
+  findApprovedStoreForOwner, findApprovedStores, getPublicStore, getPublicStoreByUsername, getStoreDashboard,
   listApprovedStoreSummaries, listStoresForAdmin, removeStore, updateStoreModeration,
   listPublicMarketplaceStores,
   getOwnerDashboardSummary, getOwnerStoreProfile, saveOwnerStoreProfile, setApprovedStoreActivity,
