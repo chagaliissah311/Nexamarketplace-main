@@ -10,7 +10,7 @@ export async function GET(request, { params }) {
   if (!admin.authorized) return NextResponse.json({ error: admin.reason }, { status: 401 });
 
   const { id } = await params;
-  const filePath = await getVerificationDocumentPath(id);
+  const filePath = await getVerificationDocumentPath(id, new URL(request.url).searchParams.get("kind"));
 
   if (!filePath.startsWith("/verification-documents/")) {
     return NextResponse.json({ error: "Private document is unavailable; ask the applicant to resubmit it" }, { status: 404 });

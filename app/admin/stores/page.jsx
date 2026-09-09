@@ -94,6 +94,7 @@ export default function AdminStores() {
                         <div key={store.id} className="bg-white border border-slate-200 rounded-lg shadow-sm p-6 flex max-md:flex-col gap-4 md:items-end max-w-4xl" >
                             {/* Store Info */}
                             <StoreInfo store={store} />
+                            {store.storeType === "GENERAL" && <a href="/admin/verifications" className="ui-button ui-button-secondary">Review identity photos</a>}
 
                             {store.storeType === "RENTALS" && (
                                 <div className="w-full rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm">

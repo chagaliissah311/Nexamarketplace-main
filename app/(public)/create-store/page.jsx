@@ -7,6 +7,8 @@ import toast from "react-hot-toast"
 import Loading from "@/components/Loading"
 import { useRouter } from "next/navigation"
 import { uploadToImageKit } from "@/lib/imageKitClientUpload"
+import { useAuth } from "@clerk/nextjs"
+import StoreIdentityPhotos from "@/components/StoreIdentityPhotos"
 
 export default function CreateStore() {
   const [alreadySubmitted, setAlreadySubmitted] = useState(false)
@@ -15,6 +17,8 @@ export default function CreateStore() {
   const [message, setMessage] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const router = useRouter()
+  const { userId } = useAuth()
+  const [identityPhotos, setIdentityPhotos] = useState({ face: null, front: null, back: null })
 
   const [storeInfo, setStoreInfo] = useState({
     name: "",
@@ -107,6 +111,10 @@ export default function CreateStore() {
     }
 
     const formData = new FormData()
+    if (storeInfo.storeType === "GENERAL" && (!identityPhotos.face || !identityPhotos.front || !identityPhotos.back)) {
+      toast.error("Capture your face photo and upload the front and back of your ID")
+      return
+    }
     formData.append("name", storeInfo.name)
     formData.append("username", storeInfo.username)
     formData.append("description", storeInfo.description)
@@ -128,6 +136,14 @@ export default function CreateStore() {
       }
 
       setSubmitting(true)
+      const generalIdentityPhotos = {}
+      if (storeInfo.storeType === "GENERAL") {
+        if (!userId) throw new Error("Sign in again before submitting your store")
+        for (const kind of ["face", "front", "back"]) {
+          const uploaded = await uploadToImageKit(identityPhotos[kind], `/verification-documents/${userId}`, { privateFile: true })
+          generalIdentityPhotos[kind] = { fileId: uploaded.fileId, filePath: uploaded.filePath }
+        }
+      }
       const uploads = await Promise.all([
         uploadToImageKit(storeInfo.image, "/stores/logos"),
         ...(storeInfo.storeType === "RENTALS" ? [
@@ -152,6 +168,7 @@ export default function CreateStore() {
           subCounty: storeInfo.subCounty,
           storeType: storeInfo.storeType,
           logoUrl: uploads[0].url,
+          ...(storeInfo.storeType === "GENERAL" ? { identityPhotos: generalIdentityPhotos } : {}),
           ...(storeInfo.storeType === "RENTALS" ? {
             landlordFullName: storeInfo.landlordFullName,
             nationalIdNumber: storeInfo.nationalIdNumber,
@@ -382,6 +399,8 @@ export default function CreateStore() {
               className="border border-slate-300 outline-slate-400 w-full max-w-lg p-2 rounded resize-none"
               required
             />
+
+            {storeInfo.storeType === "GENERAL" && <StoreIdentityPhotos value={identityPhotos} onChange={setIdentityPhotos} disabled={submitting} />}
 
             {storeInfo.storeType === "RENTALS" && (
               <div className="mt-6 w-full max-w-lg space-y-4 rounded-xl border border-amber-200 bg-amber-50 p-5">

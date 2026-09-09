@@ -13,10 +13,18 @@ export function findVerificationEligibility(userId) {
   } });
 }
 export function upsertVerification(userId, profileType, metadata) {
-  return prisma.verificationProfile.upsert({
+  return prisma.$transaction(async (tx) => {
+  const existing = await tx.verificationProfile.findUnique({ where: { userId }, select: { metadata: true } });
+  // A later profile-document submission must not erase the store's identity photos.
+  const mergedMetadata = { ...metadata };
+  for (const key of ["storeIdentityPhotos", "storeIdentitySubmittedAt"]) {
+    if (existing?.metadata?.[key]) mergedMetadata[key] = existing.metadata[key];
+  }
+  return tx.verificationProfile.upsert({
     where: { userId },
-    update: { profileType, identityStatus: "PENDING", metadata, verifiedAt: null, reviewedBy: null },
-    create: { userId, profileType, metadata },
+    update: { profileType, identityStatus: "PENDING", metadata: mergedMetadata, verifiedAt: null, reviewedBy: null },
+    create: { userId, profileType, metadata: mergedMetadata },
+  });
   });
 }
 export function listVerifications(status) {

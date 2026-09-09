@@ -2,6 +2,8 @@ import { auth, createClerkClient } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import logger from '@/lib/logger'
 import { getStoreRegistrationStatus, submitStoreApplication } from "@/modules/stores";
+import imagekit from "@/configs/imageKit";
+import { validateStoreIdentityPhotos } from "@/lib/storeIdentityPhotos";
 
 const log = logger.child({ route: '/api/store/create' })
 
@@ -97,10 +99,19 @@ export async function POST(request) {
 			if (!nationalIdFrontUrl || !nationalIdBackUrl || !propertyPhotoUrl || !ownershipDocumentUrl) return NextResponse.json({ error: "All verification documents must finish uploading" }, { status: 400 });
 		}
 
+		let identityPhotos;
+		if (storeType === "GENERAL") {
+			try {
+				identityPhotos = await validateStoreIdentityPhotos(formData.identityPhotos, userId, (id) => imagekit.getFileDetails(id));
+			} catch {
+				return NextResponse.json({ error: "Upload a camera face photo and separate ID front and back photos (private JPG, PNG or WebP, up to 5 MB each)" }, { status: 400 });
+			}
+		}
 		let application;
 		try {
 			application = await submitStoreApplication(userId, {
 				name, description, username, email, contact, address, town, city, subCounty, logo, storeType,
+				identityPhotos,
 				landlordVerification: storeType === "RENTALS" ? {
 					landlordFullName, nationalIdNumber, propertyName, ownershipDetails,
 					nationalIdFrontUrl, nationalIdBackUrl, propertyPhotoUrl, ownershipDocumentUrl,

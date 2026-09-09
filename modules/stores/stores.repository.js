@@ -113,6 +113,19 @@ export function createStoreApplication(userId, data) {
       },
     });
     await tx.vendorBalance.upsert({ where: { userId }, create: { userId, balance: 0, heldAmount: 0 }, update: {} });
+    if (data.storeType === "GENERAL" && data.identityPhotos) {
+      const existing = await tx.verificationProfile.findUnique({ where: { userId }, select: { metadata: true } });
+      const metadata = {
+        ...(existing?.metadata || {}),
+        storeIdentityPhotos: data.identityPhotos,
+        storeIdentitySubmittedAt: new Date().toISOString(),
+      };
+      await tx.verificationProfile.upsert({
+        where: { userId },
+        create: { userId, profileType: "VENDOR", metadata },
+        update: { metadata },
+      });
+    }
     return store;
   });
 }

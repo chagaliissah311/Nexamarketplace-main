@@ -42,7 +42,11 @@ export async function moderateVerification(input, actorId) {
   return reviewVerification(input.id, existing.identityStatus, { ...input, status, reason }, actorId);
 }
 
-export async function getVerificationDocumentPath(id) {
+export async function getVerificationDocumentPath(id, kind) {
   const verification = await findVerification(id, { select: { metadata: true } });
+  if (kind) {
+    if (!["face", "front", "back"].includes(kind)) return "";
+    return String(verification?.metadata?.storeIdentityPhotos?.[kind]?.filePath || "");
+  }
   return String(verification?.metadata?.documentFilePath || "");
 }
