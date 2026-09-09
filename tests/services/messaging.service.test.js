@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prisma = vi.hoisted(() => ({
+  user: { findUnique: vi.fn() },
+  $transaction: vi.fn(),
   conversation: {
     findMany: vi.fn(),
     findUnique: vi.fn(),
@@ -15,12 +17,25 @@ vi.mock("@/lib/prisma", () => ({ default: prisma }));
 import {
   findConversationsForUser,
   findConversationWithMessages,
+  sendConversationMessage,
 } from "@/modules/messaging/index.js";
 
 describe("messaging inbox", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prisma.message.updateMany.mockResolvedValue({ count: 0 });
+  });
+
+  it("lets a vendor contact another vendor as a buyer", async () => {
+    prisma.user.findUnique.mockImplementation(async ({ where }) => ({ id: where.id, role: "VENDOR", store: { id: `store_${where.id}` } }));
+    prisma.$transaction.mockResolvedValue({ conversation: { id: "conversation_1" } });
+    await expect(sendConversationMessage("vendor_1", { buyerId: "vendor_1", vendorId: "vendor_2", body: "Hello" })).resolves.toBeDefined();
+    expect(prisma.$transaction).toHaveBeenCalled();
+  });
+
+  it("still rejects messages to the same account", async () => {
+    prisma.user.findUnique.mockResolvedValue({ id: "vendor_1", role: "VENDOR" });
+    await expect(sendConversationMessage("vendor_1", { buyerId: "vendor_1", vendorId: "vendor_1", body: "Hello" })).rejects.toThrow("You cannot message yourself");
   });
 
   it("loads conversations where the user is either buyer or vendor", async () => {

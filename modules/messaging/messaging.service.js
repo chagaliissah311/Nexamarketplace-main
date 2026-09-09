@@ -104,10 +104,11 @@ export async function sendConversationMessage(userId, input) {
   /*
    * Determine conversation participants.
    *
-   * If the authenticated user is a vendor, buyerId must be supplied.
-   * Otherwise the authenticated user is treated as the buyer.
+   * A store owner can also buy from another vendor. Use the requested
+   * participants, rather than the account role, to determine direction.
    */
-  if (currentUser.role === "VENDOR") {
+  if (input.buyerId && input.buyerId !== userId && (!input.vendorId || input.vendorId === userId)) {
+    if (currentUser.role !== "VENDOR") throw new Error("Forbidden");
     if (!input.buyerId) {
       throw new Error("Buyer ID is required");
     }
@@ -166,7 +167,7 @@ export async function sendConversationMessage(userId, input) {
     throw new Error("Vendor user not found");
   }
 
-  if (buyer.role !== "BUYER") {
+  if (!["BUYER", "VENDOR"].includes(buyer.role)) {
     throw new Error("Selected buyer account is invalid");
   }
 

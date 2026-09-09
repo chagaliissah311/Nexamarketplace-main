@@ -33,7 +33,7 @@ export default function ContributorUploadPage() {
   const handleFileChange = (e) => {
     const selected = e.target.files?.[0]
     if (!selected) return
-    if (selected.type !== "application/pdf") {
+    if (selected.type !== "application/pdf" && !/\.pdf$/i.test(selected.name)) {
       toast.error("Only PDF files are allowed")
       return
     }
@@ -193,13 +193,13 @@ export default function ContributorUploadPage() {
               <div>
                 <UploadIcon className="w-10 h-10 text-slate-400 mx-auto mb-2" />
                 <p className="text-sm text-slate-600">Click to upload or drag and drop</p>
-                <p className="text-xs text-slate-400 mt-1">PDF only, max 50MB</p>
+                <p className="text-xs text-slate-400 mt-1">PDF only, max 15MB</p>
               </div>
             )}
             <input
               id="file-upload"
               type="file"
-              accept="application/pdf"
+              accept=".pdf,application/pdf"
               onChange={handleFileChange}
               className="hidden"
             />

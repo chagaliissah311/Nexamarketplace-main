@@ -40,8 +40,9 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
   let coupon = null;
   if (couponCode) {
     coupon = await prisma.coupon.findUnique({ where: { code: String(couponCode).trim().toUpperCase() } });
-    if (!coupon || !coupon.isPublic || new Date(coupon.expiresAt) <= new Date()) throw new Error("Coupon is invalid or expired");
+    if (!coupon || new Date(coupon.expiresAt) <= new Date()) throw new Error("Coupon is invalid or expired");
     if (coupon.forNewUser && await prisma.order.findFirst({ where: { userId }, select: { id: true } })) throw new Error("This coupon is for new users only");
+    if (coupon.forMember && !await prisma.userSubscription.findFirst({ where: { userId, status: "ACTIVE", OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }] }, select: { id: true } })) throw new Error("This coupon is for members only");
     const discount = Number(coupon.discount);
     if (!Number.isFinite(discount) || discount <= 0 || discount > 100) throw new Error("Coupon discount is invalid");
   }
