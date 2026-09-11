@@ -283,8 +283,8 @@ export async function createVoteRecord(userId, optionId, voteCount, phoneNumber,
     throw new Error("optionId is required");
   }
   const qty = parseVoteCount(voteCount);
-  if (paymentMethod !== "PESAPAL") {
-    throw new Error("Voting payments must use Pesapal");
+  if (!["PESAPAL", "MPESA"].includes(paymentMethod)) {
+    throw new Error("Unsupported voting payment method");
   }
   const totalPrice = qty * UNIT_PRICE_CENTS;
   const option = await getOptionById(optionId);

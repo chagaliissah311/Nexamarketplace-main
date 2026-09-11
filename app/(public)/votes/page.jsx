@@ -47,7 +47,7 @@ export default function VotePage() {
   const [selectedOption, setSelectedOption] = useState(null);
   const [voteCount, setVoteCount] = useState(1);
   const [phoneNumber, setPhoneNumber] = useState("");
-  const paymentMethod = "PESAPAL";
+  const [paymentMethod, setPaymentMethod] = useState("PESAPAL");
   const [voting, setVoting] = useState(false);
   const [userVotes, setUserVotes] = useState([]);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
@@ -190,6 +190,18 @@ export default function VotePage() {
         return;
       }
 
+      if (paymentMethod === "MPESA") {
+        const mpesaRes = await fetch("/api/stkpush", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ amount: pendingVote.voteCount * UNIT_PRICE, phone, orderIds: [voteData.vote.id] }),
+        });
+        const mpesaData = await mpesaRes.json();
+        if (!mpesaRes.ok || !mpesaData.success) throw new Error(mpesaData.error || "M-Pesa checkout failed");
+        alert("M-Pesa payment prompt sent. Complete the payment on your phone.");
+        return;
+      }
+
       throw new Error("Pesapal checkout did not return a payment redirect.");
     } catch (e) {
       alert(e.message);
@@ -305,7 +317,11 @@ export default function VotePage() {
 
               <div>
                 <div className="flex gap-4 mb-2 text-sm font-semibold">
-                  <span>Payment method: <strong>Pesapal</strong></span>
+                  <span>Payment method</span>
+                </div>
+                <div className="flex gap-4 mb-3 text-sm">
+                  <label><input type="radio" name="vote-payment" value="PESAPAL" checked={paymentMethod === "PESAPAL"} onChange={() => setPaymentMethod("PESAPAL")} className="mr-2" />Pesapal</label>
+                  <label><input type="radio" name="vote-payment" value="MPESA" checked={paymentMethod === "MPESA"} onChange={() => setPaymentMethod("MPESA")} className="mr-2" />M-Pesa STK</label>
                 </div>
                 <label className="block text-sm font-medium mb-1">Payment phone number</label>
                 <input value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="2547XXXXXXXX" className="w-full border rounded-lg px-3 py-2" />
@@ -444,7 +460,7 @@ export default function VotePage() {
                 <span className="font-mono text-xs">{receiptNumber}</span>
               </div>
             </div>
-            <p className="text-xs text-gray-400 text-center">You will be redirected to Pesapal to complete payment.</p>
+            <p className="text-xs text-gray-400 text-center">Complete payment using your selected method.</p>
             <div className="flex gap-3">
               <button onClick={() => setShowConfirm(false)} className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition">Cancel</button>
               <button onClick={confirmVote} disabled={voting} className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition disabled:opacity-50">

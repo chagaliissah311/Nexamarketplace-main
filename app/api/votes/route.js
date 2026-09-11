@@ -36,8 +36,8 @@ export async function POST(request) {
     if (!optionId || !voteCount || !phoneNumber) {
       return NextResponse.json({ success: false, error: "optionId, voteCount and phoneNumber are required" }, { status: 400 });
     }
-    if (paymentMethod !== "PESAPAL") {
-      return NextResponse.json({ success: false, error: "Voting payments must use Pesapal" }, { status: 400 });
+    if (!["PESAPAL", "MPESA"].includes(paymentMethod)) {
+      return NextResponse.json({ success: false, error: "Unsupported voting payment method" }, { status: 400 });
     }
     const result = await createVoteRecord(userId, optionId, voteCount, phoneNumber, paymentMethod, pollId, ip, userAgent);
     return NextResponse.json({ success: true, ...result }, { status: 201 });
