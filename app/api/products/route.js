@@ -48,6 +48,7 @@ export async function GET(request) {
     // 1. Extract query params immediately to make keys consistent
     const { searchParams } = new URL(request.url);
     const search = boundedParam(searchParams.get("search"), 80) || "";
+    const searchTerms = search.split(/\s+/).filter((term) => term.length >= 2).slice(0, 6);
     const category = boundedParam(searchParams.get("category"), 64);
     const username = boundedParam(searchParams.get("username"), 64)?.toLowerCase() || null;
     const storeId = boundedParam(searchParams.get("storeId"), 64);
@@ -123,14 +124,14 @@ export async function GET(request) {
     if (storeId) storeFilter.id = storeId;
     if (storeName) storeFilter.name = { contains: storeName, mode: "insensitive" };
     if (Object.keys(storeFilter).length) where.store = storeFilter;
-    if (search) {
-      where.OR = [
-        { name: { contains: search, mode: "insensitive" } },
-        { description: { contains: search, mode: "insensitive" } },
-        { subCategory: { contains: search, mode: "insensitive" } },
-        { location: { contains: search, mode: "insensitive" } },
-        { store: { name: { contains: search, mode: "insensitive" } } },
-      ];
+    if (searchTerms.length) {
+      where.OR = searchTerms.flatMap((term) => [
+        { name: { contains: term, mode: "insensitive" } },
+        { description: { contains: term, mode: "insensitive" } },
+        { subCategory: { contains: term, mode: "insensitive" } },
+        { location: { contains: term, mode: "insensitive" } },
+        { store: { name: { contains: term, mode: "insensitive" } } },
+      ]);
     }
     if (type) where.type = type;
     
