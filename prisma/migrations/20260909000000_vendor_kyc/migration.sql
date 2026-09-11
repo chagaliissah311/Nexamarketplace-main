@@ -1,0 +1,2 @@
+-- The vendor KYC schema is already present from the verification migrations.
+-- This migration preserves the existing database and records the release marker.
