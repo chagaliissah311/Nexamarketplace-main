@@ -10,7 +10,7 @@ vi.mock("@/lib/prisma", () => ({
 }));
 
 import prisma from "@/lib/prisma";
-import { findPublishedEventBySlug, findPublishedEvents } from "@/modules/entertainment/entertainment.repository.js";
+import { getPublicEvent, listEvents } from "@/modules/entertainment/index.js";
 
 describe("public event discovery", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -18,7 +18,7 @@ describe("public event discovery", () => {
   it("lists only events created through an organizer store", async () => {
     prisma.event.findMany.mockResolvedValue([]);
 
-    await findPublishedEvents("PUBLISHED", 50);
+    await listEvents({ status: "PUBLISHED", limit: 50 });
 
     expect(prisma.event.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: {
@@ -33,7 +33,7 @@ describe("public event discovery", () => {
   it("does not expose a store-product event through its public slug", async () => {
     prisma.event.findFirst.mockResolvedValue(null);
 
-    await findPublishedEventBySlug("ordinary-store-product");
+    await getPublicEvent("ordinary-store-product");
 
     expect(prisma.event.findFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: {
