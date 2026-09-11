@@ -1,0 +1,22 @@
+import { NextResponse } from "next/server";
+import { auth } from "@clerk/nextjs/server";
+import { checkRateLimit } from "@/lib/redisRateLimiter";
+import { createPayHeroCheckout } from "@/modules/payments";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request) {
+  try {
+    const { userId } = await auth();
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const limit = await checkRateLimit(`payhero:${userId}`, 10, 60000);
+    if (!limit.allowed) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    const body = await request.json();
+    const orderIds = Array.isArray(body?.orderIds) ? body.orderIds : [];
+    const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
+    const result = await createPayHeroCheckout({ userId, orderIds, paymentPhone: phone, origin: new URL(request.url).origin });
+    return NextResponse.json(result);
+  } catch (error) {
+    return NextResponse.json({ error: error.message || "PayHero checkout could not be started" }, { status: 500 });
+  }
+}

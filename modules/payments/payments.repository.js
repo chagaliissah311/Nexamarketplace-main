@@ -4,6 +4,28 @@ import { getSellerNetAmount, recordOrderEarnings, recordRefundDebit } from "@/mo
 export function findPesapalCheckoutOrders(userId, orderIds) { return prisma.order.findMany({ where: { id: { in: orderIds }, userId, paymentMethod: "PESAPAL", isPaid: false }, select: { id: true, total: true } }); }
 export function findPesapalCheckoutUser(userId) { return prisma.user.findUnique({ where: { id: userId }, select: { email: true } }); }
 export function savePesapalCheckout(userId, orderIds, data) { return prisma.order.updateMany({ where: { id: { in: orderIds }, userId, isPaid: false }, data }); }
+export function findPayHeroCheckoutOrders(userId, orderIds) { return prisma.order.findMany({ where: { id: { in: orderIds }, userId, paymentMethod: "PAYHERO", isPaid: false }, select: { id: true, total: true } }); }
+export function savePayHeroCheckout(userId, orderIds, data) { return prisma.order.updateMany({ where: { id: { in: orderIds }, userId, isPaid: false }, data }); }
+export function findPayHeroOrders(reference) { return prisma.order.findMany({ where: { payheroReference: reference }, include: { orderItems: true }, orderBy: { createdAt: "asc" } }); }
+export async function settlePayHeroOrders(reference, amount, receipt, phone) {
+  return prisma.$transaction(async (tx) => {
+    const orders = await tx.order.findMany({ where: { payheroReference: reference, isPaid: false }, include: { orderItems: { include: { product: true } }, store: { select: { userId: true } } }, orderBy: { createdAt: "asc" } });
+    if (!orders.length) return { settled: false, alreadyPaid: true };
+    const expectedAmount = orders.reduce((sum, order) => sum + Number(order.total), 0);
+    if (amount != null && (!Number.isFinite(Number(amount)) || Math.abs(Number(amount) - expectedAmount) > 0.01)) return { settled: false, amountMismatch: true };
+    const now = new Date();
+    const claimed = await tx.order.updateMany({ where: { id: { in: orders.map((order) => order.id) }, isPaid: false, payheroCallbackProcessedAt: null }, data: { isPaid: true, paymentMethod: "PAYHERO", status: "CONFIRMED", payheroCallbackProcessedAt: now, paymentExpiresAt: null, generatedAt: now, mpesaReceipt: receipt || undefined, paymentPhone: phone || undefined } });
+    if (!claimed.count) return { settled: false, alreadyPaid: true };
+    for (const order of orders) {
+      if (order.store?.userId) {
+        await tx.vendorBalance.upsert({ where: { userId: order.store.userId }, create: { userId: order.store.userId, balance: getSellerNetAmount(order), heldAmount: 0 }, update: { balance: { increment: getSellerNetAmount(order) } } });
+        await recordOrderEarnings(tx, order);
+      }
+      for (const item of order.orderItems) await tx.product.update({ where: { id: item.productId }, data: { ticketsSold: { increment: item.quantity } } });
+    }
+    return { settled: true, orderIds: orders.map((order) => order.id) };
+  });
+}
 
 export function findPesapalOrders(trackingId, merchantReference) {
   return prisma.order.findMany({

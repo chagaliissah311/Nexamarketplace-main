@@ -99,6 +99,33 @@ export default function Cart() {
     }
   };
 
+  const handlePayHeroCheckout = async (orderData = {}) => {
+    setIsProcessing(true);
+    try {
+      const orderDataResult = await handleCreateOrder(undefined, { ...orderData, paymentMethod: "PAYHERO", paymentPhone: mpesaPhone }, {
+        redirectOnSuccess: false, clearCartOnSuccess: false, successMessage: "", manageProcessing: false,
+      });
+      const orders = orderDataResult?.orders || [];
+      if (orders.length === 0) return;
+      const response = await fetch("/api/payhero/checkout", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderIds: orders.map((order) => order.id), phone: mpesaPhone }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.redirectUrl) {
+        toast.error(result.error || "PayHero checkout could not be started.");
+        return;
+      }
+      dispatch(clearCart());
+      window.location.assign(result.redirectUrl);
+    } catch (error) {
+      clientLogger.error("PayHero checkout error:", error);
+      toast.error("A server communication error occurred.");
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
    const createCartArray = useCallback(async () => {
      if (Object.keys(cartItems).length === 0) {
        setCartArray([]);
@@ -291,6 +318,7 @@ export default function Cart() {
             isProcessing={isProcessing}
             onPesapalPay={handlePesapalCheckout}
             onMpesaPay={handleMpesaCheckout}
+            onPayHeroPay={handlePayHeroCheckout}
             onCreateOrder={handleCreateOrder}
           />
         </div>

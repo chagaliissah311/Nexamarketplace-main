@@ -2,7 +2,7 @@
 import prisma from "@/lib/prisma";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
 
-const supportedPaymentMethods = ["PESAPAL", "MPESA"];
+const supportedPaymentMethods = ["PESAPAL", "MPESA", "PAYHERO"];
 
 function isValidItem(item) {
   if (!item || typeof item !== "object") return false;
@@ -163,8 +163,8 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
           shippingAddress: shippingAddress || undefined,
           isCouponUsed: Boolean(coupon),
           coupon: coupon ? { code: coupon.code, description: coupon.description, discount: Number(coupon.discount) } : undefined,
-          paymentInitiatedAt: paymentMethod === "PESAPAL" ? now : undefined,
-          paymentExpiresAt: paymentMethod === "PESAPAL" ? paymentExpiresAt : undefined,
+          paymentInitiatedAt: ["PESAPAL", "PAYHERO"].includes(paymentMethod) ? now : undefined,
+          paymentExpiresAt: ["PESAPAL", "PAYHERO"].includes(paymentMethod) ? paymentExpiresAt : undefined,
           orderItems: { create: orderItemsCreate },
         },
         include: { orderItems: true },

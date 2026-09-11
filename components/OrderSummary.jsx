@@ -14,6 +14,7 @@ const OrderSummary = ({
     isProcessing,
     onPesapalPay,
     onMpesaPay,
+    onPayHeroPay,
     onCreateOrder
 }) => {
 
@@ -92,6 +93,11 @@ const OrderSummary = ({
             return;
         }
 
+        if (paymentMethod === 'PAYHERO') {
+            onPayHeroPay(orderData);
+            return;
+        }
+
         await onCreateOrder(undefined, orderData);
     };
 
@@ -109,8 +115,12 @@ const OrderSummary = ({
                 <input type="radio" id="PESAPAL" name='payment' onChange={() => setPaymentMethod('PESAPAL')} checked={paymentMethod === 'PESAPAL'} className='accent-gray-500' />
                 <label htmlFor="PESAPAL" className='cursor-pointer font-medium text-slate-700'>Pesapal</label>
             </div>
+            <div className='flex gap-2 items-center mt-2'>
+                <input type="radio" id="PAYHERO" name='payment' onChange={() => setPaymentMethod('PAYHERO')} checked={paymentMethod === 'PAYHERO'} className='accent-gray-500' />
+                <label htmlFor="PAYHERO" className='cursor-pointer font-medium text-slate-700'>PayHero</label>
+            </div>
 
-            {(paymentMethod === 'MPESA' || paymentMethod === 'PESAPAL') && (
+            {(paymentMethod === 'MPESA' || paymentMethod === 'PESAPAL' || paymentMethod === 'PAYHERO') && (
                 <div className='mt-2 animate-fadeIn'>
                     <label className='text-xs text-slate-400 block mb-1'>Payment Phone Number</label>
                     <input 
@@ -255,7 +265,7 @@ const OrderSummary = ({
                 disabled={isProcessing}
                 className={`w-full text-white py-2.5 rounded active:scale-95 transition-all ${isProcessing ? 'bg-slate-400 cursor-not-allowed' : 'bg-slate-700 hover:bg-slate-900'}`}
             >
-                {isProcessing ? 'Opening Pesapal...' : 'Place Order'}
+                {isProcessing ? 'Opening payment...' : 'Place Order'}
             </button>
 
             {showAddressModal && <AddressModal setShowAddressModal={setShowAddressModal} onAddressAdded={setSelectedAddress} />}

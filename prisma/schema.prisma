@@ -149,6 +149,8 @@ model Order {
   paymentPhone             String?
   pesapalTrackingId        String?       @unique
   pesapalMerchantReference String?
+  payheroReference         String?       @unique
+  payheroCallbackProcessedAt DateTime?
   paymentRedirectUrl       String?
   paymentInitiatedAt       DateTime? // When payment was initiated (for TTL tracking)
   paymentExpiresAt         DateTime? // When payment expires if not completed (15 min TTL)
@@ -1253,6 +1255,7 @@ enum PaymentMethod {
   CREDIT_CARD
   MPESA
   PESAPAL
+  PAYHERO
 }
 
 enum Role {
