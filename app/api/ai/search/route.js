@@ -24,15 +24,29 @@ const types = [
 function cleanFilters(value) {
   const filters = value && typeof value === "object" ? value : {};
   const numeric = (number) => (Number.isFinite(Number(number)) && Number(number) >= 0 ? String(Number(number)) : "");
+  const normalizedCategory = String(filters.category || "").trim().toUpperCase().replace(/[\s-]+/g, "_");
+  const normalizedType = String(filters.type || "").trim().toUpperCase().replace(/[\s-]+/g, "_");
+  const typeAliases = { LESSON: "IN_PERSON_SESSION", LESSONS: "IN_PERSON_SESSION", CLASS: "IN_PERSON_SESSION", CLASSES: "IN_PERSON_SESSION" };
 
   return {
     search: typeof filters.search === "string" ? filters.search.trim().slice(0, 120) : "",
-    category: categories.includes(filters.category) ? filters.category : "",
-    type: types.includes(filters.type) ? filters.type : "",
+    category: categories.includes(normalizedCategory) ? normalizedCategory : "",
+    type: types.includes(normalizedType) ? normalizedType : typeAliases[normalizedType] || "",
     priceMin: numeric(filters.priceMin),
     priceMax: numeric(filters.priceMax),
     onlyAvailable: filters.onlyAvailable === true,
   };
+}
+
+function parseModelJson(text) {
+  const normalized = String(text || "")
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/, "");
+  const start = normalized.indexOf("{");
+  const end = normalized.lastIndexOf("}");
+  if (start < 0 || end < start) return {};
+  return JSON.parse(normalized.slice(start, end + 1));
 }
 
 export async function POST(request) {
@@ -84,7 +98,7 @@ export async function POST(request) {
 
     const data = await response.json();
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-    const filters = cleanFilters(JSON.parse(text || "{}"));
+    const filters = cleanFilters(parseModelJson(text));
 
     return NextResponse.json({ filters });
   } catch {
