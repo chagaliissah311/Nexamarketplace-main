@@ -420,6 +420,35 @@ model Dispute {
 
   order  Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
   opener User  @relation("OpenedBy", fields: [openedBy], references: [id])
+  evidence DisputeEvidence[]
+  timeline DisputeTimeline[]
+}
+
+model DisputeEvidence {
+  id          String   @id @default(cuid())
+  disputeId   String
+  submittedBy String
+  kind        String
+  url         String?
+  note        String?
+  createdAt   DateTime @default(now())
+  dispute     Dispute  @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+
+  @@index([disputeId, createdAt])
+}
+
+model DisputeTimeline {
+  id         String   @id @default(cuid())
+  disputeId  String
+  actorId    String
+  action     String
+  fromStatus String?
+  toStatus   String?
+  note       String?
+  createdAt  DateTime @default(now())
+  dispute    Dispute  @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+
+  @@index([disputeId, createdAt])
 }
 
 model Refund {
