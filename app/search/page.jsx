@@ -5,7 +5,6 @@ export const dynamic = "force-dynamic";
 import React, { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import toast from "react-hot-toast";
 import { 
   Search, 
   SlidersHorizontal, 
@@ -20,6 +19,7 @@ import {
 } from "lucide-react";
 
 const CURRENCY_SYMBOL = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || "kshs";
+const API_BASE = process.env.NEXT_PUBLIC_BASE_URL || "";
 
 export default function SearchPage() {
   const [query, setQuery] = useState("");
@@ -28,6 +28,8 @@ export default function SearchPage() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [totalHits, setTotalHits] = useState(0);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState("");
 
   const [category, setCategory] = useState(null);
   const [type, setType] = useState(null);
@@ -35,21 +37,6 @@ export default function SearchPage() {
   const [priceMin, setPriceMin] = useState("");
   const [priceMax, setPriceMax] = useState("");
   const [onlyAvailable, setOnlyAvailable] = useState(false);
-  const [error, setError] = useState("");
-
-  // Restore searches shared from the navbar, bookmarks, or browser history.
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const initialQuery = (params.get("q") || params.get("search") || "").trim();
-    setQuery(initialQuery);
-    setDebouncedQuery(initialQuery);
-    setCategory(params.get("category") || null);
-    setType(params.get("type") || null);
-    setStoreName(params.get("storeName") || null);
-    setPriceMin(params.get("priceMin") || "");
-    setPriceMax(params.get("priceMax") || "");
-    setOnlyAvailable(params.get("available") === "true");
-  }, []);
 
   const buildQuery = useCallback(() => {
     const params = new URLSearchParams();
@@ -74,19 +61,12 @@ export default function SearchPage() {
 
     async function fetchProducts() {
       setLoading(true);
-      setError("");
       try {
         const qs = buildQuery();
-        // This is a browser request, so always use the current site's origin.
-        // A build-time NEXT_PUBLIC_BASE_URL can point at an old Vercel hostname
-        // and cause cross-origin failures on the production custom domain.
-        const res = await fetch(`/api/products${qs ? `?${qs}` : ""}`, {
+        const res = await fetch(`${API_BASE}/api/products${qs ? `?${qs}` : ""}`, {
           signal: controller.signal,
         });
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({}));
-          throw new Error(data.error || "Search is temporarily unavailable");
-        }
+        if (!res.ok) throw new Error("Failed to fetch");
         const data = await res.json();
         if (!cancelled) {
           const results = data.products || [];
@@ -94,11 +74,7 @@ export default function SearchPage() {
           setTotalHits(data.total ?? results.length);
         }
       } catch (e) {
-        if (!cancelled && e.name !== "AbortError") {
-          setProducts([]);
-          setTotalHits(0);
-          setError(e.message || "Search is temporarily unavailable");
-        }
+        if (!cancelled) setProducts([]);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -107,19 +83,6 @@ export default function SearchPage() {
     fetchProducts();
     return () => { cancelled = true; controller.abort(); };
   }, [buildQuery]);
-
-  useEffect(() => {
-    const params = new URLSearchParams();
-    if (debouncedQuery) params.set("q", debouncedQuery);
-    if (category) params.set("category", category);
-    if (type) params.set("type", type);
-    if (storeName) params.set("storeName", storeName);
-    if (priceMin !== "") params.set("priceMin", priceMin);
-    if (priceMax !== "") params.set("priceMax", priceMax);
-    if (onlyAvailable) params.set("available", "true");
-    const nextUrl = params.size ? `/search?${params}` : "/search";
-    window.history.replaceState(null, "", nextUrl);
-  }, [debouncedQuery, category, type, storeName, priceMin, priceMax, onlyAvailable]);
 
   const resetFilters = () => {
     setCategory(null);
@@ -130,16 +93,47 @@ export default function SearchPage() {
     setOnlyAvailable(false);
   };
 
-  const saveCurrentSearch = async () => {
-    const filters = { category, type, storeName, priceMin: priceMin || null, priceMax: priceMax || null, onlyAvailable };
-    const response = await fetch("/api/user/saved-searches", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: debouncedQuery, filters }) });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) return toast.error(data.error || "Sign in to save this search");
-    toast.success("Search alert saved");
+  const interpretWithAi = async () => {
+    if (!query.trim() || aiLoading) return;
+
+    setAiLoading(true);
+    setAiError("");
+
+    try {
+      const response = await fetch("/api/ai/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: query.trim() }),
+      });
+      const responseText = await response.text();
+      let data = {};
+
+      try {
+        data = JSON.parse(responseText);
+      } catch {
+        data = { error: `AI search returned an unexpected response (${response.status}).` };
+      }
+
+      if (!response.ok) throw new Error(data.error || "AI search is unavailable");
+
+      if (!data.filters) throw new Error("AI search returned an invalid response.");
+
+      const filters = data.filters || {};
+      setQuery(filters.search || "");
+      setCategory(filters.category || null);
+      setType(filters.type || null);
+      setPriceMin(filters.priceMin || "");
+      setPriceMax(filters.priceMax || "");
+      setOnlyAvailable(Boolean(filters.onlyAvailable));
+    } catch (error) {
+      setAiError(error.message || "AI search is unavailable");
+    } finally {
+      setAiLoading(false);
+    }
   };
 
   const categories = [
-    "DRAMA_AND_THEATER", "MUSIC", "DANCE", "COMEDY",
+    "DRAMA_AND_THEATER", "MUSIC", "DANCE", "KENYAN_RENTAL_HOUSES", "COMEDY",
     "ART_AND_CULTURE", "FASHION_AND_BEAUTY", "FILM_AND_MEDIA",
     "LIVE_ENTERTAINMENT", "COACHING_AND_MASTERCLASSES"
   ];
@@ -163,15 +157,28 @@ export default function SearchPage() {
                 type="search"
                 value={query}
                 onChange={e => setQuery(e.target.value)}
-                placeholder="Search talent, scripts, rental gear, or creators..."
-                className="w-full bg-slate-100 rounded-2xl border-2 border-transparent focus-within:border-indigo-600 focus-within:bg-white transition-all duration-200 px-4 py-3.5 pl-12 pr-4 outline-none text-sm text-slate-800"
+                onKeyDown={e => { if (e.key === "Enter" && e.altKey) interpretWithAi(); }}
+                placeholder="Search products or describe what you need..."
+                className="w-full bg-slate-100 rounded-2xl border-2 border-transparent focus-within:border-indigo-600 focus-within:bg-white transition-all duration-200 px-4 py-3.5 pl-12 pr-28 outline-none text-sm text-slate-800"
               />
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-indigo-600" size={18} />
+              <button
+                type="button"
+                onClick={interpretWithAi}
+                disabled={!query.trim() || aiLoading}
+                title="Use AI to understand this search"
+                aria-label="Use AI to understand this search"
+                className="absolute right-9 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-indigo-600 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Sparkles size={15} className={aiLoading ? "animate-pulse" : ""} />
+                <span className="hidden sm:inline text-[10px] font-black uppercase tracking-wider">AI</span>
+              </button>
               {query && (
                 <button onClick={() => setQuery("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">
                   ESC
                 </button>
               )}
+              {aiError && <p className="absolute top-full mt-1 text-[11px] font-semibold text-red-500">{aiError}</p>}
             </div>
 
             <div className="flex items-center gap-3 w-full md:w-auto justify-end">
@@ -186,13 +193,10 @@ export default function SearchPage() {
                 <span className="text-[10px] font-black text-slate-400 tracking-wider uppercase">
                   {totalHits} {totalHits === 1 ? "Result" : "Results"}
                 </span>
-                <button onClick={saveCurrentSearch} className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white">Save search</button>
               </div>
             </div>
 
           </div>
-
-          {error && <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
           {totalHits > 0 && !loading && (
             <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-slate-100">
@@ -329,7 +333,7 @@ export default function SearchPage() {
                           </div>
                           
                           <Link 
-                            href={`/product/${product.id}`}
+                            href={`/items/${product.id}`}
                             className="p-2 bg-slate-100 group-hover:bg-indigo-600 text-slate-600 group-hover:text-white rounded-xl transition"
                           >
                             <ArrowRight size={16} />

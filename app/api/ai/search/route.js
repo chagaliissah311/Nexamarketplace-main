@@ -1,0 +1,93 @@
+import { NextResponse } from "next/server";
+import { checkRateLimit } from "@/lib/redisRateLimiter";
+
+const categories = [
+  "DRAMA_AND_THEATER",
+  "MUSIC",
+  "DANCE",
+  "KENYAN_RENTAL_HOUSES",
+  "COMEDY",
+  "ART_AND_CULTURE",
+  "FASHION_AND_BEAUTY",
+  "FILM_AND_MEDIA",
+  "LIVE_ENTERTAINMENT",
+  "COACHING_AND_MASTERCLASSES",
+];
+
+const types = [
+  "DIGITAL_DOWNLOAD",
+  "LIVE_STREAM_EVENT",
+  "IN_PERSON_SESSION",
+  "SUBSCRIPTION",
+];
+
+function cleanFilters(value) {
+  const filters = value && typeof value === "object" ? value : {};
+  const numeric = (number) => (Number.isFinite(Number(number)) && Number(number) >= 0 ? String(Number(number)) : "");
+
+  return {
+    search: typeof filters.search === "string" ? filters.search.trim().slice(0, 120) : "",
+    category: categories.includes(filters.category) ? filters.category : "",
+    type: types.includes(filters.type) ? filters.type : "",
+    priceMin: numeric(filters.priceMin),
+    priceMax: numeric(filters.priceMax),
+    onlyAvailable: filters.onlyAvailable === true,
+  };
+}
+
+export async function POST(request) {
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const limit = await checkRateLimit(`ai-search:${ip}`, 10, 60 * 60 * 1000);
+
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: "AI search limit reached. Try again later." },
+      { status: 429, headers: { "Retry-After": String(Math.ceil((limit.resetAt - Date.now()) / 1000)) } },
+    );
+  }
+
+  if (!process.env.GEMINI_API_KEY) {
+    return NextResponse.json({ error: "AI search is not configured yet." }, { status: 503 });
+  }
+
+  try {
+    const body = await request.json();
+    const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+
+    if (!prompt || prompt.length > 500) {
+      return NextResponse.json({ error: "Enter a search request up to 500 characters." }, { status: 400 });
+    }
+
+    const model = process.env.GEMINI_MODEL || "gemini-3.6-flash";
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{
+            parts: [{
+              text: `Convert the marketplace request into JSON search filters. Return JSON only with exactly these keys: search, category, type, priceMin, priceMax, onlyAvailable. Use empty strings when unknown. category must be one of: ${categories.join(", ")}. type must be one of: ${types.join(", ")}. Prices are numeric Kenyan shilling amounts. Request: ${prompt}`,
+            }],
+          }],
+          generationConfig: {
+            temperature: 0,
+            responseMimeType: "application/json",
+          },
+        }),
+      },
+    );
+
+    if (!response.ok) {
+      return NextResponse.json({ error: "AI search is temporarily unavailable." }, { status: 502 });
+    }
+
+    const data = await response.json();
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    const filters = cleanFilters(JSON.parse(text || "{}"));
+
+    return NextResponse.json({ filters });
+  } catch {
+    return NextResponse.json({ error: "Could not understand that search request." }, { status: 502 });
+  }
+}
