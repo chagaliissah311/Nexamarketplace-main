@@ -22,6 +22,7 @@ import {
 import { createAuditLog } from "@/modules/administration";
 import { settleMpesaContribution } from "@/lib/mpesaContributionSettlement";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
+import { getSellerNetAmount, recordOrderEarnings } from "@/modules/earnings";
 
 const log = logger.child({ route: "/api/mpesa-callback" });
 
@@ -172,9 +173,10 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
       if (order.store?.userId) {
         await tx.vendorBalance.upsert({
           where: { userId: order.store.userId },
-          create: { userId: order.store.userId, balance: order.total, heldAmount: 0 },
-          update: { balance: { increment: order.total } },
+          create: { userId: order.store.userId, balance: getSellerNetAmount(order), heldAmount: 0 },
+          update: { balance: { increment: getSellerNetAmount(order) } },
         });
+        await recordOrderEarnings(tx, order);
       }
       for (const item of order.orderItems) {
         await tx.product.update({

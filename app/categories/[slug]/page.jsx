@@ -1,55 +1,55 @@
 import ProductCard from '@/components/ProductCard'
+import { findShopCategory, SHOP_CATEGORIES } from '@/lib/shopCategories'
+import { listCatalog } from '@/modules/catalog'
 import { notFound } from 'next/navigation'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 300
 
-async function getProductsByCategory(slug) {
-  const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL || ''}/api/products`, {
-    cache: 'no-store'
+async function getProductsByCategory(category) {
+  const result = await listCatalog({
+    where: { category: category.value, isAvailable: true },
+    pageSize: 100,
+    include: { rating: true, store: true },
+    count: false,
   })
-  if (!res.ok) return []
-  const data = await res.json()
-  const products = Array.isArray(data.products) ? data.products : Array.isArray(data) ? data : []
-  return products.filter(p =>
-    p.category
-      ? p.category.toLowerCase().replace(/[^a-z0-9]+/g, '-') === slug
-      : false
-  )
+
+  return result.products.map((product) => JSON.parse(JSON.stringify(product)))
 }
 
-export async function generateStaticParams() {
-  return []
+export function generateStaticParams() {
+  return SHOP_CATEGORIES.map(({ slug }) => ({ slug }))
 }
 
 export async function generateMetadata({ params }) {
-  const slug = params?.slug || 'category'
-  const formattedSlug =
-    typeof slug === 'string'
-      ? slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
-      : 'Category'
+  const { slug } = await params
+  const category = findShopCategory(slug)
+  if (!category) return { title: 'Category not found' }
 
   return {
-    title: `${formattedSlug} Products`,
-    description: `Browse products in the ${formattedSlug} category.`
+    title: `${category.name} Products`,
+    description: `Browse products in the ${category.name} category.`,
   }
 }
 
 export default async function CategoryPage({ params }) {
-  const products = await getProductsByCategory(params.slug)
-  if (products.length === 0) return notFound()
+  const { slug } = await params
+  const category = findShopCategory(slug)
+  if (!category) notFound()
+  const products = await getProductsByCategory(category)
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-16">
-      <h1 className="text-3xl font-bold text-slate-800 mb-8 capitalize">
-        {params?.slug
-          ? params.slug.replace(/-/g, ' ')
-          : 'Category'}
-      </h1>
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
-        {products.map(product => (
-          <ProductCard key={product.id} product={product} />
-        ))}
-      </div>
-    </div>
+    <main className="mx-auto max-w-7xl px-6 py-16">
+      <h1 className="mb-2 text-3xl font-bold text-slate-800">{category.name}</h1>
+      <p className="mb-8 text-slate-600">Products posted by stores under {category.name}.</p>
+      {products.length ? (
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+          {products.map((product) => <ProductCard key={product.id} product={product} />)}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-dashed border-slate-300 py-16 text-center text-slate-500">
+          No {category.name.toLowerCase()} products have been posted yet.
+        </div>
+      )}
+    </main>
   )
 }

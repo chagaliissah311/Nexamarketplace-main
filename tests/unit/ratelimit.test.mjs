@@ -5,6 +5,12 @@ const windows = new Map();
 vi.mock('../../lib/redisClient.js', () => ({
   hasRedis: true,
   redis: {
+    eval: vi.fn(async (_script, [key], [windowMs]) => {
+      const current = windows.get(key) || { count: 0, expiresAt: Date.now() + Number(windowMs) };
+      current.count += 1;
+      windows.set(key, current);
+      return [current.count, Math.max(0, current.expiresAt - Date.now())];
+    }),
     incr: vi.fn(async (key) => {
       const current = windows.get(key) || { count: 0, expiresAt: Date.now() + 60000 };
       current.count += 1;

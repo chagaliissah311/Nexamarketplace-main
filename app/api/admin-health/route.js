@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import logger from "@/lib/logger";
+import { getAdministrationDependencyHealth } from "@/modules/administration";
 
 // Simple in-memory cache to avoid hitting DB/Redis repeatedly. TTL in ms.
 const CACHE_TTL_MS = parseInt(process.env.ADMIN_HEALTH_CACHE_MS || '10000', 10);
@@ -8,16 +9,13 @@ let _cached = { until: 0, data: null };
 const log = logger.child({ route: "/api/admin-health" });
 
 async function getDependencies() {
-  const [{ default: prisma, getPoolStats }, { requireAdmin }] = await Promise.all([
-    import("@/lib/prisma"),
-    import("@/lib/adminAuth"),
-  ]);
+  const { requireAdmin } = await import("@/lib/adminAuth");
   const { default: redis } = await import("@/lib/redisClient");
-  return { prisma, getPoolStats, requireAdmin, redis };
+  return { requireAdmin, redis };
 }
 
 export async function GET(request) {
-  const { prisma, getPoolStats, requireAdmin, redis } = await getDependencies();
+  const { requireAdmin, redis } = await getDependencies();
   const admin = await requireAdmin(request);
   if (!admin.authorized) {
     log.warn({ reason: admin.reason }, "Unauthorized admin-health attempt");
@@ -53,34 +51,14 @@ export async function GET(request) {
   const result = { timestamp: new Date().toISOString(), uptimeMs: process.uptime() * 1000 };
 
   try {
-    const dbStart = Date.now();
-    await prisma.$queryRaw`SELECT 1`;
-    result.database = { status: 'up', durationMs: Date.now() - dbStart };
+    const health = await getAdministrationDependencyHealth();
+    result.database = health.database;
+    result.schema = health.schema;
+    result.pool = health.pool;
   } catch (err) {
-    log.error({ err }, 'DB connection failed in admin-health');
-    result.database = { status: 'down', error: String(err) };
-  }
-
-  try {
-    const schemaCheck = await prisma.$queryRaw`
-      SELECT table_name
-      FROM information_schema.tables
-      WHERE table_schema = 'public'
-      AND table_name IN ('Order', 'Product', 'Store', 'User', 'invoice_counters')
-    `;
-    result.schema = { status: schemaCheck.length === 5 ? 'ok' : 'partial', tablesFound: schemaCheck.map(r => r.table_name) };
-  } catch (err) {
-    log.warn({ err }, 'Schema check failed');
+    log.error({ err }, 'Database dependency check failed in admin-health');
+    result.database = { status: 'down' };
     result.schema = { status: 'error', error: String(err) };
-  }
-
-  try {
-    // getPoolStats is exported from lib/prisma
-    const poolStats = getPoolStats();
-    result.pool = poolStats || { totalCount: 0, idleCount: 0, waitingCount: 0 };
-  } catch (err) {
-    log.warn({ err }, 'Pool stats read failed');
-    result.pool = { error: String(err) };
   }
 
   // Redis metrics (best-effort): ping latency and INFO fields

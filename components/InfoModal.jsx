@@ -25,7 +25,7 @@ export default function InfoModal({ product, onClose }) {
               <p className='text-sm uppercase font-semibold tracking-[0.2em] text-slate-500'>Informational preview</p>
               <h2 className='mt-3 text-2xl font-semibold text-slate-900'>{product.name || 'Untitled product'}</h2>
             </div>
-            <button onClick={onClose} className='text-slate-400 hover:text-slate-700 transition'>
+            <button aria-label='Close product information' onClick={onClose} className='text-slate-400 hover:text-slate-700 transition'>
               <XIcon size={28} />
             </button>
           </div>
@@ -44,9 +44,9 @@ export default function InfoModal({ product, onClose }) {
               </div>
             </div>
             <div className='rounded-3xl border border-slate-200 bg-slate-50 p-4 text-slate-800'>
-              <p className='text-xs uppercase tracking-[0.2em] text-slate-500'>Non-sale item</p>
-              <p className='mt-4 text-xl font-semibold'>{currency}{product.price || 0}</p>
-              <p className='mt-2 text-sm text-slate-500'>Displayed for information only. Purchases are handled in Explore & Rentals.</p>
+              <p className='text-xs uppercase tracking-[0.2em] text-slate-500'>Listing</p>
+              <p className='mt-4 text-xl font-semibold'>{Number.isFinite(Number(product.price)) ? `${currency}${Number(product.price).toLocaleString()}` : 'Price on request'}</p>
+              <p className='mt-2 text-sm text-slate-500'>Displayed for information only. Visit the product page for purchase details.</p>
             </div>
           </div>
         </div>

@@ -7,6 +7,8 @@ import toast from "react-hot-toast"
 import Loading from "@/components/Loading"
 import { useRouter } from "next/navigation"
 import { uploadToImageKit } from "@/lib/imageKitClientUpload"
+import { useAuth } from "@clerk/nextjs"
+import StoreIdentityPhotos from "@/components/StoreIdentityPhotos"
 
 export default function CreateStore() {
   const [alreadySubmitted, setAlreadySubmitted] = useState(false)
@@ -15,6 +17,8 @@ export default function CreateStore() {
   const [message, setMessage] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const router = useRouter()
+  const { userId } = useAuth()
+  const [identityPhotos, setIdentityPhotos] = useState({ face: null, front: null, back: null })
 
   const [storeInfo, setStoreInfo] = useState({
     name: "",
@@ -26,8 +30,16 @@ export default function CreateStore() {
     town: "",
     city: "",
     subCounty: "",
-    storeType: "GENERAL", // 🏷️ Tracks choice matching schema enum options (GENERAL | RENTALS)
+    storeType: "GENERAL",
     image: null,
+    landlordFullName: "",
+    nationalIdNumber: "",
+    propertyName: "",
+    ownershipDetails: "",
+    nationalIdFront: null,
+    nationalIdBack: null,
+    propertyPhoto: null,
+    ownershipDocument: null,
   })
 
   const onChangeHandler = (e) => {
@@ -84,7 +96,25 @@ export default function CreateStore() {
       return
     }
 
+    if (storeInfo.storeType === "RENTALS" && (
+      !storeInfo.landlordFullName ||
+      !storeInfo.nationalIdNumber ||
+      !storeInfo.propertyName ||
+      !storeInfo.ownershipDetails ||
+      !storeInfo.nationalIdFront ||
+      !storeInfo.nationalIdBack ||
+      !storeInfo.propertyPhoto ||
+      !storeInfo.ownershipDocument
+    )) {
+      toast.error("All landlord details and verification documents are required for rental stores")
+      return
+    }
+
     const formData = new FormData()
+    if (storeInfo.storeType === "GENERAL" && (!identityPhotos.face || !identityPhotos.front || !identityPhotos.back)) {
+      toast.error("Capture your face photo and upload the front and back of your ID")
+      return
+    }
     formData.append("name", storeInfo.name)
     formData.append("username", storeInfo.username)
     formData.append("description", storeInfo.description)
@@ -106,7 +136,23 @@ export default function CreateStore() {
       }
 
       setSubmitting(true)
-      const uploadedLogo = await uploadToImageKit(storeInfo.image, "/stores/logos")
+      const generalIdentityPhotos = {}
+      if (storeInfo.storeType === "GENERAL") {
+        if (!userId) throw new Error("Sign in again before submitting your store")
+        for (const kind of ["face", "front", "back"]) {
+          const uploaded = await uploadToImageKit(identityPhotos[kind], `/verification-documents/${userId}`, { privateFile: true })
+          generalIdentityPhotos[kind] = { fileId: uploaded.fileId, filePath: uploaded.filePath }
+        }
+      }
+      const uploads = await Promise.all([
+        uploadToImageKit(storeInfo.image, "/stores/logos"),
+        ...(storeInfo.storeType === "RENTALS" ? [
+          uploadToImageKit(storeInfo.nationalIdFront, "/stores/verification"),
+          uploadToImageKit(storeInfo.nationalIdBack, "/stores/verification"),
+          uploadToImageKit(storeInfo.propertyPhoto, "/stores/verification"),
+          uploadToImageKit(storeInfo.ownershipDocument, "/stores/verification"),
+        ] : []),
+      ])
       const res = await fetch("/api/store/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -121,7 +167,18 @@ export default function CreateStore() {
           city: storeInfo.city,
           subCounty: storeInfo.subCounty,
           storeType: storeInfo.storeType,
-          logoUrl: uploadedLogo.url,
+          logoUrl: uploads[0].url,
+          ...(storeInfo.storeType === "GENERAL" ? { identityPhotos: generalIdentityPhotos } : {}),
+          ...(storeInfo.storeType === "RENTALS" ? {
+            landlordFullName: storeInfo.landlordFullName,
+            nationalIdNumber: storeInfo.nationalIdNumber,
+            propertyName: storeInfo.propertyName,
+            ownershipDetails: storeInfo.ownershipDetails,
+            nationalIdFrontUrl: uploads[1].url,
+            nationalIdBackUrl: uploads[2].url,
+            propertyPhotoUrl: uploads[3].url,
+            ownershipDocumentUrl: uploads[4].url,
+          } : {}),
         }),
       })
       const text = await res.text()
@@ -207,11 +264,11 @@ export default function CreateStore() {
 
             {/* 🏷️ Store Type Selection UI Segment */}
             <p className="mt-6 font-medium text-slate-700">Business Model / Store Type</p>
-            <div className="flex flex-col sm:flex-row gap-4 w-full max-w-lg">
+            <div className="flex flex-col gap-4 w-full max-w-lg">
               <label className={`flex-1 flex items-center justify-between p-4 border rounded-xl cursor-pointer transition-all ${storeInfo.storeType === "GENERAL" ? "border-slate-800 bg-slate-50 text-slate-900 font-medium ring-1 ring-slate-800" : "border-slate-200 hover:border-slate-300"}`}>
                 <div className="flex flex-col text-left pr-2">
-                  <span className="text-sm font-semibold text-slate-800">Events &amp; General Marketplace</span>
-                  <span className="text-[11px] text-slate-400 font-normal mt-0.5">Organize events, sell tickets, resources, masterclasses or art tools</span>
+                  <span className="text-sm font-semibold text-slate-800">General Marketplace</span>
+                  <span className="text-[11px] text-slate-400 font-normal mt-0.5">Sell products, services, resources, masterclasses, or art tools</span>
                 </div>
                 <input
                   type="radio"
@@ -342,6 +399,44 @@ export default function CreateStore() {
               className="border border-slate-300 outline-slate-400 w-full max-w-lg p-2 rounded resize-none"
               required
             />
+
+            {storeInfo.storeType === "GENERAL" && <StoreIdentityPhotos value={identityPhotos} onChange={setIdentityPhotos} disabled={submitting} />}
+
+            {storeInfo.storeType === "RENTALS" && (
+              <div className="mt-6 w-full max-w-lg space-y-4 rounded-xl border border-amber-200 bg-amber-50 p-5">
+                <div>
+                  <h2 className="text-lg font-semibold text-slate-800">Landlord verification</h2>
+                  <p className="mt-1 text-sm text-slate-600">Provide property ownership details and supporting documents for rental listings.</p>
+                </div>
+                <div>
+                  <p>Landlord full name</p>
+                  <input name="landlordFullName" onChange={onChangeHandler} value={storeInfo.landlordFullName} className="border border-slate-300 outline-slate-400 w-full p-2 rounded" required />
+                </div>
+                <div>
+                  <p>National ID number</p>
+                  <input name="nationalIdNumber" onChange={onChangeHandler} value={storeInfo.nationalIdNumber} className="border border-slate-300 outline-slate-400 w-full p-2 rounded" required />
+                </div>
+                <div>
+                  <p>Property name</p>
+                  <input name="propertyName" onChange={onChangeHandler} value={storeInfo.propertyName} className="border border-slate-300 outline-slate-400 w-full p-2 rounded" required />
+                </div>
+                <div>
+                  <p>Ownership details</p>
+                  <textarea name="ownershipDetails" onChange={onChangeHandler} value={storeInfo.ownershipDetails} rows={3} className="border border-slate-300 outline-slate-400 w-full p-2 rounded resize-none" required />
+                </div>
+                {[
+                  ["nationalIdFront", "National ID front", "image/*,.pdf"],
+                  ["nationalIdBack", "National ID back", "image/*,.pdf"],
+                  ["propertyPhoto", "Property photo", "image/*"],
+                  ["ownershipDocument", "Ownership document", "image/*,.pdf"],
+                ].map(([name, label, accept]) => (
+                  <div key={name}>
+                    <p>{label}</p>
+                    <input type="file" accept={accept} onChange={(e) => setStoreInfo({ ...storeInfo, [name]: e.target.files?.[0] || null })} className="block w-full text-sm" required />
+                  </div>
+                ))}
+              </div>
+            )}
 
             <button disabled={submitting} className="bg-slate-800 text-white px-12 py-2 rounded mt-10 mb-40 active:scale-95 hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-60 transition">
               {submitting ? "Uploading logo and submitting..." : "Submit Application"}

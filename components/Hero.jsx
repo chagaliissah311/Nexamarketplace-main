@@ -1,38 +1,19 @@
 "use client";
 
 import { useState, useCallback, useMemo, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { assets } from "@/assets/assets";
+import heroModelImage from "@/assets/hero_model_img3.png";
+import governorImage from "@/assets/gavanor_img.jpeg";
+import vocalImage from "@/assets/vocal_img3.jpeg";
+import danceImage from "@/assets/IMG_1065_JPG.jpeg";
+import theatreImage from "@/assets/IMG_1115_JPG.jpeg";
 import { ArrowRightIcon, ChevronRightIcon } from "lucide-react";
 import Image from "next/image";
 import CategoriesMarquee from "./CategoriesMarquee";
 import Link from "next/link";
 import { optimizeImageUrl as buildOptimizedImageUrl } from "@/lib/imageOptimizer";
 
-const variants = {
-  enter: (direction) => ({
-    rotateY: direction > 0 ? 45 : -45,
-    opacity: 0,
-    scale: 0.95,
-    zIndex: 0,
-  }),
-  center: {
-    rotateY: 0,
-    opacity: 1,
-    scale: 1,
-    zIndex: 1,
-  },
-  exit: (direction) => ({
-    rotateY: direction > 0 ? -45 : 45,
-    opacity: 0,
-    scale: 0.95,
-    zIndex: 0,
-  }),
-};
-
 const Hero = ({ config }) => {
   const [current, setCurrent] = useState(0);
-  const [direction, setDirection] = useState(1);
   const [isPaused, setIsPaused] = useState(false);
 
   const heroText = config?.heroText || ''
@@ -42,17 +23,17 @@ const Hero = ({ config }) => {
     if (config?.heroSlides?.length) {
       return config.heroSlides.map((slide) => ({
         ...slide,
-        image: buildOptimizedImageUrl(slide.image, { width: 1200 }),
+        image: buildOptimizedImageUrl(slide.image || '/placeholder.png', { width: 1200 }),
       }));
     }
     return [
       {
         id: 1,
-        tag: "NEWS",
-        tagText: "Now entertainment services at your finger tips",
-        headline: "Nexa | Talent you'll love. Rates you'll trust.",
+        tag: "NEXA MARKETPLACE",
+        tagText: "Trusted commerce for Kenya",
+        headline: "Shop, book, learn, and grow with one local platform.",
         price: "50,000",
-        image: assets.hero_model_img3,
+        image: heroModelImage,
         bgColor: "bg-green-200",
         tagBg: "bg-green-300",
         tagTextColor: "text-green-600",
@@ -65,7 +46,7 @@ const Hero = ({ config }) => {
         tag: "NEW",
         tagText: "Support the 2027 vision",
         headline: "Leadership that delivers.",
-        image: assets.gavanor_img,
+        image: governorImage,
         bgColor: "bg-blue-200",
         tagBg: "bg-blue-300",
         tagTextColor: "text-blue-600",
@@ -79,7 +60,7 @@ const Hero = ({ config }) => {
         tagText: "Live bands now available for booking",
         headline: "Live music. Unforgettable moments.",
         price: "75,000",
-        image: assets.vocal_img3,
+        image: vocalImage,
         bgColor: "bg-purple-200",
         tagBg: "bg-purple-300",
         tagTextColor: "text-purple-600",
@@ -92,7 +73,6 @@ const Hero = ({ config }) => {
 
   const paginate = useCallback(
     (newDirection) => {
-      setDirection(newDirection);
       setCurrent((prev) => {
         if (newDirection > 0) return (prev + 1) % slides.length;
         return prev === 0 ? slides.length - 1 : prev - 1;
@@ -112,7 +92,6 @@ const Hero = ({ config }) => {
   }, [isPaused, slides.length, paginate]);
 
   const goToSlide = (index) => {
-    setDirection(index > current ? 1 : -1);
     setCurrent(index);
   };
 
@@ -137,20 +116,8 @@ const Hero = ({ config }) => {
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
         >
-          <AnimatePresence initial={false} mode="wait" custom={direction}>
-            <motion.div
+            <div
               key={slide.id}
-              custom={direction}
-              variants={variants}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              transition={{ duration: 0.8, ease: [0.4, 0, 0.2, 1] }}
-              style={{
-                transformOrigin: "left center",
-                backfaceVisibility: "hidden",
-                transformStyle: "preserve-3d",
-              }}
               className={`absolute inset-0 flex flex-col ${slide.bgColor} rounded-3xl overflow-hidden`}
             >
               <div className="p-5 sm:p-16 relative z-10">
@@ -202,27 +169,28 @@ const Hero = ({ config }) => {
                 ) : null}
 
                 <div className="text-slate-800 text-sm font-medium mt-4 sm:mt-8">
-                  <p>Kiongozi wa vijanaa</p>
-                  <p className="text-3xl">Tuko Kadi #TUTAM</p>
+                  <p>Creative services. Everyday essentials. Verified local sellers.</p>
+                  <p className="text-2xl sm:text-3xl">One trusted marketplace for Kenya’s next opportunity.</p>
                 </div>
 
                 <Link
-                  href={config?.featuredProductId ? `/items/${config.featuredProductId}` : `/items/${slide.id}`}
+                  href={config?.featuredProductId ? `/items/${config.featuredProductId}` : "/shop"}
                   className="inline-block bg-slate-800 text-white text-sm py-2.5 px-7 sm:py-5 sm:px-12 mt-6 sm:mt-16 rounded-md hover:bg-slate-900 hover:scale-103 active:scale-95 transition md:pb-10"
                 >
-                  LEARN MORE
+                  EXPLORE THE MARKETPLACE
                 </Link>
               </div>
 
               <div className="absolute top-0 right-0 w-[45%] sm:w-[50%] h-full overflow-hidden">
                 <Image
                   fill
-                  sizes="(max-width: 768px) 100vw, 50vw"
+                  priority={current === 0}
+                  sizes="(max-width: 768px) 45vw, 50vw"
+                  quality={75}
                   className="absolute inset-0 h-full w-full object-cover object-center pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)]"
                   src={slide.image}
                   alt={slide.imageAlt || slide.headline || 'Hero slide'}
-                  loading="eager"
-                  priority
+                  fetchPriority={current === 0 ? "high" : "auto"}
                 />
               </div>
 
@@ -230,8 +198,7 @@ const Hero = ({ config }) => {
                 className="absolute inset-0 pointer-events-none z-20 rounded-3xl"
                 style={{ background: "linear-gradient(to right, rgba(0,0,0,0.08) 0%, transparent 15%, transparent 85%, rgba(0,0,0,0.08) 100%)" }}
               />
-            </motion.div>
-          </AnimatePresence>
+            </div>
 
           <button
             onClick={() => paginate(-1)}
@@ -262,12 +229,12 @@ const Hero = ({ config }) => {
           </div>
 
           <div className="absolute bottom-0 left-0 right-0 h-1 bg-slate-300/30 z-30 rounded-b-3xl overflow-hidden">
-            <motion.div
+            <div
               className="h-full bg-slate-800"
-              initial={{ width: "0%" }}
-              animate={{ width: isPaused ? "0%" : "100%" }}
-              transition={{ duration: 6, ease: "linear" }}
               key={current}
+              style={{
+                animation: isPaused ? "none" : "heroProgress 6s linear forwards",
+              }}
             />
           </div>
         </div>
@@ -275,12 +242,12 @@ const Hero = ({ config }) => {
         <div className="flex flex-col md:flex-row xl:flex-col gap-5 w-full xl:max-w-sm text-sm text-slate-600">
           <div className="relative overflow-hidden flex-1 flex items-stretch justify-between w-full bg-orange-200 rounded-3xl p-6 px-8 group h-56">
             <Image
-              src={assets.IMG_1065_jpg}
+              src={danceImage}
               alt="Best products"
               fill
-              sizes="(max-width: 768px) 100vw, 33vw"
+              sizes="(max-width: 768px) 50vw, 33vw"
               className="absolute inset-0 h-full w-full object-cover object-center"
-              priority
+              loading="lazy"
             />
             <div className="absolute inset-0 bg-black/20 mix-blend-multiply pointer-events-none" />
             <div className="relative z-10 flex flex-col justify-between h-full w-full">
@@ -297,12 +264,12 @@ const Hero = ({ config }) => {
 
           <div className="relative overflow-hidden flex-1 flex items-stretch justify-between w-full bg-blue-200 rounded-3xl p-6 px-8 group h-56">
             <Image
-              src={assets.IMG_1115_jpg}
+              src={theatreImage}
               alt="20% discounts"
               fill
-              sizes="(max-width: 768px) 100vw, 33vw"
+              sizes="(max-width: 768px) 50vw, 33vw"
               className="absolute inset-0 h-full w-full object-cover object-center"
-              priority
+              loading="lazy"
             />
             <div className="absolute inset-0 bg-black/20 mix-blend-multiply pointer-events-none" />
             <div className="relative z-10 flex flex-col justify-between h-full w-full">
