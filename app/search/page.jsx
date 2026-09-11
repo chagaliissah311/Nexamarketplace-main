@@ -119,7 +119,7 @@ export default function SearchPage() {
       if (!data.filters) throw new Error("AI search returned an invalid response.");
 
       const filters = data.filters || {};
-      setQuery(filters.search || "");
+      setQuery(filters.category ? "" : filters.search || "");
       setCategory(filters.category || null);
       setType(filters.type || null);
       setPriceMin(filters.priceMin || "");
