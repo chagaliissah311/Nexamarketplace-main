@@ -60,7 +60,9 @@ export async function POST(request) {
     );
   }
 
-  if (!process.env.GEMINI_API_KEY) {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+
+  if (!apiKey) {
     return NextResponse.json({ error: "AI search is not configured yet." }, { status: 503 });
   }
 
@@ -72,12 +74,15 @@ export async function POST(request) {
       return NextResponse.json({ error: "Enter a search request up to 500 characters." }, { status: 400 });
     }
 
-    const model = process.env.GEMINI_MODEL || "gemini-3.6-flash";
+    const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        signal: controller.signal,
         body: JSON.stringify({
           contents: [{
             parts: [{
@@ -91,6 +96,7 @@ export async function POST(request) {
         }),
       },
     );
+    clearTimeout(timeout);
 
     if (!response.ok) {
       return NextResponse.json({ error: "AI search is temporarily unavailable." }, { status: 502 });
@@ -98,6 +104,9 @@ export async function POST(request) {
 
     const data = await response.json();
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!text) {
+      return NextResponse.json({ error: "Could not understand that search request." }, { status: 502 });
+    }
     const filters = cleanFilters(parseModelJson(text));
 
     return NextResponse.json({ filters });
