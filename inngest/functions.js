@@ -229,7 +229,7 @@ export const expireUnpaidMpesaOrders = inngest.createFunction(
 
     const expiredOrders = await prisma.order.findMany({
       where: {
-        paymentMethod: "MPESA",
+        paymentMethod: { in: ["MPESA", "PESAPAL"] },
         isPaid: false,
         paymentExpiresAt: { lt: now },
         status: { in: ["ORDER_PLACED", "BOOKING_REQUESTED", "VIEWING_SCHEDULED"] },

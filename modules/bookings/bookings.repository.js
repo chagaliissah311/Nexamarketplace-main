@@ -14,9 +14,26 @@ export function findActiveViewing(userId, productId, excludeOrderId) {
 
 export function createViewing(data) {
   return prisma.$transaction(async (tx) => {
+    const conflict = await tx.bookingSlot.findFirst({
+      where: {
+        productId: data.slot.productId,
+        OR: [
+          { note: "availability:busy" },
+          { status: { in: ["PENDING", "CONFIRMED"] } },
+        ],
+        startDate: { lt: data.slot.endDate },
+        endDate: { gt: data.slot.startDate },
+      },
+      select: { id: true },
+    });
+    if (conflict) throw new Error("CONFLICT");
+
     const order = await tx.order.create({ data: data.order, include: { orderItems: true } });
     await tx.bookingSlot.create({ data: { ...data.slot, orderId: order.id } });
     return order;
+  }, { isolationLevel: "Serializable" }).catch((error) => {
+    if (error?.code === "P2034") throw new Error("CONFLICT");
+    throw error;
   });
 }
 export function findOwnedProductAvailability(productId, userId) {

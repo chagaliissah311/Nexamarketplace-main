@@ -48,6 +48,7 @@ export async function POST(request) {
     if (error.message === "Rental not found") return NextResponse.json({ error: "Rental not found" }, { status: 404 });
     if (error.message.includes("not available")) return NextResponse.json({ error: "Rental is not available" }, { status: 400 });
     if (error.message.includes("your own property")) return NextResponse.json({ error: "Cannot book your own property" }, { status: 403 });
+    if (error.message === "CONFLICT") return NextResponse.json({ error: "That viewing time is no longer available" }, { status: 409 });
     if (error.message.includes("active viewing request")) return NextResponse.json({ error: error.message }, { status: 409 });
     if (error.message === "Invalid preferred date" || error.message === "Unsupported payment method") return NextResponse.json({ error: error.message }, { status: 400 });
     log.error({ error: { message: error.message, stack: error.stack } }, "Rental booking error");
