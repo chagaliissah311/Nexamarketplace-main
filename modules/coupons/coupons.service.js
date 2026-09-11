@@ -1,4 +1,5 @@
 import { findActiveMembership, findCoupon, findCoupons, findPreviousOrder, insertCoupon, removeCoupon } from "./coupons.repository.js";
+export const findCouponMembership = (userId) => findActiveMembership(userId);
 export const normalizeCouponCode = (value) => String(value || "").trim().toUpperCase();
 export async function validateCoupon(userId, value) { const code = normalizeCouponCode(value); if (!code) throw new Error("CODE_REQUIRED"); const coupon = await findCoupon(code); if (!coupon || new Date(coupon.expiresAt) <= new Date()) throw new Error("INVALID_COUPON"); const discount = Number(coupon.discount); if (!Number.isFinite(discount) || discount <= 0 || discount > 100) throw new Error("INVALID_DISCOUNT"); if (coupon.forNewUser && await findPreviousOrder(userId)) throw new Error("NEW_USERS_ONLY"); if (coupon.forMember && !await findActiveMembership(userId)) throw new Error("MEMBERS_ONLY"); return { code: coupon.code, description: coupon.description, discount, expiresAt: coupon.expiresAt }; }
 export const listCoupons = () => findCoupons();

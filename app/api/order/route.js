@@ -94,6 +94,9 @@ export async function POST(request) {
     });
     return NextResponse.json({ message: "Orders created successfully", orders }, { status: 201 });
   } catch (error) {
+    if (error.message === "COUPON_MEMBERSHIP_UNAVAILABLE") {
+      return NextResponse.json({ error: "Member-only coupons are temporarily unavailable. Please use another coupon or continue without one." }, { status: 503 });
+    }
     if (isCheckoutValidationError(error)) {
       log.warn({ error: { message: error.message } }, "Order validation failed");
       // isCheckoutValidationError is an explicit allowlist, so these messages

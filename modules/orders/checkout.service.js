@@ -1,6 +1,7 @@
 // Checkout application service. Consumers import through modules/orders/index.js.
 import prisma from "@/lib/prisma";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
+import { findCouponMembership } from "@/modules/coupons/index.js";
 
 const supportedPaymentMethods = ["PESAPAL", "MPESA"];
 
@@ -42,7 +43,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
     coupon = await prisma.coupon.findUnique({ where: { code: String(couponCode).trim().toUpperCase() } });
     if (!coupon || new Date(coupon.expiresAt) <= new Date()) throw new Error("Coupon is invalid or expired");
     if (coupon.forNewUser && await prisma.order.findFirst({ where: { userId }, select: { id: true } })) throw new Error("This coupon is for new users only");
-    if (coupon.forMember && !await prisma.userSubscription.findFirst({ where: { userId, status: "ACTIVE", OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }] }, select: { id: true } })) throw new Error("This coupon is for members only");
+    if (coupon.forMember && !await findCouponMembership(userId)) throw new Error("This coupon is for members only");
     const discount = Number(coupon.discount);
     if (!Number.isFinite(discount) || discount <= 0 || discount > 100) throw new Error("Coupon discount is invalid");
   }

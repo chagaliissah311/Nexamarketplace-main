@@ -1,1 +1,1 @@
-export { createCoupon, deleteCoupon, listCoupons, normalizeCouponCode, validateCoupon } from "./coupons.service.js";
+export { createCoupon, deleteCoupon, findCouponMembership, listCoupons, normalizeCouponCode, validateCoupon } from "./coupons.service.js";
