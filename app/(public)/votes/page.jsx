@@ -202,6 +202,18 @@ export default function VotePage() {
         return;
       }
 
+      if (paymentMethod === "PAYHERO") {
+        const payHeroRes = await fetch("/api/payhero/vote/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ voteId: voteData.vote.id }),
+        });
+        const payHeroData = await payHeroRes.json();
+        if (!payHeroRes.ok || !payHeroData.redirectUrl) throw new Error(payHeroData.error || "PayHero checkout failed");
+        window.location.assign(payHeroData.redirectUrl);
+        return;
+      }
+
       throw new Error("Pesapal checkout did not return a payment redirect.");
     } catch (e) {
       alert(e.message);
@@ -322,6 +334,7 @@ export default function VotePage() {
                 <div className="flex gap-4 mb-3 text-sm">
                   <label><input type="radio" name="vote-payment" value="PESAPAL" checked={paymentMethod === "PESAPAL"} onChange={() => setPaymentMethod("PESAPAL")} className="mr-2" />Pesapal</label>
                   <label><input type="radio" name="vote-payment" value="MPESA" checked={paymentMethod === "MPESA"} onChange={() => setPaymentMethod("MPESA")} className="mr-2" />M-Pesa STK</label>
+                  <label><input type="radio" name="vote-payment" value="PAYHERO" checked={paymentMethod === "PAYHERO"} onChange={() => setPaymentMethod("PAYHERO")} className="mr-2" />PayHero STK</label>
                 </div>
                 <label className="block text-sm font-medium mb-1">Payment phone number</label>
                 <input value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="2547XXXXXXXX" className="w-full border rounded-lg px-3 py-2" />

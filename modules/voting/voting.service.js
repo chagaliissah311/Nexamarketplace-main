@@ -283,7 +283,7 @@ export async function createVoteRecord(userId, optionId, voteCount, phoneNumber,
     throw new Error("optionId is required");
   }
   const qty = parseVoteCount(voteCount);
-  if (!["PESAPAL", "MPESA"].includes(paymentMethod)) {
+  if (!["PESAPAL", "MPESA", "PAYHERO"].includes(paymentMethod)) {
     throw new Error("Unsupported voting payment method");
   }
   const totalPrice = qty * UNIT_PRICE_CENTS;
@@ -1085,6 +1085,12 @@ export function getReconciledVote(voteId) {
 export function findPendingPesapalVote(voteId, userId) {
   return prisma.vote.findFirst({ where: { id: voteId, userId, paymentMethod: "PESAPAL", paymentStatus: "PENDING" } });
 }
+export function findPendingPayHeroVote(voteId, userId) {
+  return prisma.vote.findFirst({ where: { id: voteId, userId, paymentMethod: "PAYHERO", paymentStatus: "PENDING" } });
+}
 export function attachVotePesapalTracking(id, pesapalTrackingId, pesapalMerchantReference) {
   return prisma.vote.update({ where: { id }, data: { pesapalTrackingId, pesapalMerchantReference } });
+}
+export function attachVotePayHeroTracking(id, reference, checkoutRequestId) {
+  return prisma.vote.update({ where: { id }, data: { paymentRef: reference, checkoutRequestId } });
 }
