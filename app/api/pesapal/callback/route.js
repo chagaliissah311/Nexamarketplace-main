@@ -11,16 +11,26 @@ async function handleCallback(request, { redirect }) {
   const url = new URL(request.url);
   let body = {};
   if (request.method === "POST") {
-    body = await request.json().catch(() => ({}));
+    const contentType = request.headers.get("content-type") || "";
+    if (contentType.includes("application/json")) {
+      body = await request.json().catch(() => ({}));
+    } else {
+      const form = await request.text().catch(() => "");
+      body = Object.fromEntries(new URLSearchParams(form));
+    }
   }
   const trackingId = url.searchParams.get("OrderTrackingId") ||
     url.searchParams.get("orderTrackingId") ||
+    url.searchParams.get("order_tracking_id") ||
     body.OrderTrackingId ||
-    body.orderTrackingId;
+    body.orderTrackingId ||
+    body.order_tracking_id;
   const merchantReference = url.searchParams.get("OrderMerchantReference") ||
     url.searchParams.get("orderMerchantReference") ||
+    url.searchParams.get("order_merchant_reference") ||
     body.OrderMerchantReference ||
-    body.orderMerchantReference;
+    body.orderMerchantReference ||
+    body.order_merchant_reference;
   if (!trackingId && !merchantReference) {
     if (redirect) return NextResponse.redirect(new URL("/orders?payment=missing", request.url));
     return NextResponse.json({ error: "OrderTrackingId or OrderMerchantReference is required" }, { status: 400 });
