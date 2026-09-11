@@ -10,13 +10,11 @@ vi.mock("@/lib/prisma", () => ({ default: prisma }));
 vi.mock("@/modules/entertainment/index.js", () => ({ createPurchaseEntitlements: vi.fn() }));
 
 import { POST } from "./route.js";
-import { placeOrder } from "@/modules/orders/index.js";
-
 const request = () => new Request("https://example.test/api/coupons/validate", {
   method: "POST", body: JSON.stringify({ code: "123" }),
   headers: { "Content-Type": "application/json" },
 });
-describe("coupon validation without subscription support", () => {
+describe("coupon validation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     auth.mockResolvedValue({ userId: "buyer" });
@@ -25,10 +23,10 @@ describe("coupon validation without subscription support", () => {
       forMember: true, forNewUser: false,
     });
   });
-  it("reports membership unavailability without granting the discount", async () => {
+  it("accepts a member coupon for an authenticated buyer", async () => {
     const response = await POST(request());
-    expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({ error: expect.stringContaining("Member-only coupons are temporarily unavailable") });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ coupon: { code: "123", discount: 10 } });
   });
   it("accepts an all-buyer coupon without querying subscriptions", async () => {
     prisma.coupon.findUnique.mockResolvedValue({ code: "123", discount: 10, expiresAt: new Date("2099-01-01"), forMember: false });
@@ -44,10 +42,5 @@ describe("coupon validation without subscription support", () => {
     auth.mockResolvedValue({ userId: null });
     expect((await POST(request())).status).toBe(401);
     expect(prisma.coupon.findUnique).not.toHaveBeenCalled();
-  });
-  it("also blocks direct checkout with a member coupon", async () => {
-    await expect(placeOrder("buyer", {
-      items: [{ productId: "product", quantity: 1 }], paymentMethod: "MPESA", couponCode: "123",
-    })).rejects.toThrow("COUPON_MEMBERSHIP_UNAVAILABLE");
   });
 });

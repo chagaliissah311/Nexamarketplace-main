@@ -12,8 +12,7 @@ export default function AdminCoupons() {
     code: '',
     description: '',
     discount: '',
-    forNewUser: false,
-    forMember: false,
+    audience: 'ALL',
     isPublic: false,
     expiresAt: new Date()
   })
@@ -34,8 +33,7 @@ export default function AdminCoupons() {
         code: newCoupon.code,
         description: newCoupon.description,
         discount: Number(newCoupon.discount),
-        forNewUser: newCoupon.forNewUser,
-        forMember: newCoupon.forMember,
+        audience: newCoupon.audience,
         isPublic: newCoupon.isPublic,
         expiresAt: newCoupon.expiresAt,
       }),
@@ -43,7 +41,7 @@ export default function AdminCoupons() {
     const data = await res.json()
     if (!res.ok) throw new Error(data.error || "Failed")
     toast.success("Coupon added")
-    setNewCoupon({ code: '', description: '', discount: '', forNewUser: false, forMember: false, isPublic: false, expiresAt: new Date() })
+    setNewCoupon({ code: '', description: '', discount: '', audience: 'ALL', isPublic: false, expiresAt: new Date() })
     fetchCoupons()
   }
 
@@ -89,28 +87,14 @@ export default function AdminCoupons() {
                 </label>
 
                 <div className="mt-5">
-                    <div className="flex gap-2 mt-3">
-                        <label className="relative inline-flex items-center cursor-pointer text-gray-900 gap-3">
-                            <input type="checkbox" className="sr-only peer"
-                                name="forNewUser" checked={newCoupon.forNewUser}
-                                onChange={(e) => setNewCoupon({ ...newCoupon, forNewUser: e.target.checked })}
-                            />
-                            <div className="w-11 h-6 bg-slate-300 rounded-full peer peer-checked:bg-green-600 transition-colors duration-200"></div>
-                            <span className="dot absolute left-1 top-1 w-4 h-4 bg-white rounded-full transition-transform duration-200 ease-in-out peer-checked:translate-x-5"></span>
-                        </label>
-                        <p>For New User</p>
-                    </div>
-                    <div className="flex gap-2 mt-3">
-                        <label className="relative inline-flex items-center cursor-pointer text-gray-900 gap-3">
-                            <input type="checkbox" className="sr-only peer"
-                                name="forMember" checked={newCoupon.forMember}
-                                onChange={(e) => setNewCoupon({ ...newCoupon, forMember: e.target.checked })}
-                            />
-                            <div className="w-11 h-6 bg-slate-300 rounded-full peer peer-checked:bg-green-600 transition-colors duration-200"></div>
-                            <span className="dot absolute left-1 top-1 w-4 h-4 bg-white rounded-full transition-transform duration-200 ease-in-out peer-checked:translate-x-5"></span>
-                        </label>
-                        <p>For Member</p>
-                    </div>
+                    <label className="block mt-3">
+                        <p className="mb-1">Who can use this coupon?</p>
+                        <select name="audience" value={newCoupon.audience} onChange={handleChange} className="w-full p-2 border border-slate-200 outline-slate-400 rounded-md">
+                            <option value="ALL">All buyers</option>
+                            <option value="NEW_MEMBERS">New members</option>
+                            <option value="MEMBERS">Members</option>
+                        </select>
+                    </label>
                 </div>
                 <button className="mt-4 p-2 px-10 rounded bg-slate-700 text-white active:scale-95 transition">Add Coupon</button>
             </form>

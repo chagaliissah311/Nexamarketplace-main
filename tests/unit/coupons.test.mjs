@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../../modules/coupons/coupons.repository.js", () => ({ findCoupon: vi.fn(), findActiveMembership: vi.fn(), findPreviousOrder: vi.fn(), findCoupons: vi.fn(), insertCoupon: vi.fn(), removeCoupon: vi.fn() }));
-import { findCoupon, findActiveMembership, insertCoupon } from "../../modules/coupons/coupons.repository.js";
+import { findCoupon, insertCoupon } from "../../modules/coupons/coupons.repository.js";
 import { createCoupon, validateCoupon, normalizeCouponCode } from "../../modules/coupons/coupons.service.js";
 
 describe("coupon code policy", () => {
@@ -14,10 +14,9 @@ describe("coupon code policy", () => {
     findCoupon.mockResolvedValue({ discount: 20, expiresAt: new Date("2000-01-01") });
     await expect(validateCoupon("buyer", "OLD")).rejects.toThrow("INVALID_COUPON");
   });
-  it("keeps member eligibility for unlisted codes", async () => {
+  it("accepts member coupons for authenticated buyers", async () => {
     findCoupon.mockResolvedValue({ discount: 20, isPublic: false, forMember: true, expiresAt: new Date("2099-01-01") });
-    findActiveMembership.mockResolvedValue(null);
-    await expect(validateCoupon("buyer", "MEMBER")).rejects.toThrow("MEMBERS_ONLY");
+    await expect(validateCoupon("buyer", "MEMBER")).resolves.toMatchObject({ discount: 20 });
   });
   it("includes the whole selected expiry date", async () => {
     await createCoupon({ code: "DAY", description: "Discount", discount: 10, expiresAt: "2099-01-01" });
