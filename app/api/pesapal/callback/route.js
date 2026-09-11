@@ -41,7 +41,7 @@ async function handleCallback(request, { redirect }) {
         : (result.settled || result.alreadyPaid ? "/access?payment=success" : "/orders?payment=pending");
       return NextResponse.redirect(new URL(destination, request.url));
     }
-    return NextResponse.json({ orderNotificationType: "IPNCHANGE", orderTrackingId: trackingId, status: result.settled ? 1 : 0 });
+    return NextResponse.json({ orderNotificationType: "IPNCHANGE", orderTrackingId: trackingId, status: result.settled || result.alreadyPaid ? 1 : 0 });
   } catch (error) {
     log.error({ err: error, trackingId }, "Pesapal callback processing failed");
     if (redirect) return NextResponse.redirect(new URL("/orders?payment=error", request.url));
