@@ -62,25 +62,9 @@ model VerificationProfile {
   updatedAt         DateTime @updatedAt
 
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  auditLogs         VerificationAudit[]
   
   @@index([identityStatus])
   @@index([profileType, identityStatus])
-}
-
-model VerificationAudit {
-  id             String             @id @default(cuid())
-  verificationId String
-  actorId        String
-  fromStatus     String
-  toStatus       String
-  reason         String?
-  createdAt      DateTime           @default(now())
-
-  verification VerificationProfile @relation(fields: [verificationId], references: [id], onDelete: Cascade)
-
-  @@index([verificationId, createdAt])
-  @@index([actorId, createdAt])
 }
 
 model Product {
@@ -271,32 +255,8 @@ model Store {
   events                Event[]
   user                  User           @relation("StoreUser", fields: [userId], references: [id])
   conversationsAsVendor Conversation[] @relation("VendorStore")
-  landlordVerification  LandlordVerification?
 
   @@index([name])
-}
-
-model LandlordVerification {
-  id                   String   @id @default(cuid())
-  storeId              String   @unique
-  nationalIdFrontUrl   String
-  nationalIdBackUrl    String
-  propertyPhotoUrl     String
-  ownershipDocumentUrl String
-  landlordFullName     String
-  nationalIdNumber     String
-  propertyName         String
-  ownershipDetails     String
-  status               String   @default("pending")
-  reviewedAt           DateTime?
-  reviewedBy           String?
-  rejectionReason      String?
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
-
-  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
-
-  @@index([status])
 }
 
 model SavedSearch {
@@ -318,21 +278,6 @@ model VendorBalance {
   updatedAt  DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-model SellerLedgerEntry {
-  id            String                  @id @default(cuid())
-  userId        String
-  entryType     SellerLedgerEntryType
-  amount        Decimal                 @db.Decimal(10, 2)
-  referenceType String
-  referenceId   String
-  metadata      Json                    @default("{}")
-  createdAt     DateTime                @default(now())
-
-  @@unique([entryType, referenceType, referenceId])
-  @@index([userId, entryType, createdAt])
-  @@index([referenceType, referenceId])
 }
 
 model WithdrawalRequest {
@@ -744,7 +689,6 @@ model InstitutionDocument {
 enum StoreType {
   GENERAL
   RENTALS
-  ORGANIZER
 }
 
 enum ContributorRole {
@@ -1238,13 +1182,6 @@ enum WithdrawalStatus {
   COMPLETED
   FAILED
   CANCELLED
-}
-
-enum SellerLedgerEntryType {
-  EARNING
-  PLATFORM_FEE
-  REFUND
-  WITHDRAWAL
 }
 
 enum RefundStatus {

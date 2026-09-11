@@ -32,7 +32,6 @@ function formatEventDate(dateString) {
 function AccessPage() {
   const [data, setData] = useState({ grants: [], tickets: [], subscriptions: [] });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
 
   async function ticketAction(ticketCode, action, extra = {}) {
     const response = await fetch(`/api/tickets/${ticketCode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...extra }) });
@@ -49,14 +48,11 @@ function AccessPage() {
         const res = await fetch("/api/user/access");
         const payload = await res.json();
         if (res.ok) {
-          setError("");
           setData({
             grants: payload.grants || [],
             tickets: payload.tickets || [],
             subscriptions: payload.subscriptions || [],
           });
-        } else {
-          setError(payload.error || "We could not load your purchased access.");
         }
       } finally {
         setLoading(false);
@@ -71,13 +67,6 @@ function AccessPage() {
     <div className="min-h-[70vh] px-4 sm:px-6 py-10">
       <div className="mx-auto max-w-6xl">
         <PageTitle heading="My Access" text="Your purchased events, subscriptions, and digital content live here." linkText="Go to home" />
-
-        {error ? (
-          <div role="alert" className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-            <span>{error}</span>
-            <button type="button" onClick={() => window.location.reload()} className="font-semibold underline">Try again</button>
-          </div>
-        ) : null}
 
         <div className="mt-8 grid gap-4 md:grid-cols-3">
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">

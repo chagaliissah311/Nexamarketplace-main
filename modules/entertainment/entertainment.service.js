@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
+import qrcode from "qrcode";
 import prisma from "@/lib/prisma";
 import { sendTicketEmail } from "@/lib/ticketEmail";
-import { createTicketQrCode } from "@/lib/ticketQr";
 import { buildAccessMetadata } from "./purchase-experience.js";
 import { findUser } from "@/modules/identity";
 import { createOrganizerCampaign, createOrganizerCoupon, createOrganizerEventWithProduct, createOrganizerTier, deleteOrganizerEventRecord, disableEventStaff, findEvent, findEventBySlug, findEventPreference, findEventStaff, findOrganizerEvent, findOrganizerWorkspace, findPublishedEventBySlug, findPublishedEvents, findRecentEvents, followOrganizer, insertEvent, recordCampaignClick, recordEventView, removeEventPreference, removeOrganizerTier, saveEventPreference, unfollowOrganizer, updateOrganizerEvent, updateOrganizerTier, upsertEventStaff } from "./entertainment.repository.js";
@@ -278,7 +278,8 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
 
       for (let index = 0; index < remainingToCreate; index += 1) {
         const ticketCode = randomUUID().slice(0, 12).toUpperCase();
-        const qrCode = await createTicketQrCode(ticketCode);
+        const qrPayload = `https://nexafriqa.com/check-in/${ticketCode}`;
+        const qrCode = await qrcode.toDataURL(qrPayload);
         const ticket = await db.ticket.create({
           data: {
             eventId: event.id,

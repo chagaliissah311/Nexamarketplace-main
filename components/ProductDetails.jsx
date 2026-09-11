@@ -1,25 +1,19 @@
 'use client'
 
 import { addToCart } from "@/lib/features/cart/cartSlice";
-import { StarIcon, TagIcon, Globe2Icon, ShieldCheckIcon, StoreIcon, SparklesIcon } from "lucide-react";
+import { StarIcon, TagIcon, EarthIcon, CreditCardIcon, UserIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Counter from "./Counter";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "react-hot-toast";
-import { formatCategoryLabel, formatPrice } from "@/lib/storefrontFormatting";
 
 const ProductDetails = ({ product }) => {
 
     const productId = product.id;
     const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'kshs';
     const calendarDays = 14;
-    const displayPrice = Number.isFinite(Number(product.price)) ? `${currency}${Number(product.price).toLocaleString()}` : formatPrice(product.price);
-    const displayMrp = Number.isFinite(Number(product.mrp)) ? `${currency}${Number(product.mrp).toLocaleString()}` : null;
-    const categoryLabel = product.category ? formatCategoryLabel(product.category) : 'Marketplace';
-    const typeLabel = product.type ? product.type.replace(/[_-]+/g, ' ').replace(/\b\w/g, char => char.toUpperCase()) : 'Listing';
-    const discountPercent = Number(product.mrp) > Number(product.price) ? Math.round(((Number(product.mrp) - Number(product.price)) / Number(product.mrp)) * 100) : 0;
 
     const cart = useSelector(state => state.cart.cartItems);
     const dispatch = useDispatch();
@@ -32,9 +26,6 @@ const ProductDetails = ({ product }) => {
     const [calendarStartDate, setCalendarStartDate] = useState(new Date().toISOString());
     const [availabilityLoading, setAvailabilityLoading] = useState(false);
     const [availability, setAvailability] = useState(product.availability || []);
-    const [serviceFormOpen, setServiceFormOpen] = useState(false);
-    const [serviceBooking, setServiceBooking] = useState({ eventDate: "", location: "", requirements: "", durationMinutes: 120 });
-    const [serviceBookingLoading, setServiceBookingLoading] = useState(false);
 
     const addToCartHandler = () => {
         dispatch(addToCart({ productId }))
@@ -46,7 +37,6 @@ const ProductDetails = ({ product }) => {
 
     const dynamicAvailability = useMemo(() => availability || product.availability || [], [availability, product.availability]);
     const isRentalProduct = product.category === "KENYAN_RENTAL_HOUSES";
-    const isBookableService = product.type === "IN_PERSON_SESSION" && product.isCustomService === true && !isRentalProduct;
     const hasAvailability = dynamicAvailability.length > 0;
 
     useEffect(() => {
@@ -105,26 +95,6 @@ const ProductDetails = ({ product }) => {
         }
     };
 
-    const handleServiceBooking = async (event) => {
-        event.preventDefault();
-        setServiceBookingLoading(true);
-        try {
-            const response = await fetch("/api/services/bookings", {
-                method: "POST",
-                headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
-                body: JSON.stringify({ productId, ...serviceBooking }),
-            });
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(data.error || "Unable to request service");
-            toast.success("Service inquiry sent");
-            router.push("/services/bookings");
-        } catch (error) {
-            toast.error(error.message || "Unable to request service");
-        } finally {
-            setServiceBookingLoading(false);
-        }
-    };
-
     const statusStyles = {
         AVAILABLE: "bg-green-50 text-green-700 border-green-200",
         BUSY: "bg-amber-50 text-amber-700 border-amber-200",
@@ -146,28 +116,22 @@ const ProductDetails = ({ product }) => {
                 </div>
             </div>
             <div className="flex-1">
-                <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1">{categoryLabel}</span>
-                    <span className="rounded-full bg-violet-50 px-2.5 py-1 text-violet-700">{typeLabel}</span>
-                </div>
                 <h1 className="text-3xl font-semibold text-slate-800">{product.name}</h1>
-                <div className='mt-3 flex items-center gap-3'>
-                    <div className='flex items-center'>
+                <div className='flex items-center mt-2'>
                         {Array(5).fill('').map((_, index) => (
-                            <StarIcon key={index} className='w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4 text-transparent' fill={averageRating >= index + 1 ? "#00C950" : "#D1D5DB"} />
+                            <StarIcon key={index} className='w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4 text-transparent mt-0.5' fill={averageRating >= index + 1 ? "#00C950" : "#D1D5DB"} />
                         ))}
-                    </div>
-                    <p className="text-sm text-slate-500">{product.rating?.length || 0} review{(product.rating?.length || 0) === 1 ? '' : 's'}</p>
+                    <p className="text-sm ml-3 text-slate-500">{product.rating?.length || 0} Reviews</p>
                 </div>
-                <div className="mt-6 flex flex-wrap items-end gap-3 text-2xl font-semibold text-slate-800">
-                    <p>{displayPrice}</p>
-                    {displayMrp && <p className="text-xl text-slate-500 line-through">{displayMrp}</p>}
+                <div className="flex items-start my-6 gap-3 text-2xl font-semibold text-slate-800">
+                    <p> {currency}{product.price} </p>
+                    <p className="text-xl text-slate-500 line-through">{currency}{product.mrp || product.price}</p>
                 </div>
-                <div className="mt-3 flex items-center gap-2 text-slate-500">
+                <div className="flex items-center gap-2 text-slate-500">
                     <TagIcon size={14} />
-                    <p>{discountPercent > 0 ? `Save ${discountPercent}% today` : 'Curated listing with verified seller details'}</p>
+                    <p>Save {product.mrp && product.mrp > product.price ? ((product.mrp - product.price) / product.mrp * 100).toFixed(0) : 0}% right now</p>
                 </div>
-                <div className="mt-10 flex flex-wrap items-center gap-5">
+                <div className="flex items-end gap-5 mt-10">
                     {
                         cart[productId] && (
                             <div className="flex flex-col gap-3">
@@ -176,18 +140,10 @@ const ProductDetails = ({ product }) => {
                             </div>
                         )
                     }
-                    <button data-testid="add-to-cart" onClick={() => !cart[productId] ? addToCartHandler() : router.push('/cart')} className="bg-slate-800 text-white px-10 py-3 text-sm font-medium rounded hover:bg-slate-900 active:scale-95 transition">
+                    <button onClick={() => !cart[productId] ? addToCartHandler() : router.push('/cart')} className="bg-slate-800 text-white px-10 py-3 text-sm font-medium rounded hover:bg-slate-900 active:scale-95 transition">
                         {!cart[productId] ? 'Add to Cart' : 'View Cart'}
                     </button>
-                    {isBookableService && <button data-testid="request-viewing" onClick={() => setServiceFormOpen((value) => !value)} className="rounded bg-indigo-600 px-6 py-3 text-sm font-medium text-white hover:bg-indigo-700">Request a quote</button>}
                 </div>
-                {isBookableService && serviceFormOpen && <form onSubmit={handleServiceBooking} className="mt-5 grid gap-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 sm:grid-cols-2">
-                    <label className="text-sm font-medium text-slate-700">Event date<input required type="datetime-local" value={serviceBooking.eventDate} onChange={(e) => setServiceBooking({...serviceBooking, eventDate: e.target.value})} className="mt-1 w-full rounded-lg border bg-white px-3 py-2"/></label>
-                    <label className="text-sm font-medium text-slate-700">Location<input required value={serviceBooking.location} onChange={(e) => setServiceBooking({...serviceBooking, location: e.target.value})} className="mt-1 w-full rounded-lg border bg-white px-3 py-2" placeholder="Venue or town"/></label>
-                    <label className="text-sm font-medium text-slate-700">Duration (minutes)<input min="30" max="10080" type="number" value={serviceBooking.durationMinutes} onChange={(e) => setServiceBooking({...serviceBooking, durationMinutes: e.target.value})} className="mt-1 w-full rounded-lg border bg-white px-3 py-2"/></label>
-                    <label className="text-sm font-medium text-slate-700 sm:col-span-2">Requirements<textarea required value={serviceBooking.requirements} onChange={(e) => setServiceBooking({...serviceBooking, requirements: e.target.value})} className="mt-1 min-h-24 w-full rounded-lg border bg-white px-3 py-2" placeholder="Audience size, equipment, schedule and expected deliverables"/></label>
-                    <button disabled={serviceBookingLoading} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 sm:col-span-2">{serviceBookingLoading ? "Sending…" : "Send inquiry"}</button>
-                </form>}
                 {hasAvailability && (
                     <div className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-4">
                         <div className="flex items-center justify-between gap-2">
@@ -261,19 +217,10 @@ const ProductDetails = ({ product }) => {
                     </div>
                 )}
                 <hr className="border-gray-300 my-5" />
-                <div className="grid gap-3 text-slate-600 sm:grid-cols-3">
-                    <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <Globe2Icon className="text-slate-500" size={16} />
-                        <span className="text-sm">Local delivery & pickup options</span>
-                    </div>
-                    <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <ShieldCheckIcon className="text-slate-500" size={16} />
-                        <span className="text-sm">Secure checkout and verified seller</span>
-                    </div>
-                    <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <StoreIcon className="text-slate-500" size={16} />
-                        <span className="text-sm">Seller profile available on request</span>
-                    </div>
+                <div className="flex flex-col gap-4 text-slate-500">
+                    <p className="flex gap-3"> <EarthIcon className="text-slate-400" /> Free shipping worldwide </p>
+                    <p className="flex gap-3"> <CreditCardIcon className="text-slate-400" /> 100% Secured Payment </p>
+                    <p className="flex gap-3"> <UserIcon className="text-slate-400" /> Trusted by top brands </p>
                 </div>
 
             </div>

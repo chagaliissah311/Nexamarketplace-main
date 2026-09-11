@@ -1,5 +1,5 @@
+import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
-import { listCatalog } from "@/modules/catalog/index.js";
 import redis, { hasRedis } from "@/lib/redisClient";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { acquireSlot, releaseSlot } from '@/lib/requestQueue';
@@ -10,15 +10,8 @@ import { shouldOpenCircuit } from "@/lib/circuitBreaker";
 const log = logger.child({ route: "/api/products" });
 const CACHE_TTL = 300;
 const PAGE_SIZE = 24;
-// Version the cache whenever catalogue membership rules change so previously
-// cached responses cannot leak excluded listings back into product grids.
-const CACHE_PREFIX = "cache:products:v3:";
+const CACHE_PREFIX = "cache:products:";
 const STALE_CACHE_TTL = 3600;
-
-function boundedParam(value, maxLength) {
-  const normalized = String(value || '').trim();
-  return normalized ? normalized.slice(0, maxLength) : null;
-}
 
 const productSelection = {
   id: true,
@@ -30,15 +23,7 @@ const productSelection = {
   type: true,
   description: true,
   isAvailable: true,
-  store: {
-    select: {
-      id: true,
-      name: true,
-      username: true,
-      logo: true,
-      user: { select: { verificationProfile: { select: { identityStatus: true, profileType: true } } } },
-    },
-  },
+  store: { select: { id: true, name: true, username: true } },
   rating: { select: { rating: true } },
   createdAt: true,
 };
@@ -47,31 +32,24 @@ export async function GET(request) {
   try {
     // 1. Extract query params immediately to make keys consistent
     const { searchParams } = new URL(request.url);
-    const search = boundedParam(searchParams.get("search"), 80) || "";
-    const category = boundedParam(searchParams.get("category"), 64);
-    const username = boundedParam(searchParams.get("username"), 64)?.toLowerCase() || null;
-    const storeId = boundedParam(searchParams.get("storeId"), 64);
-    const storeName = boundedParam(searchParams.get("storeName"), 80);
-    const type = boundedParam(searchParams.get("type"), 64);
-    const priceMinParam = searchParams.get("priceMin");
-    const priceMaxParam = searchParams.get("priceMax");
-    const rawPriceMin = priceMinParam == null ? NaN : Number(priceMinParam);
-    const rawPriceMax = priceMaxParam == null ? NaN : Number(priceMaxParam);
-    const priceMin = Number.isFinite(rawPriceMin) && rawPriceMin >= 0 ? rawPriceMin : null;
-    const priceMax = Number.isFinite(rawPriceMax) && rawPriceMax >= 0 ? rawPriceMax : null;
+    const search = searchParams.get("search") || "";
+    const category = searchParams.get("category") || null;
+    const username = searchParams.get("username") || null;
+    const storeName = searchParams.get("storeName") || null;
+    const type = searchParams.get("type") || null;
+    const priceMin = searchParams.get("priceMin") || null;
+    const priceMax = searchParams.get("priceMax") || null;
     const available = searchParams.get("available") === "true";
-    const parsedPage = Number.parseInt(searchParams.get("page") || "1", 10);
-    const page = Number.isFinite(parsedPage) ? Math.min(Math.max(parsedPage, 1), 1000) : 1;
-    const canCache = !search && !username && !storeId && !storeName && !category && !type && priceMin == null && priceMax == null && page <= 50;
+    const page = parseInt(searchParams.get("page") || "1", 10);
 
     // 2. Unify cache keys globally across the route
-    const cacheKey = `${CACHE_PREFIX}${username}:${storeId}:${storeName}:${category}:${search}:${type}:${priceMin}:${priceMax}:${available}:${page}`;
+    const cacheKey = `${CACHE_PREFIX}${username}:${storeName}:${category}:${search}:${type}:${priceMin}:${priceMax}:${available}:${page}`;
     const staleCacheKey = `${cacheKey}:stale`;
 
     // 3. Circuit Breaker check (Fail-fast with accurate cache lookup)
     const cb = shouldOpenCircuit();
     if (cb.open) {
-      if (hasRedis && canCache) {
+      if (hasRedis) {
         try {
           const cached = await redis.get(cacheKey); // Fallback to live cache or stale cache
           if (cached) {
@@ -97,12 +75,20 @@ export async function GET(request) {
       );
     }
 
-    // 5. Redis primary cache lookup
-    if (hasRedis && canCache) {
+    // 5. Short-circuit category restriction before hitting cache layers or DB queues
+    if (category === "KENYAN_RENTAL_HOUSES") {
+      return NextResponse.json({ products: [], page, pageSize: PAGE_SIZE, total: 0, hasMore: false, totalPages: 0 }, { status: 200 });
+    }
+
+    // 6. Redis primary cache lookup
+    if (!hasRedis) {
+      log.warn({ cacheKey }, "Redis unavailable; skipping cache lookup");
+    } else {
       try {
         const cached = await redis.get(cacheKey);
         if (cached) {
           const cachedJson = typeof cached === "string" ? JSON.parse(cached) : cached;
+          log.info({ cacheKey, event: "hit" }, "Products served from cache");
           return NextResponse.json(cachedJson, {
             status: 200,
             headers: { "X-Cache": "HIT", "Cache-Control": "public, max-age=300, stale-while-revalidate=60" },
@@ -114,39 +100,30 @@ export async function GET(request) {
     }
 
     // 7. DB Query Construction
-    // Housing rentals have their own /rentals catalogue and API. Keep this
-    // endpoint limited to marketplace products and creative services.
-    let where = { ...(available ? { isAvailable: true } : {}) };
+    let where = { isAvailable: true, category: { not: "KENYAN_RENTAL_HOUSES" } };
     const storeFilter = {};
 
     if (username) storeFilter.username = username.toLowerCase();
-    if (storeId) storeFilter.id = storeId;
     if (storeName) storeFilter.name = { contains: storeName, mode: "insensitive" };
     if (Object.keys(storeFilter).length) where.store = storeFilter;
-    if (search) {
-      where.OR = [
-        { name: { contains: search, mode: "insensitive" } },
-        { description: { contains: search, mode: "insensitive" } },
-        { subCategory: { contains: search, mode: "insensitive" } },
-        { location: { contains: search, mode: "insensitive" } },
-        { store: { name: { contains: search, mode: "insensitive" } } },
-      ];
-    }
+    if (search) where.name = { contains: search, mode: "insensitive" };
     if (type) where.type = type;
     
     if (priceMin || priceMax) {
       where.price = {};
-      if (priceMin != null) where.price.gte = priceMin;
-      if (priceMax != null) where.price.lte = priceMax;
+      if (priceMin) where.price.gte = Number(priceMin);
+      if (priceMax) where.price.lte = Number(priceMax);
     }
 
     if (category && category !== "ALL") {
       where.category = category;
     }
 
+    const skip = (page - 1) * PAGE_SIZE;
+
     // 8. DB Concurrency Queue Confinement
     const rqKey = 'products';
-    const dbPoolLimit = Math.max(1, Number(process.env.DATABASE_POOL_MAX) || (process.env.VERCEL ? 5 : 10));
+    const dbPoolLimit = Math.max(1, Number(process.env.DATABASE_POOL_MAX) || 20);
     const requestedConcurrent = Number(process.env.REQUEST_QUEUE_MAX_CONCURRENT) || dbPoolLimit;
     const maxConcurrent = Math.min(requestedConcurrent, dbPoolLimit);
     const queueTimeoutMs = Number(process.env.REQUEST_QUEUE_TIMEOUT_MS) || 2000; // Lowered default timeout to prevent long delays
@@ -179,31 +156,23 @@ export async function GET(request) {
     // 9. Execute DB Fetch
     try {
       const queryStart = Date.now();
-      const catalogue = await listCatalog({
-        where, page, pageSize: PAGE_SIZE, select: productSelection,
-        count: !(search || storeName),
-        orderBy: [{ isAvailable: "desc" }, { createdAt: "desc" }],
+      const productRows = await prisma.product.findMany({
+        where,
+        skip,
+        take: PAGE_SIZE + 1,
+        select: productSelection,
+        orderBy: { createdAt: "desc" },
       });
-      const productRows = catalogue.products;
-      const total = catalogue.total;
       
       const queryMs = Date.now() - queryStart;
-      if (queryMs > 500) log.warn({ page, queryMs }, "Slow products DB query");
+      log.info({ page, queryMs }, "Products DB query completed");
 
-      const hasMore = catalogue.hasMore;
+      const hasMore = productRows.length > PAGE_SIZE;
+      if (hasMore) productRows.pop();
 
-      const response = {
-        products: productRows, page, pageSize: PAGE_SIZE, total, hasMore,
-        totalPages: total == null ? null : Math.ceil(total / PAGE_SIZE),
-        groups: productRows.reduce((acc, item) => {
-          const key = item.category === "KENYAN_RENTAL_HOUSES" ? "rentals"
-            : item.type === "IN_PERSON_SESSION" ? "services" : "marketplace";
-          acc[key] = (acc[key] || 0) + 1;
-          return acc;
-        }, {}),
-      };
+      const response = { products: productRows, page, pageSize: PAGE_SIZE, hasMore };
 
-      if (hasRedis && canCache) {
+      if (hasRedis) {
         try {
           await redis.setex(cacheKey, CACHE_TTL, JSON.stringify(response));
           await redis.setex(staleCacheKey, STALE_CACHE_TTL, JSON.stringify(response));
@@ -215,11 +184,11 @@ export async function GET(request) {
 
       return NextResponse.json(response, {
         status: 200,
-        headers: { "X-Cache": "MISS", "Cache-Control": canCache ? "public, max-age=300, stale-while-revalidate=60" : "public, max-age=30, stale-while-revalidate=30" },
+        headers: { "X-Cache": "MISS", "Cache-Control": "public, max-age=300, stale-while-revalidate=60" },
       });
     } catch (dbError) {
       log.error({ error: dbError.message }, "Products DB fetch failed");
-      if (hasRedis && canCache) {
+      if (hasRedis) {
         try {
           const stale = await redis.get(staleCacheKey);
           if (stale) {
