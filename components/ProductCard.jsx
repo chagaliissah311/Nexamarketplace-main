@@ -34,7 +34,7 @@ const ProductCard = ({ product, interactive = true, showPrice = true, onClick })
                     <Image 
                         width={500} 
                         height={500} 
-                        sizes="(max-width: 768px) 100vw, 25vw"
+                        sizes="(max-width: 639px) calc((100vw - 72px) / 2), 240px"
                         className='absolute inset-0 h-full w-full object-cover object-center transition duration-300' 
                         src={imageSrc} 
                         alt={imageAlt}
@@ -45,14 +45,14 @@ const ProductCard = ({ product, interactive = true, showPrice = true, onClick })
                     />
                 ) : (
                     <div className='w-full h-full flex items-center justify-center bg-slate-200'>
-                        <span className='text-slate-400 text-sm'>No image available</span>
+                        <span className='text-slate-600 text-sm'>No image available</span>
                     </div>
                 )}
             </div>
             <div className='flex justify-between gap-3 text-sm text-slate-800 pt-3 max-w-60'>
                 <div className='min-w-0 flex-1'>
                     <p className='font-medium line-clamp-2'>{productName}</p>
-                    <p className='mt-1 text-[11px] uppercase tracking-[0.14em] text-slate-400'>{categoryLabel}</p>
+                    <p className='mt-1 text-[11px] uppercase tracking-[0.14em] text-slate-600'>{categoryLabel}</p>
                     <div className='flex mt-1'>
                             {Array(5).fill('').map((_, index) => (
                                 <StarIcon key={index} className='w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4 text-transparent' fill={rating >= index + 1 ? "#00C950" : "#D1D5DB"} />

@@ -3,8 +3,10 @@
 import { useCallback, useMemo, useState } from 'react'
 import Title from './Title'
 import ProductCard from './ProductCard'
-import InfoModal from './InfoModal'
+import dynamic from 'next/dynamic'
 import { optimizeImageUrl as buildOptimizedImageUrl } from "@/lib/imageOptimizer"
+
+const InfoModal = dynamic(() => import('./InfoModal'), { ssr: false })
 
 const BestSelling = ({ config, products = [] }) => {
   const [selectedProduct, setSelectedProduct] = useState(null)

@@ -184,8 +184,8 @@ const Hero = ({ config }) => {
               <div className="absolute top-0 right-0 w-[45%] sm:w-[50%] h-full overflow-hidden">
                 <Image
                   fill
-                  priority={current === 0}
-                  sizes="(max-width: 768px) 45vw, 50vw"
+                  loading="eager"
+                  sizes="(max-width: 639px) calc((100vw - 48px) * 0.45), (max-width: 1279px) calc((100vw - 48px) / 2), (max-width: 1327px) calc((100vw - 464px) / 2), 432px"
                   quality={75}
                   className="absolute inset-0 h-full w-full object-cover object-center pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)]"
                   src={slide.image}
@@ -230,7 +230,7 @@ const Hero = ({ config }) => {
 
           <div className="absolute bottom-0 left-0 right-0 h-1 bg-slate-300/30 z-30 rounded-b-3xl overflow-hidden">
             <div
-              className="h-full bg-slate-800"
+              className="h-full origin-left bg-slate-800"
               key={current}
               style={{
                 animation: isPaused ? "none" : "heroProgress 6s linear forwards",
@@ -245,7 +245,7 @@ const Hero = ({ config }) => {
               src={danceImage}
               alt="Best products"
               fill
-              sizes="(max-width: 768px) 50vw, 33vw"
+              sizes="(max-width: 767px) calc(100vw - 48px), (max-width: 1279px) calc((100vw - 68px) / 2), 384px"
               className="absolute inset-0 h-full w-full object-cover object-center"
               loading="lazy"
             />
@@ -267,7 +267,7 @@ const Hero = ({ config }) => {
               src={theatreImage}
               alt="20% discounts"
               fill
-              sizes="(max-width: 768px) 50vw, 33vw"
+              sizes="(max-width: 767px) calc(100vw - 48px), (max-width: 1279px) calc((100vw - 68px) / 2), 384px"
               className="absolute inset-0 h-full w-full object-cover object-center"
               loading="lazy"
             />

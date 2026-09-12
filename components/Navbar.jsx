@@ -109,7 +109,7 @@ const Navbar = () => {
               {!user ? (
                 <Link
                   href="/sign-in"
-                  className="px-5 py-2 bg-orange-500 hover:bg-orange-600 transition text-white rounded-full text-sm"
+                  className="px-5 py-2 bg-orange-700 hover:bg-orange-800 transition text-white rounded-full text-sm"
                 >
                   Login
                 </Link>
@@ -285,7 +285,7 @@ const Navbar = () => {
                     <Link
                       href="/sign-in"
                       onClick={() => setMobileOpen(false)}
-                      className="w-full px-4 py-2.5 bg-orange-500 hover:bg-orange-600 transition text-white rounded-full text-sm"
+                      className="w-full px-4 py-2.5 bg-orange-700 hover:bg-orange-800 transition text-white rounded-full text-sm"
                     >
                       Login
                     </Link>

@@ -1,27 +1,12 @@
 "use client"
-import { useState, useEffect } from 'react'
 import Link from "next/link";
-import logger from "@/lib/logger";
+import { Mail, Phone, MapPin } from 'lucide-react';
 import { useHomepageConfig } from "@/hooks/useHomepageConfig";
 import StoreActionLink from "@/components/StoreActionLink";
 
-const log = logger.child({ component: "Footer" });
-
-const MailIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-    <path d="M14.6654 4.66699L8.67136 8.48499..." stroke="#90A1B9" strokeWidth="1.5" />
-  </svg>
-);
-const PhoneIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-    <path d="M9.22003 11.045C9.35772 11.1082..." stroke="#90A1B9" strokeWidth="1.5" />
-  </svg>
-);
-const MapPinIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-    <path d="M13.3346 6.66634C13.3346 9.99501..." stroke="#90A1B9" strokeWidth="1.5" />
-  </svg>
-);
+const MailIcon = () => <Mail size={16} strokeWidth={1.5} aria-hidden="true" />;
+const PhoneIcon = () => <Phone size={16} strokeWidth={1.5} aria-hidden="true" />;
+const MapPinIcon = () => <MapPin size={16} strokeWidth={1.5} aria-hidden="true" />;
 
 const socialIcons = [
   {
@@ -68,15 +53,6 @@ const socialIcons = [
 
 export default function Footer() {
   const { config } = useHomepageConfig()
-  const [useFallback, setUseFallback] = useState(false)
-
-  useEffect(() => {
-    if (config) {
-      setUseFallback(false)
-    } else {
-      setUseFallback(true)
-    }
-  }, [config])
 
   const footer = config?.footer || {
     brandName: "NexaAfriqa",
