@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getPayHeroTransactionStatus } from "@/lib/payhero";
 import { settlePayHeroOrders } from "@/modules/payments";
 import { handleVotePaymentSuccess } from "@/modules/voting";
+import { queueOrderFulfillment } from "@/modules/orders/order-fulfillment.js";
 
 function readCallback(payload) {
   const response = payload?.response || payload || {};
@@ -49,6 +50,7 @@ async function handle(request) {
   }
   const result = await settlePayHeroOrders([...new Set([...callback.references, ...status.references])], status.amount, status.receipt, status.phone);
   if (result.amountMismatch) return NextResponse.json({ error: "PayHero amount does not match the order" }, { status: 400 });
+  if (result.settled && !result.capacityExceeded && result.orderIds?.length) await queueOrderFulfillment(result.orderIds);
   return NextResponse.json({ received: true, ...result });
 }
 

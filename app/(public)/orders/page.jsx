@@ -60,9 +60,14 @@ export default function Orders() {
             return new Date(order.paymentExpiresAt) > new Date()
         })
 
-        if (paymentStatus === "pending" && hasPaidEventOrder) {
-            router.replace("/access?payment=success");
-            return;
+        if (paymentStatus === "pending") {
+            if (hasPaidEventOrder) {
+                router.replace("/access?payment=success");
+                return;
+            }
+
+            const poll = setTimeout(() => fetchOrders(true), 3000);
+            return () => clearTimeout(poll);
         }
 
         if (hasPendingOrder) {

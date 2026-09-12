@@ -1,8 +1,65 @@
 import { inngest } from './client'
 import prisma from '../lib/prisma'
 import logger from '../lib/logger'
+import { createPurchaseEntitlements } from '../modules/entertainment/index.js'
+import { sendTicketEmail } from '../lib/ticketEmail.js'
+import { buildTicketPdf } from '../lib/ticketPdf.js'
+import { createTicketQrCode } from '../lib/ticketQr.js'
+import { uploadPdfToR2, ticketPdfKey } from '../lib/r2.js'
 
 const log = logger.child({ area: 'inngest' });
+
+export const fulfillPaidOrders = inngest.createFunction(
+  { id: "fulfill-paid-orders", name: "Fulfill paid orders", retries: 5, triggers: [{ event: "order/payment.confirmed" }] },
+  async ({ event, step }) => {
+    const orderIds = [...new Set((event.data?.orderIds || []).filter(Boolean))];
+    for (const orderId of orderIds) {
+      await step.run(`fulfill-order-${orderId}`, async () => {
+        const order = await prisma.order.findUnique({
+          where: { id: orderId },
+          include: { orderItems: { include: { product: true } } },
+        });
+        if (!order || !order.isPaid || ["CANCELLED", "EXPIRED", "REFUNDED", "DISPUTED", "REQUIRES_REVIEW"].includes(order.status)) return;
+
+        await prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${orderId} FOR UPDATE`;
+          for (const item of order.orderItems) {
+            if (!item.product) continue;
+            await createPurchaseEntitlements({
+              userId: order.userId, orderId, product: item.product, quantity: item.quantity,
+              ticketTierId: item.ticketTierId, attendeeData: item.attendeeData, db: tx, sendEmail: false,
+              capacityReserved: true,
+            });
+          }
+        });
+
+        const tickets = await prisma.ticket.findMany({
+          where: { orderId },
+          include: { event: true, tier: true, user: true },
+        });
+        for (const ticket of tickets) {
+          try {
+            const qrCode = await createTicketQrCode(ticket.ticketCode);
+            const pdf = await buildTicketPdf(ticket, qrCode);
+            await uploadPdfToR2(Buffer.from(pdf), ticketPdfKey(ticket.id));
+          } catch (error) {
+            log.warn({ err: error, ticketId: ticket.id }, "Ticket PDF caching failed; on-demand fallback remains available");
+          }
+          const recipient = ticket.attendeeEmail || ticket.user?.email;
+          if (!recipient) continue;
+          await sendTicketEmail({
+            to: recipient, attendeeName: ticket.attendeeName || ticket.user?.name || "Guest",
+            eventTitle: ticket.event?.title || "Event ticket", ticketCode: ticket.ticketCode,
+            ticketTier: ticket.tier?.name || "Standard Admission", eventDate: ticket.event?.startsAt ? new Date(ticket.event.startsAt).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" }) : "To be confirmed",
+            venue: ticket.event?.venue || "Venue to be confirmed", qrCodeUrl: ticket.qrCode,
+            receiptUrl: `https://nexaafriqa.com/orders?ticket=${ticket.ticketCode}`,
+          });
+        }
+      });
+    }
+    return { fulfilledOrderIds: orderIds };
+  },
+);
 
 export const syncUserCreation = inngest.createFunction(
     { 

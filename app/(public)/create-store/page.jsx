@@ -1,6 +1,6 @@
 "use client"
 import { assets } from "@/assets/assets"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import clientLogger from '@/lib/clientLogger'
 import Image from "next/image"
 import toast from "react-hot-toast"
@@ -17,7 +17,7 @@ export default function CreateStore() {
   const [message, setMessage] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const router = useRouter()
-  const { userId } = useAuth()
+  const { userId, isLoaded } = useAuth()
   const [identityPhotos, setIdentityPhotos] = useState({ face: null, front: null, back: null })
 
   const [storeInfo, setStoreInfo] = useState({
@@ -46,7 +46,8 @@ export default function CreateStore() {
     setStoreInfo({ ...storeInfo, [e.target.name]: e.target.value })
   }
 
-  const fetchSellerStatus = async (isPolling = false) => {
+  const fetchSellerStatus = useCallback(async (isPolling = false) => {
+    if (!isLoaded || !userId) return
     if (!isPolling) setLoading(true)
     try {
       const res = await fetch("/api/store/create")
@@ -58,13 +59,14 @@ export default function CreateStore() {
         clientLogger.error('Status check error: Invalid JSON from /api/store/create', text)
       }
 
-      if (res.ok && data.status && data.status !== "not registered") {
+      const normalizedStatus = typeof data.status === "string" ? data.status.toLowerCase() : ""
+      if (res.ok && normalizedStatus && normalizedStatus !== "not registered") {
         setAlreadySubmitted(true)
-        setStatus(data.status)
+        setStatus(normalizedStatus)
         setMessage(
-          data.status === "approved"
+          normalizedStatus === "approved"
             ? "Your store has been approved! Redirecting to dashboard in 5 seconds..."
-            : data.status === "rejected"
+            : normalizedStatus === "rejected"
             ? "Your store application has been rejected. Please review your documents and resubmit if needed."
             : "Your store application is pending approval. We will notify you once it's reviewed."
         )
@@ -74,7 +76,7 @@ export default function CreateStore() {
     } finally {
       if (!isPolling) setLoading(false)
     }
-  }
+  }, [isLoaded, userId])
 
   const onSubmitHandler = async (e) => {
     e.preventDefault()
@@ -205,8 +207,8 @@ export default function CreateStore() {
   }
 
   useEffect(() => {
-    fetchSellerStatus()
-  }, [])
+    if (isLoaded && userId) fetchSellerStatus()
+  }, [fetchSellerStatus, isLoaded, userId])
 
   useEffect(() => {
     if (status === "approved") {
@@ -222,7 +224,7 @@ export default function CreateStore() {
       const interval = setInterval(() => fetchSellerStatus(true), 5000)
       return () => clearInterval(interval)
     }
-  }, [alreadySubmitted, status])
+  }, [alreadySubmitted, status, fetchSellerStatus])
 
   if (loading) return <Loading />
 

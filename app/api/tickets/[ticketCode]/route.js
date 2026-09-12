@@ -4,6 +4,8 @@ import { buildTicketPdf } from "@/lib/ticketPdf";
 import { getOwnedTicket, resendOwnedTicket, transferOwnedTicket } from "@/modules/ticketing";
 import { createTicketQrCode } from "@/lib/ticketQr";
 import logger from "@/lib/logger";
+import { checkRateLimit } from "@/lib/redisRateLimiter";
+import { downloadPdfFromR2, ticketPdfKey, uploadPdfToR2 } from "@/lib/r2";
 
 export const runtime = "nodejs";
 const log = logger.child({ route: "/api/tickets/[ticketCode]" });
@@ -25,8 +27,19 @@ export async function GET(request, context) {
     if (format === "calendar") return new Response(calendar(ticket), { headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": `attachment; filename="${ticket.ticketCode}.ics"` } });
     if (format !== "pdf") return NextResponse.json({ ticket });
 
-    const qrCode = await createTicketQrCode(ticket.ticketCode);
-    const bytes = await buildTicketPdf(ticket, qrCode);
+    const rate = await checkRateLimit(`ticket-pdf:${userId}`, 20, 60 * 1000);
+    if (!rate.allowed) return NextResponse.json({ error: "Too many ticket downloads" }, { status: 429 });
+
+    const maxBytes = 8 * 1024 * 1024;
+    let bytes;
+    try {
+      bytes = (await downloadPdfFromR2(ticketPdfKey(ticket.id))).body;
+    } catch {
+      const qrCode = await createTicketQrCode(ticket.ticketCode);
+      bytes = Buffer.from(await buildTicketPdf(ticket, qrCode));
+      if (bytes.length <= maxBytes) await uploadPdfToR2(bytes, ticketPdfKey(ticket.id)).catch(() => {});
+    }
+    if (bytes.length > maxBytes) return NextResponse.json({ error: "Generated ticket is too large" }, { status: 413 });
     return new Response(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="NexaAfriqa-${ticket.ticketCode}.pdf"`, "Cache-Control": "private, no-store" } });
   } catch (error) {
     log.error({ err: error }, "Ticket download failed");

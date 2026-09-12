@@ -21,9 +21,9 @@ import {
 } from "@/lib/mpesaIdempotency";
 import { createAuditLog } from "@/modules/administration";
 import { settleMpesaContribution } from "@/lib/mpesaContributionSettlement";
-import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
 import { getSellerNetAmount, recordOrderEarnings } from "@/modules/earnings";
 import { selectCallbackOrderCandidates } from "@/lib/mpesaCallbackMatching";
+import { queueOrderFulfillment } from "@/modules/orders/order-fulfillment.js";
 
 const log = logger.child({ route: "/api/mpesa-callback" });
 
@@ -199,16 +199,6 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
       }
     }
 
-    const confirmedOrders = await tx.order.findMany({
-      where: { id: { in: matchedOrders.map((order) => order.id) } },
-      include: { orderItems: { include: { product: true } } },
-    });
-    for (const order of confirmedOrders) {
-      for (const item of order.orderItems) {
-        if (!item.product) continue;
-        await createPurchaseEntitlements({ userId: order.userId, orderId: order.id, product: item.product, quantity: item.quantity });
-      }
-    }
   } else {
     await tx.order.updateMany({
       where: { id: { in: matchedOrders.map((o) => o.id) } },
@@ -216,7 +206,7 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
     });
   }
 
-  return { handled: true };
+  return { handled: true, orderIds: isSuccess ? matchedOrders.map((order) => order.id) : [] };
 }
 
 async function processCallback(callbackData, resultCode, { verifyWithProvider = false } = {}) {
@@ -300,6 +290,10 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
   );
 
   if (result.handled) {
+    if (isSuccess && result.orderIds?.length) {
+      try { await queueOrderFulfillment(result.orderIds); }
+      catch (error) { log.error({ err: error, checkoutId, orderIds: result.orderIds }, "Failed to queue M-Pesa fulfillment"); }
+    }
     await markCallbackProcessed(idempotencyKey, { type: 'order', checkoutId, result });
   }
 

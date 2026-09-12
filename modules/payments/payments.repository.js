@@ -17,14 +17,23 @@ export async function settlePayHeroOrders(references, amount, receipt, phone) {
     const now = new Date();
     const claimed = await tx.order.updateMany({ where: { id: { in: orders.map((order) => order.id) }, isPaid: false, payheroCallbackProcessedAt: null }, data: { isPaid: true, paymentMethod: "PAYHERO", status: "CONFIRMED", payheroCallbackProcessedAt: now, paymentExpiresAt: null, generatedAt: now, mpesaReceipt: receipt || undefined, paymentPhone: phone || undefined } });
     if (!claimed.count) return { settled: false, alreadyPaid: true };
+    const quantities = new Map();
+    for (const order of orders) for (const item of order.orderItems) quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
+    let capacityExceeded = false;
+    for (const productId of [...quantities.keys()].sort()) {
+      const rows = await tx.$queryRaw`SELECT "ticketsSold", "maxCapacity" FROM "Product" WHERE "id" = ${productId} FOR UPDATE`;
+      const product = rows[0];
+      if (Number(product?.maxCapacity) > 0 && Number(product.ticketsSold || 0) + quantities.get(productId) > Number(product.maxCapacity)) capacityExceeded = true;
+    }
     for (const order of orders) {
+      if (capacityExceeded) await tx.order.update({ where: { id: order.id }, data: { status: "REQUIRES_REVIEW" } });
       if (order.store?.userId) {
         await tx.vendorBalance.upsert({ where: { userId: order.store.userId }, create: { userId: order.store.userId, balance: getSellerNetAmount(order), heldAmount: 0 }, update: { balance: { increment: getSellerNetAmount(order) } } });
         await recordOrderEarnings(tx, order);
       }
-      for (const item of order.orderItems) await tx.product.update({ where: { id: item.productId }, data: { ticketsSold: { increment: item.quantity } } });
+      if (!capacityExceeded) for (const item of order.orderItems) await tx.product.update({ where: { id: item.productId }, data: { ticketsSold: { increment: item.quantity } } });
     }
-    return { settled: true, orderIds: orders.map((order) => order.id) };
+    return { settled: true, capacityExceeded, orderIds: orders.map((order) => order.id) };
   });
 }
 

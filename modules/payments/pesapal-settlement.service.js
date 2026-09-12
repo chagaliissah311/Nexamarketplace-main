@@ -4,7 +4,8 @@ import { getSellerNetAmount, recordOrderEarnings } from "@/modules/earnings/inde
 import { getPesapalTransactionStatus } from "@/lib/pesapal";
 import logger from "@/lib/logger";
 import { amountsMatch, getPesapalAmount, normalizePesapalStatus, PAYMENT_RESULT } from "./payment-state.js";
-import { findOrdersForEntitlements, findPendingPesapalTrackingIds, findPesapalOrders, findPesapalTrackingIdByMerchantReference, runPaymentTransaction } from "./payments.repository.js";
+import { findPendingPesapalTrackingIds, findPesapalOrders, findPesapalTrackingIdByMerchantReference, runPaymentTransaction } from "./payments.repository.js";
+import { queueOrderFulfillment } from "@/modules/orders/order-fulfillment.js";
 
 const log = logger.child({ module: "payments.pesapal" });
 
@@ -92,28 +93,10 @@ export async function settlePesapalPayment(trackingId, merchantReference) {
     return { capacityExceeded, orderIds: orders.map(({ id }) => id) };
   });
 
-  // Fulfillment must never roll back a provider-verified payment. A callback
-  // retry can issue missing access without crediting the seller again.
   let fulfillmentPending = false;
   if (!result.capacityExceeded) {
-    try {
-      const paidOrders = await findOrdersForEntitlements(result.orderIds);
-      for (const order of paidOrders) {
-        if (["CANCELLED", "EXPIRED", "REFUNDED", "DISPUTED", "REQUIRES_REVIEW"].includes(order.status)) continue;
-        await runPaymentTransaction(async (tx) => {
-          await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
-          for (const item of order.orderItems) {
-            if (!item.product) continue;
-            await import("@/modules/entertainment/index.js").then(({ createPurchaseEntitlements }) =>
-              createPurchaseEntitlements({ userId: order.userId, orderId: order.id, product: item.product, quantity: item.quantity, ticketTierId: item.ticketTierId, attendeeData: item.attendeeData, db: tx })
-            );
-          }
-        });
-      }
-    } catch (error) {
-      fulfillmentPending = true;
-      log.error({ err: error, trackingId, orderIds: result.orderIds }, "Pesapal payment recorded; fulfillment needs retry");
-    }
+    try { await queueOrderFulfillment(result.orderIds); }
+    catch (error) { fulfillmentPending = true; log.error({ err: error, trackingId, orderIds: result.orderIds }, "Pesapal fulfillment queue failed"); }
   }
   return { settled: true, ...result, fulfillmentPending, providerResult };
 }

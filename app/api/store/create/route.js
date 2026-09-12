@@ -56,7 +56,7 @@ export async function POST(request) {
 		const city = sanitize(formData.city);
 		const subCounty = sanitize(formData.subCounty);
 		const contact = sanitize(formData.contact);
-		const username = sanitize(formData.username);
+		const username = sanitize(formData.username).toLowerCase();
 		const storeType = sanitize(formData.storeType) || "GENERAL";
 
 		if (!name || !description || !email || !address || !contact || !username || !town || !city || !subCounty || !logo) {
@@ -118,7 +118,10 @@ export async function POST(request) {
 				} : null,
 			});
 		} catch (error) {
-			if (error.message === "USERNAME_TAKEN" || error?.code === "P2002") return NextResponse.json({ error: "Username is already taken" }, { status: 400 });
+			const uniqueTarget = Array.isArray(error?.meta?.target) ? error.meta.target : [];
+			if (error.message === "USERNAME_TAKEN" || (error?.code === "P2002" && uniqueTarget.includes("username"))) {
+				return NextResponse.json({ error: "Username is already taken" }, { status: 400 });
+			}
 			throw error;
 		}
 		if (application.existing) return NextResponse.json({ status: application.store.status }, { status: 200 });
