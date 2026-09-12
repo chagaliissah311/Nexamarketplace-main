@@ -3,7 +3,8 @@ import { findShopCategory, SHOP_CATEGORIES } from '@/lib/shopCategories'
 import { listCatalog } from '@/modules/catalog'
 import { notFound } from 'next/navigation'
 
-export const revalidate = 300
+export const dynamic = 'force-dynamic'
+export const revalidate = 0
 
 async function getProductsByCategory(category) {
   const result = await listCatalog({
