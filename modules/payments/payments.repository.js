@@ -7,9 +7,10 @@ export function savePesapalCheckout(userId, orderIds, data) { return prisma.orde
 export function findPayHeroCheckoutOrders(userId, orderIds) { return prisma.order.findMany({ where: { id: { in: orderIds }, userId, paymentMethod: "PAYHERO", isPaid: false }, select: { id: true, total: true } }); }
 export function savePayHeroCheckout(userId, orderIds, data) { return prisma.order.updateMany({ where: { id: { in: orderIds }, userId, isPaid: false }, data }); }
 export function findPayHeroOrders(reference) { return prisma.order.findMany({ where: { payheroReference: reference }, include: { orderItems: true }, orderBy: { createdAt: "asc" } }); }
-export async function settlePayHeroOrders(reference, amount, receipt, phone) {
+export async function settlePayHeroOrders(references, amount, receipt, phone) {
+  const referenceList = [...new Set((Array.isArray(references) ? references : [references]).filter(Boolean))];
   return prisma.$transaction(async (tx) => {
-    const orders = await tx.order.findMany({ where: { payheroReference: reference, isPaid: false }, include: { orderItems: { include: { product: true } }, store: { select: { userId: true } } }, orderBy: { createdAt: "asc" } });
+    const orders = await tx.order.findMany({ where: { payheroReference: { in: referenceList }, isPaid: false }, include: { orderItems: { include: { product: true } }, store: { select: { userId: true } } }, orderBy: { createdAt: "asc" } });
     if (!orders.length) return { settled: false, alreadyPaid: true };
     const expectedAmount = orders.reduce((sum, order) => sum + Number(order.total), 0);
     if (amount != null && (!Number.isFinite(Number(amount)) || Math.abs(Number(amount) - expectedAmount) > 0.01)) return { settled: false, amountMismatch: true };

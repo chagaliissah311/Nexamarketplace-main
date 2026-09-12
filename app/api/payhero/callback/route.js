@@ -5,8 +5,12 @@ import { handleVotePaymentSuccess } from "@/modules/voting";
 
 function readCallback(payload) {
   const response = payload?.response || payload || {};
+  const externalReference = response.ExternalReference || response.external_reference;
+  const providerReference = response.reference || response.Reference || payload?.reference;
   return {
-    reference: response.ExternalReference || response.external_reference || payload?.reference,
+    reference: externalReference || providerReference,
+    providerReference,
+    references: [...new Set([externalReference, providerReference].filter(Boolean))],
     status: String(response.Status || payload?.status || "").toUpperCase(),
     amount: response.Amount ?? response.amount,
     receipt: response.MpesaReceiptNumber || response.provider_reference,
@@ -21,15 +25,15 @@ async function handle(request) {
   else payload = await request.json().catch(() => ({}));
   const callback = readCallback(payload);
   if (!callback.reference) return NextResponse.json({ error: "PayHero reference is required" }, { status: 400 });
-  const status = callback.status === "SUCCESS" || callback.status === "SUCCESSFUL" || callback.status === "COMPLETED" ? callback : readCallback(await getPayHeroTransactionStatus(callback.reference));
+  const status = callback.status === "SUCCESS" || callback.status === "SUCCESSFUL" || callback.status === "COMPLETED" ? callback : readCallback(await getPayHeroTransactionStatus(callback.providerReference || callback.reference));
   if (["FAILED", "CANCELLED"].includes(status.status)) return NextResponse.json({ received: true, settled: false });
   if (status.status !== "SUCCESS" && status.status !== "SUCCESSFUL" && status.status !== "COMPLETED") return NextResponse.json({ received: true, settled: false, status: status.status });
-  if (callback.reference.startsWith("VOTE-") || status.reference?.startsWith("VOTE-")) {
+  if (callback.references.some((reference) => reference.startsWith("VOTE-")) || status.references.some((reference) => reference.startsWith("VOTE-"))) {
     if (!status.checkoutRequestId || !status.receipt || !status.phone) return NextResponse.json({ error: "PayHero vote callback is missing payment details" }, { status: 400 });
     const result = await handleVotePaymentSuccess({ checkoutRequestId: status.checkoutRequestId, mpesaReceipt: status.receipt, callbackAmount: status.amount, callbackPhone: status.phone, gatewayResponse: payload });
     return NextResponse.json({ received: true, ...result });
   }
-  const result = await settlePayHeroOrders(callback.reference, status.amount, status.receipt, status.phone);
+  const result = await settlePayHeroOrders([...new Set([...callback.references, ...status.references])], status.amount, status.receipt, status.phone);
   if (result.amountMismatch) return NextResponse.json({ error: "PayHero amount does not match the order" }, { status: 400 });
   return NextResponse.json({ received: true, ...result });
 }
