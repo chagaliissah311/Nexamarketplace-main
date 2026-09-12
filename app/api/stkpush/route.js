@@ -76,6 +76,9 @@ export async function POST(request) {
   if (orders.length + votes.length !== paymentOrderIds.length) {
     return NextResponse.json({ success: false, error: "One or more payment records were not found" }, { status: 404 });
   }
+  if (orders.some((order) => order.paymentMethod !== "MPESA")) {
+    return NextResponse.json({ success: false, error: "Order is not configured for M-Pesa payment" }, { status: 400 });
+  }
   // A vote is settled by one callback. Do not mix it with orders or other votes,
   // otherwise a single payment could be applied only partially.
   if (votes.length > 0 && (votes.length !== 1 || orders.length !== 0)) {

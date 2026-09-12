@@ -19,7 +19,7 @@ export async function reconcilePaymentOrder({ orderId, action, receipt, reason }
   let refundReason;
   if (action === "MARK_PAID") {
     Object.assign(updateData, {
-      status: "CONFIRMED", isPaid: true, mpesaReceipt: receipt || order.mpesaReceipt,
+      status: "CONFIRMED", isPaid: true, paymentMethod: "MPESA", mpesaReceipt: receipt || order.mpesaReceipt,
       mpesaCallbackProcessedAt: new Date(), generatedAt: new Date(), mpesaAmountMismatch: null,
     });
   } else if (action === "CANCEL") updateData.status = "CANCELLED";

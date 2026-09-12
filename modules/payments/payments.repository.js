@@ -123,7 +123,7 @@ export function findOrdersForEntitlements(orderIds) {
 }
 
 export function runPaymentTransaction(work) { return prisma.$transaction(work); }
-export function findPaymentOrders(ids) { return prisma.order.findMany({ where: { id: { in: ids } }, select: { id: true, userId: true, total: true, isPaid: true } }); }
+export function findPaymentOrders(ids) { return prisma.order.findMany({ where: { id: { in: ids } }, select: { id: true, userId: true, total: true, isPaid: true, paymentMethod: true } }); }
 export function findPaymentVotes(ids) { return prisma.vote.findMany({ where: { id: { in: ids } }, select: { id: true, userId: true, totalPrice: true, paymentStatus: true, paymentExpiresAt: true } }); }
 export function findProcessingVotes(userId, now) { return prisma.vote.findMany({ where: { userId, paymentStatus: "PROCESSING", checkoutRequestId: { not: null }, paymentExpiresAt: { gte: now } }, select: { id: true, checkoutRequestId: true, phoneNumber: true, totalPrice: true, paymentStatus: true } }); }
 export function claimVotePayment(id, userId, now) { return prisma.vote.updateMany({ where: { id, userId, paymentStatus: "PENDING", paymentExpiresAt: { gt: now } }, data: { paymentStatus: "PROCESSING" } }); }

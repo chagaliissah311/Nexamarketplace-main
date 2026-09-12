@@ -23,6 +23,7 @@ import { createAuditLog } from "@/modules/administration";
 import { settleMpesaContribution } from "@/lib/mpesaContributionSettlement";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
 import { getSellerNetAmount, recordOrderEarnings } from "@/modules/earnings";
+import { selectCallbackOrderCandidates } from "@/lib/mpesaCallbackMatching";
 
 const log = logger.child({ route: "/api/mpesa-callback" });
 
@@ -50,14 +51,26 @@ async function generateUniqueInvoiceCode(year, tx) {
 }
 
 async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, receipt, phone, now) {
-  const matchedOrders = await tx.order.findMany({
+  let matchedOrders = await tx.order.findMany({
     where: { checkoutRequestId: checkoutId },
     include: { orderItems: true, store: { select: { userId: true } } },
     orderBy: { createdAt: "asc" },
   });
 
   if (matchedOrders.length === 0) {
-    return { handled: false };
+    const fallbackOrders = await tx.order.findMany({
+      where: {
+        isPaid: false,
+        paymentMethod: "MPESA",
+        createdAt: { gte: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000) },
+      },
+      include: { orderItems: true, store: { select: { userId: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+    matchedOrders = selectCallbackOrderCandidates(fallbackOrders, checkoutId, callbackAmount, now);
+    if (matchedOrders.length === 0) return { handled: false };
+    log.warn({ checkoutId, orderId: matchedOrders[0].id }, "Matched M-Pesa callback using amount and recency fallback");
   }
 
   const orderIds = matchedOrders.map((order) => order.id);
