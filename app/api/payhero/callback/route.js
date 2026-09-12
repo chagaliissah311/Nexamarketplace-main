@@ -25,7 +25,21 @@ async function handle(request) {
   else payload = await request.json().catch(() => ({}));
   const callback = readCallback(payload);
   if (!callback.reference) return NextResponse.json({ error: "PayHero reference is required" }, { status: 400 });
-  const status = callback.status === "SUCCESS" || callback.status === "SUCCESSFUL" || callback.status === "COMPLETED" ? callback : readCallback(await getPayHeroTransactionStatus(callback.providerReference || callback.reference));
+  let status = callback;
+  if (![
+    "SUCCESS",
+    "SUCCESSFUL",
+    "COMPLETED",
+  ].includes(callback.status)) {
+    try {
+      status = readCallback(await getPayHeroTransactionStatus(callback.providerReference || callback.reference));
+    } catch (error) {
+      if (error?.status === 404) {
+        return NextResponse.json({ received: true, settled: false, status: "PENDING" });
+      }
+      throw error;
+    }
+  }
   if (["FAILED", "CANCELLED"].includes(status.status)) return NextResponse.json({ received: true, settled: false });
   if (status.status !== "SUCCESS" && status.status !== "SUCCESSFUL" && status.status !== "COMPLETED") return NextResponse.json({ received: true, settled: false, status: status.status });
   if (callback.references.some((reference) => reference.startsWith("VOTE-")) || status.references.some((reference) => reference.startsWith("VOTE-"))) {

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@clerk/nextjs";
 import useSWR from "swr";
 import VotingCountdown from "@/components/VotingCountdown";
@@ -60,6 +60,28 @@ export default function VotePage() {
   const [selectedPollId, setSelectedPollId] = useState("");
   const activePoll = activePolls.find((poll) => poll.id === selectedPollId) || activePolls[0] || null;
   const [pollState, setPollState] = useState({ isLive: false, isUpcoming: false, isEnded: false });
+  const historyRequestRef = useRef(null);
+  const userVotesRef = useRef(userVotes);
+
+  useEffect(() => {
+    userVotesRef.current = userVotes;
+  }, [userVotes]);
+
+  const refreshVoteHistory = useCallback(async () => {
+    if (historyRequestRef.current) return;
+    const controller = new AbortController();
+    historyRequestRef.current = controller;
+    try {
+      const response = await fetch("/api/votes?history=me", { signal: controller.signal });
+      if (!response.ok) return;
+      const result = await response.json();
+      if (result.success) setUserVotes(result.data || []);
+    } catch (error) {
+      if (error?.name !== "AbortError") return;
+    } finally {
+      if (historyRequestRef.current === controller) historyRequestRef.current = null;
+    }
+  }, []);
 
   const { data: leaderboardData, mutate: mutateLeaderboard } = useSWR(
     "/api/votes/leaderboard",
@@ -98,24 +120,17 @@ export default function VotePage() {
 
   useEffect(() => {
     if (!isSignedIn || !userId) return;
-    fetch("/api/votes?history=me")
-      .then((r) => r.json())
-      .then((res) => { if (res.success) setUserVotes(res.data || []); });
-  }, [isSignedIn, userId]);
+    refreshVoteHistory();
+  }, [isSignedIn, userId, refreshVoteHistory]);
 
   useEffect(() => {
     if (!isSignedIn || !userId) return;
-    const hasPending = userVotes.some((v) => v.paymentStatus === "PENDING" || v.paymentStatus === "PROCESSING");
-    if (!hasPending) return;
     const interval = setInterval(() => {
-      fetch("/api/votes?history=me")
-        .then((r) => r.json())
-        .then((res) => {
-          if (res.success) setUserVotes(res.data || []);
-        });
+      const hasPending = userVotesRef.current.some((v) => v.paymentStatus === "PENDING" || v.paymentStatus === "PROCESSING");
+      if (hasPending) refreshVoteHistory();
     }, 3000);
     return () => clearInterval(interval);
-  }, [isSignedIn, userId, userVotes]);
+  }, [isSignedIn, userId, refreshVoteHistory]);
 
   useEffect(() => {
     if (!isSignedIn || !userId) return;
