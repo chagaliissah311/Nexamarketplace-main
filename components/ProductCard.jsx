@@ -4,7 +4,7 @@ import Image from 'next/image'
 import React from 'react'
 import { formatCategoryLabel, formatPrice } from '@/lib/storefrontFormatting'
 
-const ProductCard = ({ product, interactive = true, showPrice = true, onClick }) => {
+const ProductCard = ({ product, interactive = true, showPrice = true, onClick, sizes = '(max-width: 768px) 100vw, 25vw' }) => {
 
     const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'kshs'
     const safePrice = Number(product?.price)
@@ -34,7 +34,7 @@ const ProductCard = ({ product, interactive = true, showPrice = true, onClick })
                     <Image 
                         width={500} 
                         height={500} 
-                        sizes="(max-width: 639px) calc((100vw - 72px) / 2), 240px"
+                        sizes={sizes}
                         className='absolute inset-0 h-full w-full object-cover object-center transition duration-300' 
                         src={imageSrc} 
                         alt={imageAlt}

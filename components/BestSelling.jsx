@@ -91,6 +91,7 @@ const BestSelling = ({ config, products = [] }) => {
             product={product}
             interactive={false}
             showPrice={true}
+            sizes="(max-width: 639px) calc((100vw - 72px) / 2), 240px"
             onClick={() => setSelectedProduct(product)}
           />
         ))}
