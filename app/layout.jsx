@@ -2,7 +2,7 @@
 import "./globals.css"; 
 import { initSentry } from "@/lib/sentry"; 
 import WebVitals from '@/components/WebVitals';
-import ClerkBootstrap from '@/components/ClerkBootstrap';
+import { ClerkProvider } from '@clerk/nextjs';
 
 initSentry(); 
 
@@ -15,13 +15,13 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <ClerkBootstrap publishableKey={publishableKey || undefined}>
+    <ClerkProvider {...(publishableKey ? { publishableKey } : {})}>
       <html lang="en">
         <body className="antialiased">
           <WebVitals />
           <div>{children}</div>
         </body>
       </html>
-    </ClerkBootstrap>
+    </ClerkProvider>
   );
 }
