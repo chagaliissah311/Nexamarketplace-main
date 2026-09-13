@@ -54,6 +54,7 @@
     "@upstash/redis": "^1.38.0",
     "prisma": "^7.8.0",
     "tailwindcss": "^4.3.2",
+    "vitest": "^4.1.9",
     "@zxing/browser": "^0.2.1",
     "algoliasearch": "^5.55.1",
     "concurrently": "^10.0.3",
@@ -108,8 +109,7 @@
     "eslint": "^9.39.4",
     "eslint-config-next": "^16.3.3",
     "inngest-cli": "^1.24.0",
-    "jsdom": "^29.1.1",
-    "vitest": "^4.1.9"
+    "jsdom": "^29.1.1"
   },
   "eslintConfig": {
     "extends": [
