@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { buildTicketPdf } from "@/lib/ticketPdf";
 import { getOwnedTicket, resendOwnedTicket, transferOwnedTicket } from "@/modules/ticketing";
-import { createTicketQrCode } from "@/lib/ticketQr";
 import logger from "@/lib/logger";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { downloadPdfFromR2, ticketPdfKey, uploadPdfToR2 } from "@/lib/r2";
+import { privateTicketPdfKey, ticketPdfExists, signTicketDownload } from "@/lib/ticketStorage";
+import { inngest } from "@/inngest/client";
+import { ticketPdfRequest } from "@/lib/ticketPdfRequest";
 
 export const runtime = "nodejs";
 const log = logger.child({ route: "/api/tickets/[ticketCode]" });
@@ -30,20 +30,25 @@ export async function GET(request, context) {
     const rate = await checkRateLimit(`ticket-pdf:${userId}`, 20, 60 * 1000);
     if (!rate.allowed) return NextResponse.json({ error: "Too many ticket downloads" }, { status: 429 });
 
-    const maxBytes = 8 * 1024 * 1024;
-    let bytes;
-    try {
-      bytes = (await downloadPdfFromR2(ticketPdfKey(ticket.id))).body;
-    } catch {
-      const qrCode = await createTicketQrCode(ticket.ticketCode);
-      bytes = Buffer.from(await buildTicketPdf(ticket, qrCode));
-      if (bytes.length <= maxBytes) await uploadPdfToR2(bytes, ticketPdfKey(ticket.id)).catch(() => {});
+    const headers = { "Cache-Control": "private, no-store" };
+    if (!ticket.order?.isPaid || !["ACTIVE", "USED"].includes(ticket.status)
+      || ["CANCELLED", "EXPIRED", "REFUNDED", "DISPUTED", "REQUIRES_REVIEW"].includes(ticket.order.status)) {
+      return NextResponse.json({ error: "Ticket is not available for download" }, { status: 403, headers });
     }
-    if (bytes.length > maxBytes) return NextResponse.json({ error: "Generated ticket is too large" }, { status: 413 });
-    return new Response(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="NexaAfriqa-${ticket.ticketCode}.pdf"`, "Cache-Control": "private, no-store" } });
+    const key = privateTicketPdfKey(ticket);
+    if (!(await ticketPdfExists(key))) {
+      await inngest.send(ticketPdfRequest(ticket.id));
+      return NextResponse.json({ status: "preparing", message: "Your ticket is being prepared. Please try again shortly." },
+        { status: 202, headers: { ...headers, "Retry-After": "10" } });
+    }
+    const url = await signTicketDownload(key, ticket.ticketCode);
+    if (request.headers.get("accept")?.includes("application/json")) {
+      return NextResponse.json({ status: "ready", url }, { headers });
+    }
+    return new Response(null, { status: 302, headers: { ...headers, Location: url } });
   } catch (error) {
     log.error({ err: error }, "Ticket download failed");
-    return NextResponse.json({ error: "Unable to generate ticket download" }, { status: 500 });
+    return NextResponse.json({ error: "Ticket downloads are temporarily unavailable. Please try again shortly." }, { status: 503, headers: { "Cache-Control": "private, no-store", "Retry-After": "10" } });
   }
 }
 

@@ -1,5 +1,6 @@
 import { serve } from "inngest/next";
 import { inngest } from "../../../inngest/client"; 
+import { generateTicketPdf } from "../../../inngest/ticketPdf";
 import { 
   syncUserCreation, 
   syncUserUpdation,
@@ -20,6 +21,7 @@ export const { GET, POST, PUT } = serve({
   client: inngest,
   skipSignatureValidation: process.env.NODE_ENV !== "production",
   functions: [
+    generateTicketPdf,
     syncUserCreation, 
     syncUserUpdation,
     syncUserDeletion,

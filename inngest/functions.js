@@ -3,9 +3,7 @@ import prisma from '../lib/prisma'
 import logger from '../lib/logger'
 import { createPurchaseEntitlements } from '../modules/entertainment/index.js'
 import { sendTicketEmail } from '../lib/ticketEmail.js'
-import { buildTicketPdf } from '../lib/ticketPdf.js'
-import { createTicketQrCode } from '../lib/ticketQr.js'
-import { uploadPdfToR2, ticketPdfKey } from '../lib/r2.js'
+import { ticketPdfRequest } from '../lib/ticketPdfRequest.js'
 
 const log = logger.child({ area: 'inngest' });
 
@@ -14,12 +12,12 @@ export const fulfillPaidOrders = inngest.createFunction(
   async ({ event, step }) => {
     const orderIds = [...new Set((event.data?.orderIds || []).filter(Boolean))];
     for (const orderId of orderIds) {
-      await step.run(`fulfill-order-${orderId}`, async () => {
+      const tickets = await step.run(`fulfill-order-${orderId}`, async () => {
         const order = await prisma.order.findUnique({
           where: { id: orderId },
           include: { orderItems: { include: { product: true } } },
         });
-        if (!order || !order.isPaid || ["CANCELLED", "EXPIRED", "REFUNDED", "DISPUTED", "REQUIRES_REVIEW"].includes(order.status)) return;
+        if (!order || !order.isPaid || ["CANCELLED", "EXPIRED", "REFUNDED", "DISPUTED", "REQUIRES_REVIEW"].includes(order.status)) return [];
 
         await prisma.$transaction(async (tx) => {
           await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${orderId} FOR UPDATE`;
@@ -33,18 +31,16 @@ export const fulfillPaidOrders = inngest.createFunction(
           }
         });
 
-        const tickets = await prisma.ticket.findMany({
+        return prisma.ticket.findMany({
           where: { orderId },
           include: { event: true, tier: true, user: true },
         });
+      });
+      if (!tickets.length) continue;
+      // Separate durable steps keep queue/email retries from repeating fulfillment.
+      await step.sendEvent(`queue-ticket-pdfs-${orderId}`, tickets.map((ticket) => ticketPdfRequest(ticket.id)));
+      await step.run(`email-tickets-${orderId}`, async () => {
         for (const ticket of tickets) {
-          try {
-            const qrCode = await createTicketQrCode(ticket.ticketCode);
-            const pdf = await buildTicketPdf(ticket, qrCode);
-            await uploadPdfToR2(Buffer.from(pdf), ticketPdfKey(ticket.id));
-          } catch (error) {
-            log.warn({ err: error, ticketId: ticket.id }, "Ticket PDF caching failed; on-demand fallback remains available");
-          }
           const recipient = ticket.attendeeEmail || ticket.user?.email;
           if (!recipient) continue;
           await sendTicketEmail({
