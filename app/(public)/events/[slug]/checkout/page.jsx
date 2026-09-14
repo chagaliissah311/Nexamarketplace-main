@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle2, ChevronLeft, LockKeyhole, Smartphone, Ticket } from "lucide-react";
 import toast from "react-hot-toast";
+import { checkoutDestination } from "@/lib/checkoutDestination";
 
 export default function EventCheckoutPage() {
   const { slug } = useParams();
@@ -48,7 +49,7 @@ export default function EventCheckoutPage() {
       const payload = await response.json();
       if (!response.ok || !payload.success) throw new Error(payload.error || "M-Pesa could not be started");
       toast.success("Confirm payment on your phone. Your ticket is issued only after M-Pesa confirms payment.");
-      router.push("/orders?payment=pending");
+      router.push(checkoutDestination(orderPayload.orders, [{ ticketTierId: tier.id }]));
     } catch (error) { toast.error(error.message); } finally { setProcessing(false); }
   }
 

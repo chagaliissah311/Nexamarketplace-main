@@ -12,7 +12,9 @@ export async function createPayHeroCheckout({ userId, orderIds, paymentPhone = "
   const user = await findPesapalCheckoutUser(userId);
   const callbackUrl = process.env.PAYHERO_CALLBACK_URL?.trim() || `${origin}/api/payhero/callback`;
   const provider = await initiatePayHeroPayment({ amount, phone: paymentPhone, reference, callbackUrl, customerName: user?.email });
-  const redirectUrl = `${origin}/orders?payment=processing&reference=${encodeURIComponent(provider.reference)}`;
+  const query = new URLSearchParams({ payment: "processing", reference: provider.reference });
+  ids.forEach((id) => query.append("orderId", id));
+  const redirectUrl = `${origin}/orders?${query}`;
   await savePayHeroCheckout(userId, ids, { payheroReference: provider.reference, paymentRedirectUrl: redirectUrl, paymentInitiatedAt: new Date(), paymentExpiresAt: new Date(Date.now() + 15 * 60 * 1000) });
   return { redirectUrl, reference: provider.reference, method: "STK" };
 }

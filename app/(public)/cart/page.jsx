@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import clientLogger from '@/lib/clientLogger'
 import { useDispatch, useSelector } from "react-redux";
 import toast from "react-hot-toast";
+import { checkoutDestination } from "@/lib/checkoutDestination";
 
 import { useRouter } from "next/navigation"; // ✅ import
 
@@ -90,7 +91,7 @@ export default function Cart() {
 
       toast.success("M-Pesa payment prompt sent. Complete the payment on your phone.");
       dispatch(clearCart());
-      router.push("/orders?payment=success");
+      router.push(checkoutDestination(orders, cartArray));
     } catch (error) {
       clientLogger.error("M-Pesa checkout error:", error);
       toast.error("A server communication error occurred.");
