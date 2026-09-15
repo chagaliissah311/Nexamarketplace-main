@@ -12,6 +12,7 @@ const securityHeaders = [
 const nextConfig = {
   outputFileTracingIncludes: {
     '/api/tickets/*': ['./public/images/tickets/gold-arts-background.jpg'],
+    '/api/inngest': ['./public/images/tickets/gold-arts-background.jpg'],
   },
   // Optional CDN host for static assets. Set `NEXT_PUBLIC_CDN_URL` in production
   // to serve static assets from your CDN (Cloudflare/Vercel Edge). Example:

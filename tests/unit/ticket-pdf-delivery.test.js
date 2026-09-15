@@ -44,12 +44,13 @@ describe("ticket download", () => {
     expect(mocks.exists).not.toHaveBeenCalled();
     expect(mocks.sign).not.toHaveBeenCalled();
   });
-  it("queues missing files without generating PDFs in the request", async () => {
+  it("generates and stores missing files without depending on the queue", async () => {
     const response = await GET(request(), context);
-    expect(response.status).toBe(202);
-    expect(response.headers.get("Retry-After")).toBe("10");
-    expect(mocks.send).toHaveBeenCalledWith(expect.objectContaining({ name: "ticket/pdf.requested", data: { ticketId: "t1" } }));
-    expect(mocks.build).not.toHaveBeenCalled();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "ready", url: "https://private.example/signed" });
+    expect(mocks.build).toHaveBeenCalledWith(ticket, "qr");
+    expect(mocks.store).toHaveBeenCalledWith("private.pdf", Buffer.from("%PDF-test"));
+    expect(mocks.send).not.toHaveBeenCalled();
   });
   it("returns a private signed URL or browser redirect for existing files", async () => {
     mocks.exists.mockResolvedValue(true);
@@ -67,9 +68,22 @@ describe("ticket download", () => {
     expect(mocks.send).not.toHaveBeenCalled();
     expect(mocks.build).not.toHaveBeenCalled();
   });
-  it("reports enqueue failure instead of falsely claiming preparation", async () => {
-    mocks.send.mockRejectedValueOnce(new Error("Queue unavailable"));
+  it("reports upload failure without returning a download URL", async () => {
+    mocks.store.mockRejectedValueOnce(new Error("Upload failed"));
     expect((await GET(request(), context)).status).toBe(503);
+    expect(mocks.sign).not.toHaveBeenCalled();
+  });
+  it("reports rendering failure without claiming preparation", async () => {
+    mocks.build.mockRejectedValueOnce(new Error("Render failed"));
+    expect((await GET(request(), context)).status).toBe(503);
+    expect(mocks.store).not.toHaveBeenCalled();
+    expect(mocks.sign).not.toHaveBeenCalled();
+  });
+  it("rejects oversized PDFs before uploading", async () => {
+    mocks.build.mockResolvedValueOnce(Buffer.alloc(8 * 1024 * 1024 + 1));
+    expect((await GET(request(), context)).status).toBe(503);
+    expect(mocks.store).not.toHaveBeenCalled();
+    expect(mocks.sign).not.toHaveBeenCalled();
   });
   it("rejects unpaid or refunded tickets", async () => {
     mocks.owned.mockResolvedValueOnce({ ...ticket, order: { isPaid: false } });

@@ -3,9 +3,9 @@ import { auth } from "@clerk/nextjs/server";
 import { getOwnedTicket, resendOwnedTicket, transferOwnedTicket } from "@/modules/ticketing";
 import logger from "@/lib/logger";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { privateTicketPdfKey, ticketPdfExists, signTicketDownload } from "@/lib/ticketStorage";
-import { inngest } from "@/inngest/client";
-import { ticketPdfRequest } from "@/lib/ticketPdfRequest";
+import { privateTicketPdfKey, ticketPdfExists, signTicketDownload, storeTicketPdf } from "@/lib/ticketStorage";
+import { buildTicketPdf } from "@/lib/ticketPdf.js";
+import { createTicketQrCode } from "@/lib/ticketQr.js";
 
 export const runtime = "nodejs";
 const log = logger.child({ route: "/api/tickets/[ticketCode]" });
@@ -37,9 +37,11 @@ export async function GET(request, context) {
     }
     const key = privateTicketPdfKey(ticket);
     if (!(await ticketPdfExists(key))) {
-      await inngest.send(ticketPdfRequest(ticket.id));
-      return NextResponse.json({ status: "preparing", message: "Your ticket is being prepared. Please try again shortly." },
-        { status: 202, headers: { ...headers, "Retry-After": "10" } });
+      // Repair missing PDFs even when the background worker is delayed or offline.
+      const qr = await createTicketQrCode(ticket.ticketCode);
+      const bytes = Buffer.from(await buildTicketPdf(ticket, qr));
+      if (bytes.length > 8 * 1024 * 1024) throw new Error("Ticket PDF exceeds 8 MB");
+      await storeTicketPdf(key, bytes);
     }
     const url = await signTicketDownload(key, ticket.ticketCode);
     if (request.headers.get("accept")?.includes("application/json")) {

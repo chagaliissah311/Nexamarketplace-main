@@ -17,7 +17,9 @@ step checks storage before rendering, and retries failures five times. Monitor
 failed runs and queue delay in Inngest; replay failed runs after resolving outages.
 
 Confirmed-payment fulfillment queues each issued ticket. Downloads of older or
-transferred tickets queue missing PDFs as needed. Holder details version the
+transferred tickets generate and store missing PDFs during the authenticated
+download request, so a delayed or unavailable worker cannot leave buyers stuck
+in preparation. Existing PDFs still use the cached object. Holder details version the
 object key so transferred tickets do not reuse the previous holder's PDF.
 Fulfillment, PDF event delivery, and email delivery use separate durable steps;
 queue or email retries do not repeat a completed entitlement-creation step.
@@ -28,7 +30,9 @@ Owners of valid, paid tickets receive a 60-second signed download URL. Treat it
 as a bearer credential: anyone holding it can download until it expires. Existing
 links cannot be revoked immediately on transfer/refund. Responses and objects
 use private/no-store cache control. The UI polls every ten seconds, at most six
-times, then offers a manual retry. PDFs over 8 MB fail generation.
+times for older deployments, then offers a manual retry. The download endpoint
+now returns a ready URL after generation, or an error if rendering/storage fails.
+PDFs over 8 MB fail generation.
 
 Legacy `tickets/<id>.pdf` files in the general bucket are no longer read or written
 by this flow. Review and remove legacy publicly accessible ticket objects before
