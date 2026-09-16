@@ -79,19 +79,25 @@ export default function NewRentalPage() {
         }
       }
       const uploaded = await Promise.all(images.map((file) => uploadToImageKit(file, '/rentals/images')))
-      const data = { ...formData, images: uploaded.map((item) => item.url) }
-
-      // ⚡ CRITICAL AUTH FIX: Fetch a guaranteed, non-expired secure Bearer JWT directly from Clerk
       const token = await getToken()
+      const payload = new FormData()
+
+      payload.append('name', formData.name.trim())
+      payload.append('description', formData.description.trim())
+      payload.append('location', formData.location.trim())
+      payload.append('price', String(formData.price))
+      payload.append('bedrooms', formData.bedrooms || '')
+      payload.append('bathrooms', formData.bathrooms || '')
+      payload.append('viewingFee', formData.viewingFee || '')
+      payload.append('isAvailable', String(formData.isAvailable))
+      payload.append('imageUrls', JSON.stringify(uploaded.map((item) => item.url)))
 
       const res = await fetch("/api/store/rentals", {
         method: "POST",
         headers: {
-          // Explicitly passing the header avoids multi-part content session stripping
           "Authorization": `Bearer ${token}`,
-          "Content-Type": "application/json"
         },
-        body: JSON.stringify(data),
+        body: payload,
       })
 
       if (res.ok) {
