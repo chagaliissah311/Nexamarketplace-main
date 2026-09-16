@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { createAuditionSchedule, getPublicAudition } from "@/modules/auditions";
+import { createAuditionSchedule, getPublicAudition, updateAuditionSettings } from "@/modules/auditions";
 
 export const dynamic = "force-dynamic";
 
@@ -27,5 +27,19 @@ export async function POST(request) {
       INVALID_AUDITION_EVENT: "Add a future event title, description, venue, and audition time.",
     };
     return NextResponse.json({ error: messages[error.message] || "Unable to create audition schedule" }, { status });
+  }
+}
+
+export async function PATCH(request) {
+  const { userId } = await auth();
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  try {
+    const body = await request.json();
+    const audition = await updateAuditionSettings(userId, body.eventId, body);
+    return NextResponse.json({ audition });
+  } catch (error) {
+    const status = error.message === "EVENT_FORBIDDEN" ? 403 : 400;
+    const messages = { EVENT_FORBIDDEN: "You can only manage your own audition.", INVALID_APPLICATION_WINDOW: "The application closing time must be after the opening time." };
+    return NextResponse.json({ error: messages[error.message] || "Unable to update audition settings" }, { status });
   }
 }

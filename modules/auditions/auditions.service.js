@@ -16,6 +16,16 @@ async function findOwnedEvent(userId, eventId) {
   });
 }
 
+export async function updateAuditionSettings(userId, eventId, input) {
+  const event = await findOwnedEvent(userId, clean(eventId, 100));
+  if (!event) throw new Error("EVENT_FORBIDDEN");
+  const applicationOpenAt = input.applicationOpenAt ? dateValue(input.applicationOpenAt, "application_open") : null;
+  const applicationCloseAt = input.applicationCloseAt ? dateValue(input.applicationCloseAt, "application_close") : null;
+  if (applicationOpenAt && applicationCloseAt && applicationCloseAt <= applicationOpenAt) throw new Error("INVALID_APPLICATION_WINDOW");
+  const status = ["OPEN", "CLOSED"].includes(String(input.status || "").toUpperCase()) ? String(input.status).toUpperCase() : "OPEN";
+  return prisma.audition.update({ where: { eventId: event.id }, data: { applicationOpenAt, applicationCloseAt, status } });
+}
+
 export function getPublicAudition(eventId) {
   return prisma.audition.findUnique({
     where: { eventId },
