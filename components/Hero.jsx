@@ -175,6 +175,7 @@ const Hero = ({ config }) => {
 
                 <Link
                   href={config?.featuredProductId ? `/items/${config.featuredProductId}` : "/shop"}
+                  prefetch={false}
                   className="inline-block bg-slate-800 text-white text-sm py-2.5 px-7 sm:py-5 sm:px-12 mt-6 sm:mt-16 rounded-md hover:bg-slate-900 hover:scale-103 active:scale-95 transition md:pb-10"
                 >
                   EXPLORE THE MARKETPLACE
@@ -255,7 +256,7 @@ const Hero = ({ config }) => {
                 <p className="text-3xl font-bold text-white drop-shadow-md max-w-40 leading-tight">Modern dance</p>
               </div>
               <div>
-                <Link href="/guides/modern-dance" className="flex items-center gap-1 text-white font-semibold drop-shadow-sm cursor-pointer w-fit group">
+                <Link href="/guides/modern-dance" prefetch={false} className="flex items-center gap-1 text-white font-semibold drop-shadow-sm cursor-pointer w-fit group">
                   View more <ArrowRightIcon className="group-hover:ml-2 transition-all" size={18} />
                 </Link>
               </div>
@@ -277,7 +278,7 @@ const Hero = ({ config }) => {
                 <p className="text-3xl font-bold text-white drop-shadow-md max-w-40 leading-tight">Theatre play</p>
               </div>
               <div className="pt-4 sm:pt-6 block w-full">
-                <Link href="/guides/theatre-play" className="inline-flex items-center text-white text-sm font-semibold hover:underline transition gap-1">
+                <Link href="/guides/theatre-play" prefetch={false} className="inline-flex items-center text-white text-sm font-semibold hover:underline transition gap-1">
                   <span>View more</span><span>&rarr;</span>
                 </Link>
               </div>

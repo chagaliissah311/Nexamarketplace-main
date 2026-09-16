@@ -109,6 +109,7 @@ const Navbar = () => {
               {!user ? (
                 <Link
                   href="/sign-in"
+                  prefetch={false}
                   className="px-5 py-2 bg-orange-700 hover:bg-orange-800 transition text-white rounded-full text-sm"
                 >
                   Login
@@ -284,6 +285,7 @@ const Navbar = () => {
                   {!user ? (
                     <Link
                       href="/sign-in"
+                      prefetch={false}
                       onClick={() => setMobileOpen(false)}
                       className="w-full px-4 py-2.5 bg-orange-700 hover:bg-orange-800 transition text-white rounded-full text-sm"
                     >

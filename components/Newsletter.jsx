@@ -2,10 +2,10 @@
 import { useState } from 'react'
 import Image from "next/image"
 import { useHomepageConfig } from '@/hooks/useHomepageConfig'
-import { assets } from "@/assets/assets"
+import newsletterImage from "@/assets/service_img9.jpeg"
 
 const Newsletter = () => {
-  const { config, useFallback } = useHomepageConfig()
+  const { config } = useHomepageConfig()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState('')
@@ -54,9 +54,10 @@ const Newsletter = () => {
     <section className="relative py-20">
       <div className="absolute inset-0">
         <Image
-          src={assets.service_img9}
+          src={newsletterImage}
           alt="Newsletter background"
           fill
+          sizes="100vw"
           className="object-cover"
         />
         <div className="absolute inset-0 bg-black/50" />
