@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { createOrganizerEvent, deleteOrganizerEvent } from "@/modules/entertainment";
 
 const clean = (value, max = 500) => value == null ? null : String(value).trim().slice(0, max) || null;
 
@@ -38,13 +39,8 @@ export function getPublicAudition(eventId) {
 }
 
 export async function createAuditionSchedule(userId, input) {
-  const eventId = clean(input.eventId, 100);
-  const event = await findOwnedEvent(userId, eventId);
-  if (!event) throw new Error("EVENT_FORBIDDEN");
-
   const rawSlots = Array.isArray(input.slots) ? input.slots.slice(0, 100) : [];
   if (!rawSlots.length) throw new Error("AUDITION_SLOTS_REQUIRED");
-
   const slots = rawSlots.map((slot) => {
     const startsAt = dateValue(slot.startsAt, "slot_start");
     const endsAt = dateValue(slot.endsAt, "slot_end");
@@ -52,31 +48,70 @@ export async function createAuditionSchedule(userId, input) {
     if (endsAt <= startsAt || !Number.isInteger(capacity) || capacity < 1 || capacity > 500) throw new Error("INVALID_AUDITION_SLOT");
     return { startsAt, endsAt, capacity, venue: clean(slot.venue, 500) };
   });
-
   const applicationOpenAt = input.applicationOpenAt ? dateValue(input.applicationOpenAt, "application_open") : null;
   const applicationCloseAt = input.applicationCloseAt ? dateValue(input.applicationCloseAt, "application_close") : null;
   if (applicationOpenAt && applicationCloseAt && applicationCloseAt <= applicationOpenAt) throw new Error("INVALID_APPLICATION_WINDOW");
 
-  return prisma.$transaction(async (tx) => {
-    const existing = await tx.audition.findUnique({ where: { eventId }, select: { id: true } });
-    if (existing) throw new Error("AUDITION_EXISTS");
+  let eventId = clean(input.eventId, 100);
+  let createdEvent = null;
+  if (input.createEvent) {
+    const title = clean(input.title, 160);
+    const description = clean(input.description, 10000);
+    const venue = clean(input.venue, 500);
+    const startsAt = dateValue(input.startsAt || input.slots?.[0]?.startsAt, "event_start");
+    if (!title || !description || !venue || startsAt <= new Date()) throw new Error("INVALID_AUDITION_EVENT");
+    const capacity = Math.max(1, (Array.isArray(input.slots) ? input.slots : []).reduce((sum, slot) => sum + (Number(slot.capacity) || 0), 0));
+    try {
+      const result = await createOrganizerEvent(userId, {
+        title,
+        description,
+        venue,
+        startsAt,
+        endsAt: input.endsAt || null,
+        category: "LIVE_ENTERTAINMENT",
+        heroImage: clean(input.heroImage, 2000),
+        supportEmail: clean(input.supportEmail, 320),
+        price: 0,
+        capacity,
+        tierName: "Audition registration",
+        tierDescription: "Free performer audition registration",
+        tierBenefits: ["Scheduled audition time"],
+        saleEndsAt: input.applicationCloseAt || startsAt,
+        publishNow: true,
+      });
+      createdEvent = result.event;
+      eventId = result.event.id;
+    } catch (error) {
+      throw error;
+    }
+  }
+  const event = await findOwnedEvent(userId, eventId);
+  if (!event) throw new Error("EVENT_FORBIDDEN");
 
-    const audition = await tx.audition.create({
-      data: {
-        eventId,
-        callingLabel: clean(input.callingLabel, 160),
-        applicationOpenAt,
-        applicationCloseAt,
-        auditionDate: slots[0].startsAt,
-        auditionVenue: clean(input.auditionVenue, 500),
-        maxApplicants: input.maxApplicants == null || input.maxApplicants === "" ? null : Number(input.maxApplicants),
-        status: "OPEN",
-        slots: { create: slots },
-      },
-      include: { slots: { orderBy: { startsAt: "asc" } } },
+  try {
+    const audition = await prisma.$transaction(async (tx) => {
+      const existing = await tx.audition.findUnique({ where: { eventId }, select: { id: true } });
+      if (existing) throw new Error("AUDITION_EXISTS");
+      return tx.audition.create({
+        data: {
+          eventId,
+          callingLabel: clean(input.callingLabel, 160),
+          applicationOpenAt,
+          applicationCloseAt,
+          auditionDate: slots[0].startsAt,
+          auditionVenue: clean(input.auditionVenue || input.venue, 500),
+          maxApplicants: input.maxApplicants == null || input.maxApplicants === "" ? null : Number(input.maxApplicants),
+          status: "OPEN",
+          slots: { create: slots },
+        },
+        include: { slots: { orderBy: { startsAt: "asc" } } },
+      });
     });
-    return audition;
-  });
+    return { audition, event: createdEvent };
+  } catch (error) {
+    if (createdEvent?.id) await deleteOrganizerEvent(userId, createdEvent.id).catch(() => null);
+    throw error;
+  }
 }
 
 export async function applyToAudition(input, userId = null) {

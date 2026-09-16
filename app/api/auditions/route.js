@@ -14,8 +14,8 @@ export async function POST(request) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
-    const audition = await createAuditionSchedule(userId, await request.json());
-    return NextResponse.json({ audition }, { status: 201 });
+    const result = await createAuditionSchedule(userId, await request.json());
+    return NextResponse.json(result, { status: 201 });
   } catch (error) {
     const status = ["EVENT_FORBIDDEN"].includes(error.message) ? 403 : ["AUDITION_EXISTS"].includes(error.message) ? 409 : 400;
     const messages = {
@@ -24,6 +24,7 @@ export async function POST(request) {
       AUDITION_SLOTS_REQUIRED: "Add at least one audition time.",
       INVALID_AUDITION_SLOT: "Each audition time needs a valid end time and capacity.",
       INVALID_APPLICATION_WINDOW: "The application closing time must be after the opening time.",
+      INVALID_AUDITION_EVENT: "Add a future event title, description, venue, and audition time.",
     };
     return NextResponse.json({ error: messages[error.message] || "Unable to create audition schedule" }, { status });
   }
