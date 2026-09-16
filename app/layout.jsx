@@ -15,9 +15,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    // Load Clerk's prebuilt UI when a sign-in or account component mounts.
-    // Public visitors only need the session SDK during the initial render.
-    <ClerkProvider prefetchUI={false} {...(publishableKey ? { publishableKey } : {})}>
+    <ClerkProvider {...(publishableKey ? { publishableKey } : {})}>
       <html lang="en">
         <body className="antialiased">
           <WebVitals />
