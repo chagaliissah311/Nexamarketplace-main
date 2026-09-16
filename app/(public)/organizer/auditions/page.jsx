@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { localDateTimeToIso, toLocalDateTimeInput } from "@/lib/localDateTime";
 
 const emptySlot = { startsAt: "", endsAt: "", capacity: "1", venue: "" };
 
@@ -36,7 +37,7 @@ export default function OrganizerAuditionsPage() {
       .then((payload) => {
         const value = payload.audition || null;
         setAudition(value);
-        if (value) setForm((current) => ({ ...current, applicationOpenAt: value.applicationOpenAt ? new Date(value.applicationOpenAt).toISOString().slice(0, 16) : "", applicationCloseAt: value.applicationCloseAt ? new Date(value.applicationCloseAt).toISOString().slice(0, 16) : "" }));
+        setForm((current) => ({ ...current, applicationOpenAt: toLocalDateTimeInput(value?.applicationOpenAt), applicationCloseAt: toLocalDateTimeInput(value?.applicationCloseAt) }));
       })
       .catch(() => setMessage("Unable to load this audition schedule."));
   }, [eventId]);
@@ -49,7 +50,7 @@ export default function OrganizerAuditionsPage() {
     event.preventDefault();
     setSaving(true);
     setMessage("");
-    const response = await fetch("/api/auditions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, ...eventForm, createEvent: eventId === "__new__", eventId: eventId === "__new__" ? null : eventId, slots }) });
+    const response = await fetch("/api/auditions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, ...eventForm, applicationOpenAt: localDateTimeToIso(form.applicationOpenAt), applicationCloseAt: localDateTimeToIso(form.applicationCloseAt), startsAt: localDateTimeToIso(eventForm.startsAt), endsAt: localDateTimeToIso(eventForm.endsAt), createEvent: eventId === "__new__", eventId: eventId === "__new__" ? null : eventId, slots: slots.map((slot) => ({ ...slot, startsAt: localDateTimeToIso(slot.startsAt), endsAt: localDateTimeToIso(slot.endsAt) })) }) });
     const payload = await response.json().catch(() => ({}));
     setSaving(false);
     setMessage(response.ok ? "Audition schedule created." : payload.error || "Unable to create audition schedule.");
@@ -57,7 +58,7 @@ export default function OrganizerAuditionsPage() {
   }
 
   async function updateSettings(status) {
-    const response = await fetch("/api/auditions", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventId, applicationOpenAt: form.applicationOpenAt, applicationCloseAt: form.applicationCloseAt, status }) });
+    const response = await fetch("/api/auditions", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventId, applicationOpenAt: localDateTimeToIso(form.applicationOpenAt), applicationCloseAt: localDateTimeToIso(form.applicationCloseAt), status }) });
     const payload = await response.json().catch(() => ({}));
     setMessage(response.ok ? `Applications ${status === "OPEN" ? "reopened" : "closed"}.` : payload.error || "Unable to update applications.");
     if (response.ok) setAudition((current) => ({ ...current, ...payload.audition }));

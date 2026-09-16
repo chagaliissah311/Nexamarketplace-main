@@ -137,7 +137,8 @@ export async function applyToAudition(input, userId = null) {
     });
     if (!slot || slot.status !== "OPEN" || slot.audition.status !== "OPEN") throw new Error("AUDITION_SLOT_UNAVAILABLE");
     const now = new Date();
-    if ((slot.audition.applicationOpenAt && now < slot.audition.applicationOpenAt) || (slot.audition.applicationCloseAt && now > slot.audition.applicationCloseAt)) throw new Error("APPLICATIONS_CLOSED");
+    if (slot.audition.applicationOpenAt && now < slot.audition.applicationOpenAt) throw new Error("APPLICATIONS_NOT_OPEN");
+    if (slot.audition.applicationCloseAt && now > slot.audition.applicationCloseAt) throw new Error("APPLICATIONS_CLOSED");
     if (slot.audition.maxApplicants != null && slot.audition._count.applications >= slot.audition.maxApplicants) throw new Error("AUDITION_FULL");
 
     const duplicate = await tx.auditionApplication.findFirst({ where: { auditionId: slot.audition.id, applicantEmail, status: { not: "REJECTED" } }, select: { id: true } });
