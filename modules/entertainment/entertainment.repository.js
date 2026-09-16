@@ -22,6 +22,7 @@ export function findPublishedEventBySlug(slug) {
     include: {
       sessions: { orderBy: { startsAt: "asc" } },
       ticketTiers: { where: { isActive: true }, orderBy: { price: "asc" } },
+      audition: { include: { slots: { where: { status: "OPEN" }, orderBy: { startsAt: "asc" } } } },
       product: { select: { id: true, images: true, category: true } },
       store: { select: { id: true, name: true, status: true, createdAt: true, _count: { select: { events: true } } } },
       _count: { select: { tickets: true, checkIns: true } },

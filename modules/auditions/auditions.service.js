@@ -1,0 +1,164 @@
+import prisma from "@/lib/prisma";
+
+const clean = (value, max = 500) => value == null ? null : String(value).trim().slice(0, max) || null;
+
+function dateValue(value, field) {
+  const date = new Date(value);
+  if (!value || Number.isNaN(date.getTime())) throw new Error(`INVALID_${field.toUpperCase()}`);
+  return date;
+}
+
+async function findOwnedEvent(userId, eventId) {
+  return prisma.event.findFirst({
+    where: { id: eventId, store: { userId, status: "approved" } },
+    select: { id: true, storeId: true, startsAt: true },
+  });
+}
+
+export function getPublicAudition(eventId) {
+  return prisma.audition.findUnique({
+    where: { eventId },
+    select: {
+      id: true,
+      eventId: true,
+      callingLabel: true,
+      applicationOpenAt: true,
+      applicationCloseAt: true,
+      auditionDate: true,
+      auditionVenue: true,
+      maxApplicants: true,
+      status: true,
+      slots: {
+        where: { status: "OPEN" },
+        orderBy: { startsAt: "asc" },
+        select: { id: true, startsAt: true, endsAt: true, capacity: true, bookedCount: true, venue: true },
+      },
+    },
+  });
+}
+
+export async function createAuditionSchedule(userId, input) {
+  const eventId = clean(input.eventId, 100);
+  const event = await findOwnedEvent(userId, eventId);
+  if (!event) throw new Error("EVENT_FORBIDDEN");
+
+  const rawSlots = Array.isArray(input.slots) ? input.slots.slice(0, 100) : [];
+  if (!rawSlots.length) throw new Error("AUDITION_SLOTS_REQUIRED");
+
+  const slots = rawSlots.map((slot) => {
+    const startsAt = dateValue(slot.startsAt, "slot_start");
+    const endsAt = dateValue(slot.endsAt, "slot_end");
+    const capacity = Number(slot.capacity);
+    if (endsAt <= startsAt || !Number.isInteger(capacity) || capacity < 1 || capacity > 500) throw new Error("INVALID_AUDITION_SLOT");
+    return { startsAt, endsAt, capacity, venue: clean(slot.venue, 500) };
+  });
+
+  const applicationOpenAt = input.applicationOpenAt ? dateValue(input.applicationOpenAt, "application_open") : null;
+  const applicationCloseAt = input.applicationCloseAt ? dateValue(input.applicationCloseAt, "application_close") : null;
+  if (applicationOpenAt && applicationCloseAt && applicationCloseAt <= applicationOpenAt) throw new Error("INVALID_APPLICATION_WINDOW");
+
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.audition.findUnique({ where: { eventId }, select: { id: true } });
+    if (existing) throw new Error("AUDITION_EXISTS");
+
+    const audition = await tx.audition.create({
+      data: {
+        eventId,
+        callingLabel: clean(input.callingLabel, 160),
+        applicationOpenAt,
+        applicationCloseAt,
+        auditionDate: slots[0].startsAt,
+        auditionVenue: clean(input.auditionVenue, 500),
+        maxApplicants: input.maxApplicants == null || input.maxApplicants === "" ? null : Number(input.maxApplicants),
+        status: "OPEN",
+        slots: { create: slots },
+      },
+      include: { slots: { orderBy: { startsAt: "asc" } } },
+    });
+    return audition;
+  });
+}
+
+export async function applyToAudition(input, userId = null) {
+  const slotId = clean(input.slotId, 100);
+  const applicantName = clean(input.applicantName, 160);
+  const applicantEmail = clean(input.applicantEmail, 320)?.toLowerCase();
+  if (!slotId || !applicantName || !applicantEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(applicantEmail)) throw new Error("INVALID_APPLICATION_DETAILS");
+
+  return prisma.$transaction(async (tx) => {
+    const slot = await tx.auditionSlot.findUnique({
+      where: { id: slotId },
+      include: { audition: { select: { id: true, eventId: true, status: true, applicationOpenAt: true, applicationCloseAt: true, maxApplicants: true, _count: { select: { applications: true } } } } },
+    });
+    if (!slot || slot.status !== "OPEN" || slot.audition.status !== "OPEN") throw new Error("AUDITION_SLOT_UNAVAILABLE");
+    const now = new Date();
+    if ((slot.audition.applicationOpenAt && now < slot.audition.applicationOpenAt) || (slot.audition.applicationCloseAt && now > slot.audition.applicationCloseAt)) throw new Error("APPLICATIONS_CLOSED");
+    if (slot.audition.maxApplicants != null && slot.audition._count.applications >= slot.audition.maxApplicants) throw new Error("AUDITION_FULL");
+
+    const duplicate = await tx.auditionApplication.findFirst({ where: { auditionId: slot.audition.id, applicantEmail, status: { not: "REJECTED" } }, select: { id: true } });
+    if (duplicate) throw new Error("APPLICATION_ALREADY_EXISTS");
+
+    const reserved = await tx.auditionSlot.updateMany({ where: { id: slot.id, status: "OPEN", bookedCount: { lt: slot.capacity } }, data: { bookedCount: { increment: 1 } } });
+    if (reserved.count !== 1) throw new Error("AUDITION_SLOT_FULL");
+
+    return tx.auditionApplication.create({
+      data: {
+        auditionId: slot.audition.id,
+        eventId: slot.audition.eventId,
+        slotId: slot.id,
+        userId,
+        applicantName,
+        applicantEmail,
+        phone: clean(input.phone, 40),
+        performanceType: clean(input.performanceType, 120),
+        experienceLevel: clean(input.experienceLevel, 120),
+        bio: clean(input.bio, 3000),
+        videoUrl: clean(input.videoUrl, 2000),
+        songOrPiece: clean(input.songOrPiece, 300),
+        notes: clean(input.notes, 2000),
+      },
+      select: { id: true, status: true, applicantName: true, applicantEmail: true, slotId: true, createdAt: true },
+    });
+  });
+}
+
+export function getAuditionApplications(eventId = null) {
+  return prisma.auditionApplication.findMany({
+    where: eventId ? { eventId } : undefined,
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      eventId: true,
+      applicantName: true,
+      applicantEmail: true,
+      phone: true,
+      performanceType: true,
+      experienceLevel: true,
+      bio: true,
+      videoUrl: true,
+      status: true,
+      createdAt: true,
+      event: { select: { id: true, title: true } },
+      slot: { select: { id: true, startsAt: true, endsAt: true, venue: true } },
+    },
+  });
+}
+
+export async function updateAuditionApplication(applicationId, status, reviewedByUserId) {
+  const allowedStatuses = new Set(["PENDING", "SHORTLISTED", "CONFIRMED", "REJECTED"]);
+  if (!allowedStatuses.has(status)) throw new Error("INVALID_APPLICATION_STATUS");
+
+  return prisma.$transaction(async (tx) => {
+    const application = await tx.auditionApplication.findUnique({ where: { id: applicationId }, select: { id: true, status: true, slotId: true } });
+    if (!application) throw new Error("APPLICATION_NOT_FOUND");
+    if (application.status !== "REJECTED" && status === "REJECTED" && application.slotId) {
+      await tx.auditionSlot.updateMany({ where: { id: application.slotId, bookedCount: { gt: 0 } }, data: { bookedCount: { decrement: 1 } } });
+    }
+    if (application.status === "REJECTED" && status !== "REJECTED" && application.slotId) {
+      const slot = await tx.auditionSlot.findUnique({ where: { id: application.slotId }, select: { capacity: true, bookedCount: true, status: true } });
+      if (!slot || slot.status !== "OPEN" || slot.bookedCount >= slot.capacity) throw new Error("AUDITION_SLOT_FULL");
+      await tx.auditionSlot.update({ where: { id: application.slotId }, data: { bookedCount: { increment: 1 } } });
+    }
+    return tx.auditionApplication.update({ where: { id: application.id }, data: { status, reviewedByUserId, reviewedAt: new Date() } });
+  });
+}

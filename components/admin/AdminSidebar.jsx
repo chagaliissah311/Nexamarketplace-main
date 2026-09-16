@@ -18,7 +18,7 @@ const sections = [
     ['Finance Center', '/admin/finance', Wallet], ['Trust & Safety', '/admin/trust', ShieldCheck],
   ] },
   { label: 'Programs', links: [
-    ['Contributors', '/admin/contributors', Users], ['Creators', '/admin/creators', ShieldCheck],
+    ['Contributors', '/admin/contributors', Users], ['Creators', '/admin/creators', ShieldCheck], ['Audition Applications', '/admin/auditions', CalendarDays],
     ['Education', '/admin/education', BookOpen], ['Event Staff', '/admin/event-staff', CalendarDays],
     ['Newsletter', '/admin/newsletter', Mail],
   ] },
