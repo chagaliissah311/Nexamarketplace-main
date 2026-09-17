@@ -52,7 +52,6 @@ export default function MyAuditionsPage() {
       <p>Sign in to see your applications. If you applied as a guest, use an account with the same verified email address you used to apply.</p>
       <Link href="/sign-in?redirect_url=%2Fauditions" className="ui-button ui-button-primary mt-4">Sign in to view auditions</Link>
     </div> : <>
-      <p className="mt-3 text-sm text-slate-500">Updates refresh every minute while this page is open. Guest applications appear when their email matches a verified email on your account.</p>
       <button type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)} className="ui-button ui-button-secondary mt-4">{loading ? "Checking status..." : "Refresh status"}</button>
       {error ? <p role="alert" className="mt-6 text-rose-700">{error}</p> : loading ? <p role="status" className="mt-6 text-slate-500">Loading current applications...</p> : applications.length === 0 ? <p className="mt-8 rounded-2xl border border-slate-200 p-6">No applications found. If you applied with another email, add and verify that email on your account.</p> : <div className="mt-6 space-y-5">{applications.map((application) => {
         const [label, description, color] = statuses[application.status] || [application.status, "Check with the organizer for the next step.", "bg-slate-100 text-slate-700"];
