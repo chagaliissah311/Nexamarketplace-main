@@ -168,6 +168,21 @@ export async function applyToAudition(input, userId = null) {
   });
 }
 
+export function getMyAuditionApplications(userId, verifiedEmails = []) {
+  if (!userId) throw new Error("UNAUTHORIZED");
+  const emails = verifiedEmails.map((email) => email.trim().toLowerCase()).filter(Boolean);
+  return prisma.auditionApplication.findMany({
+    where: { OR: [{ userId }, ...(emails.length ? [{ userId: null, applicantEmail: { in: emails, mode: "insensitive" } }] : [])] },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true, status: true, createdAt: true, reviewedAt: true,
+      event: { select: { title: true, slug: true, venue: true, supportEmail: true } },
+      audition: { select: { callingLabel: true, auditionVenue: true } },
+      slot: { select: { startsAt: true, endsAt: true, venue: true } },
+    },
+  });
+}
+
 export function getAuditionApplications(eventId = null) {
   return prisma.auditionApplication.findMany({
     where: eventId ? { eventId } : undefined,

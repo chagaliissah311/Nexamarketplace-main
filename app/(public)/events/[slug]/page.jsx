@@ -80,7 +80,7 @@ export default function EventDetailPage() {
     const response = await fetch("/api/auditions/applications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(applicationForm) });
     const payload = await response.json().catch(() => ({}));
     setSubmittingApplication(false);
-    setApplicationMessage(response.ok ? "Application submitted. We will contact you with the next step." : payload.error || "Unable to submit application.");
+    setApplicationMessage(response.ok ? "Application submitted. Track your status in My auditions. Sign in with the same verified email if you applied as a guest." : payload.error || "Unable to submit application.");
     if (response.ok) setApplicationForm((current) => ({ ...current, slotId: "", applicantName: "", applicantEmail: "", phone: "", performanceType: "", experienceLevel: "", bio: "", videoUrl: "" }));
   }
 
@@ -219,6 +219,7 @@ export default function EventDetailPage() {
 
               {event.audition && auditionSlots.length > 0 && <section className="rounded-2xl border border-violet-200 bg-violet-50/50 p-5">
                 <h2 className="text-lg font-semibold text-slate-800">Apply to audition</h2>
+                <Link href="/auditions" className="mt-2 inline-block text-sm font-semibold text-violet-700 underline">Already applied? Track your status in My auditions</Link>
                 <p className="mt-2 text-sm text-slate-600">Choose an available time and tell the organizer about your performance.</p>
                 <form onSubmit={submitApplication} className="mt-4 grid gap-3 sm:grid-cols-2">
                   <select required className="ui-input sm:col-span-2" value={applicationForm.slotId} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, slotId: submitEvent.target.value })}><option value="">Choose an audition time</option>{auditionSlots.filter((slot) => Number(slot.bookedCount) < Number(slot.capacity)).map((slot) => <option key={slot.id} value={slot.id}>{format(new Date(slot.startsAt), "dd MMM yyyy, h:mm a")} - {format(new Date(slot.endsAt), "h:mm a")}</option>)}</select>

@@ -1,6 +1,19 @@
 import { NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs/server";
-import { applyToAudition } from "@/modules/auditions";
+import { auth, currentUser } from "@clerk/nextjs/server";
+import { applyToAudition, getMyAuditionApplications } from "@/modules/auditions";
+
+export async function GET() {
+  const { userId } = await auth();
+  const headers = { "Cache-Control": "private, no-store" };
+  if (!userId) return NextResponse.json({ error: "Sign in to view your auditions." }, { status: 401, headers });
+  try {
+    const user = await currentUser();
+    const emails = (user?.emailAddresses || []).filter((email) => email.verification?.status === "verified").map((email) => email.emailAddress);
+    return NextResponse.json({ applications: await getMyAuditionApplications(userId, emails) }, { headers });
+  } catch {
+    return NextResponse.json({ error: "Unable to load your auditions. Please try again." }, { status: 500, headers });
+  }
+}
 
 export async function POST(request) {
   const { userId } = await auth();

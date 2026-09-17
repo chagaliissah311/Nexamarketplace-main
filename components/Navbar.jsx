@@ -117,6 +117,7 @@ const Navbar = () => {
               ) : (
                 <UserButton>
                   <UserButton.MenuItems>
+                    <UserButton.Action labelIcon={<UserCheck size={16}/>} label="My auditions" onClick={() => router.push('/auditions')} />
                     <UserButton.Action labelIcon={<Package size={16}/>} label="My orders" onClick={() => router.push('/orders')} />
                     <UserButton.Action labelIcon={<AlertTriangle size={16}/>} label="My disputes" onClick={() => router.push('/disputes')} />
                     <UserButton.Action labelIcon={<CalendarDays size={16}/>} label="Service bookings" onClick={() => router.push('/services/bookings')} />
@@ -164,6 +165,7 @@ const Navbar = () => {
                 </form>
 
                 <MobileLink href="/" close={() => setMobileOpen(false)}>Home</MobileLink>
+                <MobileLink href="/auditions" close={() => setMobileOpen(false)}>My auditions</MobileLink>
 
                 <div className="border-t border-slate-100 pt-3 mt-3">
                   <button
