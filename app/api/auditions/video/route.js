@@ -7,6 +7,7 @@ import { uploadFileToR2 } from "@/lib/r2.js";
 const MAX_VIDEO_SIZE = 15 * 1024 * 1024;
 const MAX_VIDEO_DURATION_SECONDS = 30;
 const ALLOWED_VIDEO_TYPES = new Set(["video/mp4", "video/webm", "video/quicktime"]);
+const EXTENSION_TYPES = new Map([[".mp4", "video/mp4"], [".webm", "video/webm"], [".mov", "video/quicktime"]]);
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,9 @@ export async function POST(request) {
     if (!(file instanceof File)) {
       return NextResponse.json({ error: "A performance video is required." }, { status: 400 });
     }
-    if (!ALLOWED_VIDEO_TYPES.has(file.type)) {
+    const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
+    const contentType = ALLOWED_VIDEO_TYPES.has(file.type) ? file.type : EXTENSION_TYPES.get(extension);
+    if (!contentType) {
       return NextResponse.json({ error: "Use an MP4, WebM, or MOV video." }, { status: 400 });
     }
     if (file.size > MAX_VIDEO_SIZE) {
@@ -38,9 +41,9 @@ export async function POST(request) {
       return NextResponse.json({ error: "The performance video must be 30 seconds or shorter." }, { status: 400 });
     }
 
-    const extension = file.name.includes(".") ? file.name.slice(file.name.lastIndexOf(".")).toLowerCase() : ".mp4";
-    const key = `auditions/videos/${randomUUID()}${extension}`;
-    await uploadFileToR2(Buffer.from(await file.arrayBuffer()), key, file.type);
+    const fileExtension = extension || ".mp4";
+    const key = `auditions/videos/${randomUUID()}${fileExtension}`;
+    await uploadFileToR2(Buffer.from(await file.arrayBuffer()), key, contentType);
     return NextResponse.json({ fileId: `r2:${key}` });
   } catch (error) {
     return NextResponse.json({ error: error.message || "Unable to upload performance video." }, { status: 500 });

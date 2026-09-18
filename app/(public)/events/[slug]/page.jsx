@@ -20,6 +20,7 @@ export default function EventDetailPage() {
   const [playPromo, setPlayPromo] = useState(false);
   const [applicationForm, setApplicationForm] = useState({ slotId: "", applicantName: "", applicantEmail: "", phone: "", performanceType: "", experienceLevel: "", bio: "", videoUrl: "" });
   const [videoFile, setVideoFile] = useState(null);
+  const [validatingVideo, setValidatingVideo] = useState(false);
   const [videoError, setVideoError] = useState("");
   const [applicationMessage, setApplicationMessage] = useState("");
   const [submittingApplication, setSubmittingApplication] = useState(false);
@@ -77,6 +78,10 @@ export default function EventDetailPage() {
 
   async function submitApplication(submitEvent) {
     submitEvent.preventDefault();
+    if (validatingVideo) {
+      setVideoError("Please wait while the video is checked.");
+      return;
+    }
     if (!videoFile) {
       setVideoError("Upload a performance video before submitting.");
       return;
@@ -110,8 +115,12 @@ export default function EventDetailPage() {
     const file = changeEvent.target.files?.[0];
     setVideoError("");
     setVideoFile(null);
+    setValidatingVideo(false);
     if (!file) return;
-    if (!["video/mp4", "video/webm", "video/quicktime"].includes(file.type)) {
+    const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
+    const allowedTypes = ["video/mp4", "video/webm", "video/quicktime"];
+    const allowedExtensions = [".mp4", ".webm", ".mov"];
+    if (!allowedTypes.includes(file.type) && !(file.type === "" && allowedExtensions.includes(extension))) {
       setVideoError("Use an MP4, WebM, or MOV video.");
       return;
     }
@@ -119,6 +128,7 @@ export default function EventDetailPage() {
       setVideoError("The performance video must be 15 MB or smaller.");
       return;
     }
+    setValidatingVideo(true);
     const preview = document.createElement("video");
     const objectUrl = URL.createObjectURL(file);
     let settled = false;
@@ -126,6 +136,7 @@ export default function EventDetailPage() {
       if (settled) return;
       settled = true;
       window.clearTimeout(timeout);
+      setValidatingVideo(false);
       preview.remove();
       URL.revokeObjectURL(objectUrl);
     };
@@ -146,6 +157,8 @@ export default function EventDetailPage() {
     preview.preload = "metadata";
     preview.onloadedmetadata = checkDuration;
     preview.ondurationchange = checkDuration;
+    preview.onloadeddata = checkDuration;
+    preview.oncanplay = checkDuration;
     preview.onerror = () => {
       cleanup();
       setVideoError("The video duration could not be read. Choose another video.");
@@ -302,7 +315,7 @@ export default function EventDetailPage() {
                   <input className="ui-input" placeholder="Experience level" value={applicationForm.experienceLevel} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, experienceLevel: submitEvent.target.value })} />
                   <label className="ui-label sm:col-span-2">Performance video <input required type="file" accept="video/mp4,video/webm,video/quicktime" className="ui-input" onChange={handleVideoChange} /> <span className="mt-1 block text-xs font-normal text-slate-500">MP4, WebM, or MOV. Maximum 30 seconds and 15 MB.</span></label>
                   <textarea required rows="4" className="ui-input sm:col-span-2" placeholder="Tell us about your act" value={applicationForm.bio} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, bio: submitEvent.target.value })} />
-                  <button disabled={submittingApplication} className="ui-button ui-button-primary sm:col-span-2">{submittingApplication ? "Submitting..." : "Submit audition application"}</button>
+                  <button disabled={submittingApplication || validatingVideo} className="ui-button ui-button-primary sm:col-span-2">{submittingApplication ? "Submitting..." : validatingVideo ? "Checking video..." : "Submit audition application"}</button>
                 </form>
                 {videoError && <p role="alert" className="mt-3 text-sm font-semibold text-rose-700">{videoError}</p>}
                 {applicationMessage && <p className="mt-3 text-sm font-semibold text-slate-700">{applicationMessage}</p>}
