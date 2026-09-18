@@ -120,20 +120,41 @@ export default function EventDetailPage() {
       return;
     }
     const preview = document.createElement("video");
-    preview.preload = "metadata";
-    preview.onloadedmetadata = () => {
-      URL.revokeObjectURL(preview.src);
-      if (!Number.isFinite(preview.duration) || preview.duration <= 0 || preview.duration > 30) {
+    const objectUrl = URL.createObjectURL(file);
+    let settled = false;
+    const cleanup = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      preview.remove();
+      URL.revokeObjectURL(objectUrl);
+    };
+    const checkDuration = () => {
+      if (!Number.isFinite(preview.duration) || preview.duration <= 0) return;
+      const duration = preview.duration;
+      cleanup();
+      if (duration > 30) {
         setVideoError("The performance video must be 30 seconds or shorter.");
         return;
       }
-      setVideoFile({ file, duration: preview.duration });
+      setVideoFile({ file, duration });
     };
+    const timeout = window.setTimeout(() => {
+      cleanup();
+      setVideoError("The video duration could not be read. Choose another video.");
+    }, 10000);
+    preview.preload = "metadata";
+    preview.onloadedmetadata = checkDuration;
+    preview.ondurationchange = checkDuration;
     preview.onerror = () => {
-      URL.revokeObjectURL(preview.src);
+      cleanup();
       setVideoError("The video duration could not be read. Choose another video.");
     };
-    preview.src = URL.createObjectURL(file);
+    preview.muted = true;
+    preview.style.display = "none";
+    document.body.appendChild(preview);
+    preview.src = objectUrl;
+    preview.load();
   }
 
   const performers = Array.isArray(event?.performers) ? event.performers : [];
