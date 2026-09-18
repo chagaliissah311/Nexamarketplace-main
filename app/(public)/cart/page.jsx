@@ -9,7 +9,6 @@ import { useCallback, useEffect, useState } from "react";
 import clientLogger from '@/lib/clientLogger'
 import { useDispatch, useSelector } from "react-redux";
 import toast from "react-hot-toast";
-import { checkoutDestination } from "@/lib/checkoutDestination";
 
 import { useRouter } from "next/navigation"; // ✅ import
 
@@ -91,36 +90,9 @@ export default function Cart() {
 
       toast.success("M-Pesa payment prompt sent. Complete the payment on your phone.");
       dispatch(clearCart());
-      router.push(checkoutDestination(orders, cartArray));
+      router.push("/orders?payment=success");
     } catch (error) {
       clientLogger.error("M-Pesa checkout error:", error);
-      toast.error("A server communication error occurred.");
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  const handlePayHeroCheckout = async (orderData = {}) => {
-    setIsProcessing(true);
-    try {
-      const orderDataResult = await handleCreateOrder(undefined, { ...orderData, paymentMethod: "PAYHERO", paymentPhone: mpesaPhone }, {
-        redirectOnSuccess: false, clearCartOnSuccess: false, successMessage: "", manageProcessing: false,
-      });
-      const orders = orderDataResult?.orders || [];
-      if (orders.length === 0) return;
-      const response = await fetch("/api/payhero/checkout", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderIds: orders.map((order) => order.id), phone: mpesaPhone }),
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.redirectUrl) {
-        toast.error(result.error || "PayHero checkout could not be started.");
-        return;
-      }
-      dispatch(clearCart());
-      window.location.assign(result.redirectUrl);
-    } catch (error) {
-      clientLogger.error("PayHero checkout error:", error);
       toast.error("A server communication error occurred.");
     } finally {
       setIsProcessing(false);
@@ -319,7 +291,6 @@ export default function Cart() {
             isProcessing={isProcessing}
             onPesapalPay={handlePesapalCheckout}
             onMpesaPay={handleMpesaCheckout}
-            onPayHeroPay={handlePayHeroCheckout}
             onCreateOrder={handleCreateOrder}
           />
         </div>

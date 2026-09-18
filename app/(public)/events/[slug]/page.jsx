@@ -18,9 +18,6 @@ export default function EventDetailPage() {
   const [saved, setSaved] = useState(false);
   const [following, setFollowing] = useState(false);
   const [playPromo, setPlayPromo] = useState(false);
-  const [applicationForm, setApplicationForm] = useState({ slotId: "", applicantName: "", applicantEmail: "", phone: "", performanceType: "", experienceLevel: "", bio: "", videoUrl: "" });
-  const [applicationMessage, setApplicationMessage] = useState("");
-  const [submittingApplication, setSubmittingApplication] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -73,20 +70,8 @@ export default function EventDetailPage() {
     router.push(event.productId ? `/events/${event.slug}/checkout${window.location.search}` : buildEventPurchaseUrl({ title: event.title, slug: event.slug }));
   };
 
-  async function submitApplication(submitEvent) {
-    submitEvent.preventDefault();
-    setSubmittingApplication(true);
-    setApplicationMessage("");
-    const response = await fetch("/api/auditions/applications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(applicationForm) });
-    const payload = await response.json().catch(() => ({}));
-    setSubmittingApplication(false);
-    setApplicationMessage(response.ok ? "Application submitted. Track your status in My auditions. Sign in with the same verified email if you applied as a guest." : payload.error || "Unable to submit application.");
-    if (response.ok) setApplicationForm((current) => ({ ...current, slotId: "", applicantName: "", applicantEmail: "", phone: "", performanceType: "", experienceLevel: "", bio: "", videoUrl: "" }));
-  }
-
   const performers = Array.isArray(event?.performers) ? event.performers : [];
   const schedule = event?.sessions || [];
-  const auditionSlots = event?.audition?.slots || [];
   const youtubeEmbedUrl = getYouTubeEmbedUrl(event?.promoVideoUrl);
   const youtubeThumbnail = getYouTubeThumbnailUrl(event?.promoVideoUrl);
   const heroImage = event?.heroImage || event?.product?.images?.[0] || youtubeThumbnail;
@@ -107,9 +92,8 @@ export default function EventDetailPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 text-slate-700">
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-        <div className="relative flex h-64 items-center justify-center overflow-hidden bg-slate-950 md:h-[30rem]">
-          {!event.promoVideoUrl && heroImage && <img src={heroImage} alt={`${event.title} poster`} className="absolute inset-0 h-full w-full object-contain" />}
-          {youtubeEmbedUrl && playPromo ? <iframe src={`${youtubeEmbedUrl}?autoplay=1`} title={`${event.title} promotional video`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 h-full w-full border-0" /> : youtubeEmbedUrl ? <button type="button" onClick={() => setPlayPromo(true)} aria-label={`Play ${event.title} promotional video`} className="absolute inset-0 flex h-full w-full items-center justify-center bg-slate-950/10 transition hover:bg-slate-950/20"><span className="flex h-16 w-16 items-center justify-center rounded-full bg-red-600 text-white shadow-xl ring-4 ring-white/30"><Play className="ml-1 h-7 w-7 fill-current" /></span></button> : event.promoVideoUrl ? <video src={event.promoVideoUrl} poster={heroImage} controls playsInline preload="none" className="absolute inset-0 h-full w-full object-contain" /> : null}
+        <div className="relative h-64 overflow-hidden bg-gradient-to-br from-violet-500 via-indigo-500 to-slate-900 bg-cover bg-center md:h-[22rem]" style={heroImage && (!event.promoVideoUrl || (youtubeEmbedUrl && !playPromo)) ? { backgroundImage: `linear-gradient(to top, rgba(15,23,42,.45), rgba(15,23,42,.08)), url(${heroImage})` } : undefined}>
+          {youtubeEmbedUrl && playPromo ? <iframe src={`${youtubeEmbedUrl}?autoplay=1`} title={`${event.title} promotional video`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 h-full w-full border-0" /> : youtubeEmbedUrl ? <button type="button" onClick={() => setPlayPromo(true)} aria-label={`Play ${event.title} promotional video`} className="absolute inset-0 flex h-full w-full items-center justify-center bg-slate-950/10 transition hover:bg-slate-950/20"><span className="flex h-16 w-16 items-center justify-center rounded-full bg-red-600 text-white shadow-xl ring-4 ring-white/30"><Play className="ml-1 h-7 w-7 fill-current" /></span></button> : event.promoVideoUrl ? <video src={event.promoVideoUrl} poster={heroImage} controls playsInline preload="none" className="absolute inset-0 h-full w-full object-cover" /> : null}
           {!event.promoVideoUrl && <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(255,255,255,0.2),_transparent_55%)]" />}
           <div className="absolute left-5 right-5 top-5 flex items-center justify-between gap-4 md:left-8 md:right-8">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-white backdrop-blur-sm">
@@ -196,43 +180,6 @@ export default function EventDetailPage() {
                     </div>
                   ))}
                 </div>
-              </section>}
-
-              {auditionSlots.length > 0 && <section className="rounded-2xl border border-slate-200 bg-white p-5">
-                <h2 className="text-lg font-semibold text-slate-800">Audition times</h2>
-                <div className="mt-4 space-y-3">
-                  {auditionSlots.map((slot) => {
-                    const remaining = Math.max(Number(slot.capacity) - Number(slot.bookedCount || 0), 0);
-                    return <div key={slot.id} className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between">
-                      <div>
-                        <p className="font-semibold text-slate-800">{format(new Date(slot.startsAt), "EEEE, dd MMM yyyy")}</p>
-                        <p className="text-sm text-slate-600">{format(new Date(slot.startsAt), "h:mm a")} - {format(new Date(slot.endsAt), "h:mm a")}</p>
-                        {slot.venue && <p className="mt-1 text-xs text-slate-500">{slot.venue}</p>}
-                      </div>
-                      <p className={`text-xs font-semibold ${remaining > 0 ? "text-emerald-700" : "text-rose-600"}`}>
-                        {remaining > 0 ? `${remaining} place${remaining === 1 ? "" : "s"} available` : "Fully booked"}
-                      </p>
-                    </div>;
-                  })}
-                </div>
-              </section>}
-
-              {event.audition && auditionSlots.length > 0 && <section className="rounded-2xl border border-violet-200 bg-violet-50/50 p-5">
-                <h2 className="text-lg font-semibold text-slate-800">Apply to audition</h2>
-                <Link href="/auditions" className="mt-2 inline-block text-sm font-semibold text-violet-700 underline">Already applied? Track your status in My auditions</Link>
-                <p className="mt-2 text-sm text-slate-600">Choose an available time and tell the organizer about your performance.</p>
-                <form onSubmit={submitApplication} className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <select required className="ui-input sm:col-span-2" value={applicationForm.slotId} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, slotId: submitEvent.target.value })}><option value="">Choose an audition time</option>{auditionSlots.filter((slot) => Number(slot.bookedCount) < Number(slot.capacity)).map((slot) => <option key={slot.id} value={slot.id}>{format(new Date(slot.startsAt), "dd MMM yyyy, h:mm a")} - {format(new Date(slot.endsAt), "h:mm a")}</option>)}</select>
-                  <input required className="ui-input" placeholder="Full name" value={applicationForm.applicantName} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, applicantName: submitEvent.target.value })} />
-                  <input required type="email" className="ui-input" placeholder="Email address" value={applicationForm.applicantEmail} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, applicantEmail: submitEvent.target.value })} />
-                  <input className="ui-input" placeholder="Phone number" value={applicationForm.phone} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, phone: submitEvent.target.value })} />
-                  <input className="ui-input" placeholder="Performance type" value={applicationForm.performanceType} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, performanceType: submitEvent.target.value })} />
-                  <input className="ui-input" placeholder="Experience level" value={applicationForm.experienceLevel} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, experienceLevel: submitEvent.target.value })} />
-                  <input type="url" className="ui-input" placeholder="Performance video URL" value={applicationForm.videoUrl} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, videoUrl: submitEvent.target.value })} />
-                  <textarea required rows="4" className="ui-input sm:col-span-2" placeholder="Tell us about your act" value={applicationForm.bio} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, bio: submitEvent.target.value })} />
-                  <button disabled={submittingApplication} className="ui-button ui-button-primary sm:col-span-2">{submittingApplication ? "Submitting..." : "Submit audition application"}</button>
-                </form>
-                {applicationMessage && <p className="mt-3 text-sm font-semibold text-slate-700">{applicationMessage}</p>}
               </section>}
 
               {performers.length > 0 && (

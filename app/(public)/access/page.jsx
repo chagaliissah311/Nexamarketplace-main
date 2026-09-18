@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Loading from "@/components/Loading";
 import PageTitle from "@/components/PageTitle";
-import TicketDownloadButton from "@/components/TicketDownloadButton";
 import { CalendarDaysIcon, DownloadIcon, ExternalLinkIcon, TicketIcon, SparklesIcon, MailIcon, SendIcon } from "lucide-react";
 
 const statusStyles = {
@@ -34,7 +33,6 @@ function AccessPage() {
   const [data, setData] = useState({ grants: [], tickets: [], subscriptions: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [purchaseMessage, setPurchaseMessage] = useState("");
 
   async function ticketAction(ticketCode, action, extra = {}) {
     const response = await fetch(`/api/tickets/${ticketCode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...extra }) });
@@ -45,27 +43,11 @@ function AccessPage() {
   }
 
   useEffect(() => {
-    const query = new URLSearchParams(window.location.search);
-    const orderIds = query.getAll("orderId");
-    const followPurchase = ["pending", "processing", "success"].includes(query.get("payment"));
-    const controller = new AbortController();
-    let timer;
-    let attempts = 0;
     async function load() {
+      setLoading(true);
       try {
-        let paid = query.get("payment") === "success";
-        let stopped = false;
-        if (followPurchase && orderIds.length) {
-          const response = await fetch("/api/user/orders?limit=100", { cache: "no-store", signal: controller.signal });
-          if (!response.ok) throw new Error("Unable to check payment. Please refresh to try again.");
-          const { orders = [] } = await response.json();
-          const current = orders.filter((order) => orderIds.includes(order.id));
-          paid = current.length === orderIds.length && current.every((order) => order.isPaid);
-          stopped = current.some((order) => ["CANCELLED", "EXPIRED", "REFUNDED", "DISPUTED", "REQUIRES_REVIEW"].includes(order.status));
-        }
-        const res = await fetch("/api/user/access", { cache: "no-store", signal: controller.signal });
+        const res = await fetch("/api/user/access");
         const payload = await res.json();
-        if (controller.signal.aborted) return;
         if (res.ok) {
           setError("");
           setData({
@@ -73,27 +55,14 @@ function AccessPage() {
             tickets: payload.tickets || [],
             subscriptions: payload.subscriptions || [],
           });
-          const issued = orderIds.length > 0 && orderIds.every((id) => (payload.tickets || []).some((ticket) => ticket.orderId === id));
-          if (followPurchase && !issued) {
-            attempts += 1;
-            if (stopped) setPurchaseMessage("This payment needs attention. Check your order for details.");
-            else if (attempts >= 24) setPurchaseMessage("Your ticket is not available yet. Refresh shortly or check your payment in Orders.");
-            else {
-              setPurchaseMessage(paid ? "Payment confirmed. Your ticket is being prepared." : "Waiting for payment confirmation. Complete the payment on your phone.");
-              timer = setTimeout(load, 5000);
-            }
-          } else if (issued) setPurchaseMessage("Your ticket is ready below.");
         } else {
           setError(payload.error || "We could not load your purchased access.");
         }
-      } catch (error) {
-        if (error.name !== "AbortError") setError(error.message || "We could not load your purchased access.");
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        setLoading(false);
       }
     }
     load();
-    return () => { controller.abort(); clearTimeout(timer); };
   }, []);
 
   if (loading) return <Loading />;
@@ -102,7 +71,6 @@ function AccessPage() {
     <div className="min-h-[70vh] px-4 sm:px-6 py-10">
       <div className="mx-auto max-w-6xl">
         <PageTitle heading="My Access" text="Your purchased events, subscriptions, and digital content live here." linkText="Go to home" />
-        {purchaseMessage && <div role="status" className="mt-6 rounded-xl bg-violet-50 p-4 text-sm text-violet-800">{purchaseMessage} <Link href="/orders" className="font-semibold underline">View orders</Link></div>}
 
         {error ? (
           <div role="alert" className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
@@ -191,7 +159,7 @@ function AccessPage() {
                             </a>
                           ) : null}
                           <div className="flex flex-wrap gap-3 pt-1">
-                            <TicketDownloadButton ticketCode={ticket.ticketCode} />
+                            <a href={`/api/tickets/${ticket.ticketCode}?format=pdf`} className="inline-flex items-center gap-1 text-sm font-medium text-violet-700"><DownloadIcon size={14} /> Ticket PDF</a>
                             <a href={`/api/tickets/${ticket.ticketCode}?format=calendar`} className="inline-flex items-center gap-1 text-sm font-medium text-violet-700"><CalendarDaysIcon size={14} /> Add to calendar</a>
                             <button onClick={() => ticketAction(ticket.ticketCode, "resend")} className="inline-flex items-center gap-1 text-sm font-medium text-violet-700"><MailIcon size={14} /> Resend</button>
                             {ticket.status === "ACTIVE" && <button onClick={() => { const email = window.prompt("Recipient's NexaAfriqa account email"); if (email) ticketAction(ticket.ticketCode, "transfer", { email }); }} className="inline-flex items-center gap-1 text-sm font-medium text-violet-700"><SendIcon size={14} /> Transfer</button>}

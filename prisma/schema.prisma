@@ -46,37 +46,36 @@ model User {
   savedEvents             SavedEvent[]
   organizerFollows        OrganizerFollow[]
   verificationProfile     VerificationProfile?
-  auditionApplications    AuditionApplication[]
 }
 
 model VerificationProfile {
-  id             String    @id @default(cuid())
-  userId         String    @unique
-  profileType    String
-  identityStatus String    @default("PENDING")
-  phoneVerified  Boolean   @default(false)
-  payoutVerified Boolean   @default(false)
-  verifiedAt     DateTime?
-  reviewedBy     String?
-  metadata       Json      @default("{}")
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  profileType       String
+  identityStatus    String   @default("PENDING")
+  phoneVerified     Boolean  @default(false)
+  payoutVerified    Boolean  @default(false)
+  verifiedAt        DateTime?
+  reviewedBy        String?
+  metadata          Json     @default("{}")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
-  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  auditLogs VerificationAudit[]
-
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  auditLogs         VerificationAudit[]
+  
   @@index([identityStatus])
   @@index([profileType, identityStatus])
 }
 
 model VerificationAudit {
-  id             String   @id @default(cuid())
+  id             String             @id @default(cuid())
   verificationId String
   actorId        String
   fromStatus     String
   toStatus       String
   reason         String?
-  createdAt      DateTime @default(now())
+  createdAt      DateTime           @default(now())
 
   verification VerificationProfile @relation(fields: [verificationId], references: [id], onDelete: Cascade)
 
@@ -247,22 +246,22 @@ model Coupon {
 }
 
 model Store {
-  id                    String                @id @default(cuid())
-  userId                String                @unique
+  id                    String         @id @default(cuid())
+  userId                String         @unique
   name                  String
-  username              String                @unique
+  username              String         @unique
   description           String
-  status                String                @default("pending")
-  isActive              Boolean               @default(false)
-  storeType             StoreType             @default(GENERAL)
+  status                String         @default("pending")
+  isActive              Boolean        @default(false)
+  storeType             StoreType      @default(GENERAL)
   logo                  String
   email                 String
   contact               String
   websiteUrl            String?
   bannerImage           String?
-  gallery               String[]              @default([])
-  createdAt             DateTime              @default(now())
-  updatedAt             DateTime              @updatedAt
+  gallery               String[]       @default([])
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
   address               String
   town                  String?
   city                  String?
@@ -270,16 +269,16 @@ model Store {
   orders                Order[]
   products              Product[]
   events                Event[]
-  user                  User                  @relation("StoreUser", fields: [userId], references: [id])
-  conversationsAsVendor Conversation[]        @relation("VendorStore")
+  user                  User           @relation("StoreUser", fields: [userId], references: [id])
+  conversationsAsVendor Conversation[] @relation("VendorStore")
   landlordVerification  LandlordVerification?
 
   @@index([name])
 }
 
 model LandlordVerification {
-  id                   String    @id @default(cuid())
-  storeId              String    @unique
+  id                   String   @id @default(cuid())
+  storeId              String   @unique
   nationalIdFrontUrl   String
   nationalIdBackUrl    String
   propertyPhotoUrl     String
@@ -288,12 +287,12 @@ model LandlordVerification {
   nationalIdNumber     String
   propertyName         String
   ownershipDetails     String
-  status               String    @default("pending")
+  status               String   @default("pending")
   reviewedAt           DateTime?
   reviewedBy           String?
   rejectionReason      String?
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 
   store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
@@ -322,14 +321,14 @@ model VendorBalance {
 }
 
 model SellerLedgerEntry {
-  id            String                @id @default(cuid())
+  id            String                  @id @default(cuid())
   userId        String
   entryType     SellerLedgerEntryType
-  amount        Decimal               @db.Decimal(10, 2)
+  amount        Decimal                 @db.Decimal(10, 2)
   referenceType String
   referenceId   String
-  metadata      Json                  @default("{}")
-  createdAt     DateTime              @default(now())
+  metadata      Json                    @default("{}")
+  createdAt     DateTime                @default(now())
 
   @@unique([entryType, referenceType, referenceId])
   @@index([userId, entryType, createdAt])
@@ -419,8 +418,8 @@ model Dispute {
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
 
-  order    Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  opener   User              @relation("OpenedBy", fields: [openedBy], references: [id])
+  order  Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  opener User  @relation("OpenedBy", fields: [openedBy], references: [id])
   evidence DisputeEvidence[]
   timeline DisputeTimeline[]
 }
@@ -992,19 +991,17 @@ model Event {
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
-  product              Product?              @relation(fields: [productId], references: [id], onDelete: SetNull)
-  store                Store?                @relation(fields: [storeId], references: [id], onDelete: SetNull)
-  ticketTiers          EventTicketTier[]
-  tickets              Ticket[]
-  staff                EventStaff[]
-  checkIns             EventCheckIn[]
-  waitlistEntries      EventWaitlistEntry[]
-  sessions             EventSession[]
-  campaigns            EventCampaign[]
-  auditLogs            EventAuditLog[]
-  saves                SavedEvent[]
-  audition             Audition?
-  auditionApplications AuditionApplication[]
+  product         Product?             @relation(fields: [productId], references: [id], onDelete: SetNull)
+  store           Store?               @relation(fields: [storeId], references: [id], onDelete: SetNull)
+  ticketTiers     EventTicketTier[]
+  tickets         Ticket[]
+  staff           EventStaff[]
+  checkIns        EventCheckIn[]
+  waitlistEntries EventWaitlistEntry[]
+  sessions        EventSession[]
+  campaigns       EventCampaign[]
+  auditLogs       EventAuditLog[]
+  saves           SavedEvent[]
 
   @@index([storeId])
   @@index([status])
@@ -1083,10 +1080,10 @@ model Ticket {
   createdAt             DateTime  @default(now())
   updatedAt             DateTime?
 
-  event     Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  event     Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
   tier      EventTicketTier? @relation(fields: [tierId], references: [id], onDelete: Restrict)
-  order     Order?           @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  user      User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order     Order?          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user      User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
   checkIn   EventCheckIn?
   auditLogs EventAuditLog[]
 
@@ -1163,74 +1160,6 @@ model EventWaitlistEntry {
   @@index([eventId])
   @@index([userId])
   @@index([status])
-}
-
-model Audition {
-  id                 String    @id @default(cuid())
-  eventId            String    @unique
-  callingLabel       String?
-  applicationOpenAt  DateTime?
-  applicationCloseAt DateTime?
-  auditionDate       DateTime?
-  auditionVenue      String?
-  maxApplicants      Int?
-  status             String    @default("OPEN")
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
-
-  event        Event                 @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  applications AuditionApplication[]
-  slots        AuditionSlot[]
-}
-
-model AuditionSlot {
-  id          String   @id @default(cuid())
-  auditionId  String
-  startsAt    DateTime
-  endsAt      DateTime
-  capacity    Int      @default(1)
-  bookedCount Int      @default(0)
-  status      String   @default("OPEN")
-  venue       String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  audition     Audition              @relation(fields: [auditionId], references: [id], onDelete: Cascade)
-  applications AuditionApplication[]
-
-  @@index([auditionId, startsAt])
-  @@index([status])
-}
-
-model AuditionApplication {
-  id               String    @id @default(cuid())
-  auditionId       String
-  eventId          String
-  slotId           String?
-  userId           String?
-  applicantName    String
-  applicantEmail   String
-  phone            String?
-  performanceType  String?
-  experienceLevel  String?
-  bio              String?
-  videoUrl         String?
-  songOrPiece      String?
-  notes            String?
-  status           String    @default("PENDING")
-  reviewedByUserId String?
-  reviewedAt       DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-
-  audition Audition      @relation(fields: [auditionId], references: [id], onDelete: Cascade)
-  event    Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  slot     AuditionSlot? @relation(fields: [slotId], references: [id], onDelete: SetNull)
-  user     User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
-
-  @@index([auditionId, status])
-  @@index([eventId])
-  @@index([slotId])
 }
 
 model SavedEvent {

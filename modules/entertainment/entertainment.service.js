@@ -212,7 +212,7 @@ export async function createEventForProduct(product, extra = {}, db = prisma) {
   return event;
 }
 
-export async function createPurchaseEntitlements({ userId, orderId, product, quantity = 1, ticketTierId = null, attendeeData = null, db = prisma, sendEmail = true, capacityReserved = false }) {
+export async function createPurchaseEntitlements({ userId, orderId, product, quantity = 1, ticketTierId = null, attendeeData = null, db = prisma }) {
   if (!product?.id || !orderId) return [];
 
   const metadata = buildAccessMetadata(product, quantity);
@@ -258,13 +258,9 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
 
       const remainingToCreate = quantity - existingTickets.length;
       const maxCapacity = Number(product.maxCapacity || 0);
-      const lockedProductRows = db.$queryRaw ? await db.$queryRaw`
-        SELECT "ticketsSold", "maxCapacity" FROM "Product" WHERE "id" = ${product.id} FOR UPDATE
-      ` : [];
-      const lockedProduct = lockedProductRows[0];
-      const sold = capacityReserved ? Number(lockedProduct?.ticketsSold ?? 0) : Number(lockedProduct?.ticketsSold ?? await db.ticket.count({ where: { eventId: event.id } }));
+      const sold = await db.ticket.count({ where: { eventId: event.id } });
       const available = maxCapacity > 0 ? maxCapacity - sold : Number.MAX_SAFE_INTEGER;
-      if (!capacityReserved && maxCapacity > 0 && available < remainingToCreate) {
+      if (maxCapacity > 0 && available < remainingToCreate) {
         await db.eventWaitlistEntry.create({
           data: {
             eventId: event.id,
@@ -304,7 +300,7 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
         if (db.eventTicketTier.update) await db.eventTicketTier.update({ where: { id: tier.id }, data: { soldCount: { increment: 1 } } });
         if (db.eventAuditLog?.create) await db.eventAuditLog.create({ data: { eventId: event.id, ticketId: ticket.id, actorId: userId, action: "TICKET_ISSUED", details: { orderId, tier: tier.name } } });
 
-        if (sendEmail && (attendeeData?.email || buyer?.email)) {
+        if (attendeeData?.email || buyer?.email) {
           try {
             await sendTicketEmail({
               to: attendeeData?.email || buyer.email,
@@ -321,9 +317,6 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
             if (db.eventAuditLog?.create) await db.eventAuditLog.create({ data: { eventId: event.id, ticketId: ticket.id, actorId: userId, action: "TICKET_EMAIL_FAILED", details: { message: String(error?.message || "Delivery failed").slice(0, 300) } } });
           }
         }
-      }
-      if (!capacityReserved && maxCapacity > 0 && db.product?.update) {
-        await db.product.update({ where: { id: product.id }, data: { ticketsSold: { increment: remainingToCreate } } });
       }
       return [...existingTickets, ...created];
     }

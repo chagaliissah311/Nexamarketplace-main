@@ -8,7 +8,6 @@ import clientLogger from '@/lib/clientLogger'
 import { useAuth } from '@clerk/nextjs';
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { checkoutDestination, isTicketPurchase } from "@/lib/checkoutDestination";
 
 export default function Orders() {
     const { userId } = useAuth();
@@ -55,23 +54,15 @@ export default function Orders() {
 
     useEffect(() => {
         const paymentStatus = searchParams.get("payment");
-        const orderIds = searchParams.getAll("orderId");
-        const reference = searchParams.get("reference");
-        const purchaseOrders = orders.filter((order) => orderIds.includes(order.id) || (reference && order.payheroReference === reference));
-        const ticketOrders = purchaseOrders.filter((order) => isTicketPurchase(order.orderItems));
+        const hasPaidEventOrder = orders.some((order) => order.isPaid && order.orderItems?.some((item) => ['IN_PERSON_SESSION', 'LIVE_STREAM_EVENT'].includes(item?.product?.type)));
         const hasPendingOrder = orders.some((order) => {
             if (order?.isPaid || !order?.paymentExpiresAt) return false
             return new Date(order.paymentExpiresAt) > new Date()
         })
 
-        if (["pending", "processing", "success"].includes(paymentStatus)) {
-            if (ticketOrders.length) {
-                router.replace(checkoutDestination(ticketOrders));
-                return;
-            }
-
-            const poll = setTimeout(() => fetchOrders(true), 3000);
-            return () => clearTimeout(poll);
+        if (paymentStatus === "pending" && hasPaidEventOrder) {
+            router.replace("/access?payment=success");
+            return;
         }
 
         if (hasPendingOrder) {
@@ -93,7 +84,7 @@ export default function Orders() {
             if (!response.ok) throw new Error(data.error || 'Payment could not be started')
             if (data.redirectUrl) window.location.assign(data.redirectUrl)
             else {
-                router.replace(checkoutDestination([order]))
+                router.replace("/orders?payment=pending")
                 await fetchOrders(true)
             }
         } catch (paymentError) {

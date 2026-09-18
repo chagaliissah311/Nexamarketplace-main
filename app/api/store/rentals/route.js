@@ -83,18 +83,8 @@ export async function POST(request) {
     }
 
     const imageFiles = [];
-    const imageUrls = [];
     for (const [key, value] of formData.entries()) {
-      if (key === 'imageUrls' && typeof value === 'string') {
-        try {
-          const parsed = JSON.parse(value);
-          if (Array.isArray(parsed)) imageUrls.push(...parsed.filter(Boolean));
-        } catch {
-          // ignore invalid JSON values; the form should still process direct uploads
-        }
-      }
-
-      if (key.startsWith('images') && value && typeof value === 'object' && typeof value.arrayBuffer === 'function') {
+      if (key.startsWith("images") && value && typeof value === "object" && typeof value.arrayBuffer === "function") {
         imageFiles.push(value);
       }
     }
@@ -103,7 +93,7 @@ export async function POST(request) {
       return NextResponse.json({ error: `Too many files (max ${MAX_FILES})` }, { status: 400 });
     }
 
-    const uploadedUrls = [...imageUrls];
+    const uploadedUrls = [];
     for (const image of imageFiles) {
       if (image.size > MAX_FILE_SIZE) {
         logger.warn({ userId, requestId, name: image.name, size: image.size }, 'Upload rejected - file too large');
