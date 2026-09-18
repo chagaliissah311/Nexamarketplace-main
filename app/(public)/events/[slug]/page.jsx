@@ -4,9 +4,22 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { format } from "date-fns";
+import { createFile as createMp4File } from "mp4box";
 import { buildEventPurchaseUrl } from "@/lib/eventPurchase";
 import { getYouTubeEmbedUrl, getYouTubeThumbnailUrl } from "@/lib/youtube";
 import { CalendarDays, MapPin, ShieldCheck, Ticket, Share2, Clock3, Sparkles, Users, ChevronRight, Heart, BadgeCheck, Map, CircleDollarSign, CheckCircle2, Ear, Accessibility, UserRoundCheck, Download, CalendarPlus, Play } from "lucide-react";
+
+async function readMp4Duration(file) {
+  const buffer = await file.arrayBuffer();
+  buffer.fileStart = 0;
+  return new Promise((resolve, reject) => {
+    const parser = createMp4File();
+    parser.onReady = (info) => resolve(info.duration / info.timescale);
+    parser.onError = reject;
+    parser.appendBuffer(buffer);
+    parser.flush();
+  });
+}
 
 export default function EventDetailPage() {
   const { slug } = useParams();
@@ -161,7 +174,20 @@ export default function EventDetailPage() {
     preview.ondurationchange = checkDuration;
     preview.onloadeddata = checkDuration;
     preview.oncanplay = checkDuration;
-    preview.onerror = () => {
+    preview.onerror = async () => {
+      if (extension === ".mp4") {
+        try {
+          const duration = await readMp4Duration(file);
+          cleanup();
+          if (duration > 30) {
+            setVideoFile(null);
+            setVideoError("The performance video must be 30 seconds or shorter.");
+            return;
+          }
+          setVideoFile({ file, duration });
+          return;
+        } catch {}
+      }
       cleanup();
       setVideoFile(null);
       setVideoError("The video duration could not be read. Choose another video.");
