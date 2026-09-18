@@ -128,6 +128,7 @@ export default function EventDetailPage() {
       setVideoError("The performance video must be 15 MB or smaller.");
       return;
     }
+    setVideoFile({ file, duration: null });
     setValidatingVideo(true);
     const preview = document.createElement("video");
     const objectUrl = URL.createObjectURL(file);
@@ -145,6 +146,7 @@ export default function EventDetailPage() {
       const duration = preview.duration;
       cleanup();
       if (duration > 30) {
+        setVideoFile(null);
         setVideoError("The performance video must be 30 seconds or shorter.");
         return;
       }
@@ -161,6 +163,7 @@ export default function EventDetailPage() {
     preview.oncanplay = checkDuration;
     preview.onerror = () => {
       cleanup();
+      setVideoFile(null);
       setVideoError("The video duration could not be read. Choose another video.");
     };
     preview.muted = true;
