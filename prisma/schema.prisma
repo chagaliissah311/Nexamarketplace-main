@@ -46,6 +46,7 @@ model User {
   savedEvents             SavedEvent[]
   organizerFollows        OrganizerFollow[]
   verificationProfile     VerificationProfile?
+  auditionApplications    AuditionApplication[]
 }
 
 model VerificationProfile {
@@ -1002,6 +1003,8 @@ model Event {
   campaigns       EventCampaign[]
   auditLogs       EventAuditLog[]
   saves           SavedEvent[]
+  audition        Audition?
+  auditionApplications AuditionApplication[]
 
   @@index([storeId])
   @@index([status])
@@ -1160,6 +1163,74 @@ model EventWaitlistEntry {
   @@index([eventId])
   @@index([userId])
   @@index([status])
+}
+
+model Audition {
+  id                 String    @id @default(cuid())
+  eventId            String    @unique
+  callingLabel       String?
+  applicationOpenAt  DateTime?
+  applicationCloseAt DateTime?
+  auditionDate       DateTime?
+  auditionVenue      String?
+  maxApplicants      Int?
+  status             String    @default("OPEN")
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  event        Event                 @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  applications AuditionApplication[]
+  slots        AuditionSlot[]
+}
+
+model AuditionSlot {
+  id          String   @id @default(cuid())
+  auditionId  String
+  startsAt    DateTime
+  endsAt      DateTime
+  capacity    Int      @default(1)
+  bookedCount Int      @default(0)
+  status      String   @default("OPEN")
+  venue       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  audition     Audition              @relation(fields: [auditionId], references: [id], onDelete: Cascade)
+  applications AuditionApplication[]
+
+  @@index([auditionId, startsAt])
+  @@index([status])
+}
+
+model AuditionApplication {
+  id               String    @id @default(cuid())
+  auditionId       String
+  eventId          String
+  slotId           String?
+  userId           String?
+  applicantName    String
+  applicantEmail   String
+  phone            String?
+  performanceType  String?
+  experienceLevel  String?
+  bio              String?
+  videoUrl         String?
+  songOrPiece      String?
+  notes            String?
+  status           String    @default("PENDING")
+  reviewedByUserId String?
+  reviewedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime @updatedAt
+
+  audition Audition      @relation(fields: [auditionId], references: [id], onDelete: Cascade)
+  event    Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  slot     AuditionSlot? @relation(fields: [slotId], references: [id])
+  user     User?         @relation(fields: [userId], references: [id])
+
+  @@index([auditionId, status])
+  @@index([eventId])
+  @@index([slotId])
 }
 
 model SavedEvent {

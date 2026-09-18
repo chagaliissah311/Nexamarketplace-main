@@ -1,0 +1,48 @@
+import { randomUUID } from "crypto";
+import { NextResponse } from "next/server";
+import { auth } from "@clerk/nextjs/server";
+import { checkRateLimit } from "@/lib/redisRateLimiter";
+import { uploadFileToR2 } from "@/lib/r2.js";
+
+const MAX_VIDEO_SIZE = 15 * 1024 * 1024;
+const MAX_VIDEO_DURATION_SECONDS = 30;
+const ALLOWED_VIDEO_TYPES = new Set(["video/mp4", "video/webm", "video/quicktime"]);
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request) {
+  const { userId } = await auth();
+  if (!userId) return NextResponse.json({ error: "Sign in before uploading a performance video." }, { status: 401 });
+
+  const ip = request.headers.get("x-forwarded-for") || "global";
+  const limit = await checkRateLimit(`audition-video:${ip}`, 10, 60 * 60 * 1000);
+  if (!limit.allowed) {
+    return NextResponse.json({ error: "Too many video uploads. Try again later." }, { status: 429 });
+  }
+
+  try {
+    const formData = await request.formData();
+    const file = formData.get("video");
+    const duration = Number(formData.get("duration"));
+
+    if (!(file instanceof File)) {
+      return NextResponse.json({ error: "A performance video is required." }, { status: 400 });
+    }
+    if (!ALLOWED_VIDEO_TYPES.has(file.type)) {
+      return NextResponse.json({ error: "Use an MP4, WebM, or MOV video." }, { status: 400 });
+    }
+    if (file.size > MAX_VIDEO_SIZE) {
+      return NextResponse.json({ error: "The performance video must be 15 MB or smaller." }, { status: 400 });
+    }
+    if (!Number.isFinite(duration) || duration <= 0 || duration > MAX_VIDEO_DURATION_SECONDS) {
+      return NextResponse.json({ error: "The performance video must be 30 seconds or shorter." }, { status: 400 });
+    }
+
+    const extension = file.name.includes(".") ? file.name.slice(file.name.lastIndexOf(".")).toLowerCase() : ".mp4";
+    const key = `auditions/videos/${randomUUID()}${extension}`;
+    await uploadFileToR2(Buffer.from(await file.arrayBuffer()), key, file.type);
+    return NextResponse.json({ fileId: `r2:${key}` });
+  } catch (error) {
+    return NextResponse.json({ error: error.message || "Unable to upload performance video." }, { status: 500 });
+  }
+}

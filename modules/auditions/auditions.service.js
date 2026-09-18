@@ -129,6 +129,8 @@ export async function applyToAudition(input, userId = null) {
   const applicantName = clean(input.applicantName, 160);
   const applicantEmail = clean(input.applicantEmail, 320)?.toLowerCase();
   if (!slotId || !applicantName || !applicantEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(applicantEmail)) throw new Error("INVALID_APPLICATION_DETAILS");
+  const videoUrl = clean(input.videoUrl, 2000);
+  if (videoUrl && !/^r2:auditions\/videos\/[a-zA-Z0-9-]+\.(mp4|webm|mov)$/i.test(videoUrl)) throw new Error("INVALID_APPLICATION_VIDEO");
 
   return prisma.$transaction(async (tx) => {
     const slot = await tx.auditionSlot.findUnique({
@@ -159,7 +161,7 @@ export async function applyToAudition(input, userId = null) {
         performanceType: clean(input.performanceType, 120),
         experienceLevel: clean(input.experienceLevel, 120),
         bio: clean(input.bio, 3000),
-        videoUrl: clean(input.videoUrl, 2000),
+        videoUrl,
         songOrPiece: clean(input.songOrPiece, 300),
         notes: clean(input.notes, 2000),
       },

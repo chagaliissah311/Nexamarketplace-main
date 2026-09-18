@@ -18,6 +18,11 @@ export default function EventDetailPage() {
   const [saved, setSaved] = useState(false);
   const [following, setFollowing] = useState(false);
   const [playPromo, setPlayPromo] = useState(false);
+  const [applicationForm, setApplicationForm] = useState({ slotId: "", applicantName: "", applicantEmail: "", phone: "", performanceType: "", experienceLevel: "", bio: "", videoUrl: "" });
+  const [videoFile, setVideoFile] = useState(null);
+  const [videoError, setVideoError] = useState("");
+  const [applicationMessage, setApplicationMessage] = useState("");
+  const [submittingApplication, setSubmittingApplication] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -70,8 +75,70 @@ export default function EventDetailPage() {
     router.push(event.productId ? `/events/${event.slug}/checkout${window.location.search}` : buildEventPurchaseUrl({ title: event.title, slug: event.slug }));
   };
 
+  async function submitApplication(submitEvent) {
+    submitEvent.preventDefault();
+    if (!videoFile) {
+      setVideoError("Upload a performance video before submitting.");
+      return;
+    }
+    setSubmittingApplication(true);
+    setApplicationMessage("");
+    setVideoError("");
+    try {
+      const uploadData = new FormData();
+      uploadData.append("video", videoFile.file);
+      uploadData.append("duration", String(videoFile.duration));
+      const uploadResponse = await fetch("/api/auditions/video", { method: "POST", body: uploadData });
+      const uploadPayload = await uploadResponse.json().catch(() => ({}));
+      if (!uploadResponse.ok) throw new Error(uploadPayload.error || "Unable to upload performance video.");
+
+      const response = await fetch("/api/auditions/applications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...applicationForm, videoUrl: uploadPayload.fileId }) });
+      const payload = await response.json().catch(() => ({}));
+      setApplicationMessage(response.ok ? "Application submitted. Track your status in My auditions. Sign in with the same verified email if you applied as a guest." : payload.error || "Unable to submit application.");
+      if (response.ok) {
+        setApplicationForm((current) => ({ ...current, slotId: "", applicantName: "", applicantEmail: "", phone: "", performanceType: "", experienceLevel: "", bio: "", videoUrl: "" }));
+        setVideoFile(null);
+      }
+    } catch (error) {
+      setVideoError(error.message || "Unable to upload performance video.");
+    } finally {
+      setSubmittingApplication(false);
+    }
+  }
+
+  function handleVideoChange(changeEvent) {
+    const file = changeEvent.target.files?.[0];
+    setVideoError("");
+    setVideoFile(null);
+    if (!file) return;
+    if (!["video/mp4", "video/webm", "video/quicktime"].includes(file.type)) {
+      setVideoError("Use an MP4, WebM, or MOV video.");
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setVideoError("The performance video must be 15 MB or smaller.");
+      return;
+    }
+    const preview = document.createElement("video");
+    preview.preload = "metadata";
+    preview.onloadedmetadata = () => {
+      URL.revokeObjectURL(preview.src);
+      if (!Number.isFinite(preview.duration) || preview.duration <= 0 || preview.duration > 30) {
+        setVideoError("The performance video must be 30 seconds or shorter.");
+        return;
+      }
+      setVideoFile({ file, duration: preview.duration });
+    };
+    preview.onerror = () => {
+      URL.revokeObjectURL(preview.src);
+      setVideoError("The video duration could not be read. Choose another video.");
+    };
+    preview.src = URL.createObjectURL(file);
+  }
+
   const performers = Array.isArray(event?.performers) ? event.performers : [];
   const schedule = event?.sessions || [];
+  const auditionSlots = event?.audition?.slots || [];
   const youtubeEmbedUrl = getYouTubeEmbedUrl(event?.promoVideoUrl);
   const youtubeThumbnail = getYouTubeThumbnailUrl(event?.promoVideoUrl);
   const heroImage = event?.heroImage || event?.product?.images?.[0] || youtubeThumbnail;
@@ -180,6 +247,44 @@ export default function EventDetailPage() {
                     </div>
                   ))}
                 </div>
+              </section>}
+
+              {auditionSlots.length > 0 && <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                <h2 className="text-lg font-semibold text-slate-800">Audition times</h2>
+                <div className="mt-4 space-y-3">
+                  {auditionSlots.map((slot) => {
+                    const remaining = Math.max(Number(slot.capacity) - Number(slot.bookedCount || 0), 0);
+                    return <div key={slot.id} className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p className="font-semibold text-slate-800">{format(new Date(slot.startsAt), "EEEE, dd MMM yyyy")}</p>
+                        <p className="text-sm text-slate-600">{format(new Date(slot.startsAt), "h:mm a")} - {format(new Date(slot.endsAt), "h:mm a")}</p>
+                        {slot.venue && <p className="mt-1 text-xs text-slate-500">{slot.venue}</p>}
+                      </div>
+                      <p className={`text-xs font-semibold ${remaining > 0 ? "text-emerald-700" : "text-rose-600"}`}>
+                        {remaining > 0 ? `${remaining} place${remaining === 1 ? "" : "s"} available` : "Fully booked"}
+                      </p>
+                    </div>;
+                  })}
+                </div>
+              </section>}
+
+              {event.audition && auditionSlots.length > 0 && <section className="rounded-2xl border border-violet-200 bg-violet-50/50 p-5">
+                <h2 className="text-lg font-semibold text-slate-800">Apply to audition</h2>
+                <Link href="/auditions" className="mt-2 inline-block text-sm font-semibold text-violet-700 underline">Already applied? Track your status in My auditions</Link>
+                <p className="mt-2 text-sm text-slate-600">Choose an available time and tell the organizer about your performance.</p>
+                <form onSubmit={submitApplication} className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <select required className="ui-input sm:col-span-2" value={applicationForm.slotId} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, slotId: submitEvent.target.value })}><option value="">Choose an audition time</option>{auditionSlots.filter((slot) => Number(slot.bookedCount) < Number(slot.capacity)).map((slot) => <option key={slot.id} value={slot.id}>{format(new Date(slot.startsAt), "dd MMM yyyy, h:mm a")} - {format(new Date(slot.endsAt), "h:mm a")}</option>)}</select>
+                  <input required className="ui-input" placeholder="Full name" value={applicationForm.applicantName} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, applicantName: submitEvent.target.value })} />
+                  <input required type="email" className="ui-input" placeholder="Email address" value={applicationForm.applicantEmail} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, applicantEmail: submitEvent.target.value })} />
+                  <input className="ui-input" placeholder="Phone number" value={applicationForm.phone} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, phone: submitEvent.target.value })} />
+                  <input className="ui-input" placeholder="Performance type" value={applicationForm.performanceType} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, performanceType: submitEvent.target.value })} />
+                  <input className="ui-input" placeholder="Experience level" value={applicationForm.experienceLevel} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, experienceLevel: submitEvent.target.value })} />
+                  <label className="ui-label sm:col-span-2">Performance video <input required type="file" accept="video/mp4,video/webm,video/quicktime" className="ui-input" onChange={handleVideoChange} /> <span className="mt-1 block text-xs font-normal text-slate-500">MP4, WebM, or MOV. Maximum 30 seconds and 15 MB.</span></label>
+                  <textarea required rows="4" className="ui-input sm:col-span-2" placeholder="Tell us about your act" value={applicationForm.bio} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, bio: submitEvent.target.value })} />
+                  <button disabled={submittingApplication} className="ui-button ui-button-primary sm:col-span-2">{submittingApplication ? "Submitting..." : "Submit audition application"}</button>
+                </form>
+                {videoError && <p role="alert" className="mt-3 text-sm font-semibold text-rose-700">{videoError}</p>}
+                {applicationMessage && <p className="mt-3 text-sm font-semibold text-slate-700">{applicationMessage}</p>}
               </section>}
 
               {performers.length > 0 && (

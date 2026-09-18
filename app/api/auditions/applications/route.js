@@ -17,12 +17,14 @@ export async function GET() {
 
 export async function POST(request) {
   const { userId } = await auth();
+  if (!userId) return NextResponse.json({ error: "Sign in before submitting an audition application." }, { status: 401 });
   try {
     const application = await applyToAudition(await request.json(), userId || null);
     return NextResponse.json({ application }, { status: 201 });
   } catch (error) {
     const messages = {
       INVALID_APPLICATION_DETAILS: "Name and a valid email are required.",
+      INVALID_APPLICATION_VIDEO: "Upload a valid performance video before submitting.",
       AUDITION_SLOT_UNAVAILABLE: "That audition time is no longer available.",
       AUDITION_SLOT_FULL: "That audition time is fully booked.",
       APPLICATIONS_CLOSED: "Applications are currently closed.",
