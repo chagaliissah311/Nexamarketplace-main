@@ -7,7 +7,7 @@ import { format } from "date-fns";
 import { createFile as createMp4File } from "mp4box";
 import { buildEventPurchaseUrl } from "@/lib/eventPurchase";
 import { getYouTubeEmbedUrl, getYouTubeThumbnailUrl } from "@/lib/youtube";
-import { BadgeCheck, CalendarDays, CheckCircle2, CircleDollarSign, Clock3, Crown, Download, Ear, Flame, Gift, Heart, Map, MapPin, Music, Play, Share2, ShieldCheck, Sparkles, Ticket, UserRoundCheck, Users, Utensils, Accessibility, CalendarPlus, ChevronRight } from "lucide-react";
+import { BadgeCheck, CalendarDays, CheckCircle2, CircleDollarSign, Clock3, Crown, Download, Ear, Gift, Heart, Map, MapPin, Music, Play, Share2, ShieldCheck, Sparkles, Ticket, UserRoundCheck, Users, Utensils, Accessibility, CalendarPlus, ChevronRight } from "lucide-react";
 
 function benefitIcon(value) {
   const text = String(value || "").toLowerCase();
@@ -287,22 +287,17 @@ export default function EventDetailPage() {
                   <h2 className="text-lg font-semibold text-slate-800">Ticket tiers</h2>
                   <div className="mt-4 grid gap-4 sm:grid-cols-2">
                     {(event.ticketTiers || []).map((tier, index) => {
-                      const capacity = tier.capacity == null ? null : Number(tier.capacity);
-                      const remaining = capacity == null ? null : Math.max(capacity - Number(tier.soldCount || 0), 0);
-                      const soldOut = remaining === 0;
-                      const limited = remaining != null && remaining <= 20 && !soldOut;
+                      const soldOut = tier.capacity != null && Number(tier.capacity) - Number(tier.soldCount || 0) <= 0;
                       const accent = ["bg-[#f4c95d]", "bg-[#f28d70]", "bg-[#83c9bc]"][index % 3];
                       const benefits = Array.isArray(tier.benefits) ? tier.benefits.filter(Boolean).slice(0, 2) : [];
                       const benefitText = benefits.length ? benefits.join(" - ") : "Access to the event and secure QR entry";
                       const BenefitIcon = benefitIcon(benefitText);
-                      const soldPercent = capacity ? Math.min(100, Math.max(0, ((capacity - remaining) / capacity) * 100)) : 0;
                       return <div key={tier.id} className={`relative overflow-hidden rounded-[1.25rem] border-2 p-5 ${soldOut ? "border-rose-200 opacity-60" : "border-slate-200 shadow-sm"}`}>
                         <span className={`absolute right-0 top-0 h-24 w-24 translate-x-8 -translate-y-8 rounded-full ${accent}`} />
-                        {(index === 1 || limited) && <span className="absolute left-4 top-4 z-10 flex items-center gap-1 rounded-full bg-slate-950 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-white">{limited ? <Flame className="h-3 w-3 text-[#f4c95d]" /> : <Sparkles className="h-3 w-3 text-[#f4c95d]" />}{limited ? "Limited" : "Popular"}</span>}
-                        <div className={index === 1 || limited ? "pt-7" : ""}><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-500">{tier.description || "General admission"}</p><div className="mt-2 flex items-start justify-between gap-3"><h3 className="text-2xl font-black tracking-tight text-slate-950">{tier.name}</h3><span className={`flex min-w-20 flex-col items-center rounded-xl px-3 py-2 ${accent} text-slate-950`}><span className="text-[10px] font-bold uppercase tracking-widest">KES</span><span className="text-2xl font-black leading-none">{Number(tier.price).toLocaleString()}</span></span></div></div>
+                        {index === 1 && <span className="absolute left-4 top-4 z-10 flex items-center gap-1 rounded-full bg-slate-950 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-white"><BadgeCheck className="h-3 w-3 text-[#f4c95d]" />Popular</span>}
+                        <div className={index === 1 ? "pt-7" : ""}><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-500">{tier.description || "General admission"}</p><div className="mt-2 flex items-start justify-between gap-3"><h3 className="text-2xl font-black tracking-tight text-slate-950">{tier.name}</h3><span className={`flex min-w-20 flex-col items-center rounded-xl px-3 py-2 ${accent} text-slate-950`}><span className="text-[10px] font-bold uppercase tracking-widest">KES</span><span className="text-2xl font-black leading-none">{Number(tier.price).toLocaleString()}</span></span></div></div>
                         <p className="mt-5 flex min-h-10 items-start gap-2 text-sm leading-5 text-slate-700"><BenefitIcon className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />{benefitText}</p>
-                        {capacity != null && <div className="mt-4"><div className="mb-1 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500"><span className="flex items-center gap-1"><Users className="h-3 w-3" />Availability</span><span>{remaining} left</span></div><span className="block h-1.5 overflow-hidden rounded-full bg-slate-200"><span className="block h-full rounded-full bg-slate-950" style={{ width: `${soldPercent}%` }} /></span></div>}
-                        <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-slate-950/10 pt-3 text-[11px] font-bold uppercase tracking-wider text-slate-600"><span>{tier.saleEndsAt ? `Ends ${format(new Date(tier.saleEndsAt), "dd MMM")}` : "On sale now"}</span><span>{soldOut ? "Sold out" : remaining == null ? "Available" : `${remaining} left`}</span></div>
+                        <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-slate-950/10 pt-3 text-[11px] font-bold uppercase tracking-wider text-slate-600"><span>{tier.saleEndsAt ? `Ends ${format(new Date(tier.saleEndsAt), "dd MMM")}` : "On sale now"}</span><span>{soldOut ? "Sold out" : "Available"}</span></div>
                       </div>;
                     })}
                   </div>
