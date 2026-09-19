@@ -73,4 +73,30 @@ describe("ticket email flow", () => {
       }),
     );
   });
+
+  it("issues tickets for multiple tiers in the same order", async () => {
+    const prisma = (await import("@/lib/prisma")).default;
+    prisma.eventTicketTier.findFirst
+      .mockResolvedValueOnce({ id: "tier_early", name: "Early Bird", price: 100 })
+      .mockResolvedValueOnce({ id: "tier_vip", name: "VIP", price: 300 });
+    prisma.ticket.findMany.mockResolvedValue([]);
+
+    await createPurchaseEntitlements({
+      userId: "user_1",
+      orderId: "order_1",
+      ticketTierId: "tier_early",
+      product: { id: "prod_live", name: "Launch Night", type: "IN_PERSON_SESSION", price: 100, maxCapacity: 300 },
+      quantity: 1,
+    });
+    await createPurchaseEntitlements({
+      userId: "user_1",
+      orderId: "order_1",
+      ticketTierId: "tier_vip",
+      product: { id: "prod_live", name: "Launch Night", type: "IN_PERSON_SESSION", price: 300, maxCapacity: 300 },
+      quantity: 1,
+    });
+
+    expect(prisma.ticket.create).toHaveBeenCalledTimes(2);
+    expect(prisma.ticket.create.mock.calls.map(([call]) => call.data.tierId)).toEqual(["tier_early", "tier_vip"]);
+  });
 });

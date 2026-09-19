@@ -248,7 +248,7 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
       }
 
       const existingTickets = await db.ticket.findMany({
-        where: { eventId: event.id, orderId },
+        where: { eventId: event.id, orderId, tierId: tier.id },
         select: { id: true, ticketCode: true, status: true },
         orderBy: { createdAt: "asc" },
       });
