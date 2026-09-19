@@ -149,7 +149,7 @@ export async function applyToAudition(input, userId = null) {
     const reserved = await tx.auditionSlot.updateMany({ where: { id: slot.id, status: "OPEN", bookedCount: { lt: slot.capacity } }, data: { bookedCount: { increment: 1 } } });
     if (reserved.count !== 1) throw new Error("AUDITION_SLOT_FULL");
 
-    return tx.auditionApplication.create({
+    const application = await tx.auditionApplication.create({
       data: {
         auditionId: slot.audition.id,
         eventId: slot.audition.eventId,
@@ -167,6 +167,18 @@ export async function applyToAudition(input, userId = null) {
       },
       select: { id: true, status: true, applicantName: true, applicantEmail: true, slotId: true, createdAt: true },
     });
+
+    if (slot.audition.maxApplicants != null) {
+      const applicationCount = await tx.auditionApplication.count({
+        where: { auditionId: slot.audition.id, status: { not: "REJECTED" } },
+      });
+      if (applicationCount >= slot.audition.maxApplicants) {
+        await tx.audition.update({ where: { id: slot.audition.id }, data: { status: "CLOSED" } });
+        await tx.auditionSlot.updateMany({ where: { auditionId: slot.audition.id, status: "OPEN" }, data: { status: "CLOSED" } });
+      }
+    }
+
+    return application;
   });
 }
 

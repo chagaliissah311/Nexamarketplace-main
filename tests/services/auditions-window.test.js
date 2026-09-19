@@ -35,4 +35,25 @@ describe("audition application window", () => {
       await expect(result).resolves.toEqual({ id: "application" });
     }
   });
+
+  it("closes the audition and open slots after the maximum application is accepted", async () => {
+    const create = vi.fn().mockResolvedValue({ id: "application" });
+    const closeAudition = vi.fn();
+    const closeSlots = vi.fn();
+    prisma.$transaction.mockImplementation((fn) => fn({
+      auditionSlot: {
+        findUnique: vi.fn().mockResolvedValue({ id: "slot", status: "OPEN", capacity: 5, audition: {
+          id: "audition", eventId: "event", status: "OPEN", maxApplicants: 1, _count: { applications: 0 },
+          applicationOpenAt: null, applicationCloseAt: null,
+        } }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      auditionApplication: { findFirst: vi.fn().mockResolvedValue(null), create, count: vi.fn().mockResolvedValue(1) },
+      audition: { update: closeAudition },
+      auditionSlotUpdate: closeSlots,
+    }));
+
+    await expect(applyToAudition({ slotId: "slot", applicantName: "Performer", applicantEmail: "performer@example.com" })).resolves.toEqual({ id: "application" });
+    expect(closeAudition).toHaveBeenCalledWith({ where: { id: "audition" }, data: { status: "CLOSED" } });
+  });
 });
