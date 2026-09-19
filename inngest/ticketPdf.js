@@ -2,6 +2,7 @@ import { inngest } from "./client";
 import prisma from "../lib/prisma";
 import { buildTicketPdf } from "../lib/ticketPdf.js";
 import { createTicketQrCode } from "../lib/ticketQr.js";
+import { resolveTicketDetails } from "../lib/ticketDetails.js";
 import { privateTicketPdfKey, ticketPdfExists, storeTicketPdf } from "../lib/ticketStorage.js";
 
 export const generateTicketPdf = inngest.createFunction({
@@ -12,13 +13,14 @@ export const generateTicketPdf = inngest.createFunction({
 }, async ({ event, step }) => step.run("generate-and-store", async () => {
   const ticketId = event.data?.ticketId;
   if (!ticketId) return { skipped: true };
-  const ticket = await prisma.ticket.findUnique({
-    where: { id: ticketId }, include: { event: true, tier: true, user: true, order: true },
+  let ticket = await prisma.ticket.findUnique({
+    where: { id: ticketId }, include: { event: true, tier: true, user: true, order: { include: { orderItems: true } } },
   });
   if (!ticket || !ticket.order?.isPaid || !["ACTIVE", "USED"].includes(ticket.status)
     || ["CANCELLED", "EXPIRED", "REFUNDED", "DISPUTED", "REQUIRES_REVIEW"].includes(ticket.order.status)) {
     return { skipped: true };
   }
+  ticket = await resolveTicketDetails(ticket, prisma);
   const key = privateTicketPdfKey(ticket);
   // Keep existence check, generation and upload in one serialized step.
   if (await ticketPdfExists(key)) return { ready: true };

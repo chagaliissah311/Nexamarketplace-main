@@ -234,7 +234,9 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
     }, db);
 
     if (event) {
-      let tier = ticketTierId ? await db.eventTicketTier.findFirst({ where: { id: ticketTierId, eventId: event.id, isActive: true } }) : await db.eventTicketTier.findFirst({ where: { eventId: event.id, name: "Standard Admission" } });
+      // Honor the purchased tier even if its sales have since been disabled.
+      let tier = ticketTierId ? await db.eventTicketTier.findFirst({ where: { id: ticketTierId, eventId: event.id } }) : await db.eventTicketTier.findFirst({ where: { eventId: event.id, name: "Standard Admission" } });
+      if (ticketTierId && !tier) throw new Error("Purchased ticket tier could not be found");
       if (!tier) {
         tier = await db.eventTicketTier.create({
           data: {
@@ -248,7 +250,9 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
       }
 
       const existingTickets = await db.ticket.findMany({
-        where: { eventId: event.id, orderId, tierId: tier.id },
+        // OrderItem is unique per order/product. Count legacy mistiered tickets
+        // too, so access repair cannot issue extra entry codes for that purchase.
+        where: { eventId: event.id, orderId },
         select: { id: true, ticketCode: true, status: true },
         orderBy: { createdAt: "asc" },
       });
@@ -287,7 +291,7 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
             userId,
             ticketCode,
             price: tier.price ?? product.price,
-            seatLabel: existingTickets.length + index === 0 ? "General Admission" : `Seat ${existingTickets.length + index + 1}`,
+            seatLabel: null,
             qrCode,
             attendeeName: attendeeData?.name || buyer?.name || null,
             attendeeEmail: attendeeData?.email || buyer?.email || null,

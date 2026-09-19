@@ -58,3 +58,10 @@ it("deduplicates request bursts while permitting a later retry", () => {
   expect(ticketPdfRequest("t1", 60001).id).toBe(ticketPdfRequest("t1", 65000).id);
   expect(ticketPdfRequest("t1", 60001).id).not.toBe(ticketPdfRequest("t1", 120001).id);
 });
+
+it("regenerates PDFs when the tier name, tier ID or seat changes", () => {
+  const ticket = { id: "t1", tierId: "standard", tier: { name: "Standard Admission" }, seatLabel: "General Admission" };
+  for (const change of [{ tierId: "vip" }, { tier: { name: "VIP" } }, { seatLabel: null }]) {
+    expect(privateTicketPdfKey({ ...ticket, ...change })).not.toBe(privateTicketPdfKey(ticket));
+  }
+});

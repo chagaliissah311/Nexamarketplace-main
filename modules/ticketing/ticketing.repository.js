@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { resolveTicketDetails } from "@/lib/ticketDetails.js";
 
 export function findTicketForCheckIn(ticketCode, userId) {
   return prisma.ticket.findUnique({
@@ -27,7 +28,10 @@ export function findEventOperations(eventId, userId) {
   ]);
 }
 
-export function findOwnedTicket(userId, ticketCode) { return prisma.ticket.findFirst({ where: { ticketCode, userId }, include: { user: { select: { name: true, email: true } }, tier: true, order: true, event: true } }); }
+export async function findOwnedTicket(userId, ticketCode) {
+  const ticket = await prisma.ticket.findFirst({ where: { ticketCode, userId }, include: { user: { select: { name: true, email: true } }, tier: true, order: { include: { orderItems: true } }, event: true } });
+  return resolveTicketDetails(ticket, prisma);
+}
 export function findTicketRecipient(email) { return prisma.user.findUnique({ where: { email }, select: { id: true, name: true, email: true } }); }
 export function markTicketResent(ticket, actorId) { return prisma.$transaction([prisma.ticket.update({ where: { id: ticket.id }, data: { resentAt: new Date() } }), prisma.eventAuditLog.create({ data: { eventId: ticket.eventId, ticketId: ticket.id, actorId, action: "TICKET_RESENT", details: { email: ticket.attendeeEmail || ticket.user.email } } })]); }
 export function transferTicket(ticket, actorId, recipient, attendeeName) { return prisma.$transaction([prisma.ticket.update({ where: { id: ticket.id }, data: { userId: recipient.id, attendeeName: attendeeName || recipient.name, attendeeEmail: recipient.email, transferredFromUserId: actorId, transferredAt: new Date() } }), prisma.eventAuditLog.create({ data: { eventId: ticket.eventId, ticketId: ticket.id, actorId, action: "TICKET_TRANSFERRED", details: { recipientId: recipient.id } } })]); }

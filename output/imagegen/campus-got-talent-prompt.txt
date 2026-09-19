@@ -1,0 +1,32 @@
+Tool: built-in image_gen (initial composition and refinement).
+Actual delivered resolution: 1122 x 1402 pixels. The tool did not honor the requested 3072 x 3840 resolution.
+
+Use case: ads-marketing / compositing.
+Create ONE finished professional magazine-quality event poster, portrait 4:5, highest available resolution, ideally 3072x3840. Flat full-bleed artwork, no mockup.
+Event: CAMPUS GOT TALENT, a university talent competition. Human-designed editorial quality, energetic youthful confident, disciplined grid, generous margins and breathing room.
+Input roles in provided order:
+1 is the actual photographic male dancer hero. Preserve his exact real face, natural dark skin, body proportions, joyful expression, red headband, beads, patterned trousers, white leg ornaments and dynamic raised arm pose. Feature him LARGE and prominent in central composition, naturally cut out from his background, not illustrated or airbrushed.
+2 is the actual female singer silhouette supporting hero photo. Keep her silhouette and microphone pose, use beside and slightly behind dancer in balanced two-performer photographic collage; do not invent facial details. Both people should occupy a substantial middle area.
+3 is NexaAfriqa brand artwork: use only actual central N/Africa emblem and NEXAFRIQA wordmark as a compact sponsor signature, not the entire advertisement, no icons or decorative frame.
+4 is University of Eldoret logo in a phone screenshot: use only the actual university logo on white, exclude phone UI and black screenshot margins.
+5 is U.O.E Digital Content Creators Club circular logo: retain faithful complete logo.
+Do not fabricate people or logos.
+Art direction: deep midnight blue and bold cobalt with cream typography and restrained warm golden-yellow accent. Red only naturally from dancer. Crisp clean contemporary editorial type, one bold condensed sans display family and one compatible clean sans for supporting text. No metallic headline, no 3D typography, no artificial glowing edges, no decorative borders, no random floating shapes, no excessive confetti. Subtle broad stage light behind performers, restrained and photographic, not neon.
+Layout: upper roughly 25% large dominant stacked headline reading CAMPUS / GOT TALENT, very bold carefully kerned typography on clean blue space, absolutely no obscured letters. Center roughly 38% photographic performers, energetic asymmetrical arrangement with comfortable separation and coherent natural light; no text over bodies/faces. Lower roughly 20% a clean cream or dark-blue date section with three precisely aligned sequential rows, dates prominently readable. Below that strong yellow ticket CTA strip. Bottom white sponsor band with all three supplied logos at balanced visual sizes and readable sponsor names. Leave a small genuinely blank white square at bottom right for a future QR code, no fake QR, no placeholder text in the square. Logos are already included so no extra empty logo box needed.
+Required text, exact spelling and values:
+"CAMPUS GOT TALENT"
+"Online Auditions"
+"19–30 September"
+"Physical Auditions begin"
+"3 October"
+"Grand Finale / Live Competition"
+"30 November"
+"Tickets available on Nexafriqa"
+"nexafriqa.com"
+"SPONSORS"
+"NexaAfriqa"
+"University Of Eldoret"
+"U.O.E Digital Content Creators Club"
+Sponsor names may sit as small captions with supplied logos, no misspellings. Use comfortably readable supporting type, coherent alignment and clear headline > heroes > dates > CTA hierarchy. CTA prominent near bottom and website bold. No invented year, venue, prices or other information. Ensure all required copy fits without crowding. Finished polished social and print poster, sharp typography, no watermark.
+
+Final refinement: Remove the three unsolicited slogan clusters and their yellow brush strokes. Reduce stage haze slightly. Give the yellow CTA strip clean straight edges. Preserve the headline, people, dates, CTA, website, sponsor logos, sponsor captions and blank QR square. Request maximum supported resolution, 3072 x 3840.

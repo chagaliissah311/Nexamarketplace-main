@@ -74,7 +74,7 @@ describe("ticket email flow", () => {
     );
   });
 
-  it("issues tickets for multiple tiers in the same order", async () => {
+  it("issues the selected tier for different purchases", async () => {
     const prisma = (await import("@/lib/prisma")).default;
     prisma.eventTicketTier.findFirst
       .mockResolvedValueOnce({ id: "tier_early", name: "Early Bird", price: 100 })
@@ -98,5 +98,30 @@ describe("ticket email flow", () => {
 
     expect(prisma.ticket.create).toHaveBeenCalledTimes(2);
     expect(prisma.ticket.create.mock.calls.map(([call]) => call.data.tierId)).toEqual(["tier_early", "tier_vip"]);
+    expect(prisma.ticket.create.mock.calls.map(([call]) => call.data.seatLabel)).toEqual([null, null]);
+    expect(sendTicketEmail.mock.calls.map(([call]) => call.ticketTier)).toEqual(["Early Bird", "VIP"]);
+  });
+
+  it("honors a purchased tier after the organizer disables new sales", async () => {
+    prisma.eventTicketTier.findFirst.mockResolvedValue({ id: "vip", name: "VIP", price: 300, isActive: false });
+    await createPurchaseEntitlements({ userId: "user_1", orderId: "order_1", ticketTierId: "vip", product: { id: "prod_live", type: "IN_PERSON_SESSION", price: 100 } });
+    expect(prisma.eventTicketTier.findFirst).toHaveBeenCalledWith({ where: { id: "vip", eventId: "event_1" } });
+    expect(prisma.ticket.create).toHaveBeenCalledWith({ data: expect.objectContaining({ tierId: "vip", price: 300, seatLabel: null }) });
+  });
+
+  it("does not issue another entry code when an older ticket has the wrong tier", async () => {
+    prisma.eventTicketTier.findFirst.mockResolvedValue({ id: "vip", name: "VIP", price: 300 });
+    prisma.ticket.findMany.mockResolvedValue([{ id: "legacy-standard-ticket" }]);
+    const result = await createPurchaseEntitlements({ userId: "user_1", orderId: "order_1", ticketTierId: "vip", product: { id: "prod_live", type: "IN_PERSON_SESSION", price: 100 } });
+    expect(prisma.ticket.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { eventId: "event_1", orderId: "order_1" } }));
+    expect(result).toEqual([{ id: "legacy-standard-ticket" }]);
+    expect(prisma.ticket.create).not.toHaveBeenCalled();
+  });
+
+  it("does not silently replace a missing purchased tier with standard admission", async () => {
+    prisma.eventTicketTier.findFirst.mockResolvedValue(null);
+    await expect(createPurchaseEntitlements({ userId: "user_1", orderId: "order_1", ticketTierId: "missing", product: { id: "prod_live", type: "IN_PERSON_SESSION", price: 100 } })).rejects.toThrow("Purchased ticket tier could not be found");
+    expect(prisma.ticket.create).not.toHaveBeenCalled();
+    expect(prisma.eventTicketTier.create).not.toHaveBeenCalled();
   });
 });

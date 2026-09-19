@@ -193,7 +193,7 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
     for (const order of confirmedOrders) {
       for (const item of order.orderItems) {
         if (!item.product) continue;
-        await createPurchaseEntitlements({ userId: order.userId, orderId: order.id, product: item.product, quantity: item.quantity });
+        await createPurchaseEntitlements({ userId: order.userId, orderId: order.id, product: item.product, quantity: item.quantity, ticketTierId: item.ticketTierId, attendeeData: item.attendeeData, db: tx });
       }
     }
   } else {

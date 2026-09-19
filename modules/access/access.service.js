@@ -18,7 +18,7 @@ async function repairMissingEventEntitlements(userId) {
       select: {
         id: true,
         orderItems: {
-          select: { quantity: true, product: true },
+          select: { quantity: true, product: true, ticketTierId: true, attendeeData: true },
         },
       },
     });
@@ -26,7 +26,7 @@ async function repairMissingEventEntitlements(userId) {
     for (const order of paidOrders) {
       for (const item of order.orderItems) {
         if (item.product) {
-          await createPurchaseEntitlements({ userId, orderId: order.id, product: item.product, quantity: item.quantity });
+          await createPurchaseEntitlements({ userId, orderId: order.id, product: item.product, quantity: item.quantity, ticketTierId: item.ticketTierId, attendeeData: item.attendeeData });
         }
       }
     }
