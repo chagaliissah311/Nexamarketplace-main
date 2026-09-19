@@ -25,6 +25,7 @@ export async function POST(request) {
       INVALID_AUDITION_SLOT: "Each audition time needs a valid end time and capacity.",
       INVALID_APPLICATION_WINDOW: "The application closing time must be after the opening time.",
       INVALID_AUDITION_EVENT: "Add a future event title, description, venue, and audition time.",
+      INVALID_EVENT_START: "Choose a future event start time or audition start time.",
     };
     return NextResponse.json({ error: messages[error.message] || "Unable to create audition schedule" }, { status });
   }
