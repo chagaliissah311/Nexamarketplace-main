@@ -12,6 +12,8 @@ import toast from "react-hot-toast";
 
 import { useRouter } from "next/navigation"; // ✅ import
 
+import { checkoutDestination } from "@/lib/checkoutDestination";
+
 export default function Cart() {
   const router = useRouter(); // ✅ define router here
 
@@ -90,7 +92,8 @@ export default function Cart() {
 
       toast.success("M-Pesa payment prompt sent. Complete the payment on your phone.");
       dispatch(clearCart());
-      router.push("/orders?payment=success");
+      const destination = checkoutDestination(orders, cartArray);
+      router.push(destination);
     } catch (error) {
       clientLogger.error("M-Pesa checkout error:", error);
       toast.error("A server communication error occurred.");
@@ -199,7 +202,10 @@ export default function Cart() {
       if (res.ok) {
         if (successMessage) toast.success(successMessage);
         if (clearCartOnSuccess) dispatch(clearCart());
-        if (redirectOnSuccess) router.push("/orders");
+        if (redirectOnSuccess) {
+          const destination = checkoutDestination(data.orders || [], cartArray);
+          router.push(destination);
+        }
         return data;
       } else {
         toast.error(data.error || "Failed to create order");

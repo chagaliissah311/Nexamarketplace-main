@@ -40,3 +40,15 @@ it.each([{ isPaid: false, status: "PENDING" }, { isPaid: true, status: "REFUNDED
   expect(step.sendEvent).not.toHaveBeenCalled();
   expect(mocks.transaction).not.toHaveBeenCalled();
 });
+
+it.each(["VIP", "Student", "Early Bird"])("preserves a Pesapal purchase's %s tier through fulfillment and email", async (name) => {
+  const product = { id: "p1", type: "IN_PERSON_SESSION" };
+  const attendeeData = { name: "Guest", email: "guest@example.com" };
+  mocks.order.mockResolvedValue({ id: "o1", isPaid: true, status: "PAID", paymentMethod: "PESAPAL", userId: "u1", orderItems: [{ product, quantity: 2, ticketTierId: "selected-tier", attendeeData }] });
+  mocks.tickets.mockResolvedValue([{ id: "t1", ticketCode: "CODE", attendeeEmail: attendeeData.email, tier: { id: "selected-tier", name } }]);
+  const step = { run: (_name, fn) => fn(), sendEvent: vi.fn() };
+  await fulfillPaidOrders.handler({ event: { data: { orderIds: ["o1"] } }, step });
+  expect(mocks.entitlements).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1", orderId: "o1", product, quantity: 2, ticketTierId: "selected-tier", attendeeData }));
+  expect(mocks.email).toHaveBeenCalledWith(expect.objectContaining({ ticketTier: name, to: attendeeData.email }));
+  expect(step.sendEvent).toHaveBeenCalledWith("queue-ticket-pdfs-o1", [expect.objectContaining({ data: { ticketId: "t1" } })]);
+});
