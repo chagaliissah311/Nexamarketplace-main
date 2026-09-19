@@ -68,7 +68,7 @@ export async function createAuditionSchedule(userId, input) {
     const title = clean(input.title, 160);
     const description = clean(input.description, 10000);
     const venue = clean(input.venue, 500);
-    const startsAt = dateValue(input.startsAt || input.slots?.[0]?.startsAt, "event_start");
+    const startsAt = slots.reduce((earliest, slot) => slot.startsAt < earliest ? slot.startsAt : earliest, slots[0].startsAt);
     if (!title || !description || !venue || startsAt <= new Date()) throw new Error("INVALID_AUDITION_EVENT");
     const capacity = Math.max(1, (Array.isArray(input.slots) ? input.slots : []).reduce((sum, slot) => sum + (Number(slot.capacity) || 0), 0));
     try {
