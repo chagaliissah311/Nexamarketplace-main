@@ -200,7 +200,7 @@ async function testingAuth() {
 
 export default hasClerkPublishableKey
   ? BYPASS_AUTH_FOR_TESTING
-    ? clerkMiddleware(async (_auth: ClerkMiddlewareAuth, req: NextRequest) => proxyHandler(testingAuth(), req))
+    ? (req: NextRequest) => proxyHandler(testingAuth(), req)
     : clerkMiddleware(proxyHandler)
   : process.env.CI === 'true'
     ? (req: NextRequest) => NextResponse.next()
