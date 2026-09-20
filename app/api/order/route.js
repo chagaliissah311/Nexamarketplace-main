@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
+import { getPaymentTestUser } from "@/lib/paymentTestAuth";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { placeOrder } from "@/modules/orders/index.js";
 import logger from "@/lib/logger";
@@ -37,7 +38,9 @@ function isCheckoutValidationError(error) {
 
 export async function POST(request) {
   try {
-    const { userId } = await auth();
+    // Temporary sandbox fallback: explicit test key, account and expiry required.
+    const body = await request.json();
+    const userId = (await auth()).userId || getPaymentTestUser(request, body?.userId);
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -54,7 +57,6 @@ export async function POST(request) {
       return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } });
     }
 
-    const body = await request.json();
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
     }

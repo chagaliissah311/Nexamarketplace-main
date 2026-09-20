@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
+import { getPaymentTestUser } from "@/lib/paymentTestAuth";
 import logger from "@/lib/logger";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
@@ -27,19 +28,18 @@ export async function POST(request) {
     const serviceSecret = request.headers.get('x-service-secret');
     const forwardedUserId = request.headers.get('x-user-id');
 
+    // Temporary sandbox fallback: explicit test key, account and expiry required.
+    const payload = await request.json();
     if (serviceSecret && process.env.INTERNAL_SERVICE_SECRET && serviceSecret === process.env.INTERNAL_SERVICE_SECRET) {
-      // Trusted server-to-server call
       userId = forwardedUserId;
     } else {
-      const authRes = await auth();
-      userId = authRes.userId;
+      userId = (await auth()).userId || getPaymentTestUser(request, payload?.userId);
     }
-
     if (!userId) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
-    
-    const { amount, phone, orderId, orderIds } = await request.json();
+
+    const { amount, phone, orderId, orderIds } = payload;
     const normalizedPhone = normalizeMpesaPhone(phone);
     if (!/^254\d{9,12}$/.test(normalizedPhone)) {
       return NextResponse.json({ success: false, error: "Invalid phone number. Use format 2547XXXXXXXX" }, { status: 400 });

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
+import { getPaymentTestUser } from "@/lib/paymentTestAuth";
 import { attachVotePesapalTracking, findPendingPesapalVote } from "@/modules/voting";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { getPesapalConfig, normalizePesapalBillingAddress, submitPesapalOrder } from "@/lib/pesapal";
@@ -8,12 +9,15 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request) {
   try {
-    const { userId } = await auth();
+    // Temporary sandbox fallback: explicit test key, account and expiry required.
+    const body = await request.json();
+    const { voteId } = body;
+    const userId = (await auth()).userId || getPaymentTestUser(request, body?.userId);
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
     const limit = await checkRateLimit(`pesapal-vote:${userId}`, 10, 60000);
     if (!limit.allowed) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
 
-    const { voteId } = await request.json();
     const vote = await findPendingPesapalVote(voteId, userId);
     if (!vote) return NextResponse.json({ error: "Vote is not available for Pesapal payment" }, { status: 400 });
 

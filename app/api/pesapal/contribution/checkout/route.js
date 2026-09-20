@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
+import { getPaymentTestUser } from "@/lib/paymentTestAuth";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { getPesapalConfig, normalizePesapalBillingAddress, submitPesapalOrder } from "@/lib/pesapal";
 import { createPendingContributionOrder, prepareContributionPesapalCheckout } from "@/modules/contributions/index.js";
@@ -8,11 +9,15 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request) {
   try {
-    const { userId } = await auth();
+    // Temporary sandbox fallback: explicit test key, account and expiry required.
+    const body = await request.json();
+    const { contributionId } = body;
+    const userId = (await auth()).userId || getPaymentTestUser(request, body?.userId);
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
     const limit = await checkRateLimit(`pesapal-contribution:${userId}`, 10, 60000);
     if (!limit.allowed) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
-    const { contributionId } = await request.json();
+
     if (!contributionId) return NextResponse.json({ error: "contributionId is required" }, { status: 400 });
 
     const order = await createPendingContributionOrder(contributionId, userId, "PESAPAL");
