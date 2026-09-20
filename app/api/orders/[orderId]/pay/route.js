@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { getPaymentTestUser } from "@/lib/paymentTestAuth";
 import { prepareOrderPayment } from "@/modules/orders";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { createPesapalCheckout } from "@/modules/payments";
@@ -9,17 +8,11 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request, { params }) {
   try {
-    // Temporary sandbox fallback: explicit test key, account and expiry required.
+    const { userId } = await auth();
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
     const { orderId } = await params;
     const body = await request.json().catch(() => ({}));
-    let clerkUserId = null;
-    try {
-      clerkUserId = (await auth()).userId;
-    } catch {
-      // In test mode Clerk auth may be unavailable; fall back below.
-    }
-    const userId = clerkUserId || getPaymentTestUser(request, body?.userId);
-    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const phone = typeof body.phone === "string" ? body.phone.trim() : "";
     const requestedMethod = typeof body.paymentMethod === "string" ? body.paymentMethod.toUpperCase() : null;
     const limit = await checkRateLimit(`order-pay:${userId}`, 10, 60000);

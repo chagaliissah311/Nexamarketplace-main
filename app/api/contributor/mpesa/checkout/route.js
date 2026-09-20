@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { getPaymentTestUser } from "@/lib/paymentTestAuth";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { createPendingContributionOrder, saveContributionCheckout } from "@/modules/contributions/index.js";
 
@@ -15,21 +14,11 @@ function normalizePhone(phone) {
 
 export async function POST(request) {
   try {
-    // Temporary sandbox fallback: explicit test key, account and expiry required.
-    const body = await request.json();
-    const { contributionId, phone } = body;
-    let clerkUserId = null;
-    try {
-      clerkUserId = (await auth()).userId;
-    } catch {
-      // In test mode Clerk auth may be unavailable; fall back below.
-    }
-    const userId = clerkUserId || getPaymentTestUser(request, body?.userId);
+    const { userId } = await auth();
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
     const limit = await checkRateLimit(`mpesa-contribution:${userId}`, 10, 60000);
     if (!limit.allowed) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
-
+    const { contributionId, phone } = await request.json();
     const normalizedPhone = normalizePhone(phone);
     if (!/^254\d{9,12}$/.test(normalizedPhone)) return NextResponse.json({ error: "Use phone format 2547XXXXXXXX" }, { status: 400 });
 

@@ -192,16 +192,9 @@ async function proxyHandler(auth: ClerkMiddlewareAuth, req: NextRequest) {
 }
 
 const hasClerkPublishableKey = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY)
-const BYPASS_AUTH_FOR_TESTING = process.env.BYPASS_AUTH_FOR_TESTING === 'true'
 
 export default hasClerkPublishableKey
-  ? BYPASS_AUTH_FOR_TESTING
-    ? (req: NextRequest) => {
-        const mockAuth = async () => ({ userId: null }) as any;
-        (mockAuth as any).protect = () => ({});
-        return proxyHandler(mockAuth as any, req);
-      }
-    : clerkMiddleware(proxyHandler)
+  ? clerkMiddleware(proxyHandler)
   : process.env.CI === 'true'
     ? (req: NextRequest) => NextResponse.next()
     : (() => {
