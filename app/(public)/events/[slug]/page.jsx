@@ -7,7 +7,7 @@ import { format } from "date-fns";
 import { createFile as createMp4File } from "mp4box";
 import { buildEventPurchaseUrl } from "@/lib/eventPurchase";
 import { getYouTubeEmbedUrl, getYouTubeThumbnailUrl } from "@/lib/youtube";
-import { BadgeCheck, CalendarDays, CheckCircle2, CircleDollarSign, Clock3, Crown, Download, Ear, Gift, Heart, Map, MapPin, Music, Play, Share2, ShieldCheck, Sparkles, Ticket, UserRoundCheck, Users, Utensils, Accessibility, CalendarPlus, ChevronRight } from "lucide-react";
+import { BadgeCheck, CalendarDays, CheckCircle2, CircleDollarSign, Clock3, Crown, Download, Ear, Gift, Heart, Map, MapPin, Music, Play, QrCode, Share2, ShieldCheck, Sparkles, Ticket, UserRoundCheck, Users, Utensils, Accessibility, CalendarPlus, ChevronRight } from "lucide-react";
 
 function benefitIcon(value) {
   const text = String(value || "").toLowerCase();
@@ -49,6 +49,56 @@ export default function EventDetailPage() {
   const [videoError, setVideoError] = useState("");
   const [applicationMessage, setApplicationMessage] = useState("");
   const [submittingApplication, setSubmittingApplication] = useState(false);
+  const [eventQr, setEventQr] = useState(null);
+  const [shareStatus, setShareStatus] = useState("");
+
+  useEffect(() => {
+    async function loadQr() {
+      if (!slug) return;
+      try {
+        const res = await fetch(`/api/events/qr?slug=${encodeURIComponent(slug)}`);
+        const payload = await res.json();
+        if (res.ok) setEventQr(payload.qrDataUrl || null);
+      } catch {
+        // non-blocking
+      }
+    }
+    loadQr();
+  }, [slug]);
+
+  async function copyEventLink() {
+    if (!eventUrl) return;
+    try {
+      await navigator.clipboard.writeText(eventUrl);
+      setShareStatus("Event link copied");
+    } catch {
+      setShareStatus("Unable to copy link");
+    }
+  }
+
+  async function shareEvent() {
+    if (!eventUrl) return;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: event?.title || "NexaAfriqa event", url: eventUrl });
+      } else {
+        await copyEventLink();
+      }
+    } catch (error) {
+      if (error?.name !== "AbortError") setShareStatus("Unable to share event");
+    }
+  }
+
+  function downloadEventQr() {
+    if (!eventQr) return;
+    const link = document.createElement("a");
+    link.href = eventQr;
+    link.download = `${String(event?.title || "event").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-qr.png`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setShareStatus("QR downloaded");
+  }
 
   useEffect(() => {
     async function load() {
@@ -409,13 +459,22 @@ export default function EventDetailPage() {
 
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex items-center gap-2 text-slate-800 font-semibold"><Share2 className="h-4 w-4" /> Share</div>
+                {eventQr && (
+                  <div className="mt-4 flex flex-col items-center gap-2">
+                    <img src={eventQr} alt="Event QR code" className="h-44 w-44 rounded-xl border border-slate-200 bg-white p-2" />
+                    <button type="button" onClick={downloadEventQr} className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:border-slate-300 hover:text-slate-800"><Download className="h-4 w-4" />Download QR</button>
+                  </div>
+                )}
                 <div className="mt-4 flex flex-wrap gap-2">
                   {shareLinks.map((share) => (
                     <a key={share.label} href={share.href} target="_blank" rel="noreferrer" className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:border-slate-300 hover:text-slate-800">
                       {share.label}
                     </a>
                   ))}
+                  <button type="button" onClick={shareEvent} className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:border-slate-300 hover:text-slate-800">Share</button>
+                  <button type="button" onClick={copyEventLink} className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:border-slate-300 hover:text-slate-800">Copy link</button>
                 </div>
+                {shareStatus && <p className="mt-2 text-xs text-slate-500">{shareStatus}</p>}
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-violet-50 p-4 text-sm text-violet-800">
