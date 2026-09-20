@@ -33,7 +33,13 @@ export async function POST(request) {
     if (serviceSecret && process.env.INTERNAL_SERVICE_SECRET && serviceSecret === process.env.INTERNAL_SERVICE_SECRET) {
       userId = forwardedUserId;
     } else {
-      userId = (await auth()).userId || getPaymentTestUser(request, payload?.userId);
+      let clerkUserId = null;
+      try {
+        clerkUserId = (await auth()).userId;
+      } catch {
+        // In test mode Clerk auth may be unavailable; fall back below.
+      }
+      userId = clerkUserId || getPaymentTestUser(request, payload?.userId);
     }
     if (!userId) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });

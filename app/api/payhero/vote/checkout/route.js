@@ -12,7 +12,13 @@ export async function POST(request) {
     // Temporary sandbox fallback: explicit test key, account and expiry required.
     const body = await request.json();
     const { voteId } = body;
-    const userId = (await auth()).userId || getPaymentTestUser(request, body?.userId);
+    let clerkUserId = null;
+    try {
+      clerkUserId = (await auth()).userId;
+    } catch {
+      // In test mode Clerk auth may be unavailable; fall back below.
+    }
+    const userId = clerkUserId || getPaymentTestUser(request, body?.userId);
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const limit = await checkRateLimit(`payhero-vote:${userId}`, 10, 60000);
