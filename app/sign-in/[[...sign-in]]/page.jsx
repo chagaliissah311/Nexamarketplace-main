@@ -1,8 +1,9 @@
 import { SignIn } from '@clerk/nextjs'
+import { safeReturnPath } from '@/lib/authReturn'
 
 export default async function SignInPage({ searchParams }) {
   const params = await searchParams
-  const redirectUrl = typeof params?.redirect_url === 'string' ? params.redirect_url : '/'
+  const redirectUrl = safeReturnPath(params?.redirect_url)
   const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || process.env.CLERK_PUBLISHABLE_KEY
 
   if (!publishableKey) {
@@ -22,7 +23,8 @@ export default async function SignInPage({ searchParams }) {
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
       <SignIn
         signInUrl="/sign-in"
-        signUpUrl="/sign-up"
+        signUpUrl={`/sign-up?redirect_url=${encodeURIComponent(redirectUrl)}`}
+        signUpForceRedirectUrl={redirectUrl}
         fallbackRedirectUrl={redirectUrl}
         forceRedirectUrl={redirectUrl}
       />

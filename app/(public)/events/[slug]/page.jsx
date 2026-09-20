@@ -1,6 +1,8 @@
 'use client';
 
 import Link from "next/link";
+import { useUser } from "@clerk/nextjs";
+import { signInHref } from "@/lib/authReturn";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { format } from "date-fns";
@@ -36,6 +38,7 @@ async function readMp4Duration(file) {
 export default function EventDetailPage() {
   const { slug } = useParams();
   const router = useRouter();
+  const { isLoaded, isSignedIn } = useUser();
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [relatedEvents, setRelatedEvents] = useState([]);
@@ -51,6 +54,12 @@ export default function EventDetailPage() {
   const [submittingApplication, setSubmittingApplication] = useState(false);
   const [eventQr, setEventQr] = useState(null);
   const [shareStatus, setShareStatus] = useState("");
+
+  useEffect(() => {
+    if (!loading && event && isLoaded && window.location.hash === "#audition-application") {
+      document.getElementById("audition-application")?.scrollIntoView();
+    }
+  }, [loading, event, isLoaded, isSignedIn]);
 
   useEffect(() => {
     async function loadQr() {
@@ -147,12 +156,14 @@ export default function EventDetailPage() {
   ];
 
   const handleTicketAction = () => {
-    if (!event) return;
-    router.push(event.productId ? `/events/${event.slug}/checkout${window.location.search}` : buildEventPurchaseUrl({ title: event.title, slug: event.slug }));
+    if (!event || !isLoaded) return;
+    const destination = event.productId ? `/events/${event.slug}/checkout${window.location.search}` : buildEventPurchaseUrl({ title: event.title, slug: event.slug });
+    router.push(isSignedIn ? destination : signInHref(destination));
   };
 
   async function submitApplication(submitEvent) {
     submitEvent.preventDefault();
+    if (!isLoaded || !isSignedIn) return;
     if (validatingVideo) {
       setVideoError("Please wait while the video is checked.");
       return;
@@ -174,7 +185,7 @@ export default function EventDetailPage() {
 
       const response = await fetch("/api/auditions/applications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...applicationForm, videoUrl: uploadPayload.fileId }) });
       const payload = await response.json().catch(() => ({}));
-      setApplicationMessage(response.ok ? "Application submitted. Track your status in My auditions. Sign in with the same verified email if you applied as a guest." : payload.error || "Unable to submit application.");
+      setApplicationMessage(response.ok ? "Application submitted. Track your status in My auditions." : payload.error || "Unable to submit application.");
       if (response.ok) {
         setApplicationForm((current) => ({ ...current, slotId: "", applicantName: "", applicantEmail: "", phone: "", performanceType: "", experienceLevel: "", bio: "", videoUrl: "" }));
         setVideoFile(null);
@@ -385,11 +396,11 @@ export default function EventDetailPage() {
                 </div>
               </section>}
 
-              {event.audition && auditionSlots.length > 0 && <section className="rounded-2xl border border-violet-200 bg-violet-50/50 p-5">
+              {event.audition && auditionSlots.length > 0 && <section id="audition-application" className="scroll-mt-24 rounded-2xl border border-violet-200 bg-violet-50/50 p-5">
                 <h2 className="text-lg font-semibold text-slate-800">Apply to audition</h2>
                 <Link href="/auditions" className="mt-2 inline-block text-sm font-semibold text-violet-700 underline">Already applied? Track your status in My auditions</Link>
                 <p className="mt-2 text-sm text-slate-600">Choose an available time and tell the organizer about your performance.</p>
-                <form onSubmit={submitApplication} className="mt-4 grid gap-3 sm:grid-cols-2">
+                {!isLoaded ? <p className="mt-4">Loading...</p> : !isSignedIn ? <button type="button" className="ui-button ui-button-primary mt-4" onClick={() => router.push(signInHref(`${window.location.pathname}${window.location.search}#audition-application`))}>Sign in to apply</button> : <form onSubmit={submitApplication} className="mt-4 grid gap-3 sm:grid-cols-2">
                   <select required className="ui-input sm:col-span-2" value={applicationForm.slotId} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, slotId: submitEvent.target.value })}><option value="">Choose an audition time</option>{auditionSlots.filter((slot) => Number(slot.bookedCount) < Number(slot.capacity)).map((slot) => <option key={slot.id} value={slot.id}>{format(new Date(slot.startsAt), "dd MMM yyyy, h:mm a")} - {format(new Date(slot.endsAt), "h:mm a")}</option>)}</select>
                   <input required className="ui-input" placeholder="Full name" value={applicationForm.applicantName} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, applicantName: submitEvent.target.value })} />
                   <input required type="email" className="ui-input" placeholder="Email address" value={applicationForm.applicantEmail} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, applicantEmail: submitEvent.target.value })} />
@@ -399,7 +410,7 @@ export default function EventDetailPage() {
                   <label className="ui-label sm:col-span-2">Performance video <input required type="file" accept="video/mp4,video/webm,video/quicktime" className="ui-input" onChange={handleVideoChange} /> <span className="mt-1 block text-xs font-normal text-slate-500">MP4, WebM, or MOV. Maximum 30 seconds and 15 MB.</span></label>
                   <textarea required rows="4" className="ui-input sm:col-span-2" placeholder="Tell us about your act" value={applicationForm.bio} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, bio: submitEvent.target.value })} />
                   <button disabled={submittingApplication || validatingVideo} className="ui-button ui-button-primary sm:col-span-2">{submittingApplication ? "Submitting..." : validatingVideo ? "Checking video..." : "Submit audition application"}</button>
-                </form>
+                </form>}
                 {videoError && <p role="alert" className="mt-3 text-sm font-semibold text-rose-700">{videoError}</p>}
                 {applicationMessage && <p className="mt-3 text-sm font-semibold text-slate-700">{applicationMessage}</p>}
               </section>}

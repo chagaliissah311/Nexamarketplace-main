@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { useUser } from "@clerk/nextjs";
+import { signInHref } from "@/lib/authReturn";
 import { BadgeCheck, CheckCircle2, ChevronLeft, Crown, Flame, Gift, LockKeyhole, MapPin, Music, ShieldCheck, Smartphone, Ticket, Utensils } from "lucide-react";
 import toast from "react-hot-toast";
 import { checkoutDestination } from "@/lib/checkoutDestination";
@@ -22,6 +24,10 @@ function benefitIcon(value) {
 export default function EventCheckoutPage() {
   const { slug } = useParams();
   const router = useRouter();
+  const { isLoaded, isSignedIn } = useUser();
+  useEffect(() => {
+    if (isLoaded && !isSignedIn) router.replace(signInHref(`${window.location.pathname}${window.location.search}${window.location.hash}`));
+  }, [isLoaded, isSignedIn, router]);
   const [event, setEvent] = useState(null);
   const [tierId, setTierId] = useState("");
   const [quantity, setQuantity] = useState(1);
@@ -40,6 +46,7 @@ export default function EventCheckoutPage() {
   async function applyCoupon() { const response = await fetch("/api/coupons/validate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: couponCode }) }); const payload = await response.json(); if (!response.ok) return toast.error(payload.error || "Promo code is invalid"); setDiscount(Number(payload.coupon?.discount || payload.discount || 0)); toast.success("Promo code applied."); }
 
   async function pay() {
+    if (!isLoaded || !isSignedIn) return;
     if (!tier || !event?.productId || !attendee.name.trim() || !attendee.email.trim() || !attendee.phone.trim()) return toast.error("Complete the attendee and ticket details.");
     setProcessing(true);
     try {
@@ -65,7 +72,7 @@ export default function EventCheckoutPage() {
     } catch (error) { toast.error(error.message); } finally { setProcessing(false); }
   }
 
-  if (!event) return <div className="mx-auto max-w-3xl px-4 py-16 text-slate-500">Loading secure checkout...</div>;
+  if (!event || !isLoaded || !isSignedIn) return <div className="mx-auto max-w-3xl px-4 py-16 text-slate-500">Loading secure checkout...</div>;
   return <main className="mx-auto max-w-5xl px-4 py-10 text-slate-700">
     <Link href={`/events/${slug}`} className="inline-flex items-center gap-2 text-sm font-semibold"><ChevronLeft className="h-4 w-4" />Back to event</Link>
     <div className="mt-5 grid gap-6 lg:grid-cols-[1.3fr_.7fr]">
