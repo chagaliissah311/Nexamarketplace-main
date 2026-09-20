@@ -196,7 +196,7 @@ const BYPASS_AUTH_FOR_TESTING = process.env.BYPASS_AUTH_FOR_TESTING === 'true'
 
 export default hasClerkPublishableKey
   ? BYPASS_AUTH_FOR_TESTING
-    ? (req: NextRequest) => proxyHandler({ userId: null } as any, req)
+    ? (req: NextRequest) => proxyHandler(async () => ({ userId: null }), req)
     : clerkMiddleware(proxyHandler)
   : process.env.CI === 'true'
     ? (req: NextRequest) => NextResponse.next()
