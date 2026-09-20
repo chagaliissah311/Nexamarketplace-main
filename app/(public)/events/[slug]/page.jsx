@@ -1,6 +1,8 @@
 'use client';
 
 import Link from "next/link";
+import EventTicketSelector from "@/components/EventTicketSelector";
+import { ticketAvailability } from "@/lib/ticketAvailability";
 import { useUser } from "@clerk/nextjs";
 import { signInHref } from "@/lib/authReturn";
 import { useEffect, useMemo, useState } from "react";
@@ -9,19 +11,7 @@ import { format } from "date-fns";
 import { createFile as createMp4File } from "mp4box";
 import { buildEventPurchaseUrl } from "@/lib/eventPurchase";
 import { getYouTubeEmbedUrl, getYouTubeThumbnailUrl } from "@/lib/youtube";
-import { BadgeCheck, CalendarDays, CheckCircle2, CircleDollarSign, Clock3, Crown, Download, Ear, Gift, Heart, Map, MapPin, Music, Play, QrCode, Share2, ShieldCheck, Sparkles, Ticket, UserRoundCheck, Users, Utensils, Accessibility, CalendarPlus, ChevronRight } from "lucide-react";
-
-function benefitIcon(value) {
-  const text = String(value || "").toLowerCase();
-  if (/vip|honour|premium|backstage/.test(text)) return Crown;
-  if (/meal|food|drink|catering/.test(text)) return Utensils;
-  if (/seat|section|reserved|front/.test(text)) return MapPin;
-  if (/music|live|performance|artist/.test(text)) return Music;
-  if (/gift|merch|goodie/.test(text)) return Gift;
-  if (/secure|guarantee|verified/.test(text)) return ShieldCheck;
-  if (/entry|admission|access/.test(text)) return BadgeCheck;
-  return Ticket;
-}
+import { BadgeCheck, CalendarDays, CheckCircle2, CircleDollarSign, Clock3, Download, Ear, Heart, Map, MapPin, Play, Share2, ShieldCheck, Sparkles, Ticket, UserRoundCheck, Users, Accessibility, CalendarPlus, ChevronRight } from "lucide-react";
 
 async function readMp4Duration(file) {
   const buffer = await file.arrayBuffer();
@@ -40,6 +30,7 @@ export default function EventDetailPage() {
   const router = useRouter();
   const { isLoaded, isSignedIn } = useUser();
   const [event, setEvent] = useState(null);
+  const [selectedTierId, setSelectedTierId] = useState("");
   const [loading, setLoading] = useState(true);
   const [relatedEvents, setRelatedEvents] = useState([]);
   const [reviews, setReviews] = useState([]);
@@ -118,6 +109,7 @@ export default function EventDetailPage() {
         const response = await fetch(`/api/events?slug=${encodeURIComponent(slug)}${campaign ? `&utm_campaign=${encodeURIComponent(campaign)}` : ""}`);
         const payload = await response.json();
         setEvent(payload.event || null);
+        setSelectedTierId(payload.event?.ticketTiers?.find((tier) => ticketAvailability(tier).available)?.id || "");
         setPlayPromo(false);
       } catch (error) {
         console.error(error);
@@ -155,9 +147,12 @@ export default function EventDetailPage() {
     { label: "X", href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(`${event?.title || "NexaAfriqa event"} ${eventUrl}`)}` },
   ];
 
-  const handleTicketAction = () => {
+  const handleTicketAction = (requestedTierId) => {
     if (!event || !isLoaded) return;
-    const destination = event.productId ? `/events/${event.slug}/checkout${window.location.search}` : buildEventPurchaseUrl({ title: event.title, slug: event.slug });
+    const query = new URLSearchParams(window.location.search);
+    const ticketTierId = typeof requestedTierId === "string" ? requestedTierId : selectedTierId;
+    if (ticketTierId) query.set("tier", ticketTierId);
+    const destination = event.productId ? `/events/${event.slug}/checkout?${query}` : buildEventPurchaseUrl({ title: event.title, slug: event.slug });
     router.push(isSignedIn ? destination : signInHref(destination));
   };
 
@@ -336,34 +331,14 @@ export default function EventDetailPage() {
             </div>
           </div>
 
+          <div className="mt-8"><EventTicketSelector event={event} selectedId={selectedTierId} onSelect={setSelectedTierId} onContinue={handleTicketAction} /></div>
+
           <div className="mt-8 grid gap-6 lg:grid-cols-[1.7fr_0.9fr]">
             <div className="space-y-6">
               <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
                 <h2 className="text-lg font-semibold text-slate-800">About this event</h2>
                 <p className="mt-3 whitespace-pre-line leading-7 text-slate-600">{event.description || "The organizer has not added an event description yet."}</p>
               </section>
-
-              {(event.ticketTiers || []).length > 0 && (
-                <section className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <h2 className="text-lg font-semibold text-slate-800">Ticket tiers</h2>
-                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                    {(event.ticketTiers || []).map((tier, index) => {
-                      const soldOut = tier.capacity != null && Number(tier.capacity) - Number(tier.soldCount || 0) <= 0;
-                      const accent = ["bg-[#f4c95d]", "bg-[#f28d70]", "bg-[#83c9bc]"][index % 3];
-                      const benefits = Array.isArray(tier.benefits) ? tier.benefits.filter(Boolean).slice(0, 2) : [];
-                      const benefitText = benefits.length ? benefits.join(" - ") : "Access to the event and secure QR entry";
-                      const BenefitIcon = benefitIcon(benefitText);
-                      return <div key={tier.id} className={`relative overflow-hidden rounded-[1.25rem] border-2 p-5 ${soldOut ? "border-rose-200 opacity-60" : "border-slate-200 shadow-sm"}`}>
-                        <span className={`absolute right-0 top-0 h-24 w-24 translate-x-8 -translate-y-8 rounded-full ${accent}`} />
-                        {index === 1 && <span className="absolute left-4 top-4 z-10 flex items-center gap-1 rounded-full bg-slate-950 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-white"><BadgeCheck className="h-3 w-3 text-[#f4c95d]" />Popular</span>}
-                        <div className={index === 1 ? "pt-7" : ""}><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-500">{tier.description || "General admission"}</p><div className="mt-2 flex items-start justify-between gap-3"><h3 className="text-2xl font-black tracking-tight text-slate-950">{tier.name}</h3><span className={`flex min-w-20 flex-col items-center rounded-xl px-3 py-2 ${accent} text-slate-950`}><span className="text-[10px] font-bold uppercase tracking-widest">KES</span><span className="text-2xl font-black leading-none">{Number(tier.price).toLocaleString()}</span></span></div></div>
-                        <p className="mt-5 flex min-h-10 items-start gap-2 text-sm leading-5 text-slate-700"><BenefitIcon className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />{benefitText}</p>
-                        <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-slate-950/10 pt-3 text-[11px] font-bold uppercase tracking-wider text-slate-600"><span>{tier.saleEndsAt ? `Ends ${format(new Date(tier.saleEndsAt), "dd MMM")}` : "On sale now"}</span><span>{soldOut ? "Sold out" : "Available"}</span></div>
-                      </div>;
-                    })}
-                  </div>
-                </section>
-              )}
 
               {schedule.length > 0 && <section className="rounded-2xl border border-slate-200 bg-white p-5">
                 <h2 className="text-lg font-semibold text-slate-800">Schedule</h2>
