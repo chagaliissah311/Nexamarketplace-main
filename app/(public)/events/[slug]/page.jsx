@@ -6,7 +6,8 @@ import EventTicketSelector from "@/components/EventTicketSelector";
 import { ticketAvailability } from "@/lib/ticketAvailability";
 import { useUser } from "@clerk/nextjs";
 import { signInHref } from "@/lib/authReturn";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { uploadAuditionVideo } from "@/lib/auditionVideoUpload";
 import { useParams, useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { createFile as createMp4File } from "mp4box";
@@ -40,6 +41,11 @@ export default function EventDetailPage() {
   const [playPromo, setPlayPromo] = useState(false);
   const [applicationForm, setApplicationForm] = useState({ slotId: "", applicantName: "", applicantEmail: "", phone: "", performanceType: "", experienceLevel: "", bio: "", videoUrl: "" });
   const [videoFile, setVideoFile] = useState(null);
+  const uploadedVideo = useRef(null);
+  const videoValidation = useRef(null);
+  const submissionInFlight = useRef(false);
+  const [submissionStage, setSubmissionStage] = useState("");
+  useEffect(() => () => videoValidation.current?.(), []);
   const [validatingVideo, setValidatingVideo] = useState(false);
   const [videoError, setVideoError] = useState("");
   const [applicationMessage, setApplicationMessage] = useState("");
@@ -167,40 +173,50 @@ export default function EventDetailPage() {
   async function submitApplication(submitEvent) {
     submitEvent.preventDefault();
     if (!isLoaded || !isSignedIn) return;
+    if (submissionInFlight.current) return;
     if (validatingVideo) {
       setVideoError("Please wait while the video is checked.");
       return;
     }
-    if (!videoFile) {
+    if (!videoFile || !Number.isFinite(videoFile.duration) || videoFile.duration <= 0 || videoFile.duration > 30) {
       setVideoError("Upload a performance video before submitting.");
       return;
     }
+    submissionInFlight.current = true;
     setSubmittingApplication(true);
     setApplicationMessage("");
     setVideoError("");
     try {
-      const uploadData = new FormData();
-      uploadData.append("video", videoFile.file);
-      uploadData.append("duration", String(videoFile.duration));
-      const uploadResponse = await fetch("/api/auditions/video", { method: "POST", body: uploadData });
-      const uploadPayload = await uploadResponse.json().catch(() => ({}));
-      if (!uploadResponse.ok) throw new Error(uploadPayload.error || "Unable to upload performance video.");
+      setSubmissionStage("Uploading video...");
+      if (uploadedVideo.current?.file !== videoFile.file) {
+        const fileId = await uploadAuditionVideo(videoFile.file, videoFile.duration, () => setSubmissionStage("Reconnecting and retrying video upload..."));
+        uploadedVideo.current = { file: videoFile.file, fileId };
+      }
 
-      const response = await fetch("/api/auditions/applications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...applicationForm, videoUrl: uploadPayload.fileId }) });
+      setSubmissionStage("Submitting application...");
+      const response = await fetch("/api/auditions/applications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...applicationForm, videoUrl: uploadedVideo.current.fileId }) });
       const payload = await response.json().catch(() => ({}));
       setApplicationMessage(response.ok ? "Application submitted. Track your status in My auditions." : payload.error || "Unable to submit application.");
       if (response.ok) {
         setApplicationForm((current) => ({ ...current, slotId: "", applicantName: "", applicantEmail: "", phone: "", performanceType: "", experienceLevel: "", bio: "", videoUrl: "" }));
         setVideoFile(null);
+        uploadedVideo.current = null;
+        submitEvent.target.reset();
       }
     } catch (error) {
-      setVideoError(error.message || "Unable to upload performance video.");
+      setApplicationMessage(uploadedVideo.current?.file === videoFile.file
+        ? "Your video is uploaded, but we could not confirm your application. Check My auditions before retrying."
+        : error.message || "Unable to upload performance video.");
     } finally {
       setSubmittingApplication(false);
+      submissionInFlight.current = false;
+      setSubmissionStage("");
     }
   }
 
   function handleVideoChange(changeEvent) {
+    videoValidation.current?.();
+    uploadedVideo.current = null;
     const file = changeEvent.target.files?.[0];
     setVideoError("");
     setVideoFile(null);
@@ -217,7 +233,6 @@ export default function EventDetailPage() {
       setVideoError("The performance video must be 15 MB or smaller.");
       return;
     }
-    setVideoFile({ file, duration: null });
     setValidatingVideo(true);
     const preview = document.createElement("video");
     const objectUrl = URL.createObjectURL(file);
@@ -231,6 +246,7 @@ export default function EventDetailPage() {
       URL.revokeObjectURL(objectUrl);
     };
     const checkDuration = () => {
+      if (settled) return;
       if (!Number.isFinite(preview.duration) || preview.duration <= 0) return;
       const duration = preview.duration;
       cleanup();
@@ -243,19 +259,23 @@ export default function EventDetailPage() {
     };
     const timeout = window.setTimeout(() => {
       cleanup();
+      setVideoFile(null);
       setVideoError("The video duration could not be read. Choose another video.");
     }, 10000);
+    videoValidation.current = cleanup;
     preview.preload = "metadata";
     preview.onloadedmetadata = checkDuration;
     preview.ondurationchange = checkDuration;
     preview.onloadeddata = checkDuration;
     preview.oncanplay = checkDuration;
     preview.onerror = async () => {
+      if (settled) return;
       if (extension === ".mp4") {
         try {
           const duration = await readMp4Duration(file);
+          if (settled) return;
           cleanup();
-          if (duration > 30) {
+          if (!Number.isFinite(duration) || duration <= 0 || duration > 30) {
             setVideoFile(null);
             setVideoError("The performance video must be 30 seconds or shorter.");
             return;
@@ -264,6 +284,7 @@ export default function EventDetailPage() {
           return;
         } catch {}
       }
+      if (settled) return;
       cleanup();
       setVideoFile(null);
       setVideoError("The video duration could not be read. Choose another video.");
@@ -383,7 +404,7 @@ export default function EventDetailPage() {
                 <h2 className="text-lg font-semibold text-slate-800">Apply to audition</h2>
                 <Link href="/auditions" className="mt-2 inline-block text-sm font-semibold text-violet-700 underline">Already applied? Track your status in My auditions</Link>
                 <p className="mt-2 text-sm text-slate-600">Choose an available time and tell the organizer about your performance.</p>
-                {auditionSlots.length === 0 ? <p className="mt-4">No audition times are currently available.</p> : !isLoaded ? <p className="mt-4">Loading...</p> : !isSignedIn ? <button type="button" className="ui-button ui-button-primary mt-4" onClick={() => router.push(signInHref(`${window.location.pathname}${window.location.search}#audition-application`))}>Sign in to apply</button> : <form onSubmit={submitApplication} className="mt-4 grid gap-3 sm:grid-cols-2">
+                {auditionSlots.length === 0 ? <p className="mt-4">No audition times are currently available.</p> : !isLoaded ? <p className="mt-4">Loading...</p> : !isSignedIn ? <button type="button" className="ui-button ui-button-primary mt-4" onClick={() => router.push(signInHref(`${window.location.pathname}${window.location.search}#audition-application`))}>Sign in to apply</button> : <form onSubmit={submitApplication} className="mt-4 grid gap-3 sm:grid-cols-2"><fieldset disabled={submittingApplication} className="contents">
                   <select required className="ui-input sm:col-span-2" value={applicationForm.slotId} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, slotId: submitEvent.target.value })}><option value="">Choose an audition time</option>{auditionSlots.filter((slot) => Number(slot.bookedCount) < Number(slot.capacity)).map((slot) => <option key={slot.id} value={slot.id}>{format(new Date(slot.startsAt), "dd MMM yyyy, h:mm a")} - {format(new Date(slot.endsAt), "h:mm a")}</option>)}</select>
                   <input required className="ui-input" placeholder="Full name" value={applicationForm.applicantName} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, applicantName: submitEvent.target.value })} />
                   <input required type="email" className="ui-input" placeholder="Email address" value={applicationForm.applicantEmail} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, applicantEmail: submitEvent.target.value })} />
@@ -392,8 +413,8 @@ export default function EventDetailPage() {
                   <input className="ui-input" placeholder="Experience level" value={applicationForm.experienceLevel} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, experienceLevel: submitEvent.target.value })} />
                   <label className="ui-label sm:col-span-2">Performance video <input required type="file" accept="video/mp4,video/webm,video/quicktime" className="ui-input" onChange={handleVideoChange} /> <span className="mt-1 block text-xs font-normal text-slate-500">MP4, WebM, or MOV. Maximum 30 seconds and 15 MB.</span></label>
                   <textarea required rows="4" className="ui-input sm:col-span-2" placeholder="Tell us about your act" value={applicationForm.bio} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, bio: submitEvent.target.value })} />
-                  <button disabled={submittingApplication || validatingVideo} className="ui-button ui-button-primary sm:col-span-2">{submittingApplication ? "Submitting..." : validatingVideo ? "Checking video..." : "Submit audition application"}</button>
-                </form>}
+                  <button disabled={submittingApplication || validatingVideo} className="ui-button ui-button-primary sm:col-span-2">{submittingApplication ? submissionStage || "Submitting..." : validatingVideo ? "Checking video..." : "Submit audition application"}</button>
+                </fieldset></form>}
                 {videoError && <p role="alert" className="mt-3 text-sm font-semibold text-rose-700">{videoError}</p>}
                 {applicationMessage && <p className="mt-3 text-sm font-semibold text-slate-700">{applicationMessage}</p>}
               </section>}

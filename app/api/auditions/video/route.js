@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { uploadFileToR2 } from "@/lib/r2.js";
+import logger from "@/lib/logger";
 
 const MAX_VIDEO_SIZE = 15 * 1024 * 1024;
 const MAX_VIDEO_DURATION_SECONDS = 30;
@@ -46,6 +47,7 @@ export async function POST(request) {
     await uploadFileToR2(Buffer.from(await file.arrayBuffer()), key, contentType);
     return NextResponse.json({ fileId: `r2:${key}` });
   } catch (error) {
-    return NextResponse.json({ error: error.message || "Unable to upload performance video." }, { status: 500 });
+    logger.error({ err: error, userId }, "Audition video upload failed");
+    return NextResponse.json({ error: "Unable to upload performance video. Please try again." }, { status: 500 });
   }
 }
