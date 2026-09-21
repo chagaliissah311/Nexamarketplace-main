@@ -8,6 +8,7 @@ import { useUser } from "@clerk/nextjs";
 import { signInHref } from "@/lib/authReturn";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { uploadAuditionVideo } from "@/lib/auditionVideoUpload";
+import { MAX_AUDITION_VIDEO_BYTES, MAX_AUDITION_VIDEO_SECONDS } from "@/lib/auditionVideoPolicy.js";
 import { useParams, useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { createFile as createMp4File } from "mp4box";
@@ -178,7 +179,7 @@ export default function EventDetailPage() {
       setVideoError("Please wait while the video is checked.");
       return;
     }
-    if (!videoFile || !Number.isFinite(videoFile.duration) || videoFile.duration <= 0 || videoFile.duration > 30) {
+    if (!videoFile || !Number.isFinite(videoFile.duration) || videoFile.duration <= 0 || videoFile.duration > MAX_AUDITION_VIDEO_SECONDS) {
       setVideoError("Upload a performance video before submitting.");
       return;
     }
@@ -229,8 +230,8 @@ export default function EventDetailPage() {
       setVideoError("Use an MP4, WebM, or MOV video.");
       return;
     }
-    if (file.size > 15 * 1024 * 1024) {
-      setVideoError("The performance video must be 15 MB or smaller.");
+    if (file.size > MAX_AUDITION_VIDEO_BYTES) {
+      setVideoError("The performance video must be 50 MB or smaller.");
       return;
     }
     setValidatingVideo(true);
@@ -250,9 +251,9 @@ export default function EventDetailPage() {
       if (!Number.isFinite(preview.duration) || preview.duration <= 0) return;
       const duration = preview.duration;
       cleanup();
-      if (duration > 30) {
+      if (duration > MAX_AUDITION_VIDEO_SECONDS) {
         setVideoFile(null);
-        setVideoError("The performance video must be 30 seconds or shorter.");
+        setVideoError("The performance video must be 60 seconds or shorter.");
         return;
       }
       setVideoFile({ file, duration });
@@ -275,9 +276,9 @@ export default function EventDetailPage() {
           const duration = await readMp4Duration(file);
           if (settled) return;
           cleanup();
-          if (!Number.isFinite(duration) || duration <= 0 || duration > 30) {
+          if (!Number.isFinite(duration) || duration <= 0 || duration > MAX_AUDITION_VIDEO_SECONDS) {
             setVideoFile(null);
-            setVideoError("The performance video must be 30 seconds or shorter.");
+            setVideoError("The performance video must be 60 seconds or shorter.");
             return;
           }
           setVideoFile({ file, duration });
@@ -411,7 +412,7 @@ export default function EventDetailPage() {
                   <input className="ui-input" placeholder="Phone number" value={applicationForm.phone} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, phone: submitEvent.target.value })} />
                   <input className="ui-input" placeholder="Performance type" value={applicationForm.performanceType} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, performanceType: submitEvent.target.value })} />
                   <input className="ui-input" placeholder="Experience level" value={applicationForm.experienceLevel} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, experienceLevel: submitEvent.target.value })} />
-                  <label className="ui-label sm:col-span-2">Performance video <input required type="file" accept="video/mp4,video/webm,video/quicktime" className="ui-input" onChange={handleVideoChange} /> <span className="mt-1 block text-xs font-normal text-slate-500">MP4, WebM, or MOV. Maximum 30 seconds and 15 MB.</span></label>
+                  <label className="ui-label sm:col-span-2">Performance video <input required type="file" accept="video/mp4,video/webm,video/quicktime" className="ui-input" onChange={handleVideoChange} /> <span className="mt-1 block text-xs font-normal text-slate-500">MP4, WebM, or MOV. Maximum 60 seconds and 50 MB.</span></label>
                   <textarea required rows="4" className="ui-input sm:col-span-2" placeholder="Tell us about your act" value={applicationForm.bio} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, bio: submitEvent.target.value })} />
                   <button disabled={submittingApplication || validatingVideo} className="ui-button ui-button-primary sm:col-span-2">{submittingApplication ? submissionStage || "Submitting..." : validatingVideo ? "Checking video..." : "Submit audition application"}</button>
                 </fieldset></form>}

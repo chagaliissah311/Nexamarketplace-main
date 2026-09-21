@@ -3,20 +3,21 @@ import { uploadAuditionVideo } from "@/lib/auditionVideoUpload";
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 const video = () => new File(["video"], "performance.mp4", { type: "video/mp4" });
-const response = (status, payload) => ({ ok: status === 200, status, json: async () => payload });
+const response = (status, payload) => ({ ok: status >= 200 && status < 300, status, json: async () => payload });
 
 it.each([503, 504, "network"])("recovers from a temporary %s upload failure", async (failure) => {
   vi.useFakeTimers();
   const fetch = vi.fn();
   if (failure === "network") fetch.mockRejectedValueOnce(new TypeError("Failed to fetch"));
   else fetch.mockResolvedValueOnce(response(failure, {}));
-  fetch.mockResolvedValueOnce(response(200, { fileId: "r2:auditions/videos/test.mp4" }));
+  fetch.mockResolvedValueOnce(response(200, { uploadUrl: "https://r2.example/upload", fileId: "r2:auditions/videos/test.mp4", contentType: "video/mp4" }));
+  fetch.mockResolvedValueOnce(response(200, {}));
   vi.stubGlobal("fetch", fetch);
   const retry = vi.fn();
   const pending = uploadAuditionVideo(video(), 20, retry);
   await vi.runAllTimersAsync();
   expect(await pending).toBe("r2:auditions/videos/test.mp4");
-  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(fetch).toHaveBeenCalledTimes(3);
   expect(retry).toHaveBeenCalledTimes(1);
 });
 
@@ -37,7 +38,7 @@ it("stops after three temporary failures", async () => {
   expect(fetch).toHaveBeenCalledTimes(3);
 });
 
-it.each([null, NaN, 0, Infinity, 31])("does not upload an unvalidated duration %s", async (duration) => {
+it.each([null, NaN, 0, Infinity, 61])("does not upload an unvalidated duration %s", async (duration) => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
   await expect(uploadAuditionVideo(video(), duration)).rejects.toThrow("finish validation");
