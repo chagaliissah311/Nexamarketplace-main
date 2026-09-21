@@ -1,6 +1,7 @@
 'use client';
 
 import Link from "next/link";
+import { admissionTiers, isAuditionOnly } from "@/lib/eventTicketing";
 import EventTicketSelector from "@/components/EventTicketSelector";
 import { ticketAvailability } from "@/lib/ticketAvailability";
 import { useUser } from "@clerk/nextjs";
@@ -11,7 +12,7 @@ import { format } from "date-fns";
 import { createFile as createMp4File } from "mp4box";
 import { buildEventPurchaseUrl } from "@/lib/eventPurchase";
 import { getYouTubeEmbedUrl, getYouTubeThumbnailUrl } from "@/lib/youtube";
-import { BadgeCheck, CalendarDays, CheckCircle2, CircleDollarSign, Clock3, Download, Ear, Heart, Map, MapPin, Play, Share2, ShieldCheck, Sparkles, Ticket, UserRoundCheck, Users, Accessibility, CalendarPlus, ChevronRight } from "lucide-react";
+import { BadgeCheck, CalendarDays, CheckCircle2, CircleDollarSign, Clock3, Download, Ear, Heart, Map, MapPin, Play, Share2, ShieldCheck, Sparkles, Ticket, UserRoundCheck, Accessibility, CalendarPlus, ChevronRight } from "lucide-react";
 
 async function readMp4Duration(file) {
   const buffer = await file.arrayBuffer();
@@ -109,7 +110,7 @@ export default function EventDetailPage() {
         const response = await fetch(`/api/events?slug=${encodeURIComponent(slug)}${campaign ? `&utm_campaign=${encodeURIComponent(campaign)}` : ""}`);
         const payload = await response.json();
         setEvent(payload.event || null);
-        setSelectedTierId(payload.event?.ticketTiers?.find((tier) => ticketAvailability(tier).available)?.id || "");
+        setSelectedTierId(admissionTiers(payload.event).find((tier) => ticketAvailability(tier).available)?.id || "");
         setPlayPromo(false);
       } catch (error) {
         console.error(error);
@@ -134,9 +135,10 @@ export default function EventDetailPage() {
     setActive(action === "save" || action === "follow");
   }
 
+  const auditionOnly = isAuditionOnly(event);
   const cheapestTier = useMemo(() => {
-    if (!event?.ticketTiers?.length) return null;
-    return [...event.ticketTiers].sort((a, b) => Number(a.price) - Number(b.price))[0];
+    if (!admissionTiers(event).length) return null;
+    return admissionTiers(event).sort((a, b) => Number(a.price) - Number(b.price))[0];
   }, [event]);
 
   const eventUrl = typeof window !== "undefined" ? window.location.href : "";
@@ -149,6 +151,12 @@ export default function EventDetailPage() {
 
   const handleTicketAction = (requestedTierId) => {
     if (!event || !isLoaded) return;
+    if (auditionOnly) {
+      const destination = `${window.location.pathname}${window.location.search}#audition-application`;
+      if (isSignedIn) document.getElementById("audition-application")?.scrollIntoView({ behavior: "smooth" });
+      else router.push(signInHref(destination));
+      return;
+    }
     const query = new URLSearchParams(window.location.search);
     const ticketTierId = typeof requestedTierId === "string" ? requestedTierId : selectedTierId;
     if (ticketTierId) query.set("tier", ticketTierId);
@@ -318,20 +326,20 @@ export default function EventDetailPage() {
 
             <div className="min-w-[260px] rounded-2xl border border-slate-200 bg-slate-50 p-4 shadow-sm lg:max-w-xs">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">Tickets from</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">{auditionOnly ? "Performer applications" : "Tickets from"}</p>
                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-700">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Secure checkout
+                  <CheckCircle2 className="h-3.5 w-3.5" /> {auditionOnly ? "Audition registration" : "Secure checkout"}
                 </span>
               </div>
-              <p className="mt-2 text-3xl font-bold text-slate-900">KES {Number(cheapestTier?.price || 0).toLocaleString()}</p>
-              <p className="mt-1 text-sm text-slate-500">{cheapestTier?.name || "General Admission"}</p>
+              <p className="mt-2 text-3xl font-bold text-slate-900">{auditionOnly ? "Apply to audition" : `KES ${Number(cheapestTier?.price || 0).toLocaleString()}`}</p>
+              <p className="mt-1 text-sm text-slate-500">{auditionOnly ? "Choose a time and submit your performance." : cheapestTier?.name || "General Admission"}</p>
               <button onClick={handleTicketAction} className="mt-4 w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white hover:bg-slate-800">
-                Buy tickets
+                {auditionOnly ? "Apply to audition" : "Buy tickets"}
               </button>
             </div>
           </div>
 
-          <div className="mt-8"><EventTicketSelector event={event} selectedId={selectedTierId} onSelect={setSelectedTierId} onContinue={handleTicketAction} /></div>
+          {!auditionOnly && <div className="mt-8"><EventTicketSelector event={event} selectedId={selectedTierId} onSelect={setSelectedTierId} onContinue={handleTicketAction} /></div>}
 
           <div className="mt-8 grid gap-6 lg:grid-cols-[1.7fr_0.9fr]">
             <div className="space-y-6">
@@ -371,11 +379,11 @@ export default function EventDetailPage() {
                 </div>
               </section>}
 
-              {event.audition && auditionSlots.length > 0 && <section id="audition-application" className="scroll-mt-24 rounded-2xl border border-violet-200 bg-violet-50/50 p-5">
+              {event.audition && <section id="audition-application" className="scroll-mt-24 rounded-2xl border border-violet-200 bg-violet-50/50 p-5">
                 <h2 className="text-lg font-semibold text-slate-800">Apply to audition</h2>
                 <Link href="/auditions" className="mt-2 inline-block text-sm font-semibold text-violet-700 underline">Already applied? Track your status in My auditions</Link>
                 <p className="mt-2 text-sm text-slate-600">Choose an available time and tell the organizer about your performance.</p>
-                {!isLoaded ? <p className="mt-4">Loading...</p> : !isSignedIn ? <button type="button" className="ui-button ui-button-primary mt-4" onClick={() => router.push(signInHref(`${window.location.pathname}${window.location.search}#audition-application`))}>Sign in to apply</button> : <form onSubmit={submitApplication} className="mt-4 grid gap-3 sm:grid-cols-2">
+                {auditionSlots.length === 0 ? <p className="mt-4">No audition times are currently available.</p> : !isLoaded ? <p className="mt-4">Loading...</p> : !isSignedIn ? <button type="button" className="ui-button ui-button-primary mt-4" onClick={() => router.push(signInHref(`${window.location.pathname}${window.location.search}#audition-application`))}>Sign in to apply</button> : <form onSubmit={submitApplication} className="mt-4 grid gap-3 sm:grid-cols-2">
                   <select required className="ui-input sm:col-span-2" value={applicationForm.slotId} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, slotId: submitEvent.target.value })}><option value="">Choose an audition time</option>{auditionSlots.filter((slot) => Number(slot.bookedCount) < Number(slot.capacity)).map((slot) => <option key={slot.id} value={slot.id}>{format(new Date(slot.startsAt), "dd MMM yyyy, h:mm a")} - {format(new Date(slot.endsAt), "h:mm a")}</option>)}</select>
                   <input required className="ui-input" placeholder="Full name" value={applicationForm.applicantName} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, applicantName: submitEvent.target.value })} />
                   <input required type="email" className="ui-input" placeholder="Email address" value={applicationForm.applicantEmail} onChange={(submitEvent) => setApplicationForm({ ...applicationForm, applicantEmail: submitEvent.target.value })} />
@@ -419,7 +427,6 @@ export default function EventDetailPage() {
                   <li className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 text-slate-400" /> {event.venue || "Venue TBD"}</li>
                   <li className="flex items-start gap-2"><CalendarDays className="mt-0.5 h-4 w-4 text-slate-400" /> {format(new Date(event.startsAt), "EEEE, dd MMM yyyy")}</li>
                   <li className="flex items-start gap-2"><Clock3 className="mt-0.5 h-4 w-4 text-slate-400" /> {format(new Date(event.startsAt), "hh:mm a")}</li>
-                  <li className="flex items-start gap-2"><Users className="mt-0.5 h-4 w-4 text-slate-400" /> {event._count?.tickets || 0} tickets sold so far</li>
                 </ul>
 
                 <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.venue || event.title)}`} target="_blank" rel="noreferrer" className="mt-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700">
@@ -463,19 +470,19 @@ export default function EventDetailPage() {
                 {shareStatus && <p className="mt-2 text-xs text-slate-500">{shareStatus}</p>}
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-violet-50 p-4 text-sm text-violet-800">
+              {!auditionOnly && <div className="rounded-2xl border border-slate-200 bg-violet-50 p-4 text-sm text-violet-800">
                 <div className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-4 w-4" /> Secure purchase</div>
                 <p className="mt-2">M-Pesa and Pesapal checkout. Transparent fees and refund policy are shown before you pay.</p>
                 <a href={`mailto:${event.supportEmail || "support@nexafriqa.com"}`} className="mt-3 inline-block font-semibold underline">Customer support</a>
-              </div>
+              </div>}
 
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <h3 className="text-sm font-semibold uppercase tracking-[0.2em] text-slate-400">Policies</h3>
                 <div className="mt-4 space-y-3 text-sm text-slate-600">
-                  <div className="flex items-start gap-2"><CircleDollarSign className="mt-0.5 h-4 w-4 text-violet-600" /> {event.refundPolicy || "Refund eligibility has not been specified. Contact support before purchasing."}</div>
+                  {!auditionOnly && <div className="flex items-start gap-2"><CircleDollarSign className="mt-0.5 h-4 w-4 text-violet-600" /> {event.refundPolicy || "Refund eligibility has not been specified. Contact support before purchasing."}</div>}
                   {event.cancellationPolicy && <div className="flex items-start gap-2"><CalendarDays className="mt-0.5 h-4 w-4 text-violet-600" /> {event.cancellationPolicy}</div>}
                   <div className="flex items-start gap-2"><CalendarPlus className="mt-0.5 h-4 w-4 text-violet-600" /> Add to calendar and save this event reminder.</div>
-                  <div className="flex items-start gap-2"><Download className="mt-0.5 h-4 w-4 text-violet-600" /> Digital tickets are downloadable and available in your account.</div>
+                  {!auditionOnly && <div className="flex items-start gap-2"><Download className="mt-0.5 h-4 w-4 text-violet-600" /> Digital tickets are downloadable and available in your account.</div>}
                 </div>
               </div>
             </aside>
@@ -489,11 +496,11 @@ export default function EventDetailPage() {
       <div className="sticky bottom-0 z-20 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:hidden">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs uppercase tracking-[0.2em] text-slate-400">Tickets from</p>
-            <p className="text-lg font-bold text-slate-900">KES {Number(cheapestTier?.price || 0).toLocaleString()}</p>
+            <p className="text-xs uppercase tracking-[0.2em] text-slate-400">{auditionOnly ? "Performer applications" : "Tickets from"}</p>
+            <p className="text-lg font-bold text-slate-900">{auditionOnly ? "Apply to audition" : `KES ${Number(cheapestTier?.price || 0).toLocaleString()}`}</p>
           </div>
           <button onClick={handleTicketAction} className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white">
-            Buy tickets <ChevronRight className="h-4 w-4" />
+            {auditionOnly ? "Apply to audition" : "Buy tickets"} <ChevronRight className="h-4 w-4" />
           </button>
         </div>
       </div>

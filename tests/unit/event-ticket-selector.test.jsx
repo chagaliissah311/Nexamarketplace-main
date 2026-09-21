@@ -3,8 +3,27 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import EventTicketSelector from "@/components/EventTicketSelector";
 import { ticketAvailability } from "@/lib/ticketAvailability";
+import { admissionTiers, isAuditionOnly } from "@/lib/eventTicketing";
 
 afterEach(cleanup);
+const auditionTier = { id: "audition", name: "Audition registration", price: 0, capacity: 50, soldCount: 0 };
+
+it("does not present audition registration as a priced ticket", () => {
+  const event = { audition: { id: "a" }, ticketTiers: [auditionTier] };
+  const { container } = render(<EventTicketSelector event={event} onSelect={vi.fn()} />);
+  expect(container.textContent).toBe("");
+  expect(isAuditionOnly(event)).toBe(true);
+  expect(isAuditionOnly({ ticketTiers: [auditionTier] })).toBe(true);
+});
+
+it("keeps admission pricing for events that also host auditions", () => {
+  const event = { audition: { id: "a" }, ticketTiers: [auditionTier, { id: "regular", name: "Regular", price: 300 }] };
+  expect(isAuditionOnly(event)).toBe(false);
+  expect(admissionTiers(event).map((tier) => tier.id)).toEqual(["regular"]);
+  render(<EventTicketSelector event={event} onSelect={vi.fn()} />);
+  expect(screen.queryByText("Audition registration")).toBeNull();
+  expect(screen.getByRole("button", { name: /Regular, KES 300/ })).toBeTruthy();
+});
 const tiers = [
   { id: "student", name: "Student", price: 200, capacity: 50, soldCount: 13, benefits: ["Event entry"] },
   { id: "vip", name: "VIP", price: 1000, capacity: 20, soldCount: 20 },

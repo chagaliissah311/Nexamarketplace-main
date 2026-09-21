@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { admissionTiers, isAuditionOnly } from "@/lib/eventTicketing";
 import EventTicketSelector from "@/components/EventTicketSelector";
 import { ticketAvailability } from "@/lib/ticketAvailability";
 import { useUser } from "@clerk/nextjs";
@@ -36,15 +37,19 @@ export default function EventCheckoutPage() {
         const payload = await response.json();
         if (!response.ok || !payload.event) throw new Error(payload.error || "Unable to load tickets.");
         if (cancelled) return;
-        setEvent(payload.event);
+        if (isAuditionOnly(payload.event)) {
+          router.replace(`/events/${encodeURIComponent(slug)}#audition-application`);
+          return;
+        }
+        setEvent({ ...payload.event, ticketTiers: admissionTiers(payload.event) });
         const requested = new URLSearchParams(window.location.search).get("tier");
-        const tiers = payload.event.ticketTiers || [];
+        const tiers = admissionTiers(payload.event);
         setTierId(tiers.find((item) => item.id === requested && ticketAvailability(item).available)?.id || tiers.find((item) => ticketAvailability(item).available)?.id || "");
       } catch (error) { if (!cancelled) setLoadError(error.message); }
     }
     load();
     return () => { cancelled = true; };
-  }, [slug]);
+  }, [slug, router]);
   const tier = event?.ticketTiers?.find((item) => item.id === tierId);
   const availability = tier ? ticketAvailability(tier) : null;
   const remaining = availability?.available ? Math.min(10, availability.remaining ?? 10) : 0;

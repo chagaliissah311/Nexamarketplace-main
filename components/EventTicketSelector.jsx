@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight, Check, MapPin, ShieldCheck, Ticket } from "lucide-react";
 import { ticketAvailability } from "@/lib/ticketAvailability";
+import { admissionTiers, isAuditionOnly } from "@/lib/eventTicketing";
 import styles from "./EventTicketSelector.module.css";
 
 const money = (value) => Number(value || 0).toLocaleString("en-KE", { maximumFractionDigits: 2 });
@@ -13,10 +14,12 @@ export default function EventTicketSelector({ event, selectedId, onSelect, onCon
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
     return () => window.clearInterval(timer);
   }, []);
-  const tiers = event.ticketTiers || [];
+  const tiers = admissionTiers(event);
   const selected = tiers.find((tier) => tier.id === selectedId);
   const selectedState = selected ? ticketAvailability(selected, now) : null;
   const picture = event.heroImage || event.product?.images?.[0];
+
+  if (isAuditionOnly(event)) return null;
 
   return <section className={styles.market} aria-label="Choose your ticket">
     <div className={styles.heading}><div><p className={styles.eyebrow}>YOUR EXPERIENCE STARTS HERE</p><h2>Find your kind of ticket.</h2></div><span className={styles.secure}><ShieldCheck size={15} /> Secure booking</span></div>
@@ -41,7 +44,6 @@ export default function EventTicketSelector({ event, selectedId, onSelect, onCon
             <span className={styles.iconRail}><Ticket size={21} /><span>{String(index + 1).padStart(2, "0")}</span></span>
             <span className={styles.ticketBody}><span className={styles.category}>{tier.description || "Event admission"}</span><strong className={styles.tierName}>{tier.name}</strong><span className={styles.availability}>{state.label}</span>
               {benefits.slice(0, 2).map((benefit, i) => <span key={i} className={styles.benefit}><Check size={13} />{benefit}</span>)}
-              {state.filled != null && <span className={styles.capacity}><span>{state.filled}% filled</span><span className={styles.track}><span style={{ width: `${state.filled}%` }} /></span></span>}
             </span>
             <span className={styles.stub}><span className={styles.currency}>KES</span><strong>{money(tier.price)}</strong><span className={styles.selectLabel}>{chosen ? <><Check size={13} /> Selected</> : state.available ? <>Select <ArrowUpRight size={13} /></> : state.label}</span></span>
           </button>;
