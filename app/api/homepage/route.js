@@ -48,7 +48,7 @@ async function migrateHeroSlideImages(body) {
 
 export async function GET() {
   try {
-    const cacheKey = "cache:homepage:config:v2";
+    const cacheKey = "cache:homepage:config:v3";
     try {
       const cached = await redis.get(cacheKey);
       if (cached) {
@@ -135,7 +135,7 @@ export async function POST(request) {
 
     try {
       clearHomepageConfigCache();
-      await redis.del("cache:homepage:config:v2");
+      await redis.del("cache:homepage:config:v3");
       try {
         const { invalidateCacheTag } = await import('@/lib/cache');
         await invalidateCacheTag('cache:products:keys');
@@ -144,7 +144,7 @@ export async function POST(request) {
       }
     } catch {}
 
-    await redis.set("cache:homepage:config:v2", JSON.stringify(sanitizedBody));
+    await redis.set("cache:homepage:config:v3", JSON.stringify(sanitizedBody));
 
     return NextResponse.json({ ok: true, synced: syncResults }, { status: 200 });
   } catch (error) {
