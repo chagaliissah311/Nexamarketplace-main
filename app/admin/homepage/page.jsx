@@ -8,6 +8,11 @@ const EMPTY_SLIDE = {
   tag: 'NEW',
   tagText: 'Support the 2027 vision',
   headline: 'Leadership that delivers.',
+  imageCaption: '',
+  supportingText: 'Creative services. Everyday essentials. Verified local sellers.',
+  supportingHeadline: "One trusted marketplace for Kenya's next opportunity.",
+  ctaLabel: 'EXPLORE THE MARKETPLACE',
+  ctaHref: '/shop',
   mediaType: 'image',
   mediaFit: 'cover',
   objectPosition: 'center',
@@ -36,6 +41,10 @@ const DEFAULT_CONFIG = {
     imageUrl: '',
     imageAlt: '',
   },
+  promoCards: [
+    { id: 'promo-1', title: 'Modern dance', href: '/guides/modern-dance', image: '', imageAlt: 'Best products', bgColor: 'bg-orange-200' },
+    { id: 'promo-2', title: 'Theatre play', href: '/guides/theatre-play', image: '', imageAlt: '20% discounts', bgColor: 'bg-blue-200' },
+  ],
 };
 
 function readJson(value) {
@@ -68,6 +77,9 @@ export default function HomepageAdminEditor() {
             ...DEFAULT_CONFIG,
             ...payload,
             productFormPayload: { ...DEFAULT_CONFIG.productFormPayload, ...(payload.productFormPayload || {}) },
+            promoCards: Array.isArray(payload.promoCards) && payload.promoCards.length
+              ? payload.promoCards.map((card, index) => ({ ...DEFAULT_CONFIG.promoCards[index % DEFAULT_CONFIG.promoCards.length], ...card, id: card.id || `promo-${index + 1}` }))
+              : [...DEFAULT_CONFIG.promoCards],
             heroSlides: Array.isArray(payload.heroSlides) && payload.heroSlides.length
               ? payload.heroSlides.map((slide, index) => ({ ...EMPTY_SLIDE, ...slide, id: slide.id || `slide-${index + 1}` }))
               : [...DEFAULT_CONFIG.heroSlides],
@@ -184,6 +196,9 @@ export default function HomepageAdminEditor() {
       ...DEFAULT_CONFIG,
       ...parsed,
       productFormPayload: { ...DEFAULT_CONFIG.productFormPayload, ...(parsed.productFormPayload || {}) },
+      promoCards: Array.isArray(parsed.promoCards) && parsed.promoCards.length
+        ? parsed.promoCards.map((card, index) => ({ ...DEFAULT_CONFIG.promoCards[index % DEFAULT_CONFIG.promoCards.length], ...card, id: card.id || `promo-${index + 1}` }))
+        : [...DEFAULT_CONFIG.promoCards],
       heroSlides: Array.isArray(parsed.heroSlides) && parsed.heroSlides.length
         ? parsed.heroSlides.map((slide, index) => ({ ...EMPTY_SLIDE, ...slide, id: slide.id || `slide-${index + 1}` }))
         : [...DEFAULT_CONFIG.heroSlides],
@@ -247,6 +262,67 @@ export default function HomepageAdminEditor() {
           className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none ring-0 transition focus:border-violet-400 focus:bg-white"
           placeholder="Optional supporting text beneath the main headline"
         />
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <h3 className="font-semibold text-slate-800">Secondary promo banners</h3>
+            <p className="mt-1 text-sm text-slate-500">Edit the two supporting cards shown beside the main hero.</p>
+          </div>
+        </div>
+
+        <div className="grid gap-5 xl:grid-cols-2">
+          {(config.promoCards || DEFAULT_CONFIG.promoCards).map((card, index) => (
+            <div key={card.id || index} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <p className="mb-4 text-sm font-semibold text-slate-700">Promo banner {index + 1}</p>
+              <div className="grid gap-4 md:grid-cols-2">
+                <label className="space-y-1 text-sm text-slate-600">
+                  <span>Title</span>
+                  <input
+                    value={card.title || ''}
+                    onChange={(event) => updateConfig({ promoCards: (config.promoCards || []).map((item, itemIndex) => itemIndex === index ? { ...item, title: event.target.value } : item) })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-violet-400"
+                  />
+                </label>
+                <label className="space-y-1 text-sm text-slate-600">
+                  <span>Link</span>
+                  <input
+                    value={card.href || ''}
+                    onChange={(event) => updateConfig({ promoCards: (config.promoCards || []).map((item, itemIndex) => itemIndex === index ? { ...item, href: event.target.value } : item) })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-violet-400"
+                  />
+                </label>
+                <label className="space-y-1 text-sm text-slate-600 md:col-span-2">
+                  <span>Image URL</span>
+                  <input
+                    value={card.image || ''}
+                    onChange={(event) => updateConfig({ promoCards: (config.promoCards || []).map((item, itemIndex) => itemIndex === index ? { ...item, image: event.target.value } : item) })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-violet-400"
+                    placeholder="Leave blank to keep the existing default image"
+                  />
+                </label>
+                <label className="space-y-1 text-sm text-slate-600">
+                  <span>Alt text</span>
+                  <input
+                    value={card.imageAlt || ''}
+                    onChange={(event) => updateConfig({ promoCards: (config.promoCards || []).map((item, itemIndex) => itemIndex === index ? { ...item, imageAlt: event.target.value } : item) })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-violet-400"
+                  />
+                </label>
+                <label className="space-y-1 text-sm text-slate-600">
+                  <span>Background class</span>
+                  <input
+                    value={card.bgColor || ''}
+                    onChange={(event) => updateConfig({ promoCards: (config.promoCards || []).map((item, itemIndex) => itemIndex === index ? { ...item, bgColor: event.target.value } : item) })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-violet-400"
+                    placeholder="bg-orange-200"
+                  />
+                </label>
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -332,6 +408,53 @@ export default function HomepageAdminEditor() {
                   <input
                     value={slide.headline || ''}
                     onChange={(event) => updateSlide(index, { headline: event.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-violet-400"
+                  />
+                </label>
+
+                <label className="space-y-1 text-sm text-slate-600 md:col-span-2">
+                  <span>Image caption</span>
+                  <input
+                    value={slide.imageCaption || ''}
+                    onChange={(event) => updateSlide(index, { imageCaption: event.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-violet-400"
+                    placeholder="Optional text shown below the headline"
+                  />
+                </label>
+
+                <label className="space-y-1 text-sm text-slate-600">
+                  <span>Button label</span>
+                  <input
+                    value={slide.ctaLabel || ''}
+                    onChange={(event) => updateSlide(index, { ctaLabel: event.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-violet-400"
+                  />
+                </label>
+
+                <label className="space-y-1 text-sm text-slate-600">
+                  <span>Button link</span>
+                  <input
+                    value={slide.ctaHref || ''}
+                    onChange={(event) => updateSlide(index, { ctaHref: event.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-violet-400"
+                    placeholder="/shop or https://example.com"
+                  />
+                </label>
+
+                <label className="space-y-1 text-sm text-slate-600">
+                  <span>Supporting line</span>
+                  <input
+                    value={slide.supportingText || ''}
+                    onChange={(event) => updateSlide(index, { supportingText: event.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-violet-400"
+                  />
+                </label>
+
+                <label className="space-y-1 text-sm text-slate-600">
+                  <span>Supporting headline</span>
+                  <input
+                    value={slide.supportingHeadline || ''}
+                    onChange={(event) => updateSlide(index, { supportingHeadline: event.target.value })}
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-violet-400"
                   />
                 </label>
@@ -428,6 +551,56 @@ export default function HomepageAdminEditor() {
                     value={slide.bgColor || ''}
                     onChange={(event) => updateSlide(index, { bgColor: event.target.value })}
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-violet-400"
+                  />
+                </label>
+
+                <label className="space-y-1 text-sm text-slate-600">
+                  <span>Tag background class</span>
+                  <input
+                    value={slide.tagBg || ''}
+                    onChange={(event) => updateSlide(index, { tagBg: event.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-violet-400"
+                    placeholder="bg-blue-300"
+                  />
+                </label>
+
+                <label className="space-y-1 text-sm text-slate-600">
+                  <span>Tag text class</span>
+                  <input
+                    value={slide.tagTextColor || ''}
+                    onChange={(event) => updateSlide(index, { tagTextColor: event.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-violet-400"
+                    placeholder="text-blue-600"
+                  />
+                </label>
+
+                <label className="space-y-1 text-sm text-slate-600">
+                  <span>Tag badge class</span>
+                  <input
+                    value={slide.tagBadge || ''}
+                    onChange={(event) => updateSlide(index, { tagBadge: event.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-violet-400"
+                    placeholder="bg-blue-600"
+                  />
+                </label>
+
+                <label className="space-y-1 text-sm text-slate-600">
+                  <span>Headline gradient start</span>
+                  <input
+                    value={slide.gradientFrom || ''}
+                    onChange={(event) => updateSlide(index, { gradientFrom: event.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-violet-400"
+                    placeholder="from-slate-600"
+                  />
+                </label>
+
+                <label className="space-y-1 text-sm text-slate-600">
+                  <span>Headline gradient end</span>
+                  <input
+                    value={slide.gradientTo || ''}
+                    onChange={(event) => updateSlide(index, { gradientTo: event.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-violet-400"
+                    placeholder="to-blue-400"
                   />
                 </label>
               </div>

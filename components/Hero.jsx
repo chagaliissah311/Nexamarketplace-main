@@ -18,6 +18,9 @@ const Hero = ({ config }) => {
 
   const heroText = config?.heroText || ''
   const productFormPayload = config?.productFormPayload || {}
+  const promoCards = config?.promoCards || []
+  const firstPromo = promoCards[0] || {}
+  const secondPromo = promoCards[1] || {}
 
   const slides = useMemo(() => {
     if (config?.heroSlides?.length) {
@@ -174,16 +177,16 @@ const Hero = ({ config }) => {
                   ) : null}
 
                   <div className="text-slate-800 text-sm font-medium mt-4 sm:mt-8">
-                    <p>Creative services. Everyday essentials. Verified local sellers.</p>
-                    <p className="text-2xl sm:text-3xl">One trusted marketplace for Kenya’s next opportunity.</p>
+                    <p>{slide.supportingText || 'Creative services. Everyday essentials. Verified local sellers.'}</p>
+                    <p className="text-2xl sm:text-3xl">{slide.supportingHeadline || "One trusted marketplace for Kenya's next opportunity."}</p>
                   </div>
 
                   <Link
-                    href={config?.featuredProductId ? `/items/${config.featuredProductId}` : "/shop"}
+                    href={slide.ctaHref || (config?.featuredProductId ? `/items/${config.featuredProductId}` : "/shop")}
                     prefetch={false}
                     className="inline-block bg-slate-800 text-white text-sm py-2.5 px-7 sm:py-5 sm:px-12 mt-6 sm:mt-16 rounded-md hover:bg-slate-900 hover:scale-103 active:scale-95 transition md:pb-10"
                   >
-                    EXPLORE THE MARKETPLACE
+                    {slide.ctaLabel || 'EXPLORE THE MARKETPLACE'}
                   </Link>
                 </div>
               </div>
@@ -261,10 +264,10 @@ const Hero = ({ config }) => {
         </div>
 
         <div className="flex flex-col md:flex-row xl:flex-col gap-5 w-full xl:max-w-sm text-sm text-slate-600">
-          <div className="relative overflow-hidden flex-1 flex items-stretch justify-between w-full bg-orange-200 rounded-3xl p-6 px-8 group h-56">
+          <div className={`relative overflow-hidden flex-1 flex items-stretch justify-between w-full ${firstPromo.bgColor || 'bg-orange-200'} rounded-3xl p-6 px-8 group h-56`}>
             <Image
-              src={danceImage}
-              alt="Best products"
+              src={firstPromo.image || danceImage}
+              alt={firstPromo.imageAlt || 'Best products'}
               fill
               sizes="(max-width: 767px) calc(100vw - 48px), (max-width: 1279px) calc((100vw - 68px) / 2), 384px"
               className="absolute inset-0 h-full w-full object-cover object-center"
@@ -273,20 +276,20 @@ const Hero = ({ config }) => {
             <div className="absolute inset-0 bg-black/20 mix-blend-multiply pointer-events-none" />
             <div className="relative z-10 flex flex-col justify-between h-full w-full">
               <div>
-                <p className="text-3xl font-bold text-white drop-shadow-md max-w-40 leading-tight">Modern dance</p>
+                <p className="text-3xl font-bold text-white drop-shadow-md max-w-40 leading-tight">{firstPromo.title || 'Modern dance'}</p>
               </div>
               <div>
-                <Link href="/guides/modern-dance" prefetch={false} className="flex items-center gap-1 text-white font-semibold drop-shadow-sm cursor-pointer w-fit group">
+                <Link href={firstPromo.href || '/guides/modern-dance'} prefetch={false} className="flex items-center gap-1 text-white font-semibold drop-shadow-sm cursor-pointer w-fit group">
                   View more <ArrowRightIcon className="group-hover:ml-2 transition-all" size={18} />
                 </Link>
               </div>
             </div>
           </div>
 
-          <div className="relative overflow-hidden flex-1 flex items-stretch justify-between w-full bg-blue-200 rounded-3xl p-6 px-8 group h-56">
+          <div className={`relative overflow-hidden flex-1 flex items-stretch justify-between w-full ${secondPromo.bgColor || 'bg-blue-200'} rounded-3xl p-6 px-8 group h-56`}>
             <Image
-              src={theatreImage}
-              alt="20% discounts"
+              src={secondPromo.image || theatreImage}
+              alt={secondPromo.imageAlt || '20% discounts'}
               fill
               sizes="(max-width: 767px) calc(100vw - 48px), (max-width: 1279px) calc((100vw - 68px) / 2), 384px"
               className="absolute inset-0 h-full w-full object-cover object-center"
@@ -295,10 +298,10 @@ const Hero = ({ config }) => {
             <div className="absolute inset-0 bg-black/20 mix-blend-multiply pointer-events-none" />
             <div className="relative z-10 flex flex-col justify-between h-full w-full">
               <div>
-                <p className="text-3xl font-bold text-white drop-shadow-md max-w-40 leading-tight">Theatre play</p>
+                <p className="text-3xl font-bold text-white drop-shadow-md max-w-40 leading-tight">{secondPromo.title || 'Theatre play'}</p>
               </div>
               <div className="pt-4 sm:pt-6 block w-full">
-                <Link href="/guides/theatre-play" prefetch={false} className="inline-flex items-center text-white text-sm font-semibold hover:underline transition gap-1">
+                <Link href={secondPromo.href || '/guides/theatre-play'} prefetch={false} className="inline-flex items-center text-white text-sm font-semibold hover:underline transition gap-1">
                   <span>View more</span><span>&rarr;</span>
                 </Link>
               </div>
