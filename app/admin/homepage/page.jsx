@@ -55,11 +55,28 @@ function readJson(value) {
   }
 }
 
+async function readApiResponse(response) {
+  const raw = await response.text();
+  const payload = readJson(raw);
+
+  if (!response.ok) {
+    const detail = payload?.error || (raw.trim().startsWith('<') ? `Homepage API returned HTML (${response.status})` : raw.trim());
+    throw new Error(detail || `Homepage API request failed (${response.status})`);
+  }
+
+  if (!payload || typeof payload !== 'object') {
+    throw new Error('Homepage API returned an invalid response. Check that /api/homepage is deployed.');
+  }
+
+  return payload;
+}
+
 export default function HomepageAdminEditor() {
   const [config, setConfig] = useState(DEFAULT_CONFIG);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+  const [messageType, setMessageType] = useState('success');
   const [previewMode, setPreviewMode] = useState('desktop');
   const [draggedIndex, setDraggedIndex] = useState(null);
 
@@ -69,7 +86,7 @@ export default function HomepageAdminEditor() {
     async function load() {
       try {
         const response = await fetch('/api/homepage', { cache: 'no-store' });
-        const payload = await response.json();
+        const payload = await readApiResponse(response);
         if (!mounted) return;
 
         if (payload && typeof payload === 'object') {
@@ -85,8 +102,10 @@ export default function HomepageAdminEditor() {
               : [...DEFAULT_CONFIG.heroSlides],
           });
         }
-      } catch {
+      } catch (error) {
         setConfig(DEFAULT_CONFIG);
+        setMessageType('error');
+        setMessage(error.message || 'Unable to load homepage settings.');
       } finally {
         if (mounted) setLoading(false);
       }
@@ -102,6 +121,7 @@ export default function HomepageAdminEditor() {
 
   const resetToDefaults = () => {
     setConfig(DEFAULT_CONFIG);
+    setMessageType('success');
     setMessage('Homepage settings reset to default values.');
   };
 
@@ -161,6 +181,7 @@ export default function HomepageAdminEditor() {
 
   const handleSave = async () => {
     setSaving(true);
+    setMessageType('success');
     setMessage('');
 
     try {
@@ -170,13 +191,11 @@ export default function HomepageAdminEditor() {
         body: JSON.stringify(config),
       });
 
-      const payload = await response.json();
-      if (!response.ok) {
-        throw new Error(payload?.error || 'Unable to save homepage settings');
-      }
+      await readApiResponse(response);
 
       setMessage('Homepage banner config saved successfully.');
     } catch (error) {
+      setMessageType('error');
       setMessage(error.message || 'Failed to save homepage config.');
     } finally {
       setSaving(false);
@@ -188,6 +207,7 @@ export default function HomepageAdminEditor() {
     if (!text) return;
     const parsed = readJson(text);
     if (!parsed || typeof parsed !== 'object') {
+      setMessageType('error');
       setMessage('Invalid JSON. Please paste valid homepage configuration JSON.');
       return;
     }
@@ -203,6 +223,7 @@ export default function HomepageAdminEditor() {
         ? parsed.heroSlides.map((slide, index) => ({ ...EMPTY_SLIDE, ...slide, id: slide.id || `slide-${index + 1}` }))
         : [...DEFAULT_CONFIG.heroSlides],
     });
+    setMessageType('success');
     setMessage('JSON imported successfully.');
   };
 
@@ -245,7 +266,7 @@ export default function HomepageAdminEditor() {
       </div>
 
       {message ? (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+        <div className={`rounded-xl border px-4 py-3 text-sm ${messageType === 'error' ? 'border-red-200 bg-red-50 text-red-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}>
           {message}
         </div>
       ) : null}
