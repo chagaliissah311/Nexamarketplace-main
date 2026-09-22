@@ -2,7 +2,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 
-const DATA_PATH = path.join(process.cwd(), 'app', '(public)', 'data', 'homepage.json');
+const DATA_PATH = path.join(process.cwd(), 'data', 'homepage.json');
 let cachedConfig = null;
 let cachePromise = null;
 

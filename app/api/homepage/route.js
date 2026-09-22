@@ -11,7 +11,7 @@ import { clearHomepageConfigCache, getHomepageConfig } from "@/modules/content/i
 import { sanitizeHomepageConfig } from "@/lib/homepageConfig";
 
 const log = logger.child({ route: "/api/homepage" });
-const DATA_PATH = path.join(process.cwd(), "app", "(public)", "data", "homepage.json");
+const DATA_PATH = path.join(process.cwd(), "data", "homepage.json");
 
 async function uploadBase64ToImageKit(base64, filename) {
   const { default: imagekit } = await import("@/configs/imageKit");
@@ -124,8 +124,13 @@ export async function POST(request) {
     const sanitizedBody = sanitizeHomepageConfig(migratedBody);
 
     const dirPath = path.dirname(DATA_PATH);
-    await fs.mkdir(dirPath, { recursive: true }).catch(() => {});
-    await fs.writeFile(DATA_PATH, JSON.stringify(sanitizedBody, null, 2), "utf8");
+    try {
+      await fs.mkdir(dirPath, { recursive: true });
+      await fs.writeFile(DATA_PATH, JSON.stringify(sanitizedBody, null, 2), "utf8");
+    } catch (fileError) {
+      log.warn({ error: { message: fileError.message } }, "Homepage file write unavailable; continuing with Redis persistence");
+    }
+
     log.info("Homepage configurations saved successfully");
 
     try {
@@ -138,6 +143,8 @@ export async function POST(request) {
         log.warn({ err: e.message }, 'Failed to invalidate product caches after homepage update');
       }
     } catch {}
+
+    await redis.set("cache:homepage:config", JSON.stringify(sanitizedBody));
 
     return NextResponse.json({ ok: true, synced: syncResults }, { status: 200 });
   } catch (error) {
