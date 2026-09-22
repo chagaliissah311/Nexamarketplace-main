@@ -12,6 +12,9 @@ import { sanitizeHomepageConfig } from "@/lib/homepageConfig";
 
 const log = logger.child({ route: "/api/homepage" });
 const DATA_PATH = path.join(process.cwd(), "data", "homepage.json");
+const NO_STORE_HEADERS = { "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0" };
+
+export const dynamic = "force-dynamic";
 
 async function uploadBase64ToImageKit(base64, filename) {
   const { default: imagekit } = await import("@/configs/imageKit");
@@ -55,7 +58,7 @@ export async function GET() {
         const safeCached = sanitizeHomepageConfig(JSON.parse(cached));
         log.info({ event: "cache_hit" }, "Homepage config served from Redis");
         return NextResponse.json(safeCached, {
-          headers: { "Cache-Control": "public, max-age=300, stale-while-revalidate=1800" },
+          headers: NO_STORE_HEADERS,
         });
       }
     } catch {}
@@ -65,7 +68,7 @@ export async function GET() {
       await redis.setex(cacheKey, 300, JSON.stringify(parsed));
     } catch {}
     return NextResponse.json(parsed, {
-      headers: { "Cache-Control": "public, max-age=300, stale-while-revalidate=1800" },
+      headers: NO_STORE_HEADERS,
     });
   } catch (err) {
     log.error({ error: { message: err.message, stack: err.stack } }, "Failed to read homepage.json");
@@ -210,7 +213,7 @@ export async function DELETE(request) {
 
     try {
       clearHomepageConfigCache();
-      await redis.del("cache:homepage:config");
+      await redis.del("cache:homepage:config:v3");
     } catch {}
 
     return NextResponse.json({ success: true, message: "Item cleared from file and database collections completely", deleted: deleteResult.deleted }, { status: 200 });
