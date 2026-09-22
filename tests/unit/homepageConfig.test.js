@@ -23,17 +23,25 @@ describe('useHomepageConfig', () => {
     expect(result.current.config).toBeNull();
   });
 
-  it('strips inline data URIs from homepage hero images', () => {
+  it('strips inline data URIs from homepage hero images and video assets', () => {
     const sanitized = sanitizeHomepageConfig({
       heroSlides: [
-        { id: 1, image: 'data:image/png;base64,AAAA' },
-        { id: 2, image: 'https://example.com/slide.jpg' },
+        { id: 1, image: 'data:image/png;base64,AAAA', videoUrl: 'data:video/mp4;base64,BBBB', poster: 'data:image/png;base64,CCCC', mediaFit: 'contain', objectPosition: '50% 20%' },
+        { id: 2, image: 'https://example.com/slide.jpg', videoUrl: 'https://example.com/slide.mp4', poster: 'https://example.com/poster.jpg', mediaFit: 'custom', objectPosition: 'left center' },
       ],
       productFormPayload: { imageUrl: 'data:image/jpeg;base64,BBBB' },
     });
 
     expect(sanitized.heroSlides[0].image).not.toMatch(/^data:/);
+    expect(sanitized.heroSlides[0].videoUrl).not.toMatch(/^data:/);
+    expect(sanitized.heroSlides[0].poster).not.toMatch(/^data:/);
     expect(sanitized.heroSlides[1].image).toBe('https://example.com/slide.jpg');
+    expect(sanitized.heroSlides[1].videoUrl).toBe('https://example.com/slide.mp4');
+    expect(sanitized.heroSlides[1].poster).toBe('https://example.com/poster.jpg');
+    expect(sanitized.heroSlides[0].mediaFit).toBe('contain');
+    expect(sanitized.heroSlides[0].objectPosition).toBe('50% 20%');
+    expect(sanitized.heroSlides[1].mediaFit).toBe('custom');
+    expect(sanitized.heroSlides[1].objectPosition).toBe('left center');
     expect(sanitized.productFormPayload.imageUrl).toBe('');
   });
 });

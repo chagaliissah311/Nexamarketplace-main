@@ -30,6 +30,7 @@ export default function AdminDashboard() {
     ['Disputes', 'Resolve marketplace disputes', '/admin/disputes', AlertTriangle],
     ['Education', 'Manage institutions and catalogue', '/admin/education', BookOpen],
     ['Events & staff', 'Assign event access and staff', '/admin/event-staff', CalendarDays],
+    ['Homepage banners', 'Edit the main hero banners and promo text', '/admin/homepage', Mail],
     ['Newsletter', 'Manage newsletter subscribers', '/admin/newsletter', Mail],
   ]
   return <div className="space-y-6">

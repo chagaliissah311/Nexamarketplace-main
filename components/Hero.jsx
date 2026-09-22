@@ -23,7 +23,11 @@ const Hero = ({ config }) => {
     if (config?.heroSlides?.length) {
       return config.heroSlides.map((slide) => ({
         ...slide,
-        image: buildOptimizedImageUrl(slide.image || '/placeholder.png', { width: 1200 }),
+        mediaType: slide.mediaType || 'image',
+        mediaFit: slide.mediaFit || 'cover',
+        objectPosition: slide.objectPosition || 'center',
+        image: slide.image ? buildOptimizedImageUrl(slide.image, { width: 1200 }) : '/placeholder.png',
+        poster: slide.poster ? buildOptimizedImageUrl(slide.poster, { width: 1200 }) : slide.image ? buildOptimizedImageUrl(slide.image, { width: 1200 }) : '/placeholder.png',
       }));
     }
     return [
@@ -120,79 +124,95 @@ const Hero = ({ config }) => {
               key={slide.id}
               className={`absolute inset-0 flex flex-col ${slide.bgColor} rounded-3xl overflow-hidden`}
             >
-              <div className="p-5 sm:p-16 relative z-10">
-                <div className={`inline-flex items-center gap-3 ${slide.tagBg} ${slide.tagTextColor} pr-4 p-1 rounded-full text-xs sm:text-sm`}>
-                  <span className={`${slide.tagBadge} px-3 py-1 max-sm:ml-1 rounded-full text-white text-xs`}>{slide.tag}</span>
-                  {slide.tagText}
-                  <ChevronRightIcon className="group-hover:ml-2 transition-all" size={16} />
-                </div>
+              <div className="relative z-10 p-5 sm:p-10 md:p-12 lg:p-16">
+                <div className="w-full max-w-full sm:max-w-[58%] md:max-w-[60%] lg:max-w-[60%]">
+                  <div className={`inline-flex items-center gap-3 ${slide.tagBg} ${slide.tagTextColor} pr-4 p-1 rounded-full text-xs sm:text-sm`}>
+                    <span className={`${slide.tagBadge} px-3 py-1 max-sm:ml-1 rounded-full text-white text-xs`}>{slide.tag}</span>
+                    {slide.tagText}
+                    <ChevronRightIcon className="group-hover:ml-2 transition-all" size={16} />
+                  </div>
 
-                <h2 className={`text-3xl sm:text-5xl leading-[1.2] my-3 font-medium bg-gradient-to-r ${slide.gradientFrom} ${slide.gradientTo} bg-clip-text text-transparent max-w-xs sm:max-w-md`}>
-                  {slide.headline}
-                </h2>
-                {heroText ? (
-                  <p className='text-base sm:text-lg text-slate-900 mt-4 max-w-xl'>
-                    {heroText}
-                  </p>
-                ) : null}
-                {slide.imageCaption ? (
-                  <p className='text-sm text-slate-700 mt-3 max-w-xl'>{slide.imageCaption}</p>
-                ) : null}
+                  <h2 className={`text-3xl sm:text-5xl leading-[1.1] my-3 font-medium bg-gradient-to-r ${slide.gradientFrom} ${slide.gradientTo} bg-clip-text text-transparent max-w-[12ch] sm:max-w-md md:max-w-[13ch] lg:max-w-md`}>
+                    {slide.headline}
+                  </h2>
+                  {heroText ? (
+                    <p className='text-base sm:text-lg text-slate-900 mt-4 max-w-xl'>
+                      {heroText}
+                    </p>
+                  ) : null}
+                  {slide.imageCaption ? (
+                    <p className='text-sm text-slate-700 mt-3 max-w-xl'>{slide.imageCaption}</p>
+                  ) : null}
 
-                {productFormPayload?.name ? (
-                  <div className='mt-8 rounded-3xl bg-white/90 p-5 shadow-lg max-w-md'>
-                    <div className='flex items-start justify-between gap-4'>
-                      <div>
-                        <p className='text-sm uppercase tracking-[0.3em] text-slate-500'>Featured</p>
-                        <h3 className='text-xl font-semibold text-slate-900 mt-2'>{productFormPayload.name}</h3>
+                  {productFormPayload?.name ? (
+                    <div className='mt-8 rounded-3xl bg-white/90 p-5 shadow-lg max-w-md'>
+                      <div className='flex items-start justify-between gap-4'>
+                        <div>
+                          <p className='text-sm uppercase tracking-[0.3em] text-slate-500'>Featured</p>
+                          <h3 className='text-xl font-semibold text-slate-900 mt-2'>{productFormPayload.name}</h3>
+                        </div>
+                        {productFormPayload?.price ? (
+                          <span className='text-lg font-semibold text-slate-800'>{productFormPayload.price}</span>
+                        ) : null}
                       </div>
-                      {productFormPayload?.price ? (
-                        <span className='text-lg font-semibold text-slate-800'>{productFormPayload.price}</span>
+                      {productFormPayload?.description ? (
+                        <p className='mt-3 text-sm text-slate-600'>{productFormPayload.description}</p>
+                      ) : null}
+                      {productFormPayload?.imageUrl ? (
+                        <div className='mt-4 overflow-hidden rounded-2xl'>
+                          <Image
+                            width={500}
+                            height={500}
+                            className='w-full object-cover'
+                            src={productFormPayload.imageUrl}
+                            alt={productFormPayload.imageAlt || productFormPayload.name || 'Featured product'}
+                            loading='lazy'
+                          />
+                        </div>
                       ) : null}
                     </div>
-                    {productFormPayload?.description ? (
-                      <p className='mt-3 text-sm text-slate-600'>{productFormPayload.description}</p>
-                    ) : null}
-                    {productFormPayload?.imageUrl ? (
-                      <div className='mt-4 overflow-hidden rounded-2xl'>
-                        <Image
-                          width={500}
-                          height={500}
-                          className='w-full object-cover'
-                          src={productFormPayload.imageUrl}
-                          alt={productFormPayload.imageAlt || productFormPayload.name || 'Featured product'}
-                          loading='lazy'
-                        />
-                      </div>
-                    ) : null}
+                  ) : null}
+
+                  <div className="text-slate-800 text-sm font-medium mt-4 sm:mt-8">
+                    <p>Creative services. Everyday essentials. Verified local sellers.</p>
+                    <p className="text-2xl sm:text-3xl">One trusted marketplace for Kenya’s next opportunity.</p>
                   </div>
-                ) : null}
 
-                <div className="text-slate-800 text-sm font-medium mt-4 sm:mt-8">
-                  <p>Creative services. Everyday essentials. Verified local sellers.</p>
-                  <p className="text-2xl sm:text-3xl">One trusted marketplace for Kenya’s next opportunity.</p>
+                  <Link
+                    href={config?.featuredProductId ? `/items/${config.featuredProductId}` : "/shop"}
+                    prefetch={false}
+                    className="inline-block bg-slate-800 text-white text-sm py-2.5 px-7 sm:py-5 sm:px-12 mt-6 sm:mt-16 rounded-md hover:bg-slate-900 hover:scale-103 active:scale-95 transition md:pb-10"
+                  >
+                    EXPLORE THE MARKETPLACE
+                  </Link>
                 </div>
-
-                <Link
-                  href={config?.featuredProductId ? `/items/${config.featuredProductId}` : "/shop"}
-                  prefetch={false}
-                  className="inline-block bg-slate-800 text-white text-sm py-2.5 px-7 sm:py-5 sm:px-12 mt-6 sm:mt-16 rounded-md hover:bg-slate-900 hover:scale-103 active:scale-95 transition md:pb-10"
-                >
-                  EXPLORE THE MARKETPLACE
-                </Link>
               </div>
 
-              <div className="absolute top-0 right-0 w-[45%] sm:w-[50%] h-full overflow-hidden">
-                <Image
-                  fill
-                  loading="eager"
-                  sizes="(max-width: 639px) calc((100vw - 48px) * 0.45), (max-width: 1279px) calc((100vw - 48px) / 2), (max-width: 1327px) calc((100vw - 464px) / 2), 432px"
-                  quality={75}
-                  className="absolute inset-0 h-full w-full object-cover object-center pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)]"
-                  src={slide.image}
-                  alt={slide.imageAlt || slide.headline || 'Hero slide'}
-                  fetchPriority={current === 0 ? "high" : "auto"}
-                />
+              <div className="absolute top-0 right-0 w-[42%] sm:w-[46%] md:w-[48%] h-full overflow-hidden">
+                {slide.mediaType === 'video' ? (
+                  <video
+                    src={slide.videoUrl || ''}
+                    poster={slide.poster || slide.image || ''}
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    className={`absolute inset-0 h-full w-full pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)] ${slide.mediaFit === 'contain' ? 'object-contain' : slide.mediaFit === 'center' ? 'object-center' : 'object-cover'}`}
+                    style={{ objectPosition: slide.mediaFit === 'custom' ? slide.objectPosition || 'center' : 'center' }}
+                  />
+                ) : (
+                  <Image
+                    fill
+                    loading="eager"
+                    sizes="(max-width: 639px) calc((100vw - 48px) * 0.45), (max-width: 1279px) calc((100vw - 48px) / 2), (max-width: 1327px) calc((100vw - 464px) / 2), 432px"
+                    quality={75}
+                    className={`absolute inset-0 h-full w-full pointer-events-none [mix-blend-mode:multiply] [filter:contrast(1.1)_brightness(1.05)] ${slide.mediaFit === 'contain' ? 'object-contain' : slide.mediaFit === 'center' ? 'object-center' : 'object-cover'}`}
+                    style={{ objectPosition: slide.mediaFit === 'custom' ? slide.objectPosition || 'center' : 'center' }}
+                    src={slide.image}
+                    alt={slide.imageAlt || slide.headline || 'Hero slide'}
+                    fetchPriority={current === 0 ? "high" : "auto"}
+                  />
+                )}
               </div>
 
               <div
