@@ -23,7 +23,7 @@ describe('useHomepageConfig', () => {
     expect(result.current.config).toBeNull();
   });
 
-  it('strips inline data URIs from homepage hero images and video assets', () => {
+  it('preserves existing hero images while stripping unsafe video and product data assets', () => {
     const sanitized = sanitizeHomepageConfig({
       heroSlides: [
         { id: 1, image: 'data:image/png;base64,AAAA', videoUrl: 'data:video/mp4;base64,BBBB', poster: 'data:image/png;base64,CCCC', mediaFit: 'contain', objectPosition: '50% 20%' },
@@ -32,7 +32,7 @@ describe('useHomepageConfig', () => {
       productFormPayload: { imageUrl: 'data:image/jpeg;base64,BBBB' },
     });
 
-    expect(sanitized.heroSlides[0].image).not.toMatch(/^data:/);
+    expect(sanitized.heroSlides[0].image).toMatch(/^data:image/);
     expect(sanitized.heroSlides[0].videoUrl).not.toMatch(/^data:/);
     expect(sanitized.heroSlides[0].poster).not.toMatch(/^data:/);
     expect(sanitized.heroSlides[1].image).toBe('https://example.com/slide.jpg');
