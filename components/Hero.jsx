@@ -11,20 +11,23 @@ import Image from "next/image";
 import CategoriesMarquee from "./CategoriesMarquee";
 import Link from "next/link";
 import { optimizeImageUrl as buildOptimizedImageUrl } from "@/lib/imageOptimizer";
+import { useHomepageConfig } from "@/hooks/useHomepageConfig";
 
 const Hero = ({ config }) => {
   const [current, setCurrent] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const { config: remoteConfig } = useHomepageConfig({ enabled: !config });
+  const homepageConfig = config || remoteConfig;
 
-  const heroText = config?.heroText || ''
-  const productFormPayload = config?.productFormPayload || {}
-  const promoCards = config?.promoCards || []
+  const heroText = homepageConfig?.heroText || ''
+  const productFormPayload = homepageConfig?.productFormPayload || {}
+  const promoCards = homepageConfig?.promoCards || []
   const firstPromo = promoCards[0] || {}
   const secondPromo = promoCards[1] || {}
 
   const slides = useMemo(() => {
-    if (config?.heroSlides?.length) {
-      return config.heroSlides.map((slide) => ({
+    if (homepageConfig?.heroSlides?.length) {
+      return homepageConfig.heroSlides.map((slide) => ({
         ...slide,
         mediaType: slide.mediaType || 'image',
         mediaFit: slide.mediaFit || 'cover',
@@ -76,7 +79,7 @@ const Hero = ({ config }) => {
         gradientTo: "to-purple-400",
       },
     ];
-  }, [config]);
+  }, [homepageConfig]);
 
   const paginate = useCallback(
     (newDirection) => {
@@ -182,7 +185,7 @@ const Hero = ({ config }) => {
                   </div>
 
                   <Link
-                    href={slide.ctaHref || (config?.featuredProductId ? `/items/${config.featuredProductId}` : "/shop")}
+                    href={slide.ctaHref || (homepageConfig?.featuredProductId ? `/items/${homepageConfig.featuredProductId}` : "/shop")}
                     prefetch={false}
                     className="inline-block bg-slate-800 text-white text-sm py-2.5 px-7 sm:py-5 sm:px-12 mt-6 sm:mt-16 rounded-md hover:bg-slate-900 hover:scale-103 active:scale-95 transition md:pb-10"
                   >

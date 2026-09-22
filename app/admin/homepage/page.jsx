@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Save, Image as ImageIcon, Type, Sparkles, Plus, Trash2, RefreshCw } from 'lucide-react';
+import { clearHomepageConfigClientCache } from '@/hooks/useHomepageConfig';
 
 const EMPTY_SLIDE = {
   id: '',
@@ -192,6 +193,7 @@ export default function HomepageAdminEditor() {
       });
 
       await readApiResponse(response);
+      clearHomepageConfigClientCache();
 
       setMessage('Homepage banner config saved successfully.');
     } catch (error) {
