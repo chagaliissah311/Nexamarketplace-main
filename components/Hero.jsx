@@ -131,7 +131,7 @@ const Hero = ({ config }) => {
               className={`absolute inset-0 flex flex-col ${slide.bgColor} rounded-3xl overflow-hidden`}
             >
               <div className="relative z-10 p-5 sm:p-10 md:p-12 lg:p-16">
-                <div className="w-full max-w-full sm:max-w-[58%] md:max-w-[60%] lg:max-w-[60%]">
+                <div className="w-[62%] max-w-[62%] sm:w-full sm:max-w-[58%] md:max-w-[60%] lg:max-w-[60%]">
                   <div className={`inline-flex items-center gap-3 ${slide.tagBg} ${slide.tagTextColor} pr-4 p-1 rounded-full text-xs sm:text-sm`}>
                     <span className={`${slide.tagBadge} px-3 py-1 max-sm:ml-1 rounded-full text-white text-xs`}>{slide.tag}</span>
                     {slide.tagText}
@@ -194,7 +194,7 @@ const Hero = ({ config }) => {
                 </div>
               </div>
 
-              <div className="absolute top-0 right-0 w-[42%] sm:w-[46%] md:w-[48%] h-full overflow-hidden">
+              <div className="absolute top-0 right-0 w-[36%] sm:w-[46%] md:w-[48%] h-full overflow-hidden">
                 {slide.mediaType === 'video' ? (
                   <video
                     src={slide.videoUrl || ''}
