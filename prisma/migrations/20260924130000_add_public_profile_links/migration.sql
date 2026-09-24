@@ -1,0 +1,1 @@
+ALTER TABLE "PublicProfilePerson" ADD COLUMN IF NOT EXISTS "profileUrl" TEXT;

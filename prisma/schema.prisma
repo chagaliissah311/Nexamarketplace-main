@@ -600,6 +600,8 @@ model PublicProfilePerson {
   imageUrl    String?
   imageFileId String?
   imageAlt    String?
+  profileUrl  String?
+  socialLinks Json          @default("[]")
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
   profile     PublicProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)

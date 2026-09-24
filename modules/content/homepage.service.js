@@ -36,6 +36,8 @@ function toPublicPerson(person) {
     bio: person.bio || "",
     image: person.imageUrl || "",
     imageAlt: person.imageAlt || person.name,
+    profileUrl: person.profileUrl || "",
+    socialLinks: Array.isArray(person.socialLinks) ? person.socialLinks : [],
   };
 }
 
@@ -51,6 +53,10 @@ export async function syncPublicProfile(aboutPage) {
     imageUrl: typeof person.image === "string" && !person.image.startsWith("data:") ? person.image : null,
     imageFileId: person.imageFileId || null,
     imageAlt: String(person.imageAlt || person.name || "").trim() || null,
+    profileUrl: String(person.profileUrl || "").trim() || null,
+    socialLinks: Array.isArray(person.socialLinks)
+      ? person.socialLinks.filter((link) => link && typeof link === "object" && ["linkedin", "instagram", "facebook", "x", "youtube", "website"].includes(link.platform) && /^https:\/\//i.test(String(link.url || ""))).map((link) => ({ platform: link.platform, url: String(link.url).trim() }))
+      : [],
   })));
 
   await prisma.$transaction(async (tx) => {
