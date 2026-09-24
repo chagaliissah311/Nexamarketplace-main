@@ -39,6 +39,11 @@ function PeopleSection({ title, items }) {
   return <section className="mt-16"><div className="mb-6 flex items-end justify-between gap-4"><h2 className="text-2xl font-bold text-slate-950">{title}</h2><span className="text-sm text-slate-500">{items.length} listed</span></div><div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{items.map((person) => <PersonCard key={person.id || `${person.name}-${person.role}`} person={person} />)}</div></section>;
 }
 
+function RichCopy({ value, className = "" }) {
+  const paragraphs = String(value || "").split(/\n\s*\n|\n/).map((paragraph) => paragraph.trim()).filter(Boolean);
+  return <div className={className}>{paragraphs.map((paragraph, index) => <p key={`${paragraph.slice(0, 20)}-${index}`}>{paragraph}</p>)}</div>;
+}
+
 export default async function AboutPage() {
   const config = await getHomepageConfig();
   const databaseProfile = await getPublicProfile();
@@ -47,8 +52,8 @@ export default async function AboutPage() {
   return (
     <main className="min-h-screen bg-[#f7f8fc]">
       <div className="mx-auto max-w-6xl px-6 py-14 sm:px-8 sm:py-20 lg:py-24">
-        <header className="max-w-4xl border-b border-slate-200 pb-12"><p className="text-xs font-bold uppercase tracking-[.2em] text-[#6C63FF]">{about.eyebrow}</p><h1 className="mt-5 max-w-2xl text-4xl font-black leading-[1.05] tracking-tight text-slate-950 sm:text-5xl lg:text-[4.25rem]">{about.title}</h1><p className="mt-7 max-w-3xl text-base leading-8 text-slate-600 sm:text-lg">{about.intro}</p></header>
-        <section className="mt-12 grid gap-5 md:grid-cols-2"><div className="rounded-2xl bg-slate-950 p-7 text-white shadow-sm sm:p-8"><p className="text-xs font-bold uppercase tracking-[.16em] text-violet-300">Our vision</p><p className="mt-4 text-lg leading-8 sm:text-xl">{about.vision}</p></div><div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm sm:p-8"><p className="text-xs font-bold uppercase tracking-[.16em] text-[#6C63FF]">Our mission</p><p className="mt-4 text-lg leading-8 text-slate-700 sm:text-xl">{about.mission}</p></div></section>
+        <header className="grid gap-10 border-b border-slate-200 pb-14 lg:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)] lg:gap-20"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#6C63FF]">{about.eyebrow}</p><h1 className="mt-5 max-w-xl text-4xl font-black leading-[1.08] tracking-tight text-slate-950 sm:text-5xl lg:text-[4rem]">{about.title}</h1><div className="mt-8 flex items-center gap-3 text-xs font-semibold uppercase tracking-[.16em] text-slate-400"><span className="h-px w-10 bg-[#6C63FF]" />NexaAfriqa / About</div></div><RichCopy value={about.intro} className="max-w-2xl space-y-5 self-end text-base leading-8 text-slate-600 sm:text-lg" /></header>
+        <section className="mt-12 grid gap-5 md:grid-cols-2"><div className="rounded-2xl bg-slate-950 p-7 text-white shadow-sm sm:p-8"><p className="text-xs font-bold uppercase tracking-[.16em] text-violet-300">Our vision</p><RichCopy value={about.vision} className="mt-4 space-y-3 text-lg leading-8 sm:text-xl" /></div><div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm sm:p-8"><p className="text-xs font-bold uppercase tracking-[.16em] text-[#6C63FF]">Our mission</p><RichCopy value={about.mission} className="mt-4 space-y-3 text-lg leading-8 text-slate-700 sm:text-xl" /></div></section>
         <PeopleSection title="Founders and executive leadership" items={about.leadership} />
         <PeopleSection title="Biggest contributors" items={about.contributors} />
         <PeopleSection title="Sponsors" items={about.sponsors} />
