@@ -4,7 +4,7 @@ import { findUser } from "@/modules/identity";
 import fs from "fs/promises";
 import path from "path";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { upsertFeaturedProducts, findUserStore, deleteHomepageItem } from "@/modules/content/index.js";
+import { upsertFeaturedProducts, findUserStore, deleteHomepageItem, getPublicProfile, syncPublicProfile } from "@/modules/content/index.js";
 import redis from "@/lib/redisClient";
 import logger from "@/lib/logger";
 import { clearHomepageConfigCache, getHomepageConfig } from "@/modules/content/index.js";
@@ -16,7 +16,7 @@ const NO_STORE_HEADERS = { "Cache-Control": "no-store, no-cache, must-revalidate
 
 export const dynamic = "force-dynamic";
 
-async function uploadBase64ToImageKit(base64, filename) {
+async function uploadBase64ToImageKit(base64, filename, folder = "homepage/hero-slides") {
   const { default: imagekit } = await import("@/configs/imageKit");
   const matches = base64.match(/^data:(.+);base64,(.+)$/);
   if (!matches) return base64;
@@ -26,9 +26,12 @@ async function uploadBase64ToImageKit(base64, filename) {
   const response = await imagekit.upload({
     file: buffer,
     fileName: `${filename || "slide"}-${Date.now()}.${ext}`,
-    folder: "homepage/hero-slides",
+    folder,
   });
-  return imagekit.url({ path: response.filePath, transformation: [{ quality: "auto" }, { format: "webp" }, { width: "1200" }] });
+  return {
+    url: imagekit.url({ path: response.filePath, transformation: [{ quality: "auto" }, { format: "webp" }, { width: "1200" }] }),
+    fileId: response.fileId || null,
+  };
 }
 
 function isBase64Image(value) {
@@ -42,7 +45,7 @@ async function migrateHeroSlideImages(body) {
     if (isBase64Image(updated[i]?.image)) {
       updated[i] = {
         ...updated[i],
-        image: await uploadBase64ToImageKit(updated[i].image, `slide-${i + 1}`),
+        image: (await uploadBase64ToImageKit(updated[i].image, `slide-${i + 1}`)).url,
       };
     }
   }
@@ -59,9 +62,11 @@ async function migrateAboutImages(body) {
     for (let i = 0; i < aboutPage[group].length; i++) {
       const entry = aboutPage[group][i];
       if (isBase64Image(entry?.image)) {
+        const uploaded = await uploadBase64ToImageKit(entry.image, `about-${group}-${i + 1}`, "public-profile");
         aboutPage[group][i] = {
           ...entry,
-          image: await uploadBase64ToImageKit(entry.image, `about-${group}-${i + 1}`),
+          image: uploaded.url,
+          imageFileId: uploaded.fileId,
         };
       }
     }
@@ -85,6 +90,8 @@ export async function GET() {
     } catch {}
 
     const parsed = sanitizeHomepageConfig(await getHomepageConfig());
+    const publicProfile = await getPublicProfile();
+    if (publicProfile) parsed.aboutPage = publicProfile;
     try {
       await redis.setex(cacheKey, 300, JSON.stringify(parsed));
     } catch {}
@@ -143,10 +150,16 @@ export async function POST(request) {
       migratedBody = await migrateHeroSlideImages(body);
       migratedBody = await migrateAboutImages(migratedBody);
     } catch (uploadError) {
+      const hasProfileImage = Object.values(body?.aboutPage || {}).some((group) => Array.isArray(group) && group.some((person) => isBase64Image(person?.image)));
+      if (hasProfileImage) {
+        return NextResponse.json({ error: "Profile image upload failed. Check ImageKit configuration and try again." }, { status: 502 });
+      }
       log.error({ error: { message: uploadError.message, stack: uploadError.stack } }, "Failed to migrate hero slide base64 images to ImageKit — writing without migration");
     }
 
     const sanitizedBody = sanitizeHomepageConfig(migratedBody);
+
+    if (sanitizedBody.aboutPage) await syncPublicProfile(sanitizedBody.aboutPage);
 
     const dirPath = path.dirname(DATA_PATH);
     try {

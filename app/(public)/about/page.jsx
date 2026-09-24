@@ -3,7 +3,7 @@ export const metadata = {
   description: "Meet the leadership and community behind NexaAfriqa.",
 };
 
-import { getHomepageConfig } from "@/modules/content";
+import { getHomepageConfig, getPublicProfile } from "@/modules/content";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +41,8 @@ function PeopleSection({ title, items }) {
 
 export default async function AboutPage() {
   const config = await getHomepageConfig();
-  const about = { ...DEFAULT_ABOUT, ...(config?.aboutPage || {}) };
+  const databaseProfile = await getPublicProfile();
+  const about = { ...DEFAULT_ABOUT, ...(databaseProfile || config?.aboutPage || {}) };
 
   return (
     <main className="min-h-screen bg-[#f7f8fc]">

@@ -575,6 +575,38 @@ model Resource {
   @@index([authorId])
 }
 
+model PublicProfile {
+  id           String                @id @default("default")
+  published    Boolean               @default(true)
+  eyebrow      String
+  title        String
+  intro        String
+  vision       String
+  mission      String
+  contactEmail String?
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  people       PublicProfilePerson[]
+}
+
+model PublicProfilePerson {
+  id          String        @id @default(cuid())
+  profileId   String
+  group       String
+  sortOrder   Int           @default(0)
+  name        String
+  role        String
+  bio         String?
+  imageUrl    String?
+  imageFileId String?
+  imageAlt    String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  profile     PublicProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, group, sortOrder])
+}
+
 model Contribution {
   id              String             @id @default(cuid())
   contributorId   String?
