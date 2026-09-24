@@ -46,10 +46,10 @@ export default async function AboutPage() {
 
   return (
     <main className="min-h-screen bg-[#f7f8fc]">
-      <div className="mx-auto max-w-6xl px-6 py-16 sm:py-24">
-        <header className="max-w-3xl"><p className="text-xs font-bold uppercase tracking-[.2em] text-[#6C63FF]">{about.eyebrow}</p><h1 className="mt-4 text-4xl font-black tracking-tight text-slate-950 sm:text-6xl">{about.title}</h1><p className="mt-6 text-lg leading-8 text-slate-600">{about.intro}</p></header>
-        <section className="mt-14 grid gap-5 md:grid-cols-2"><div className="rounded-2xl bg-slate-950 p-7 text-white"><p className="text-xs font-bold uppercase tracking-[.16em] text-violet-300">Our vision</p><p className="mt-4 text-xl leading-8">{about.vision}</p></div><div className="rounded-2xl border border-slate-200 bg-white p-7"><p className="text-xs font-bold uppercase tracking-[.16em] text-[#6C63FF]">Our mission</p><p className="mt-4 text-xl leading-8 text-slate-700">{about.mission}</p></div></section>
-        <PeopleSection title="Founders & executive leadership" items={about.leadership} />
+      <div className="mx-auto max-w-6xl px-6 py-14 sm:px-8 sm:py-20 lg:py-24">
+        <header className="max-w-4xl border-b border-slate-200 pb-12"><p className="text-xs font-bold uppercase tracking-[.2em] text-[#6C63FF]">{about.eyebrow}</p><h1 className="mt-5 max-w-2xl text-4xl font-black leading-[1.05] tracking-tight text-slate-950 sm:text-5xl lg:text-[4.25rem]">{about.title}</h1><p className="mt-7 max-w-3xl text-base leading-8 text-slate-600 sm:text-lg">{about.intro}</p></header>
+        <section className="mt-12 grid gap-5 md:grid-cols-2"><div className="rounded-2xl bg-slate-950 p-7 text-white shadow-sm sm:p-8"><p className="text-xs font-bold uppercase tracking-[.16em] text-violet-300">Our vision</p><p className="mt-4 text-lg leading-8 sm:text-xl">{about.vision}</p></div><div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm sm:p-8"><p className="text-xs font-bold uppercase tracking-[.16em] text-[#6C63FF]">Our mission</p><p className="mt-4 text-lg leading-8 text-slate-700 sm:text-xl">{about.mission}</p></div></section>
+        <PeopleSection title="Founders and executive leadership" items={about.leadership} />
         <PeopleSection title="Biggest contributors" items={about.contributors} />
         <PeopleSection title="Sponsors" items={about.sponsors} />
         <PeopleSection title="Brand ambassadors" items={about.ambassadors} />
