@@ -1,41 +1,60 @@
 export const metadata = {
-  title: "About | NexaAfriqa",
-  description: "About NexaAfriqa — the creative marketplace for Kenyan talent.",
+  title: "About NexaAfriqa",
+  description: "Meet the leadership and community behind NexaAfriqa.",
 };
 
-export default function AboutPage() {
-  return (
-    <div className="min-h-screen bg-white">
-      <div className="max-w-4xl mx-auto px-6 py-16">
-        <h1 className="text-3xl font-bold text-slate-800 mb-4">About Us</h1>
-        <p className="text-sm text-slate-500 mb-8">
-          <strong>Effective Date:</strong> June 3, 2026 <br />
-          <strong>Last Updated:</strong> June 3, 2026
-        </p>
+import { getHomepageConfig } from "@/modules/content";
 
-        <div className="prose prose-slate max-w-none space-y-6">
-          <p className="text-slate-600 leading-relaxed">
-            NexaAfriqa is a Kenyan-first creative marketplace where buyers can discover and book talent in dance, music, drama, film, coaching, and rentals, while vendors manage storefronts, services, and orders in one place.
-          </p>
-          <p className="text-slate-600 leading-relaxed">
-            Our mission is to make it easier for creative professionals to monetize their work and for clients to find trusted, verified providers with clear booking, payment, and support workflows.
-          </p>
-          <h2 className="text-xl font-semibold text-slate-800 mb-3">What we offer</h2>
-          <ul className="list-disc pl-5 text-slate-600 space-y-2">
-            <li>Vendor storefronts for services and products</li>
-            <li>Secure checkout and booking tools</li>
-            <li>Order tracking and dispute resolution</li>
-            <li>Vendor payouts and balance management</li>
-            <li>Messaging between buyers and vendors</li>
-            <li>Reviews and ratings for verified purchases</li>
-          </ul>
-          <h2 className="text-xl font-semibold text-slate-800 mb-3">Contact</h2>
-          <p className="text-slate-600 leading-relaxed">
-            For questions or support, reach us at <a href="mailto:chagaliissah311@gmail.com" className="text-indigo-600 hover:underline">chagaliissah311@gmail.com</a>.
-          </p>
-        </div>
+export const dynamic = "force-dynamic";
+
+const DEFAULT_ABOUT = {
+  published: true,
+  eyebrow: "THE PEOPLE BEHIND NEXAAFRIQA",
+  title: "Built for Africa's next opportunity.",
+  intro: "NexaAfriqa is a Kenyan-first marketplace connecting people, talent, services, products, and learning in one trusted place.",
+  vision: "To make opportunity easier to discover, access, and grow across Africa.",
+  mission: "We equip creators, local businesses, and communities with practical tools to be seen, trusted, and paid fairly.",
+  leadership: [
+    { id: "issah-chagali", name: "Issah Chagali", role: "Founder", bio: "Building the vision and community that powers NexaAfriqa.", image: "" },
+    { id: "joshua-pkemoi", name: "Joshua Pkemoi", role: "Chief Executive Officer", bio: "Leading NexaAfriqa's growth and day-to-day execution.", image: "" },
+  ],
+  contributors: [],
+  sponsors: [],
+  ambassadors: [],
+};
+
+function PersonCard({ person }) {
+  return (
+    <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="aspect-[4/3] bg-slate-100">
+        {person.image ? <img src={person.image} alt={person.imageAlt || person.name} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-5xl font-black text-slate-300">{person.name?.charAt(0) || "N"}</div>}
       </div>
-    </div>
+      <div className="p-5"><p className="text-xs font-bold uppercase tracking-[.16em] text-[#6C63FF]">{person.role}</p><h3 className="mt-2 text-xl font-bold text-slate-950">{person.name}</h3>{person.bio && <p className="mt-2 text-sm leading-6 text-slate-600">{person.bio}</p>}</div>
+    </article>
+  );
+}
+
+function PeopleSection({ title, items }) {
+  if (!items?.length) return null;
+  return <section className="mt-16"><div className="mb-6 flex items-end justify-between gap-4"><h2 className="text-2xl font-bold text-slate-950">{title}</h2><span className="text-sm text-slate-500">{items.length} listed</span></div><div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{items.map((person) => <PersonCard key={person.id || `${person.name}-${person.role}`} person={person} />)}</div></section>;
+}
+
+export default async function AboutPage() {
+  const config = await getHomepageConfig();
+  const about = { ...DEFAULT_ABOUT, ...(config?.aboutPage || {}) };
+
+  return (
+    <main className="min-h-screen bg-[#f7f8fc]">
+      <div className="mx-auto max-w-6xl px-6 py-16 sm:py-24">
+        <header className="max-w-3xl"><p className="text-xs font-bold uppercase tracking-[.2em] text-[#6C63FF]">{about.eyebrow}</p><h1 className="mt-4 text-4xl font-black tracking-tight text-slate-950 sm:text-6xl">{about.title}</h1><p className="mt-6 text-lg leading-8 text-slate-600">{about.intro}</p></header>
+        <section className="mt-14 grid gap-5 md:grid-cols-2"><div className="rounded-2xl bg-slate-950 p-7 text-white"><p className="text-xs font-bold uppercase tracking-[.16em] text-violet-300">Our vision</p><p className="mt-4 text-xl leading-8">{about.vision}</p></div><div className="rounded-2xl border border-slate-200 bg-white p-7"><p className="text-xs font-bold uppercase tracking-[.16em] text-[#6C63FF]">Our mission</p><p className="mt-4 text-xl leading-8 text-slate-700">{about.mission}</p></div></section>
+        <PeopleSection title="Founders & executive leadership" items={about.leadership} />
+        <PeopleSection title="Biggest contributors" items={about.contributors} />
+        <PeopleSection title="Sponsors" items={about.sponsors} />
+        <PeopleSection title="Brand ambassadors" items={about.ambassadors} />
+        <section className="mt-16 border-t border-slate-200 pt-8 text-sm text-slate-600"><p>NexaAfriqa is operated from Eldoret, Kenya. For official enquiries, contact <a href={`mailto:${about.contactEmail || "chagaliissah311@gmail.com"}`} className="font-semibold text-[#6C63FF] hover:underline">{about.contactEmail || "chagaliissah311@gmail.com"}</a>.</p></section>
+      </div>
+    </main>
   );
 }
 

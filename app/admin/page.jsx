@@ -31,6 +31,7 @@ export default function AdminDashboard() {
     ['Education', 'Manage institutions and catalogue', '/admin/education', BookOpen],
     ['Events & staff', 'Assign event access and staff', '/admin/event-staff', CalendarDays],
     ['Homepage banners', 'Edit the main hero banners and promo text', '/admin/homepage', Mail],
+    ['About & leadership', 'Publish founders, contributors, sponsors, and ambassadors', '/admin/about', Users],
     ['Newsletter', 'Manage newsletter subscribers', '/admin/newsletter', Mail],
   ]
   return <div className="space-y-6">

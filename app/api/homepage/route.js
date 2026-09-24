@@ -49,6 +49,27 @@ async function migrateHeroSlideImages(body) {
   return { ...body, heroSlides: updated };
 }
 
+async function migrateAboutImages(body) {
+  if (!body?.aboutPage || typeof body.aboutPage !== "object") return body;
+
+  const aboutPage = { ...body.aboutPage };
+  for (const group of ["leadership", "contributors", "sponsors", "ambassadors"]) {
+    if (!Array.isArray(aboutPage[group])) continue;
+    aboutPage[group] = [...aboutPage[group]];
+    for (let i = 0; i < aboutPage[group].length; i++) {
+      const entry = aboutPage[group][i];
+      if (isBase64Image(entry?.image)) {
+        aboutPage[group][i] = {
+          ...entry,
+          image: await uploadBase64ToImageKit(entry.image, `about-${group}-${i + 1}`),
+        };
+      }
+    }
+  }
+
+  return { ...body, aboutPage };
+}
+
 export async function GET() {
   try {
     const cacheKey = "cache:homepage:config:v3";
@@ -120,6 +141,7 @@ export async function POST(request) {
     let migratedBody = body;
     try {
       migratedBody = await migrateHeroSlideImages(body);
+      migratedBody = await migrateAboutImages(migratedBody);
     } catch (uploadError) {
       log.error({ error: { message: uploadError.message, stack: uploadError.stack } }, "Failed to migrate hero slide base64 images to ImageKit — writing without migration");
     }

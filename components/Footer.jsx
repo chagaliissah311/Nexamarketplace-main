@@ -70,7 +70,7 @@ export default function Footer() {
       phone2: "0140246624",
       address: "Eldoret, Kenya 30100"
     },
-    copyright: "© 2026 NexaAfriqa. All Rights Reserved."
+    copyright: "© 2026 NexaAfriqa, Eldoret, Kenya. All Rights Reserved."
   }
 
   const servicesLinks = [

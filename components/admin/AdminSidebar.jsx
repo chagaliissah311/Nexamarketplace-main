@@ -19,7 +19,7 @@ const sections = [
   ] },
   { label: 'Programs', links: [
     ['Contributors', '/admin/contributors', Users], ['Creators', '/admin/creators', ShieldCheck], ['Audition Applications', '/admin/auditions', CalendarDays],
-    ['Education', '/admin/education', BookOpen], ['Event Staff', '/admin/event-staff', CalendarDays],
+    ['Education', '/admin/education', BookOpen], ['About & leadership', '/admin/about', Users], ['Event Staff', '/admin/event-staff', CalendarDays],
     ['Newsletter', '/admin/newsletter', Mail],
   ] },
   { label: 'Voting', links: [
