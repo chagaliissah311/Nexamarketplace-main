@@ -76,6 +76,10 @@ const Navbar = () => {
                 )}
               </Link>
 
+              <Link href="/about" prefetch={false} className="text-sm font-medium text-slate-600 hover:text-slate-800 transition-colors">
+                About us
+              </Link>
+
                {user?.publicMetadata?.role === 'VENDOR' && (
                  <Link href="/store/withdrawals" prefetch={false} className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
                    <Wallet size={18} />
@@ -165,6 +169,7 @@ const Navbar = () => {
                 </form>
 
                 <MobileLink href="/" close={() => setMobileOpen(false)}>Home</MobileLink>
+                <MobileLink href="/about" close={() => setMobileOpen(false)}>About NexaAfriqa</MobileLink>
                 <MobileLink href="/auditions" close={() => setMobileOpen(false)}>My auditions</MobileLink>
 
                 <div className="border-t border-slate-100 pt-3 mt-3">
