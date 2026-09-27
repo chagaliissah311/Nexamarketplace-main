@@ -11,6 +11,7 @@ const log = logger.child({ route: "/api/order" });
 const checkoutValidationMessages = new Set([
   "Invalid items",
   "No valid items",
+  "Custom services must be booked through the service quote flow",
   "One or more products are unavailable or invalid",
   "Admin accounts cannot place orders. Use a buyer account.",
   "Product not found",

@@ -49,6 +49,7 @@ export async function PATCH(request) {
   catch (error) {
     if (error.message === "BOOKING_NOT_FOUND") return NextResponse.json({ error: "Booking not found" }, { status: 404 });
     if (["FORBIDDEN", "SELLER_REQUIRED", "BUYER_REQUIRED"].includes(error.message)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (error.message === "PAYMENT_REQUIRES_RESOLUTION") return NextResponse.json({ error: "A payment is pending or received. Resolve the payment before cancelling." }, { status: 409 });
     if (["INVALID_TRANSITION", "BOOKING_STATE_CHANGED"].includes(error.message)) return NextResponse.json({ error: "Invalid or stale booking transition" }, { status: 409 });
     if (error.message === "INVALID_QUOTE") return NextResponse.json({ error: "A valid quotedAmount is required" }, { status: 400 });
     throw error;

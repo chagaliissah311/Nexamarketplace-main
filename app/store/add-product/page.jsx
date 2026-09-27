@@ -65,7 +65,7 @@ export default function StoreAddProduct() {
         setProductInfo((current) => ({
             ...current,
             [name]: type === 'checkbox' ? checked : value,
-            ...(name === 'type' && value !== 'IN_PERSON_SESSION' ? { isCustomService: false } : {}),
+            ...(name === 'type' ? { isCustomService: value === 'IN_PERSON_SESSION' } : {}),
         }))
     }
 
@@ -227,12 +227,15 @@ export default function StoreAddProduct() {
                     <select name="type" onChange={onChangeHandler} value={productInfo.type} className="w-full max-w-sm p-2 px-4 outline-none border border-slate-200 rounded" required>
                         <option value="DIGITAL_DOWNLOAD">DIGITAL DOWNLOAD</option>
                         <option value="SUBSCRIPTION">SUBSCRIPTION</option>
+                        <option value="IN_PERSON_SESSION">ENTERTAINMENT SERVICE — 50% DEPOSIT</option>
                     </select>
                 </label>
             ) : (
                 /* Hidden safe fallback overrides to prevent Prisma model schema constraints from breaking */
                 <input type="hidden" name="type" value="DIGITAL_DOWNLOAD" />
             )}
+
+            {productInfo.isCustomService && <p className="max-w-lg rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">Customers request a quote for this service. They pay 50% when they accept your quote, then pay the balance after approving the completed work. Use the organizer portal for event tickets.</p>}
 
             <div className="flex gap-4 my-4">
                 <label className="flex items-center gap-2">

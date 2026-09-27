@@ -167,18 +167,19 @@ const ProductDetails = ({ product }) => {
                     <TagIcon size={14} />
                     <p>{discountPercent > 0 ? `Save ${discountPercent}% today` : 'Curated listing with verified seller details'}</p>
                 </div>
+                {isBookableService && <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950"><p className="font-semibold">Pay 50% upfront, then the balance after the work.</p><p className="mt-1">Request a quote and accept the agreed price. Your deposit confirms the booking. Pay the remaining balance after you approve the completed work.</p></div>}
                 <div className="mt-10 flex flex-wrap items-center gap-5">
-                    {
+                    {!isBookableService && (
                         cart[productId] && (
                             <div className="flex flex-col gap-3">
                                 <p className="text-lg text-slate-800 font-semibold">Quantity</p>
                                 <Counter productId={productId} />
                             </div>
                         )
-                    }
-                    <button data-testid="add-to-cart" onClick={() => !cart[productId] ? addToCartHandler() : router.push('/cart')} className="bg-slate-800 text-white px-10 py-3 text-sm font-medium rounded hover:bg-slate-900 active:scale-95 transition">
+                    )}
+                    {!isBookableService && <button data-testid="add-to-cart" onClick={() => !cart[productId] ? addToCartHandler() : router.push('/cart')} className="bg-slate-800 text-white px-10 py-3 text-sm font-medium rounded hover:bg-slate-900 active:scale-95 transition">
                         {!cart[productId] ? 'Add to Cart' : 'View Cart'}
-                    </button>
+                    </button>}
                     {isBookableService && <button data-testid="request-viewing" onClick={() => setServiceFormOpen((value) => !value)} className="rounded bg-indigo-600 px-6 py-3 text-sm font-medium text-white hover:bg-indigo-700">Request a quote</button>}
                 </div>
                 {isBookableService && serviceFormOpen && <form onSubmit={handleServiceBooking} className="mt-5 grid gap-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 sm:grid-cols-2">

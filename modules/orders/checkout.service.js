@@ -49,13 +49,16 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
   const [products, checkingUser] = await Promise.all([
     prisma.product.findMany({
       where: { id: { in: productIds }, isAvailable: true },
-      select: { id: true, price: true, type: true, maxCapacity: true, name: true, storeId: true, ticketsSold: true, event: { select: { id: true, ticketTiers: true } } },
+      select: { id: true, price: true, type: true, isCustomService: true, maxCapacity: true, name: true, storeId: true, ticketsSold: true, event: { select: { id: true, ticketTiers: true } } },
     }),
     prisma.user.findUnique({ where: { id: userId }, select: { role: true } }),
   ]);
 
   if (products.length !== productIds.length) {
     throw new Error("One or more products are unavailable or invalid");
+  }
+  if (products.some((product) => product.isCustomService)) {
+    throw new Error("Custom services must be booked through the service quote flow");
   }
   if (coupon?.storeId && products.some((product) => product.storeId !== coupon.storeId)) throw new Error("Coupon does not apply to every item in this checkout");
   if (coupon?.eventId && products.some((product) => product.event?.id !== coupon.eventId)) throw new Error("Coupon does not apply to this event");

@@ -3,6 +3,7 @@ import { getPayHeroTransactionStatus } from "@/lib/payhero";
 import { settlePayHeroOrders } from "@/modules/payments";
 import { handleVotePaymentSuccess } from "@/modules/voting";
 import { queueOrderFulfillment } from "@/modules/orders/order-fulfillment.js";
+import { reconcileServiceBookingPaymentCallback } from "@/modules/service-bookings";
 
 function readCallback(payload) {
   const response = payload?.response || payload || {};
@@ -26,6 +27,14 @@ async function handle(request) {
   else payload = await request.json().catch(() => ({}));
   const callback = readCallback(payload);
   if (!callback.reference) return NextResponse.json({ error: "PayHero reference is required" }, { status: 400 });
+  const isServiceBookingPayment = callback.references.some((reference) => reference.startsWith("SBP-"));
+  if (isServiceBookingPayment) {
+    // Booking payments are verified using the stored provider reference.
+    // Never trust callback-supplied status, amount or receipt.
+    const bookingResult = await reconcileServiceBookingPaymentCallback(callback.references);
+    if (bookingResult) return NextResponse.json({ received: true, ...bookingResult });
+    return NextResponse.json({ received: true, settled: false });
+  }
   let status = callback;
   if (![
     "SUCCESS",
@@ -41,7 +50,9 @@ async function handle(request) {
       throw error;
     }
   }
-  if (["FAILED", "CANCELLED"].includes(status.status)) return NextResponse.json({ received: true, settled: false });
+  if (["FAILED", "CANCELLED"].includes(status.status)) {
+    return NextResponse.json({ received: true, settled: false });
+  }
   if (status.status !== "SUCCESS" && status.status !== "SUCCESSFUL" && status.status !== "COMPLETED") return NextResponse.json({ received: true, settled: false, status: status.status });
   if (callback.references.some((reference) => reference.startsWith("VOTE-")) || status.references.some((reference) => reference.startsWith("VOTE-"))) {
     if (!status.checkoutRequestId || !status.receipt || !status.phone) return NextResponse.json({ error: "PayHero vote callback is missing payment details" }, { status: 400 });

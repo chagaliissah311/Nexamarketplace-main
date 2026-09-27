@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useClerk, useUser } from '@clerk/nextjs'
-import { AlertTriangle, BarChart3, BookOpen, Boxes, Building2, CalendarDays, Download, FileText, LayoutDashboard, LogOut, Mail, PlusCircle, Settings, ShieldCheck, ShoppingCart, Star, Store, TicketPercent, Users, Wallet, X } from 'lucide-react'
+import { AlertTriangle, BarChart3, BookOpen, Boxes, Building2, CalendarDays, ClipboardCheck, Download, FileText, LayoutDashboard, LogOut, Mail, PlusCircle, Settings, ShieldCheck, ShoppingCart, Star, Store, TicketPercent, Users, Wallet, X } from 'lucide-react'
 
 const sections = [
   { label: 'Overview', links: [
@@ -15,6 +15,7 @@ const sections = [
     ['Rental Applications', '/admin/manage-rentals', Building2], ['Add Product', '/admin/add-product', PlusCircle],
     ['Coupons', '/admin/coupons', TicketPercent], ['Reviews', '/admin/reviews', Star],
     ['Disputes', '/admin/disputes', AlertTriangle], ['Payouts', '/admin/payouts', Wallet],
+    ['Service Payment Reviews', '/admin/service-booking-payments', ClipboardCheck],
     ['Finance Center', '/admin/finance', Wallet], ['Trust & Safety', '/admin/trust', ShieldCheck],
   ] },
   { label: 'Programs', links: [

@@ -47,6 +47,8 @@ model User {
   organizerFollows        OrganizerFollow[]
   verificationProfile     VerificationProfile?
   auditionApplications    AuditionApplication[]
+  serviceBookingsAsBuyer ServiceBooking[]        @relation("ServiceBookingBuyer")
+  serviceBookingsAsSeller ServiceBooking[]       @relation("ServiceBookingSeller")
 }
 
 model VerificationProfile {
@@ -121,6 +123,7 @@ model Product {
   favorites    Favorite[]
   event        Event?
   accessGrants AccessGrant[]
+  serviceBookings ServiceBooking[]
 
   @@index([storeId])
   @@index([category])
@@ -273,6 +276,7 @@ model Store {
   user                  User           @relation("StoreUser", fields: [userId], references: [id])
   conversationsAsVendor Conversation[] @relation("VendorStore")
   landlordVerification  LandlordVerification?
+  serviceBookings       ServiceBooking[]
 
   @@index([name])
 }
@@ -296,7 +300,6 @@ model LandlordVerification {
   updatedAt            DateTime @updatedAt
 
   store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
-
   @@index([status])
 }
 
@@ -308,6 +311,92 @@ model SavedSearch {
   lastChecked DateTime @default(now())
   createdAt   DateTime @default(now())
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ServiceBooking {
+  id                 String   @id @default(cuid())
+  productId          String
+  storeId            String
+  buyerId            String
+  sellerId           String
+  status             String   @default("INQUIRY")
+  eventDate          DateTime?
+  durationMinutes    Int?
+  location           String?
+  requirements       String?
+  quotedAmount       Decimal? @db.Decimal(10, 2)
+  depositAmount      Decimal? @db.Decimal(10, 2)
+  currency           String   @default("KES")
+  cancellationPolicy String?
+  idempotencyKey     String   @unique
+  acceptedAt         DateTime?
+  workAcceptedAt     DateTime?
+  completedAt        DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  product    Product                 @relation(fields: [productId], references: [id], onDelete: Restrict)
+  store      Store                   @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  buyer      User                    @relation("ServiceBookingBuyer", fields: [buyerId], references: [id], onDelete: Restrict)
+  seller     User                    @relation("ServiceBookingSeller", fields: [sellerId], references: [id], onDelete: Restrict)
+  milestones ServiceMilestone[]
+  payments   ServiceBookingPayment[]
+
+  @@index([buyerId, status, createdAt])
+  @@index([sellerId, status, eventDate])
+  @@index([productId, eventDate])
+}
+
+model ServiceMilestone {
+  id        String    @id @default(cuid())
+  bookingId String
+  title     String
+  amount    Decimal   @db.Decimal(10, 2)
+  status    String    @default("PENDING")
+  dueAt     DateTime?
+  releasedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  booking ServiceBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, status])
+}
+
+model ServiceBookingPaymentReview {
+  id             String                         @id @default(cuid())
+  paymentId      String                         @unique
+  adminId        String
+  action         ServiceBookingPaymentResolution
+  note           String
+  refundReference String?                        @unique
+  createdAt      DateTime                       @default(now())
+
+  payment ServiceBookingPayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([adminId, createdAt])
+}
+
+model ServiceBookingPayment {
+  id                String                    @id @default(cuid())
+  bookingId         String
+  type              ServiceBookingPaymentType
+  amount            Decimal                   @db.Decimal(10, 2)
+  status            ServiceBookingPaymentStatus @default(PENDING)
+  payheroReference  String?                   @unique
+  providerReference String?                   @unique
+  providerReceipt   String?                   @unique
+  providerPhone     String?
+  initiatedAt       DateTime?
+  paidAt            DateTime?
+  callbackProcessedAt DateTime?
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
+
+  booking ServiceBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  review  ServiceBookingPaymentReview?
+
+  @@index([bookingId, type, createdAt])
+  @@index([bookingId, status])
 }
 
 model VendorBalance {
@@ -1358,6 +1447,26 @@ enum PaymentMethod {
   CREDIT_CARD
   MPESA
   PESAPAL
+  PAYHERO
+}
+
+enum ServiceBookingPaymentType {
+  DEPOSIT
+  BALANCE
+}
+
+enum ServiceBookingPaymentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  REQUIRES_REVIEW
+  REFUNDED
+}
+
+enum ServiceBookingPaymentResolution {
+  CREDIT_SELLER
+  REFUND_CONFIRMED
 }
 
 enum Role {

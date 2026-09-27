@@ -110,7 +110,7 @@ export async function POST(request) {
       return NextResponse.json({ error: "Store not found or not approved" }, { status: 403 });
     }
 
-    if (["LIVE_STREAM_EVENT", "IN_PERSON_SESSION"].includes(type)) {
+    if (type === "LIVE_STREAM_EVENT" || (type === "IN_PERSON_SESSION" && !isCustomService)) {
       return NextResponse.json({ error: "Events can only be posted from the organizer portal" }, { status: 403 });
     }
 
@@ -142,7 +142,7 @@ export async function POST(request) {
         downloadUrl,
     });
 
-    if (type === "IN_PERSON_SESSION" || type === "LIVE_STREAM_EVENT") {
+    if (!isCustomService && (type === "IN_PERSON_SESSION" || type === "LIVE_STREAM_EVENT")) {
       try {
         await createEventForProduct(product, {
           title: name,
