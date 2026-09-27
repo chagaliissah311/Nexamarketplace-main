@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { getHomepageConfig, getPublicProfile } from "@/modules/content";
-import { Facebook, Globe2, Instagram, Linkedin, Twitter, Youtube } from "lucide-react";
+import { Globe2 } from "lucide-react";
 
 export const metadata = {
   title: "About NexaAfriqa",
@@ -50,7 +50,7 @@ function SectionLabel({ children, className = "" }) {
   );
 }
 
-const SOCIAL_ICONS = { linkedin: Linkedin, instagram: Instagram, facebook: Facebook, x: Twitter, youtube: Youtube, website: Globe2 };
+const SOCIAL_MARKS = { linkedin: "in", instagram: "ig", facebook: "f", x: "X", youtube: "YT" };
 
 function PersonCard({ person }) {
   return (
@@ -82,7 +82,7 @@ function PersonCard({ person }) {
         {person.bio && (
           <p className="mt-2 text-sm leading-6 text-slate-600">{person.bio}</p>
         )}
-        {person.socialLinks?.length > 0 && <div className="mt-5 flex items-center gap-2 border-t border-slate-100 pt-4">{person.socialLinks.map((link) => { const Icon = SOCIAL_ICONS[link.platform]; return Icon ? <a key={`${link.platform}-${link.url}`} href={link.url} target="_blank" rel="noreferrer" aria-label={`${person.name} on ${link.platform}`} title={link.platform} className="grid size-9 place-items-center rounded-full border border-slate-200 text-slate-500 transition hover:border-[#6C63FF] hover:bg-violet-50 hover:text-[#6C63FF]"><Icon size={16} /></a> : null })}</div>}
+        {person.socialLinks?.length > 0 && <div className="mt-5 flex items-center gap-2 border-t border-slate-100 pt-4">{person.socialLinks.map((link) => { const mark = SOCIAL_MARKS[link.platform]; const WebsiteIcon = link.platform === "website" ? Globe2 : null; return mark || WebsiteIcon ? <a key={`${link.platform}-${link.url}`} href={link.url} target="_blank" rel="noreferrer" aria-label={`${person.name} on ${link.platform}`} title={link.platform} className="grid size-9 place-items-center rounded-full border border-slate-200 text-slate-500 transition hover:border-[#6C63FF] hover:bg-violet-50 hover:text-[#6C63FF]">{WebsiteIcon ? <WebsiteIcon size={16} /> : <span aria-hidden="true" className="text-xs font-bold">{mark}</span>}</a> : null })}</div>}
       </div>
     </article>
   );
