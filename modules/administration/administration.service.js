@@ -20,11 +20,16 @@ export async function getAdminDashboard() {
   const thirtyDaysAgo = now - 30 * 24 * 60 * 60 * 1000;
   const current = dashboard.periodOrders.filter((order) => new Date(order.createdAt).getTime() >= thirtyDaysAgo);
   const previous = dashboard.periodOrders.filter((order) => new Date(order.createdAt).getTime() < thirtyDaysAgo);
+  const currentServiceBookings = dashboard.periodServiceBookings.filter((booking) => new Date(booking.createdAt).getTime() >= thirtyDaysAgo);
+  const previousServiceBookings = dashboard.periodServiceBookings.filter((booking) => new Date(booking.createdAt).getTime() < thirtyDaysAgo);
+  const currentServicePayments = dashboard.periodServiceBookingPayments.filter((payment) => new Date(payment.paidAt).getTime() >= thirtyDaysAgo);
+  const previousServicePayments = dashboard.periodServiceBookingPayments.filter((payment) => new Date(payment.paidAt).getTime() < thirtyDaysAgo);
   const sumPaid = (orders) => orders.filter((order) => order.isPaid).reduce((sum, order) => sum + Number(order.total || 0), 0);
+  const sumPayments = (payments) => payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
   const conversion = (orders) => orders.length ? (orders.filter((order) => order.isPaid).length / orders.length) * 100 : 0;
   const change = (next, prior) => prior ? ((next - prior) / prior) * 100 : next ? 100 : 0;
-  const currentRevenue = sumPaid(current);
-  const previousRevenue = sumPaid(previous);
+  const currentRevenue = sumPaid(current) + sumPayments(currentServicePayments);
+  const previousRevenue = sumPaid(previous) + sumPayments(previousServicePayments);
   const currentUsers = new Set(current.map((order) => order.userId)).size;
   const previousUsers = new Set(previous.map((order) => order.userId)).size;
   const revenueByDay = new Map();
@@ -36,19 +41,24 @@ export async function getAdminDashboard() {
     const date = new Date(order.createdAt).toISOString().slice(0, 10);
     revenueByDay.set(date, (revenueByDay.get(date) || 0) + Number(order.total || 0));
   });
+  currentServicePayments.forEach((payment) => {
+    const date = new Date(payment.paidAt).toISOString().slice(0, 10);
+    revenueByDay.set(date, (revenueByDay.get(date) || 0) + Number(payment.amount || 0));
+  });
   const categoryMap = new Map();
   dashboard.categoryItems.forEach((item) => {
     const category = String(item.product?.category || "Other").replaceAll("_", " ");
     categoryMap.set(category, (categoryMap.get(category) || 0) + item.quantity);
   });
   return {
-    products: dashboard.products, orders: dashboard.orders, stores: dashboard.stores,
+    products: dashboard.products, orders: dashboard.orders, stores: dashboard.stores, serviceBookings: dashboard.serviceBookings,
     grossRevenue: dashboard.grossRevenue + dashboard.serviceBookingRevenue, recentOrders: dashboard.recentOrders, contributors: dashboard.contributors,
     platformRevenue: Math.round((dashboard.grossRevenue + dashboard.serviceBookingRevenue) * 0.1 * 100) / 100,
     kpis: {
       totalRevenue: { value: currentRevenue, change: change(currentRevenue, previousRevenue) },
       activeUsers: { value: currentUsers, change: change(currentUsers, previousUsers) },
       newOrders: { value: current.length, change: change(current.length, previous.length) },
+      serviceBookings: { value: currentServiceBookings.length, change: change(currentServiceBookings.length, previousServiceBookings.length) },
       conversionRate: { value: conversion(current), change: change(conversion(current), conversion(previous)) },
     },
     revenueSeries: [...revenueByDay].map(([date, revenue]) => ({ date, revenue })),
@@ -74,7 +84,7 @@ export async function getPlatformAnalytics() {
     contributionApprovalRate: data.contributions ? (data.approvedContributions / data.contributions) * 100 : 0,
     voteCompletionRate: data.votes ? (data.completedVotes / data.votes) * 100 : 0,
     checkInRate: data.tickets ? (data.checkIns / data.tickets) * 100 : 0,
-    totalRevenue: data.marketplaceRevenue + data.serviceBookingPayments,
+    totalRevenue: data.marketplaceRevenue + data.ticketRevenue + Number(data.voteRevenue || 0) / 100 + data.serviceBookingRevenue,
   };
 }
 
