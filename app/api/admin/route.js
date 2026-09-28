@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import { getAdminDashboard } from "@/modules/administration";
 import { isDatabaseConnectionError } from "@/modules/operations";
+import { readTransactionSummary } from "@/modules/administration/transactions.repository.js";
 import logger from "@/lib/logger";
 const log = logger.child({ route: "/api/admin" });
 
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request) {
   try {
     const admin = await requireAdmin(request);
-    if (!admin.authorized) return NextResponse.json({ error: "Unauthorized", isAdmin: false }, { status: 401 });
+    if (!admin.authorized) return NextResponse.json({ error: admin.reason }, { status: admin.userId ? 403 : 401 });
 
     const dashboard = await Promise.race([
       getAdminDashboard(),
@@ -22,18 +23,16 @@ export async function GET(request) {
       ),
     ]);
 
+    const summary = await readTransactionSummary();
+
     log.info({ adminId: admin.userId }, "Dashboard stats fetched");
     return NextResponse.json({
-      products: dashboard.products,
-      orders: dashboard.orders,
-      stores: dashboard.stores,
-      revenue: dashboard.grossRevenue,
-      platformRevenue: dashboard.platformRevenue,
-      allOrders: dashboard.recentOrders,
-      contributors: dashboard.contributors,
-      kpis: dashboard.kpis,
-      revenueSeries: dashboard.revenueSeries,
+      products: dashboard.products, orders: dashboard.orders, stores: dashboard.stores,
+      revenue: dashboard.grossRevenue, platformRevenue: dashboard.platformRevenue,
+      allOrders: dashboard.recentOrders, contributors: dashboard.contributors,
+      kpis: dashboard.kpis, revenueSeries: dashboard.revenueSeries,
       ordersByCategory: dashboard.ordersByCategory,
+      transactionSummary: summary,
       isAdmin: true,
     });
   } catch (error) {
