@@ -277,6 +277,12 @@ const Navbar = () => {
                         My disputes
                       </div>
                     </MobileLink>
+                    <MobileLink href="/services/bookings" close={() => setMobileOpen(false)}>
+                      <div className="flex items-center gap-2">
+                        <CalendarDays size={18} />
+                        Service bookings
+                      </div>
+                    </MobileLink>
                     {isPublishingAccount && (
                       <MobileLink href="/verification" close={() => setMobileOpen(false)}>
                         <div className="flex items-center gap-2">
