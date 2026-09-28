@@ -51,10 +51,15 @@ export function findOwnerStoreProducts(storeId, cursor, take) {
   return prisma.product.findMany({
     where: { storeId }, take: take + 1,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}), orderBy: { createdAt: "desc" },
-    include: { rating: true, bookingSlots: {
+    select: {
+      id: true, name: true, description: true, mrp: true, price: true, images: true,
+      isAvailable: true, category: true,
+      rating: { select: { rating: true, review: true, createdAt: true, user: { select: { name: true, image: true } } } },
+      bookingSlots: {
       where: { note: { not: "availability:busy" }, status: { in: ["PENDING", "CONFIRMED"] }, endDate: { gt: new Date() } },
       select: { id: true },
-    } },
+      },
+    },
   });
 }
 export function updateOwnedProduct(storeId, id, data) {
