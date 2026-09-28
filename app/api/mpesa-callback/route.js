@@ -23,6 +23,7 @@ import { createAuditLog } from "@/modules/administration";
 import { settleMpesaContribution } from "@/lib/mpesaContributionSettlement";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
 import { getSellerNetAmount, recordOrderEarnings } from "@/modules/earnings";
+import { reconcileMpesaServiceBookingCallback } from "@/modules/service-bookings";
 
 const log = logger.child({ route: "/api/mpesa-callback" });
 
@@ -237,6 +238,12 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
   const phone = items.find((i) => i.Name === "PhoneNumber")?.Value;
   const callbackAmount = items.find((i) => i.Name === "Amount")?.Value;
 
+  const serviceBookingResult = await reconcileMpesaServiceBookingCallback(checkoutId, resultCode, { amount: callbackAmount, receipt, phone });
+  if (serviceBookingResult) {
+    await markCallbackProcessed(idempotencyKey, { type: "service-booking", checkoutId, result: serviceBookingResult });
+    return { ...serviceBookingResult, alreadyProcessed: false, idempotencyKey };
+  }
+
   if (isSuccess) {
     try {
       const voteResult = await handleVotePaymentSuccess({
@@ -376,6 +383,14 @@ export async function POST(request) {
         action: "MPESA_ORDER_CALLBACK_PROCESSED",
         ipAddress: clientIp,
         details: { resultCode: String(resultCodeVal), flaggedForReview: result.flaggedForReview || false, idempotencyKey: result.idempotencyKey },
+      });
+    } else if (result.handled === "service-booking") {
+      await createAuditLog({
+        entityType: "MPESA_CALLBACK",
+        entityId: checkoutId || "unknown",
+        action: "MPESA_SERVICE_BOOKING_CALLBACK_PROCESSED",
+        ipAddress: clientIp,
+        details: { resultCode: String(resultCodeVal), settled: result.settled || false, idempotencyKey: result.idempotencyKey },
       });
     }
     

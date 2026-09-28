@@ -1,5 +1,7 @@
 import prisma from "@/lib/prisma";
 
+const paymentMethodForReference = (reference) => reference?.startsWith("SBP-PP-") ? "PESAPAL" : reference?.startsWith("SBP-MP-") ? "MPESA" : "PAYHERO";
+
 export function listServiceBookings(userId, status) {
   return prisma.serviceBooking.findMany({ where: { OR: [{ buyerId: userId }, { sellerId: userId }], ...(status ? { status } : {}) }, take: 50, orderBy: { createdAt: "desc" }, include: {
     product: { select: { id: true, name: true, images: true } }, store: { select: { id: true, name: true } }, milestones: { orderBy: { createdAt: "asc" } }, payments: { orderBy: { createdAt: "desc" } },
@@ -90,8 +92,9 @@ export function settleServiceBookingPayment(references, amount, receipt, phone) 
       create: { userId: payment.booking.sellerId, balance: sellerNet, heldAmount: 0 },
       update: { balance: { increment: sellerNet } },
     });
+    const paymentMethod = paymentMethodForReference(payment.payheroReference);
     await tx.sellerLedgerEntry.createMany({
-      data: [{ userId: payment.booking.sellerId, entryType: "EARNING", amount: payment.amount, referenceType: "SERVICE_BOOKING_PAYMENT", referenceId: payment.id, metadata: { bookingId: payment.bookingId, installment: payment.type, paymentMethod: "PAYHERO" } }],
+      data: [{ userId: payment.booking.sellerId, entryType: "EARNING", amount: payment.amount, referenceType: "SERVICE_BOOKING_PAYMENT", referenceId: payment.id, metadata: { bookingId: payment.bookingId, installment: payment.type, paymentMethod } }],
       skipDuplicates: true,
     });
     return { settled: true, bookingId: payment.bookingId, paymentType: payment.type };
@@ -200,7 +203,7 @@ export function resolveServiceBookingPaymentReview({ paymentId, adminId, action,
           amount: payment.amount,
           referenceType: "SERVICE_BOOKING_PAYMENT",
           referenceId: payment.id,
-          metadata: { bookingId: payment.bookingId, installment: payment.type, paymentMethod: "PAYHERO", adminResolution: true },
+          metadata: { bookingId: payment.bookingId, installment: payment.type, paymentMethod: paymentMethodForReference(payment.payheroReference), adminResolution: true },
         }],
         skipDuplicates: true,
       });

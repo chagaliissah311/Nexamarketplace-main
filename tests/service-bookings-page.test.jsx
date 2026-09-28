@@ -29,6 +29,17 @@ describe("buyer installment journey", () => {
     showBooking("BALANCE_PENDING");
     expect(await screen.findByRole("button", { name: "Pay remaining balance" })).toBeTruthy();
   });
+  it("sends the buyer's selected provider with the installment request", async () => {
+    showBooking("DEPOSIT_PENDING");
+    fireEvent.change(await screen.findByLabelText("Payment method"), { target: { value: "MPESA" } });
+    fireEvent.click(screen.getByRole("button", { name: "Pay 50% deposit" }));
+
+    await waitFor(() => {
+      const paymentCall = globalThis.fetch.mock.calls.find(([url]) => url === "/api/services/bookings/booking-1/payment");
+      expect(paymentCall).toBeTruthy();
+      expect(JSON.parse(paymentCall[1].body)).toMatchObject({ type: "DEPOSIT", provider: "MPESA" });
+    });
+  });
   it("offers status checking instead of a second payment prompt", async () => {
     showBooking("DEPOSIT_PENDING", [{ id: "payment-1", type: "DEPOSIT", status: "PROCESSING" }]);
     fireEvent.click(await screen.findByRole("button", { name: "Check payment status" }));

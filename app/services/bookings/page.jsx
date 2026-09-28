@@ -22,6 +22,7 @@ export default function ServiceBookingsPage() {
   const [busy, setBusy] = useState("");
   const [quote, setQuote] = useState({});
   const [phone, setPhone] = useState({});
+  const [paymentProvider, setPaymentProvider] = useState({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -62,7 +63,7 @@ export default function ServiceBookingsPage() {
       const response = await fetch(`/api/services/bookings/${booking.id}/payment`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(refresh ? { action: "refresh" } : { type, phone: phone[booking.id] || "" }),
+        body: JSON.stringify(refresh ? { action: "refresh" } : { type, provider: paymentProvider[booking.id] || "PAYHERO", phone: phone[booking.id] || "" }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Unable to start payment");
@@ -70,7 +71,10 @@ export default function ServiceBookingsPage() {
         const unresolved = data.results?.some((result) => result?.needsSupport || result?.requiresReview || result?.amountMismatch || result?.missingReceipt);
         if (unresolved) toast.error("Payment needs support review. Do not send another payment.");
         else toast.success("Payment status checked");
-      } else toast.success(`${type === "DEPOSIT" ? "Deposit" : "Balance"} payment prompt sent`);
+      } else if (data.payment?.provider === "PESAPAL" && data.payment.redirectUrl) {
+        window.location.assign(data.payment.redirectUrl);
+        return;
+      } else toast.success(`${type === "DEPOSIT" ? "Deposit" : "Balance"} M-Pesa prompt sent`);
       load();
     } catch (error) {
       toast.error(error.message || "Unable to start payment");
@@ -106,7 +110,19 @@ export default function ServiceBookingsPage() {
             const processing = payment?.status === "PROCESSING";
             if (booking.payments?.some((entry) => entry.status === "REQUIRES_REVIEW")) return null;
             if (processing) return <div className="mt-5 border-t pt-4 text-sm"><p>Payment awaiting confirmation. If you have already paid, do not pay again.</p><button disabled={busy === booking.id} onClick={() => payInstallment(booking, type, true)} className="mt-2 rounded-lg border px-3 py-2">Check payment status</button></div>;
-            return <div className="mt-5 flex flex-wrap items-center gap-2 border-t pt-4"><input type="tel" inputMode="tel" disabled={processing} placeholder="M-Pesa phone (07… or 254…)" value={phone[booking.id] || ""} onChange={(event) => setPhone({ ...phone, [booking.id]: event.target.value })} className="w-64 max-w-full rounded-lg border px-3 py-2 text-sm disabled:bg-slate-100"/><button disabled={busy === booking.id || processing} onClick={() => payInstallment(booking, type)} className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-medium text-white disabled:opacity-50">{processing ? "Payment prompt pending" : busy === booking.id ? "Starting…" : type === "DEPOSIT" ? "Pay 50% deposit" : "Pay remaining balance"}</button></div>;
+            const selectedProvider = paymentProvider[booking.id] || "PAYHERO";
+            const providerLabel = selectedProvider === "PESAPAL" ? "Continue to Pesapal" : selectedProvider === "MPESA" ? "Pay with M-Pesa" : "Pay with PayHero";
+            return <div className="mt-5 flex flex-wrap items-center gap-2 border-t pt-4">
+              <label className="sr-only" htmlFor={`service-payment-provider-${booking.id}`}>Payment method</label>
+              <select id={`service-payment-provider-${booking.id}`} aria-label="Payment method" value={selectedProvider} onChange={(event) => setPaymentProvider({ ...paymentProvider, [booking.id]: event.target.value })} className="rounded-lg border px-3 py-2 text-sm text-slate-700">
+                <option value="PAYHERO">PayHero M-Pesa</option>
+                <option value="PESAPAL">Pesapal</option>
+                <option value="MPESA">Safaricom M-Pesa STK</option>
+              </select>
+              <input type="tel" inputMode="tel" required={selectedProvider !== "PESAPAL"} disabled={processing} placeholder="M-Pesa phone (07… or 254…)" value={phone[booking.id] || ""} onChange={(event) => setPhone({ ...phone, [booking.id]: event.target.value })} className="w-64 max-w-full rounded-lg border px-3 py-2 text-sm disabled:bg-slate-100"/>
+              <button disabled={busy === booking.id || processing} onClick={() => payInstallment(booking, type)} className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-medium text-white disabled:opacity-50">{busy === booking.id ? "Starting…" : selectedProvider === "PESAPAL" ? `Pay ${type === "DEPOSIT" ? "deposit" : "balance"} with Pesapal` : type === "DEPOSIT" ? "Pay 50% deposit" : "Pay remaining balance"}</button>
+              {selectedProvider === "PESAPAL" && <span className="text-xs text-slate-500">You will be redirected to Pesapal.</span>}
+            </div>;
           })()}
         </article>;
       })}</div>}

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   findBookableService: vi.fn(),
@@ -12,10 +12,14 @@ const mocks = vi.hoisted(() => ({
 }));
 
 const provider = vi.hoisted(() => ({ initiatePayHeroPayment: vi.fn(), validatePayHeroPayment: vi.fn(), getPayHeroTransactionStatus: vi.fn() }));
+const pesapal = vi.hoisted(() => ({ getPesapalConfig: vi.fn(), normalizePesapalBillingAddress: vi.fn(), submitPesapalOrder: vi.fn(), getPesapalTransactionStatus: vi.fn() }));
+const stkQuery = vi.hoisted(() => ({ verifyStkPayment: vi.fn() }));
 vi.mock("@/lib/payhero", () => provider);
+vi.mock("@/lib/pesapal", () => pesapal);
+vi.mock("@/lib/mpesaStkQuery", () => stkQuery);
 vi.mock("@/modules/service-bookings/service-bookings.repository.js", () => mocks);
 
-const { createServiceBooking, updateServiceBooking, initiateServiceBookingPayment, reconcileServiceBookingPaymentCallback } = await import("@/modules/service-bookings/index.js");
+const { createServiceBooking, updateServiceBooking, initiateServiceBookingPayment, reconcileMpesaServiceBookingCallback, reconcileServiceBookingPaymentCallback } = await import("@/modules/service-bookings/index.js");
 
 describe("service booking installment terms", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -71,8 +75,12 @@ describe("booking acceptance and payment verification", () => {
     mocks.findServiceBookingForPayment.mockResolvedValue(booking);
     mocks.reserveServiceBookingPayment.mockResolvedValue({ payment: { id: "payment-1" } });
     provider.initiatePayHeroPayment.mockResolvedValue({ reference: "provider-1" });
+    provider.validatePayHeroPayment.mockReturnValue({ normalizedPhone: "254712345678" });
     mocks.findServiceBookingPaymentByReferences.mockResolvedValue({ id: "payment-1", payheroReference: "SBP-1", providerReference: "provider-1", status: "PROCESSING" });
+    pesapal.getPesapalConfig.mockReturnValue({ ipnId: "ipn-1" });
+    pesapal.normalizePesapalBillingAddress.mockReturnValue({ email_address: "buyer@example.test" });
   });
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
   it("makes the deposit payable immediately when the buyer accepts the quote", async () => {
     mocks.findServiceBooking.mockResolvedValue({ ...booking, status: "QUOTED" });
     await updateServiceBooking("buyer-1", { bookingId: booking.id, status: "ACCEPTED" });
@@ -94,6 +102,35 @@ describe("booking acceptance and payment verification", () => {
     await initiateServiceBookingPayment("buyer-1", booking.id, "BALANCE", "0712345678", "https://example.test");
     expect(provider.initiatePayHeroPayment).toHaveBeenCalledWith(expect.objectContaining({ amount: 50 }));
   });
+  it("creates a Pesapal redirect for the selected installment", async () => {
+    pesapal.submitPesapalOrder.mockResolvedValue({ order_tracking_id: "pesapal-track-1", redirect_url: "https://pesapal.example/checkout" });
+
+    const result = await initiateServiceBookingPayment("buyer-1", booking.id, "DEPOSIT", "0712345678", "https://example.test", "PESAPAL");
+
+    expect(result).toMatchObject({ provider: "PESAPAL", amount: 51, redirectUrl: "https://pesapal.example/checkout" });
+    const [payload] = pesapal.submitPesapalOrder.mock.calls[0];
+    expect(payload).toMatchObject({ amount: 51, callback_url: "https://example.test/api/pesapal/callback", notification_id: "ipn-1" });
+    expect(payload.id).toMatch(/^SBP-PP-/);
+    expect(mocks.saveServiceBookingProviderReference).toHaveBeenCalledWith("payment-1", "pesapal-track-1");
+  });
+  it("starts a direct Safaricom STK payment and stores its checkout ID", async () => {
+    vi.stubEnv("MPESA_SHORTCODE", "174379");
+    vi.stubEnv("MPESA_PASSKEY", "passkey");
+    vi.stubEnv("MPESA_CONSUMER_KEY", "consumer-key");
+    vi.stubEnv("MPESA_CONSUMER_SECRET", "consumer-secret");
+    vi.stubEnv("MPESA_ENVIRONMENT", "sandbox");
+    vi.stubEnv("MPESA_CALLBACK_URL", "");
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ access_token: "access-token" }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ ResponseCode: "0", CheckoutRequestID: "checkout-1" }) }));
+
+    const result = await initiateServiceBookingPayment("buyer-1", booking.id, "DEPOSIT", "0712345678", "https://example.test", "MPESA");
+
+    expect(result).toMatchObject({ provider: "MPESA", amount: 51, checkoutRequestId: "checkout-1" });
+    expect(mocks.saveServiceBookingProviderReference).toHaveBeenCalledWith("payment-1", "checkout-1");
+    const stkPayload = JSON.parse(fetch.mock.calls[1][1].body);
+    expect(stkPayload).toMatchObject({ Amount: 51, PhoneNumber: "254712345678", CallBackURL: "https://example.test/api/mpesa-callback" });
+  });
   it("rejects another buyer and premature balance collection", async () => {
     await expect(initiateServiceBookingPayment("other", booking.id, "DEPOSIT", "0712345678", "https://example.test")).rejects.toThrow("FORBIDDEN");
     await expect(initiateServiceBookingPayment("buyer-1", booking.id, "BALANCE", "0712345678", "https://example.test")).rejects.toThrow("PAYMENT_NOT_DUE");
@@ -114,6 +151,25 @@ describe("booking acceptance and payment verification", () => {
     await reconcileServiceBookingPaymentCallback(["SBP-1"]);
     expect(provider.getPayHeroTransactionStatus).toHaveBeenCalledWith("provider-1");
     expect(mocks.settleServiceBookingPayment).toHaveBeenCalledWith(["SBP-1"], 51, "RECEIPT-1", undefined);
+  });
+  it("settles Pesapal using the server-verified transaction status", async () => {
+    mocks.findServiceBookingPaymentByReferences.mockResolvedValue({ id: "payment-1", payheroReference: "SBP-PP-1", providerReference: "pesapal-track-1", status: "PROCESSING" });
+    pesapal.getPesapalTransactionStatus.mockResolvedValue({ status_code: 1, amount: 51, merchant_reference: "SBP-PP-1", confirmation_code: "PESA-RECEIPT-1" });
+
+    await reconcileServiceBookingPaymentCallback(["pesapal-track-1", "SBP-PP-1"]);
+
+    expect(mocks.settleServiceBookingPayment).toHaveBeenCalledWith(["SBP-PP-1"], 51, "PESA-RECEIPT-1", undefined);
+  });
+  it("settles direct M-Pesa only after STK query verification", async () => {
+    mocks.findServiceBookingPaymentByReferences.mockResolvedValue({ id: "payment-1", payheroReference: "SBP-MP-1", providerReference: "checkout-1", status: "PROCESSING" });
+    stkQuery.verifyStkPayment.mockResolvedValue({ verified: true, result: { CheckoutRequestID: "checkout-1", ResultCode: "0" } });
+    mocks.settleServiceBookingPayment.mockResolvedValue({ settled: true, bookingId: "booking-1", paymentType: "DEPOSIT" });
+
+    const result = await reconcileMpesaServiceBookingCallback("checkout-1", "0", { amount: 51, receipt: "MPESA-RECEIPT-1", phone: 254712345678 });
+
+    expect(result).toMatchObject({ handled: "service-booking", settled: true });
+    expect(stkQuery.verifyStkPayment).toHaveBeenCalledWith("checkout-1");
+    expect(mocks.settleServiceBookingPayment).toHaveBeenCalledWith(["SBP-MP-1"], 51, "MPESA-RECEIPT-1", 254712345678);
   });
   it("rejects provider reference mismatches", async () => {
     provider.getPayHeroTransactionStatus.mockResolvedValue({ status: "SUCCESS", external_reference: "other", amount: 51 });

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { settlePesapalPayment } from "@/modules/payments/index.js";
 import { settlePesapalVote } from "@/lib/pesapalVoteSettlement";
 import { settlePesapalContribution } from "@/lib/pesapalContributionSettlement";
+import { reconcileServiceBookingPaymentCallback } from "@/modules/service-bookings";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/pesapal/callback" });
@@ -38,8 +39,15 @@ async function handleCallback(request, { redirect }) {
 
   try {
     let result = await settlePesapalPayment(trackingId, merchantReference);
-    if (!result.settled && result.reason === "Order not found") {
-      result = await settlePesapalVote(trackingId);
+    let serviceBookingPayment = false;
+    if (!result.settled && ["Order not found", "Tracking ID is required"].includes(result.reason)) {
+      const serviceResult = await reconcileServiceBookingPaymentCallback([trackingId, merchantReference].filter(Boolean));
+      if (serviceResult) {
+        result = serviceResult;
+        serviceBookingPayment = true;
+      } else {
+        result = await settlePesapalVote(trackingId);
+      }
     }
     if (!result.settled && result.reason === "Vote not found") {
       result = await settlePesapalContribution(trackingId);
@@ -48,7 +56,9 @@ async function handleCallback(request, { redirect }) {
       const contributionId = url.searchParams.get("contributionId");
       const destination = contributionId
         ? `/study/contribution-${encodeURIComponent(contributionId)}?payment=${result.settled || result.alreadyPaid ? "success" : "pending"}`
-        : (result.settled || result.alreadyPaid ? "/access?payment=success" : "/orders?payment=pending");
+        : serviceBookingPayment
+          ? `/services/bookings?payment=${result.settled || result.alreadyPaid ? "success" : "pending"}`
+          : (result.settled || result.alreadyPaid ? "/access?payment=success" : "/orders?payment=pending");
       return NextResponse.redirect(new URL(destination, request.url));
     }
     return NextResponse.json({ orderNotificationType: "IPNCHANGE", orderTrackingId: trackingId, status: result.settled || result.alreadyPaid ? 1 : 0 });

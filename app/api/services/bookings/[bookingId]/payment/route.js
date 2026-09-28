@@ -14,7 +14,7 @@ export async function POST(request, { params }) {
     if (body.action === "refresh") {
       return NextResponse.json({ results: await refreshServiceBookingPayment(userId, bookingId) });
     }
-    const payment = await initiateServiceBookingPayment(userId, bookingId, body.type, body.phone, new URL(request.url).origin);
+    const payment = await initiateServiceBookingPayment(userId, bookingId, body.type, body.phone, new URL(request.url).origin, body.provider);
     return NextResponse.json({ payment });
   } catch (error) {
     if (error.message === "BOOKING_NOT_FOUND") return NextResponse.json({ error: "Booking not found" }, { status: 404 });
@@ -22,7 +22,7 @@ export async function POST(request, { params }) {
     if (["PAYMENT_NOT_DUE", "PAYMENT_ALREADY_COMPLETED", "PAYMENT_ALREADY_PROCESSING", "BOOKING_STATE_CHANGED"].includes(error.message)) {
       return NextResponse.json({ error: "This installment is not currently payable" }, { status: 409 });
     }
-    if (["INVALID_INSTALLMENT", "INVALID_PAYMENT_AMOUNT"].includes(error.message)) return NextResponse.json({ error: "Invalid installment amount" }, { status: 400 });
+    if (["INVALID_INSTALLMENT", "INVALID_PAYMENT_AMOUNT", "INVALID_PAYMENT_PROVIDER"].includes(error.message)) return NextResponse.json({ error: "Invalid installment or payment provider" }, { status: 400 });
     return NextResponse.json({ error: error.message || "Unable to start payment" }, { status: 502 });
   }
 }
