@@ -45,7 +45,7 @@ export function findPesapalOrders(trackingId, merchantReference) {
         ...(merchantReference ? [{ pesapalMerchantReference: merchantReference }] : []),
       ],
     },
-    include: { orderItems: true }, orderBy: { createdAt: "asc" },
+    include: { orderItems: { include: { product: { select: { type: true } } } } }, orderBy: { createdAt: "asc" },
   });
 }
 

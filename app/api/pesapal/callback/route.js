@@ -40,25 +40,32 @@ async function handleCallback(request, { redirect }) {
   try {
     let result = await settlePesapalPayment(trackingId, merchantReference);
     let serviceBookingPayment = false;
+    let votePayment = false;
     if (!result.settled && ["Order not found", "Tracking ID is required"].includes(result.reason)) {
       const serviceResult = await reconcileServiceBookingPaymentCallback([trackingId, merchantReference].filter(Boolean));
       if (serviceResult) {
         result = serviceResult;
         serviceBookingPayment = true;
       } else {
+        votePayment = true;
         result = await settlePesapalVote(trackingId);
       }
     }
-    if (!result.settled && result.reason === "Vote not found") {
+    if (votePayment && !result.settled && result.reason === "Vote not found") {
       result = await settlePesapalContribution(trackingId);
     }
     if (redirect) {
       const contributionId = url.searchParams.get("contributionId");
+      const paymentState = result.settled || result.alreadyPaid ? "success" : "pending";
       const destination = contributionId
-        ? `/study/contribution-${encodeURIComponent(contributionId)}?payment=${result.settled || result.alreadyPaid ? "success" : "pending"}`
+        ? `/study/contribution-${encodeURIComponent(contributionId)}?payment=${paymentState}`
         : serviceBookingPayment
-          ? `/services/bookings?payment=${result.settled || result.alreadyPaid ? "success" : "pending"}`
-          : (result.settled || result.alreadyPaid ? "/access?payment=success" : "/orders?payment=pending");
+          ? `/services/bookings?payment=${paymentState}`
+          : votePayment
+            ? `/votes?payment=${paymentState}`
+            : result.ticketPurchase
+              ? `/access?payment=${paymentState}`
+              : `/orders?payment=${paymentState}`;
       return NextResponse.redirect(new URL(destination, request.url));
     }
     return NextResponse.json({ orderNotificationType: "IPNCHANGE", orderTrackingId: trackingId, status: result.settled || result.alreadyPaid ? 1 : 0 });

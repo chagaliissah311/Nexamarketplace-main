@@ -6,6 +6,7 @@ import logger from "@/lib/logger";
 import { amountsMatch, getPesapalAmount, normalizePesapalStatus, PAYMENT_RESULT } from "./payment-state.js";
 import { findPendingPesapalTrackingIds, findPesapalOrders, findPesapalTrackingIdByMerchantReference, runPaymentTransaction } from "./payments.repository.js";
 import { queueOrderFulfillment } from "@/modules/orders";
+import { isTicketPurchase } from "@/lib/checkoutDestination";
 
 const log = logger.child({ module: "payments.pesapal" });
 
@@ -31,12 +32,13 @@ export async function reconcilePendingPesapalOrdersForUser(userId) {
 export async function settlePesapalPayment(trackingId, merchantReference) {
   trackingId ||= await findPesapalTrackingIdByMerchantReference(merchantReference);
   if (!trackingId) return { settled: false, reason: "Tracking ID is required" };
+  const orders = await findPesapalOrders(trackingId, merchantReference);
+  if (!orders.length) return { settled: false, reason: "Order not found" };
+  const ticketPurchase = orders.some((order) => isTicketPurchase(order.orderItems));
   const providerResult = await getPesapalTransactionStatus(trackingId);
   const providerStatus = normalizePesapalStatus(providerResult);
-  if (providerStatus !== PAYMENT_RESULT.COMPLETED) return { settled: false, statusCode: String(providerResult.status_code ?? providerResult.statusCode ?? ""), providerStatus, providerResult };
+  if (providerStatus !== PAYMENT_RESULT.COMPLETED) return { settled: false, statusCode: String(providerResult.status_code ?? providerResult.statusCode ?? ""), providerStatus, providerResult, ticketPurchase };
 
-  const orders = await findPesapalOrders(trackingId, merchantReference);
-  if (!orders.length) return { settled: false, reason: "Order not found", providerResult };
   const expectedAmount = orders.reduce((sum, order) => sum + Number(order.total), 0);
   const receivedAmount = getPesapalAmount(providerResult);
   if (!amountsMatch(expectedAmount, receivedAmount)) {
@@ -50,7 +52,7 @@ export async function settlePesapalPayment(trackingId, merchantReference) {
       include: { orderItems: { include: { product: true } }, store: { select: { userId: true } } },
     });
     if (!pendingOrders.length) {
-      return { alreadyPaid: true, orderIds: orders.map(({ id }) => id) };
+      return { alreadyPaid: true, orderIds: orders.map(({ id }) => id), ticketPurchase };
     }
 
     // Only the callback that claims an unpaid order may credit its seller or
@@ -64,7 +66,7 @@ export async function settlePesapalPayment(trackingId, merchantReference) {
       });
       if (claim.count) claimedOrders.push(order);
     }
-    if (!claimedOrders.length) return { alreadyPaid: true, orderIds: orders.map(({ id }) => id) };
+    if (!claimedOrders.length) return { alreadyPaid: true, orderIds: orders.map(({ id }) => id), ticketPurchase };
 
     const quantities = new Map();
     for (const order of claimedOrders) for (const item of order.orderItems) quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
@@ -90,7 +92,7 @@ export async function settlePesapalPayment(trackingId, merchantReference) {
       }
       for (const item of order.orderItems) if (!capacityExceeded && listingKinds.get(item.productId) === LISTING_KIND.EVENT) await tx.product.update({ where: { id: item.productId }, data: { ticketsSold: { increment: item.quantity } } });
     }
-    return { capacityExceeded, orderIds: orders.map(({ id }) => id) };
+    return { capacityExceeded, orderIds: orders.map(({ id }) => id), ticketPurchase };
   });
 
   let fulfillmentPending = false;
