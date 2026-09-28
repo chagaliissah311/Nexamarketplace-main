@@ -83,20 +83,21 @@ export default function AdminManageProducts() {
   }
 
   const deleteProduct = async (productId) => {
-    if (!confirm("Are you sure you want to delete this product?")) return
+    if (!confirm("Archive this product? It will be hidden from buyers, and existing order history will be preserved.")) return
 
-    toast.promise(
-      fetch("/api/admin/products", {
+    try {
+      const response = await fetch("/api/admin/products", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ productId })
-      }).then(res => {
-        if (res.ok) {
-          setProducts(products.filter(p => p.id !== productId))
-        }
-      }),
-      { loading: "Deleting product...", success: "Product deleted", error: "Failed to delete" }
-    )
+      })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(result.error || "Failed to archive product")
+      setProducts(current => current.map(product => product.id === productId ? { ...product, archivedAt: result.product.archivedAt } : product))
+      toast.success("Product archived; order history preserved")
+    } catch (error) {
+      toast.error(error.message || "Failed to archive product")
+    }
   }
 
   useEffect(() => {
@@ -141,7 +142,7 @@ export default function AdminManageProducts() {
               </td>
               <td className="px-4 py-3">
                 <label className="relative inline-flex items-center cursor-pointer text-gray-900 gap-3">
-                  <input type="checkbox" className="sr-only peer" 
+                      <input type="checkbox" className="sr-only peer" disabled={Boolean(product.archivedAt)}
                          onChange={() => toast.promise(toggleAvailability(product.id), { loading: "Updating..." })} 
                          checked={product.isAvailable !== false} />
                   <div className="w-9 h-5 bg-slate-300 rounded-full peer peer-checked:bg-green-600 transition-colors duration-200"></div>
@@ -152,9 +153,9 @@ export default function AdminManageProducts() {
                  {product.store?.name || 'No Store'}
                </td>
                <td className="px-4 py-3">
-                 <button onClick={() => deleteProduct(product.id)} 
-                         className="text-red-600 hover:bg-red-50 px-2 py-1 rounded text-xs">
-                   Delete
+                 <button onClick={() => deleteProduct(product.id)} disabled={Boolean(product.archivedAt)}
+                         className="text-red-600 hover:bg-red-50 px-2 py-1 rounded text-xs disabled:cursor-not-allowed disabled:opacity-50">
+                   {product.archivedAt ? "Archived" : "Archive"}
                  </button>
                </td>
           </tr>

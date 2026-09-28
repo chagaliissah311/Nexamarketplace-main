@@ -7,6 +7,7 @@ describe("public product visibility", () => {
       NOT: [
         { category: "KENYAN_RENTAL_HOUSES" },
         { event: { is: { organizerName: { not: null } } } },
+        { archivedAt: { not: null } },
       ],
     });
   });

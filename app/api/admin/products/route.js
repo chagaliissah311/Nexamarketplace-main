@@ -274,21 +274,21 @@ export async function DELETE(request) {
       return NextResponse.json({ error: "Missing productId" }, { status: 400 });
     }
 
-    const existingProduct = await removeCatalogProduct(productId);
-    if (!existingProduct) {
+    const archivedProduct = await removeCatalogProduct(productId);
+    if (!archivedProduct) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
 
     try {
       await invalidateCacheTag("cache:products:keys");
-      if (existingProduct.storeId) {
-        await invalidateCacheTag(`cache:store-products:${existingProduct.storeId}:keys`);
+      if (archivedProduct.storeId) {
+        await invalidateCacheTag(`cache:store-products:${archivedProduct.storeId}:keys`);
       }
     } catch (cacheError) {
-      log.warn({ error: cacheError?.message }, "Failed to invalidate caches after product delete");
+      log.warn({ error: cacheError?.message }, "Failed to invalidate caches after product archive");
     }
 
-    return NextResponse.json({ message: "Product deleted" }, { status: 200 });
+    return NextResponse.json({ message: "Product archived; order history was preserved", product: archivedProduct }, { status: 200 });
   } catch (error) {
     log.error({ error: { message: error.message, stack: error.stack } }, "Products DELETE error");
     return NextResponse.json({ error: sanitizeErrorMessage(error) }, { status: 500 });

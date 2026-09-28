@@ -101,6 +101,7 @@ model Product {
   subCategory     String
   type            EntertainmentType @default(DIGITAL_DOWNLOAD)
   isAvailable     Boolean           @default(true)
+  archivedAt      DateTime?
   isCustomService Boolean           @default(false)
   eventDate       DateTime?
   maxCapacity     Int?

@@ -1,4 +1,4 @@
-import { countCatalogProducts, createCatalogProduct, deleteCatalogProduct, deleteOwnedProduct, findActiveBundleOffers, findBulkProducts, findCatalogProducts, findOwnerStoreProducts, findPublicStoreProducts, updateCatalogProduct, updateOwnedProduct } from "./catalog.repository.js";
+import { archiveCatalogProduct, countCatalogProducts, createCatalogProduct, deleteOwnedProduct, findActiveBundleOffers, findBulkProducts, findCatalogProducts, findOwnerStoreProducts, findPublicStoreProducts, updateCatalogProduct, updateOwnedProduct } from "./catalog.repository.js";
 import { validateListingKind } from "./domain/listing-kind.js";
 
 export async function listCatalog({ where = {}, page = 1, pageSize = 24, select, include, count = true, orderBy }) {
@@ -21,7 +21,7 @@ export function publishListing(store, data) {
 
 export function createAdminProduct(data) { return createCatalogProduct(data); }
 export function setProductAvailability(id, isAvailable) { return updateCatalogProduct(id, { isAvailable }); }
-export function removeCatalogProduct(id) { return deleteCatalogProduct(id); }
+export function removeCatalogProduct(id) { return archiveCatalogProduct(id); }
 export async function listPublicStoreProducts(storeId, cursor, requestedTake = 20) {
   const take = Math.min(Math.max(Number(requestedTake) || 20, 1), 100);
   const rows = await findPublicStoreProducts(storeId, cursor, take);

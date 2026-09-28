@@ -31,12 +31,11 @@ export function findCatalogProductById(id, options = {}) {
 
 export function updateCatalogProduct(id, data) { return prisma.product.update({ where: { id }, data }); }
 
-export function deleteCatalogProduct(id) {
+export function archiveCatalogProduct(id) {
   return prisma.$transaction(async (tx) => {
     const product = await tx.product.findUnique({ where: { id } });
     if (!product) return null;
-    await tx.product.delete({ where: { id } });
-    return product;
+    return tx.product.update({ where: { id }, data: { archivedAt: new Date() } });
   });
 }
 export function findPublicStoreProducts(storeId, cursor, take) {
