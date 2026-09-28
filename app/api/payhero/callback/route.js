@@ -6,8 +6,8 @@ import { queueOrderFulfillment } from "@/modules/orders/order-fulfillment.js";
 import { reconcileServiceBookingPaymentCallback } from "@/modules/service-bookings";
 
 function readCallback(payload) {
-  const response = payload?.response || payload || {};
-  const externalReference = response.ExternalReference || response.external_reference;
+  const response = payload?.response || payload?.data || payload || {};
+  const externalReference = response.ExternalReference || response.external_reference || payload?.external_reference;
   const providerReference = response.reference || response.Reference || payload?.reference;
   return {
     reference: externalReference || providerReference,
@@ -28,12 +28,13 @@ async function handle(request) {
   const callback = readCallback(payload);
   if (!callback.reference) return NextResponse.json({ error: "PayHero reference is required" }, { status: 400 });
   const isServiceBookingPayment = callback.references.some((reference) => reference.startsWith("SBP-"));
-  if (isServiceBookingPayment) {
+  const isKnownOtherPayment = callback.references.some((reference) => /^(NEXA-|VOTE-)/.test(reference));
+  if (isServiceBookingPayment || !isKnownOtherPayment) {
     // Booking payments are verified using the stored provider reference.
     // Never trust callback-supplied status, amount or receipt.
     const bookingResult = await reconcileServiceBookingPaymentCallback(callback.references);
     if (bookingResult) return NextResponse.json({ received: true, ...bookingResult });
-    return NextResponse.json({ received: true, settled: false });
+    if (isServiceBookingPayment) return NextResponse.json({ received: true, settled: false });
   }
   let status = callback;
   if (![

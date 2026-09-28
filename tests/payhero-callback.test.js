@@ -26,7 +26,7 @@ function callbackRequest(reference, providerReference = "provider-1") {
 
 describe("PayHero callback compatibility", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     mocks.settlePayHeroOrders.mockResolvedValue({ settled: true, capacityExceeded: false, orderIds: ["order-1"] });
   });
 
@@ -48,5 +48,26 @@ describe("PayHero callback compatibility", () => {
     expect(result).toMatchObject({ received: true, settled: true, paymentType: "DEPOSIT" });
     expect(mocks.reconcileServiceBookingPaymentCallback).toHaveBeenCalledWith(["SBP-attempt-1", "provider-1"]);
     expect(mocks.settlePayHeroOrders).not.toHaveBeenCalled();
+  });
+
+  it("reconciles a balance callback containing only the stored provider reference", async () => {
+    mocks.reconcileServiceBookingPaymentCallback.mockResolvedValue({ settled: true, paymentType: "BALANCE" });
+    const response = await POST(callbackRequest(undefined));
+    expect(await response.json()).toMatchObject({ settled: true, paymentType: "BALANCE" });
+    expect(mocks.reconcileServiceBookingPaymentCallback).toHaveBeenCalledWith(["provider-1"]);
+    expect(mocks.settlePayHeroOrders).not.toHaveBeenCalled();
+  });
+
+  it("recognizes booking references inside a data envelope", async () => {
+    mocks.reconcileServiceBookingPaymentCallback.mockResolvedValue({ settled: true });
+    const request = new Request("http://localhost/api/payhero/callback", { method: "POST", body: JSON.stringify({ data: { external_reference: "SBP-PH-balance", reference: "provider-1" } }) });
+    expect((await POST(request)).status).toBe(200);
+    expect(mocks.reconcileServiceBookingPaymentCallback).toHaveBeenCalledWith(["SBP-PH-balance", "provider-1"]);
+  });
+
+  it("falls through to orders when a provider-only reference is not a booking", async () => {
+    mocks.reconcileServiceBookingPaymentCallback.mockResolvedValue(null);
+    await POST(callbackRequest(undefined));
+    expect(mocks.settlePayHeroOrders).toHaveBeenCalled();
   });
 });

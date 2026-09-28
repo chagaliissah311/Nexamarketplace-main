@@ -38,6 +38,39 @@ export default function ServiceBookingsPage() {
 
   useEffect(() => { load(); }, [load]);
 
+  const pendingBookingIds = bookings.filter((booking) => booking.viewerRole === "BUYER" && booking.payments?.some((payment) => payment.status === "PROCESSING")).map((booking) => booking.id).join(",");
+  useEffect(() => {
+    if (!pendingBookingIds || busy) return;
+    const ids = pendingBookingIds.split(",");
+    const controller = new AbortController();
+    let timer;
+    let attempt = 0;
+    async function checkPayment() {
+      try {
+        if (document.visibilityState === "hidden") return;
+        const id = ids[attempt % ids.length];
+        attempt += 1;
+        // Refresh only: never initiate another charge while awaiting confirmation.
+        const response = await fetch(`/api/services/bookings/${id}/payment`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "refresh" }), signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const latest = await fetch("/api/services/bookings", { cache: "no-store", signal: controller.signal });
+        if (latest.ok) {
+          const data = await latest.json();
+          if (!controller.signal.aborted) setBookings(data.bookings || []);
+        }
+      } catch {
+        // A temporary network failure must not make the installment payable again.
+      } finally {
+        if (!controller.signal.aborted && attempt < 15) timer = setTimeout(checkPayment, 20_000);
+      }
+    }
+    timer = setTimeout(checkPayment, 20_000);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [pendingBookingIds, busy]);
+
   async function transition(booking, action) {
     setBusy(booking.id);
     try {
@@ -71,6 +104,8 @@ export default function ServiceBookingsPage() {
       if (refresh) {
         const unresolved = data.results?.some((result) => result?.needsSupport || result?.requiresReview || result?.amountMismatch || result?.missingReceipt);
         if (unresolved) toast.error("Payment needs support review. Do not send another payment.");
+        else if (data.results?.some((result) => result?.providerVerified)) toast("M-Pesa confirmed payment; the receipt is still awaiting confirmation. Do not pay again.");
+        else if (data.results?.some((result) => result?.status === "PENDING")) toast("Payment confirmation is still pending. Do not pay again.");
         else toast.success("Payment status checked");
       } else if (data.payment?.provider === "PESAPAL" && data.payment.redirectUrl) {
         window.location.assign(data.payment.redirectUrl);
@@ -150,7 +185,7 @@ export default function ServiceBookingsPage() {
           </section>}
 
           {booking.payments?.some((payment) => payment.status === "REQUIRES_REVIEW") && <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Payment received and awaiting support review. Do not pay again.</p>}
-          {booking.payments?.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{booking.payments.map((payment) => <span key={payment.id} className="rounded-full border border-[#d8d1bf] bg-white/70 px-3 py-1 text-xs text-[#53605a]">{payment.type === "DEPOSIT" ? "Deposit" : "Balance"}: {payment.status.toLowerCase()}</span>)}</div>}
+          {booking.payments?.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{booking.payments.map((payment) => <span key={payment.id} className="rounded-full border border-[#d8d1bf] bg-white/70 px-3 py-1 text-xs text-[#53605a]">{payment.type === "DEPOSIT" ? "Deposit" : "Balance"}: {payment.status.toLowerCase()}{payment.providerReceipt && <span className="ml-2 font-medium">Receipt: {payment.providerReceipt}</span>}</span>)}</div>}
           {booking.milestones?.length > 0 && <div className="mt-4 grid gap-2 sm:grid-cols-2">{booking.milestones.map((milestone) => <div key={milestone.id} className="flex items-center gap-2 rounded-xl border border-[#d8d1bf] bg-white/60 p-3 text-sm">{milestone.status === "RELEASED" ? <CheckCircle2 className="text-[#23845f]" size={16}/> : <Clock3 className="text-[#887a55]" size={16}/>} {milestone.title} · KES {Number(milestone.amount).toLocaleString()}</div>)}</div>}
           {actions.length > 0 && <div className={styles.actions}>{actions.map((action) => <div key={action.status} className="flex min-w-0 flex-1 flex-col gap-2">{action.status === "QUOTED" && <input type="number" min="20" step="1" aria-label="Quote amount in KES" placeholder="Quote (KES)" value={quote[booking.id] || ""} onChange={(event) => setQuote({...quote, [booking.id]: event.target.value})} className="min-h-11 w-full rounded-full border border-[#c9c1ac] bg-white px-4 text-sm text-[#243833] sm:w-36"/>}<button disabled={busy === booking.id} onClick={() => transition(booking, action)} className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full px-3 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${action.status === "DISPUTED" || action.status === "CANCELLED" ? "border border-[#bdc8bd] bg-[#eef0e8] text-[#263a34] hover:bg-[#e2e7dd]" : "bg-[#19825f] text-white shadow-sm hover:bg-[#126b4e]"}`}>{action.status === "DISPUTED" && <Flag size={20} aria-hidden="true"/>}{action.label}</button></div>)}</div>}
           {booking.viewerRole === "BUYER" && ["DEPOSIT_PENDING", "BALANCE_PENDING"].includes(booking.status) && (() => {

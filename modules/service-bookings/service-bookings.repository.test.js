@@ -34,6 +34,16 @@ describe("installment settlement", () => {
     expect(await settleServiceBookingPayment(["SBP-1"], 500)).toMatchObject({ missingReceipt: true });
     expect(tx.vendorBalance.upsert).not.toHaveBeenCalled();
   });
+  it("stores the M-Pesa receipt separately and converts numeric callback phones to text", async () => {
+    await settleServiceBookingPayment(["SBP-PH-balance"], 500, " UIR1234567 ", 254712345678);
+    expect(tx.serviceBookingPayment.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ status: "COMPLETED", providerReceipt: "UIR1234567", providerPhone: "254712345678" }),
+    }));
+  });
+  it("does not settle a blank receipt", async () => {
+    expect(await settleServiceBookingPayment(["SBP-1"], 500, "  ")).toMatchObject({ missingReceipt: true });
+    expect(tx.vendorBalance.upsert).not.toHaveBeenCalled();
+  });
   it("does not credit duplicate callbacks", async () => {
     tx.serviceBookingPayment.findUnique.mockResolvedValue({ ...payment, status: "COMPLETED" });
     expect(await settleServiceBookingPayment(["SBP-1"], 500, "receipt")).toMatchObject({ alreadyPaid: true });

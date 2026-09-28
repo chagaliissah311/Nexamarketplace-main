@@ -56,6 +56,9 @@ export function failServiceBookingPayment(id, reference) {
   return prisma.serviceBookingPayment.updateMany({ where: { id, payheroReference: reference, status: "PROCESSING" }, data: { status: "FAILED" } });
 }
 export function settleServiceBookingPayment(references, amount, receipt, phone) {
+  // Safaricom callback metadata uses a numeric PhoneNumber; Prisma stores text.
+  receipt = receipt == null ? "" : String(receipt).trim();
+  phone = phone == null ? "" : String(phone).trim();
   const referenceList = [...new Set((Array.isArray(references) ? references : [references]).filter(Boolean))];
   return prisma.$transaction(async (tx) => {
     const payment = await tx.serviceBookingPayment.findFirst({

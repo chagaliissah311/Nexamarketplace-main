@@ -1,10 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ServiceBookingsPage from "@/app/services/bookings/page.jsx";
 
 vi.mock("next/link", () => ({ default: ({ children, href }) => <a href={href}>{children}</a> }));
 vi.mock("react-hot-toast", () => ({ default: { success: vi.fn(), error: vi.fn() } }));
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 function showBooking(status, payments = [], viewerRole = "BUYER") {
   vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, json: async () => ({ bookings: [{ id: "booking-1", status, viewerRole, quotedAmount: 10000, depositAmount: 5000, product: { name: "DJ service" }, payments }] }) });
   render(<ServiceBookingsPage />);
@@ -51,5 +51,20 @@ describe("buyer installment journey", () => {
     showBooking("DELIVERED", [], "SELLER");
     await screen.findByText("DJ service");
     expect(screen.queryByRole("button", { name: "Approve completed work" })).toBeNull();
+  });
+  it("refreshes a pending balance automatically and displays the receipt without another charge", async () => {
+    vi.useFakeTimers();
+    const booking = { id: "booking-1", status: "BALANCE_PENDING", viewerRole: "BUYER", quotedAmount: 100, depositAmount: 50, product: { name: "DJ service" }, payments: [{ id: "balance-1", type: "BALANCE", status: "PROCESSING" }] };
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ bookings: [booking] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ results: [{ settled: true }] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ bookings: [{ ...booking, status: "COMPLETED", payments: [{ ...booking.payments[0], status: "COMPLETED", providerReceipt: "UIR1234567" }] }] }) });
+    await act(async () => { render(<ServiceBookingsPage />); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
+    expect(fetchMock).toHaveBeenCalledWith("/api/services/bookings/booking-1/payment", expect.objectContaining({ body: JSON.stringify({ action: "refresh" }) }));
+    expect(screen.getByText("Receipt: UIR1234567")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Pay remaining balance" })).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });
