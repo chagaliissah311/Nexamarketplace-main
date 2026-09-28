@@ -1,5 +1,6 @@
 // Voting application service. Consumers import through modules/voting/index.js.
 import prisma from "@/lib/prisma";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
 import logger from "@/lib/logger";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
 
@@ -283,7 +284,7 @@ export async function createVoteRecord(userId, optionId, voteCount, phoneNumber,
     throw new Error("optionId is required");
   }
   const qty = parseVoteCount(voteCount);
-  if (!["PESAPAL", "MPESA", "PAYHERO"].includes(paymentMethod)) {
+  if (!isPaymentProviderEnabled(paymentMethod)) {
     throw new Error("Unsupported voting payment method");
   }
   const totalPrice = qty * UNIT_PRICE_CENTS;

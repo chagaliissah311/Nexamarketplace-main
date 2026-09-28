@@ -3,11 +3,15 @@ import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { createPayHeroCheckout } from "@/modules/payments";
 import logger from "@/lib/logger";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
 
 export const dynamic = "force-dynamic";
 const log = logger.child({ route: "/api/payhero/checkout" });
 
 export async function POST(request) {
+  if (!isPaymentProviderEnabled("PAYHERO")) {
+    return NextResponse.json({ error: "PayHero is temporarily unavailable. Please use Pesapal." }, { status: 503 });
+  }
   try {
     const { userId } = await auth();
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

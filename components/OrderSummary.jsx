@@ -3,6 +3,7 @@ import React from 'react'
 import AddressModal from './AddressModal';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
+import { ENABLED_PAYMENT_PROVIDERS, PAYMENT_PROVIDER_LABELS } from '@/lib/paymentProviders';
 
 const OrderSummary = ({ 
     totalPrice, 
@@ -14,7 +15,6 @@ const OrderSummary = ({
     setMpesaPhone,
     isProcessing,
     onPesapalPay,
-    onMpesaPay,
     onCreateOrder
 }) => {
 
@@ -93,11 +93,6 @@ const OrderSummary = ({
             return;
         }
 
-        if (paymentMethod === 'MPESA') {
-            onMpesaPay(orderData);
-            return;
-        }
-
         await onCreateOrder(undefined, orderData);
     };
 
@@ -107,16 +102,14 @@ const OrderSummary = ({
             
             <p className='text-slate-400 text-xs my-4'>Payment Method</p>
             
-            <div className='flex gap-2 items-center mt-1'>
-                <input type="radio" id="MPESA" name='payment' onChange={() => setPaymentMethod('MPESA')} checked={paymentMethod === 'MPESA'} className='accent-gray-500' />
-                <label htmlFor="MPESA" className='cursor-pointer font-medium text-slate-700'>M-Pesa STK</label>
-            </div>
-            <div className='flex gap-2 items-center mt-2'>
-                <input type="radio" id="PESAPAL" name='payment' onChange={() => setPaymentMethod('PESAPAL')} checked={paymentMethod === 'PESAPAL'} className='accent-gray-500' />
-                <label htmlFor="PESAPAL" className='cursor-pointer font-medium text-slate-700'>Pesapal</label>
-            </div>
+            {ENABLED_PAYMENT_PROVIDERS.map(provider => (
+                <label key={provider} className='mt-2 flex items-center gap-2 font-medium text-slate-700'>
+                    <input type="radio" name="payment" checked={paymentMethod === provider} onChange={() => setPaymentMethod(provider)} />
+                    {PAYMENT_PROVIDER_LABELS[provider] || provider}
+                </label>
+            ))}
 
-            {(paymentMethod === 'MPESA' || paymentMethod === 'PESAPAL') && (
+            {paymentMethod === 'PESAPAL' && (
                 <div className='mt-2 animate-fadeIn'>
                     <label className='text-xs text-slate-400 block mb-1'>Payment Phone Number</label>
                     <input 

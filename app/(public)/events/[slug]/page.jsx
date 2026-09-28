@@ -367,7 +367,7 @@ export default function EventDetailPage() {
 
               {!auditionOnly && <div className="rounded-2xl border border-slate-200 bg-violet-50 p-4 text-sm text-violet-800">
                 <div className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-4 w-4" /> Secure purchase</div>
-                <p className="mt-2">M-Pesa and Pesapal checkout. Transparent fees and refund policy are shown before you pay.</p>
+                <p className="mt-2">Pesapal checkout. Transparent fees and refund policy are shown before you pay.</p>
                 <a href={`mailto:${event.supportEmail || "support@nexafriqa.com"}`} className="mt-3 inline-block font-semibold underline">Customer support</a>
               </div>}
 

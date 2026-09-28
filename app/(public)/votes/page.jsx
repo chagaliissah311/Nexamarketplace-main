@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@clerk/nextjs";
+import { ENABLED_PAYMENT_PROVIDERS, PAYMENT_PROVIDER_LABELS } from "@/lib/paymentProviders";
 import useSWR from "swr";
 import VotingCountdown from "@/components/VotingCountdown";
 
@@ -346,11 +347,7 @@ export default function VotePage() {
                 <div className="flex gap-4 mb-2 text-sm font-semibold">
                   <span>Payment method</span>
                 </div>
-                <div className="flex gap-4 mb-3 text-sm">
-                  <label><input type="radio" name="vote-payment" value="PESAPAL" checked={paymentMethod === "PESAPAL"} onChange={() => setPaymentMethod("PESAPAL")} className="mr-2" />Pesapal</label>
-                  <label><input type="radio" name="vote-payment" value="MPESA" checked={paymentMethod === "MPESA"} onChange={() => setPaymentMethod("MPESA")} className="mr-2" />M-Pesa STK</label>
-                  <label><input type="radio" name="vote-payment" value="PAYHERO" checked={paymentMethod === "PAYHERO"} onChange={() => setPaymentMethod("PAYHERO")} className="mr-2" />PayHero STK</label>
-                </div>
+                <div className="mb-3 flex flex-wrap gap-4 text-sm">{ENABLED_PAYMENT_PROVIDERS.map((provider) => <label key={provider}><input type="radio" name="vote-payment" value={provider} checked={paymentMethod === provider} onChange={() => setPaymentMethod(provider)} className="mr-2" />{PAYMENT_PROVIDER_LABELS[provider] || provider}</label>)}</div>
                 <label className="block text-sm font-medium mb-1">Payment phone number</label>
                 <input value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="2547XXXXXXXX" className="w-full border rounded-lg px-3 py-2" />
                 {userPhone && <p className="text-xs text-green-600 mt-1">✓ Saved: {userPhone}</p>}

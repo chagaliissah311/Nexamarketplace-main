@@ -13,6 +13,7 @@ import toast from "react-hot-toast";
 import { useRouter } from "next/navigation"; // ✅ import
 
 import { checkoutDestination } from "@/lib/checkoutDestination";
+import { ENABLED_PAYMENT_PROVIDERS } from "@/lib/paymentProviders";
 
 export default function Cart() {
   const router = useRouter(); // ✅ define router here
@@ -25,8 +26,7 @@ export default function Cart() {
   const [totalPrice, setTotalPrice] = useState(0);
   const [loading, setLoading] = useState(false);
 
-  // ➕ New States for M-Pesa Integration
-  const [paymentMethod, setPaymentMethod] = useState("PESAPAL");
+  const [paymentMethod, setPaymentMethod] = useState(ENABLED_PAYMENT_PROVIDERS[0]);
   const [mpesaPhone, setMpesaPhone] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -57,45 +57,6 @@ export default function Cart() {
       window.location.assign(result.redirectUrl);
     } catch (error) {
       clientLogger.error("Pesapal checkout error:", error);
-      toast.error("A server communication error occurred.");
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  const handleMpesaCheckout = async (orderData = {}) => {
-    setIsProcessing(true);
-    try {
-      const orderDataResult = await handleCreateOrder(undefined, { ...orderData, paymentMethod: "MPESA", paymentPhone: mpesaPhone }, {
-        redirectOnSuccess: false,
-        clearCartOnSuccess: false,
-        successMessage: "",
-        manageProcessing: false,
-      });
-      const orders = orderDataResult?.orders || [];
-      if (orders.length === 0) return;
-
-      const response = await fetch("/api/stkpush", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          amount: Number(totalPrice),
-          phone: mpesaPhone,
-          orderIds: orders.map((order) => order.id),
-        }),
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.success) {
-        toast.error(result.error || "M-Pesa checkout could not be started.");
-        return;
-      }
-
-      toast.success("M-Pesa payment prompt sent. Complete the payment on your phone.");
-      dispatch(clearCart());
-      const destination = checkoutDestination(orders, cartArray);
-      router.push(destination);
-    } catch (error) {
-      clientLogger.error("M-Pesa checkout error:", error);
       toast.error("A server communication error occurred.");
     } finally {
       setIsProcessing(false);
@@ -298,7 +259,6 @@ export default function Cart() {
             setMpesaPhone={setMpesaPhone}
             isProcessing={isProcessing}
             onPesapalPay={handlePesapalCheckout}
-            onMpesaPay={handleMpesaCheckout}
             onCreateOrder={handleCreateOrder}
           />
         </div>

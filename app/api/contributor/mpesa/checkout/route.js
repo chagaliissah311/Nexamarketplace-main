@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { createPendingContributionOrder, saveContributionCheckout } from "@/modules/contributions/index.js";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,9 @@ function normalizePhone(phone) {
 }
 
 export async function POST(request) {
+  if (!isPaymentProviderEnabled("MPESA")) {
+    return NextResponse.json({ error: "M-Pesa is temporarily unavailable. Please use Pesapal." }, { status: 503 });
+  }
   try {
     const { userId } = await auth();
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

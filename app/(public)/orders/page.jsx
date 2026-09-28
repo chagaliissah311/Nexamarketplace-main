@@ -8,6 +8,7 @@ import clientLogger from '@/lib/clientLogger'
 import { useAuth } from '@clerk/nextjs';
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ENABLED_PAYMENT_PROVIDERS } from "@/lib/paymentProviders";
 
 export default function Orders() {
     const { userId } = useAuth();
@@ -78,7 +79,7 @@ export default function Orders() {
             const response = await fetch(`/api/orders/${order.id}/pay`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ paymentMethod: order.paymentMethod, phone: order.paymentPhone || order.mpesaPhone }),
+                body: JSON.stringify({ paymentMethod: ENABLED_PAYMENT_PROVIDERS[0], phone: order.paymentPhone || order.mpesaPhone }),
             })
             const data = await response.json()
             if (!response.ok) throw new Error(data.error || 'Payment could not be started')

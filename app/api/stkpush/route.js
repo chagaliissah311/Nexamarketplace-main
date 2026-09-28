@@ -7,6 +7,7 @@ import { createAuditLog } from "@/modules/administration";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
 import { attachStkCheckout, claimVotePayment, findPaymentOrders, findPaymentVotes, findProcessingVotes, releaseVotePayment } from "@/modules/payments";
 import { handleVotePaymentSuccess } from "@/modules/voting";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
 
 const log = logger.child({ route: "/api/stkpush" });
 
@@ -20,6 +21,9 @@ function normalizeMpesaPhone(phone) {
 export const dynamic = "force-dynamic";
 
 export async function POST(request) {
+  if (!isPaymentProviderEnabled("MPESA")) {
+    return NextResponse.json({ success: false, error: "M-Pesa is temporarily unavailable. Please use Pesapal." }, { status: 503 });
+  }
   let claimedVoteId = null;
   try {
     // ✅ 1. App Router Authentication (allow trusted internal calls)

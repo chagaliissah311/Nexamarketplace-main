@@ -5,7 +5,7 @@ const signals = [
   { icon: BadgeCheck, title: "Verified sellers", text: "Identity and store checks", href: "/stores" },
   { icon: ShieldCheck, title: "Buyer protection", text: "Disputes and evidence tracking", href: "/disputes" },
   { icon: RotateCcw, title: "Clear refund process", text: "Order-linked resolution", href: "/terms-of-service" },
-  { icon: CreditCard, title: "Secure payments", text: "M-Pesa and Pesapal checkout", href: "/cart" },
+  { icon: CreditCard, title: "Secure payments", text: "Pesapal checkout", href: "/cart" },
   { icon: Star, title: "Real reviews", text: "Reviews from marketplace users", href: "/reviews" },
 ];
 

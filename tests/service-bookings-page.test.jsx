@@ -17,28 +17,29 @@ describe("buyer installment journey", () => {
     expect(screen.getByText("Deposit")).toBeTruthy();
     expect(screen.getByText("Upon delivery")).toBeTruthy();
     expect(screen.getAllByText("KES 5,000").length).toBe(2);
-    expect(screen.getByRole("button", { name: "Pay 50% deposit" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Pay remaining balance" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Pay deposit with Pesapal" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Pay balance with Pesapal" })).toBeNull();
   });
   it("asks for approval before offering the balance payment", async () => {
     showBooking("DELIVERED");
     fireEvent.click(await screen.findByRole("button", { name: "Approve completed work" }));
     await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith("/api/services/bookings", expect.objectContaining({ method: "PATCH", body: JSON.stringify({ bookingId: "booking-1", status: "BALANCE_PENDING" }) })));
-    expect(screen.queryByRole("button", { name: "Pay remaining balance" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pay balance with Pesapal" })).toBeNull();
   });
   it("shows the remaining balance only after approval", async () => {
     showBooking("BALANCE_PENDING");
-    expect(await screen.findByRole("button", { name: "Pay remaining balance" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Pay balance with Pesapal" })).toBeTruthy();
   });
-  it("sends the buyer's selected provider with the installment request", async () => {
+  it("shows and sends Pesapal as the only booking payment provider", async () => {
     showBooking("DEPOSIT_PENDING");
-    fireEvent.change(await screen.findByLabelText("Payment method"), { target: { value: "MPESA" } });
-    fireEvent.click(screen.getByRole("button", { name: "Pay 50% deposit" }));
+    expect(await screen.findByText("PESAPAL")).toBeTruthy();
+    expect(screen.queryByLabelText("Payment method")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Pay deposit with Pesapal" }));
 
     await waitFor(() => {
       const paymentCall = globalThis.fetch.mock.calls.find(([url]) => url === "/api/services/bookings/booking-1/payment");
       expect(paymentCall).toBeTruthy();
-      expect(JSON.parse(paymentCall[1].body)).toMatchObject({ type: "DEPOSIT", provider: "MPESA" });
+      expect(JSON.parse(paymentCall[1].body)).toMatchObject({ type: "DEPOSIT", provider: "PESAPAL" });
     });
   });
   it("offers status checking instead of a second payment prompt", async () => {
@@ -63,7 +64,7 @@ describe("buyer installment journey", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
     expect(fetchMock).toHaveBeenCalledWith("/api/services/bookings/booking-1/payment", expect.objectContaining({ body: JSON.stringify({ action: "refresh" }) }));
     expect(screen.getByText("Receipt: UIR1234567")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Pay remaining balance" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pay balance with Pesapal" })).toBeNull();
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
 import logger from "@/lib/logger";
 import {
   createVoteRecord,
@@ -35,7 +36,7 @@ export async function POST(request) {
     if (!optionId || !voteCount || !phoneNumber) {
       return NextResponse.json({ success: false, error: "optionId, voteCount and phoneNumber are required" }, { status: 400 });
     }
-    if (!["PESAPAL", "MPESA", "PAYHERO"].includes(paymentMethod)) {
+    if (!isPaymentProviderEnabled(paymentMethod)) {
       return NextResponse.json({ success: false, error: "Unsupported voting payment method" }, { status: 400 });
     }
     const result = await createVoteRecord(userId, optionId, voteCount, phoneNumber, paymentMethod, pollId, ip, userAgent);

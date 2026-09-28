@@ -1,8 +1,7 @@
 // Checkout application service. Consumers import through modules/orders/index.js.
 import prisma from "@/lib/prisma";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
-
-const supportedPaymentMethods = ["PESAPAL", "MPESA"];
+import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
 
 function isValidItem(item) {
   if (!item || typeof item !== "object") return false;
@@ -18,7 +17,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
     throw new Error("Invalid items");
   }
 
-  if (!supportedPaymentMethods.includes(paymentMethod)) {
+  if (!isPaymentProviderEnabled(paymentMethod)) {
     throw new Error(`Payment method ${paymentMethod || "UNKNOWN"} is not supported`);
   }
 
