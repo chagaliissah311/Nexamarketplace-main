@@ -34,7 +34,8 @@ export async function POST(request) {
     return NextResponse.json({ booking }, { status: 201 });
   } catch (error) {
     if (error.message === "SERVICE_UNAVAILABLE") return NextResponse.json({ error: "Service is unavailable" }, { status: 404 });
-    if (["OWN_SERVICE", "INVALID_EVENT_DATE", "BOOKING_INPUT_REQUIRED"].includes(error.message)) return NextResponse.json({ error: "Invalid booking request" }, { status: 400 });
+    if (error.message === "OWN_SERVICE") return NextResponse.json({ error: "You cannot request a quote for your own service" }, { status: 403 });
+    if (["INVALID_EVENT_DATE", "BOOKING_INPUT_REQUIRED"].includes(error.message)) return NextResponse.json({ error: "Invalid booking request" }, { status: 400 });
     log.error({ err: error }, "Service booking creation failed");
     return NextResponse.json({ error: "Unable to create booking" }, { status: 500 });
   }

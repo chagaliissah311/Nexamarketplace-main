@@ -8,12 +8,6 @@ const required = [
   "CLERK_SECRET_KEY",
   "CLERK_WEBHOOK_SECRET",
   "SIGNING_SECRET",
-  "MPESA_CONSUMER_KEY",
-  "MPESA_CONSUMER_SECRET",
-  "MPESA_SHORTCODE",
-  "MPESA_PASSKEY",
-  "MPESA_CALLBACK_URL",
-  "MPESA_CALLBACK_SECRET",
   "INTERNAL_SERVICE_SECRET",
   "UPSTASH_REDIS_REST_URL",
   "UPSTASH_REDIS_REST_TOKEN",
@@ -33,9 +27,6 @@ if (baseUrl && (!baseUrl.startsWith("https://") || /localhost|example\.com/i.tes
   failures.push("NEXT_PUBLIC_BASE_URL must be the canonical HTTPS production URL");
 }
 
-if (value("MPESA_ENVIRONMENT") !== "production") {
-  failures.push("MPESA_ENVIRONMENT must equal production");
-}
 if (value("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY") && !value("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY").startsWith("pk_live_")) {
   failures.push("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY must be a live Clerk key");
 }

@@ -4,6 +4,7 @@ import { addToCart } from "@/lib/features/cart/cartSlice";
 import { StarIcon, TagIcon, Globe2Icon, ShieldCheckIcon, StoreIcon, SparklesIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { useUser } from "@clerk/nextjs";
 import Image from "next/image";
 import Counter from "./Counter";
 import { useDispatch, useSelector } from "react-redux";
@@ -23,6 +24,8 @@ const ProductDetails = ({ product }) => {
 
     const cart = useSelector(state => state.cart.cartItems);
     const dispatch = useDispatch();
+    const { isLoaded, user } = useUser();
+    const isOwnService = Boolean(user?.id && user.id === product.store?.userId);
 
     const router = useRouter()
 
@@ -39,6 +42,15 @@ const ProductDetails = ({ product }) => {
     const addToCartHandler = () => {
         dispatch(addToCart({ productId }))
     }
+
+    const handleServiceQuoteClick = () => {
+        if (!isLoaded) return;
+        if (!user) {
+            router.push("/sign-in");
+            return;
+        }
+        setServiceFormOpen(true);
+    };
 
     const averageRating = product.rating && product.rating.length > 0
         ? product.rating.reduce((acc, item) => acc + item.rating, 0) / product.rating.length
@@ -107,6 +119,10 @@ const ProductDetails = ({ product }) => {
 
     const handleServiceBooking = async (event) => {
         event.preventDefault();
+        if (isOwnService) {
+            toast.error("You cannot request a quote for your own service.");
+            return;
+        }
         setServiceBookingLoading(true);
         try {
             const response = await fetch("/api/services/bookings", {
@@ -180,9 +196,11 @@ const ProductDetails = ({ product }) => {
                     {!isBookableService && <button data-testid="add-to-cart" disabled={!product.isAvailable && !cart[productId]} onClick={() => !cart[productId] ? addToCartHandler() : router.push('/cart')} className="bg-slate-800 text-white px-10 py-3 text-sm font-medium rounded hover:bg-slate-900 active:scale-95 transition disabled:cursor-not-allowed disabled:opacity-50">
                         {cart[productId] ? 'View Cart' : product.isAvailable ? 'Add to Cart' : 'Unavailable'}
                     </button>}
-                    {isBookableService && <button data-testid="request-viewing" onClick={() => setServiceFormOpen((value) => !value)} className="rounded bg-indigo-600 px-6 py-3 text-sm font-medium text-white hover:bg-indigo-700">Request a quote</button>}
+                    {isBookableService && (isOwnService
+                        ? <p className="text-sm text-slate-500">This is your service listing. You cannot request a quote for your own service.</p>
+                        : <button data-testid="request-viewing" disabled={!isLoaded} onClick={handleServiceQuoteClick} className="rounded bg-indigo-600 px-6 py-3 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">{!isLoaded ? "Loading..." : user ? "Request a quote" : "Sign in to request a quote"}</button>)}
                 </div>
-                {isBookableService && serviceFormOpen && <form onSubmit={handleServiceBooking} className="mt-5 grid gap-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 sm:grid-cols-2">
+                {isBookableService && serviceFormOpen && !isOwnService && user && <form onSubmit={handleServiceBooking} className="mt-5 grid gap-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 sm:grid-cols-2">
                     <label className="text-sm font-medium text-slate-700">Event date<input required type="datetime-local" value={serviceBooking.eventDate} onChange={(e) => setServiceBooking({...serviceBooking, eventDate: e.target.value})} className="mt-1 w-full rounded-lg border bg-white px-3 py-2"/></label>
                     <label className="text-sm font-medium text-slate-700">Location<input required value={serviceBooking.location} onChange={(e) => setServiceBooking({...serviceBooking, location: e.target.value})} className="mt-1 w-full rounded-lg border bg-white px-3 py-2" placeholder="Venue or town"/></label>
                     <label className="text-sm font-medium text-slate-700">Duration (minutes)<input min="30" max="10080" type="number" value={serviceBooking.durationMinutes} onChange={(e) => setServiceBooking({...serviceBooking, durationMinutes: e.target.value})} className="mt-1 w-full rounded-lg border bg-white px-3 py-2"/></label>

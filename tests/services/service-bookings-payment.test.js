@@ -15,7 +15,7 @@ const provider = vi.hoisted(() => ({ initiatePayHeroPayment: vi.fn(), validatePa
 vi.mock("@/lib/payhero", () => provider);
 vi.mock("@/modules/service-bookings/service-bookings.repository.js", () => mocks);
 
-const { updateServiceBooking, initiateServiceBookingPayment, reconcileServiceBookingPaymentCallback } = await import("@/modules/service-bookings/index.js");
+const { createServiceBooking, updateServiceBooking, initiateServiceBookingPayment, reconcileServiceBookingPaymentCallback } = await import("@/modules/service-bookings/index.js");
 
 describe("service booking installment terms", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -35,6 +35,20 @@ describe("service booking installment terms", () => {
 
     await expect(updateServiceBooking("seller-1", { bookingId: "booking-1", status: "QUOTED", quotedAmount: 20.5 })).rejects.toThrow("INVALID_QUOTE");
     await expect(updateServiceBooking("seller-1", { bookingId: "booking-1", status: "QUOTED", quotedAmount: 19 })).rejects.toThrow("INVALID_QUOTE");
+  });
+
+  it("rejects an owner trying to book their own service", async () => {
+    mocks.findBookableService.mockResolvedValue({
+      id: "product-1",
+      isAvailable: true,
+      category: "MUSIC",
+      type: "IN_PERSON_SESSION",
+      isCustomService: true,
+      store: { id: "store-1", userId: "seller-1", isActive: true },
+    });
+
+    await expect(createServiceBooking("seller-1", { productId: "product-1", idempotencyKey: "request-1" })).rejects.toThrow("OWN_SERVICE");
+    expect(mocks.upsertServiceBooking).not.toHaveBeenCalled();
   });
 
   it("does not allow starting work before deposit confirmation", async () => {
