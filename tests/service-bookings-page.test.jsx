@@ -14,8 +14,9 @@ describe("buyer installment journey", () => {
     showBooking("DEPOSIT_PENDING");
     await screen.findByText("DJ service");
     expect(screen.getByText(/KES 101 is split into KES 51 and KES 50/)).toBeTruthy();
-    expect(screen.getByText("Deposit: KES 5,000")).toBeTruthy();
-    expect(screen.getByText("After delivery: KES 5,000")).toBeTruthy();
+    expect(screen.getByText("Deposit")).toBeTruthy();
+    expect(screen.getByText("Upon delivery")).toBeTruthy();
+    expect(screen.getAllByText("KES 5,000").length).toBe(2);
     expect(screen.getByRole("button", { name: "Pay 50% deposit" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Pay remaining balance" })).toBeNull();
   });

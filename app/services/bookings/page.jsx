@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
-import { CalendarDays, CheckCircle2, Clock3, RefreshCw } from "lucide-react";
+import { ShieldCheck, Flag, Pin, CalendarDays, CheckCircle2, Clock3, MapPin, RefreshCw } from "lucide-react";
+import styles from "./bookings.module.css";
 
 const NEXT_ACTIONS = {
   INQUIRY: [{ status: "QUOTED", label: "Send quote", seller: true }, { status: "CANCELLED", label: "Cancel" }],
@@ -85,47 +86,95 @@ export default function ServiceBookingsPage() {
   }
 
   return (
-    <main className="mx-auto min-h-[70vh] max-w-6xl px-4 py-10">
-      <div className="mb-8 flex items-center justify-between gap-4">
-        <div><h1 className="text-3xl font-bold text-slate-900">Service bookings</h1><p className="mt-1 text-sm text-slate-500">Quotes, deposits, delivery and acceptance in one place.</p></div>
-        <button onClick={load} className="rounded-xl border p-2 text-slate-600" aria-label="Refresh"><RefreshCw size={18}/></button>
-      </div>
-      <p className="mb-6 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-950">Pay a 50% deposit to confirm your booking. After the seller finishes the work, approve it here and pay the remaining balance. For a whole-KES total that cannot split evenly, the deposit is rounded up by KES 1; for example, KES 101 is split into KES 51 and KES 50.</p>
-      {loading ? <p className="py-16 text-center text-slate-500">Loading bookings…</p> : bookings.length === 0 ? (
-        <div className="rounded-2xl border border-dashed bg-white p-12 text-center"><CalendarDays className="mx-auto mb-3 text-slate-400"/><h2 className="font-semibold">No service bookings yet</h2><Link href="/search?type=IN_PERSON_SESSION" className="mt-4 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm text-white">Find an entertainer</Link></div>
-      ) : <div className="space-y-4">{bookings.map((booking) => {
+    <main className={`${styles.page} min-h-[80vh] text-[#f7f5ed]`}>
+      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
+        <div className="mb-7 flex items-start justify-between gap-4 sm:mb-9">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight text-white sm:text-5xl">Service bookings</h1>
+            <p className="mt-2 max-w-xl text-sm text-[#d1e1d8] sm:text-base">Quotes, deposits, delivery and acceptance in one place.</p>
+          </div>
+          <button onClick={load} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-white/25 text-white transition hover:bg-white/10" aria-label="Refresh bookings"><RefreshCw size={18}/></button>
+        </div>
+
+          <div className="mb-6 flex items-center gap-3 rounded-2xl border border-[#e7e0cc] bg-[#f3efe2] p-4 text-sm text-[#16372e] sm:mb-8 sm:p-5">
+          <span className={styles.shield}><ShieldCheck size={38} strokeWidth={1.6}/></span>
+          <div><p className="font-serif text-lg italic sm:text-2xl">Verified payments · 50/50 Payment Method</p><details className="mt-2 text-xs text-[#526359]"><summary className="cursor-pointer">How payments work</summary><p className="mt-2">Pay the deposit to confirm. Pay the remaining balance after delivery and approval.</p><p className="mt-1">Odd KES totals round the deposit up: KES 101 is split into KES 51 and KES 50.</p></details></div>
+        </div>
+
+        {loading ? <div className="rounded-3xl border border-white/15 bg-white/5 py-20 text-center text-[#d1e1d8]">Loading bookings…</div> : bookings.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-white/30 bg-white/5 px-6 py-14 text-center sm:py-20"><CalendarDays className="mx-auto mb-4 text-[#a7c5b6]" size={30}/><h2 className="text-lg font-semibold text-white">No service bookings yet</h2><p className="mt-2 text-sm text-[#d1e1d8]">Your quote requests and bookings will appear here.</p><Link href="/search?type=IN_PERSON_SESSION" className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full bg-[#176b50] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#12583f]">Find a service</Link></div>
+        ) : <div className="space-y-5">{bookings.map((booking) => {
         const actions = (NEXT_ACTIONS[booking.status] || []).filter((action) =>
           (!action.seller || booking.viewerRole === "SELLER") && (!action.buyer || booking.viewerRole === "BUYER")
         );
-        return <article key={booking.id} className="rounded-2xl border bg-white p-5 shadow-sm">
-          <div className="flex flex-wrap justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-indigo-600">{booking.status.replaceAll("_", " ")}</p><h2 className="text-lg font-semibold">{booking.product?.name}</h2><p className="text-sm text-slate-500">{booking.store?.name}</p></div><div className="text-right text-sm text-slate-600">{booking.eventDate && <p>{new Date(booking.eventDate).toLocaleString()}</p>}{booking.quotedAmount && <><p className="font-bold">Total: KES {Number(booking.quotedAmount).toLocaleString()}</p><p>Deposit: KES {Number(booking.depositAmount).toLocaleString()}</p><p>After delivery: KES {(Number(booking.quotedAmount) - Number(booking.depositAmount)).toLocaleString()}</p></>}</div></div>
-          {booking.requirements && <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm">{booking.requirements}</p>}
-          {booking.payments?.length > 0 && <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">{booking.payments.map((payment) => <span key={payment.id}>{payment.type === "DEPOSIT" ? "Deposit" : "Balance"}: {payment.status.toLowerCase()}</span>)}</div>}
-          {booking.milestones?.length > 0 && <div className="mt-4 grid gap-2 sm:grid-cols-2">{booking.milestones.map((m) => <div key={m.id} className="flex items-center gap-2 rounded-lg border p-2 text-sm">{m.status === "RELEASED" ? <CheckCircle2 className="text-green-600" size={16}/> : <Clock3 size={16}/>} {m.title} · KES {Number(m.amount).toLocaleString()}</div>)}</div>}
-          {actions.length > 0 && <div className="mt-5 flex flex-wrap items-center gap-2">{actions.map((action) => <div key={action.status} className="flex gap-2">{action.status === "QUOTED" && <input type="number" min="20" step="1" placeholder="Quote (KES)" value={quote[booking.id] || ""} onChange={(e) => setQuote({...quote, [booking.id]: e.target.value})} className="w-32 rounded-lg border px-3 py-2 text-sm"/>}<button disabled={busy === booking.id} onClick={() => transition(booking, action)} className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50">{action.label}</button></div>)}</div>}
-          {booking.payments?.some((payment) => payment.status === "REQUIRES_REVIEW") && <p className="mt-3 text-sm text-amber-800">Payment received and awaiting support review. Do not pay again.</p>}
+        const depositPayment = booking.payments?.find((payment) => payment.type === "DEPOSIT");
+        const balancePayment = booking.payments?.find((payment) => payment.type === "BALANCE");
+        const depositComplete = depositPayment?.status === "COMPLETED" || ["CONFIRMED", "IN_PROGRESS", "DELIVERED", "BALANCE_PENDING", "COMPLETED"].includes(booking.status);
+        const balanceComplete = balancePayment?.status === "COMPLETED" || booking.status === "COMPLETED";
+        const depositAmount = Number(booking.depositAmount || 0);
+        const totalAmount = Number(booking.quotedAmount || 0);
+        const balanceAmount = Math.max(totalAmount - depositAmount, 0);
+        return <article key={booking.id} className={styles.card}>
+          <div className={styles.topline}>
+            <span className={styles.status}>{booking.status.replaceAll("_", " ")}<span aria-hidden="true"/></span>
+            <div className={styles.event}>
+              {booking.eventDate ? <><div className={styles.date}><strong>{new Date(booking.eventDate).toLocaleDateString(undefined, { day: "2-digit" })}</strong><span>{new Date(booking.eventDate).toLocaleDateString(undefined, { month: "short" })}</span></div><p>{new Date(booking.eventDate).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false })}</p></> : <p className="text-xs text-[#68736c]">Date not set</p>}
+            </div>
+          </div>
+          <div className={styles.identity}>
+            <div className="min-w-0 flex-1"><h2 className={styles.title}>{booking.product?.name || "Service booking"}</h2>{booking.store?.name && <p className="mt-2 text-sm text-[#58615c]">{booking.store.name}</p>}</div>
+            {booking.quotedAmount != null && <div className={styles.total}><span>Total:</span><strong>KES {totalAmount.toLocaleString()}</strong></div>}
+          </div>
+
+          {booking.quotedAmount != null && <section className="mt-5" aria-label="Payment split">
+
+            <div className="grid grid-cols-[minmax(0,1fr)_28px_minmax(0,1fr)] items-center gap-1 sm:gap-2">
+              <div className={`${styles.installment} min-w-0 rounded-xl p-3 sm:p-4 ${depositComplete ? "bg-[#438565] text-white" : "bg-[#e4dcc7] text-[#263a35]"}`}>
+                <p className="text-[11px] font-semibold uppercase opacity-80 sm:text-xs">Deposit</p><p className="mt-1 text-sm font-bold sm:text-lg">KES {depositAmount.toLocaleString()}</p><p className="mt-1 text-[10px] opacity-85 sm:text-xs">{depositPayment?.status === "PROCESSING" ? "Processing" : depositComplete ? "Completed" : "Due"}</p>
+              </div>
+              <div aria-hidden="true" className="border-t-2 border-dotted border-[#b5a987]"/>
+              <div className={`${styles.installment} min-w-0 rounded-xl p-3 text-right sm:p-4 ${balanceComplete ? "bg-[#438565] text-white" : "bg-[#dfc28a] text-[#26352f]"}`}>
+                <p className="text-[11px] font-semibold uppercase opacity-80 sm:text-xs">Upon delivery</p><p className="mt-1 text-sm font-bold sm:text-lg">KES {balanceAmount.toLocaleString()}</p><p className="mt-1 text-[10px] opacity-85 sm:text-xs">{balancePayment?.status === "PROCESSING" ? "Processing" : balanceComplete ? "Completed" : "After approval"}</p>
+              </div>
+            </div>
+          </section>}
+
+          {(booking.location || booking.durationMinutes) && <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-[#58615c]">
+            {booking.location && <span className="inline-flex items-center gap-1.5"><MapPin size={14}/>{booking.location}</span>}
+            {booking.durationMinutes && <span className="inline-flex items-center gap-1.5"><Clock3 size={14}/>{booking.durationMinutes} min</span>}
+          </div>}
+
+          {booking.requirements && <section className={styles.instructions}>
+            <p className="mb-2 pl-3 text-xs uppercase sm:text-sm">The vibe / instructions</p>
+            <div className={styles.note}><Pin className={styles.pin} size={25} aria-hidden="true"/><h3 className="text-lg font-semibold">Instructions Note</h3><p className="mt-2 whitespace-pre-wrap break-words text-base leading-relaxed">{booking.requirements}</p></div>
+          </section>}
+
+          {booking.payments?.some((payment) => payment.status === "REQUIRES_REVIEW") && <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Payment received and awaiting support review. Do not pay again.</p>}
+          {booking.payments?.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{booking.payments.map((payment) => <span key={payment.id} className="rounded-full border border-[#d8d1bf] bg-white/70 px-3 py-1 text-xs text-[#53605a]">{payment.type === "DEPOSIT" ? "Deposit" : "Balance"}: {payment.status.toLowerCase()}</span>)}</div>}
+          {booking.milestones?.length > 0 && <div className="mt-4 grid gap-2 sm:grid-cols-2">{booking.milestones.map((milestone) => <div key={milestone.id} className="flex items-center gap-2 rounded-xl border border-[#d8d1bf] bg-white/60 p-3 text-sm">{milestone.status === "RELEASED" ? <CheckCircle2 className="text-[#23845f]" size={16}/> : <Clock3 className="text-[#887a55]" size={16}/>} {milestone.title} · KES {Number(milestone.amount).toLocaleString()}</div>)}</div>}
+          {actions.length > 0 && <div className={styles.actions}>{actions.map((action) => <div key={action.status} className="flex min-w-0 flex-1 flex-col gap-2">{action.status === "QUOTED" && <input type="number" min="20" step="1" aria-label="Quote amount in KES" placeholder="Quote (KES)" value={quote[booking.id] || ""} onChange={(event) => setQuote({...quote, [booking.id]: event.target.value})} className="min-h-11 w-full rounded-full border border-[#c9c1ac] bg-white px-4 text-sm text-[#243833] sm:w-36"/>}<button disabled={busy === booking.id} onClick={() => transition(booking, action)} className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full px-3 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${action.status === "DISPUTED" || action.status === "CANCELLED" ? "border border-[#bdc8bd] bg-[#eef0e8] text-[#263a34] hover:bg-[#e2e7dd]" : "bg-[#19825f] text-white shadow-sm hover:bg-[#126b4e]"}`}>{action.status === "DISPUTED" && <Flag size={20} aria-hidden="true"/>}{action.label}</button></div>)}</div>}
           {booking.viewerRole === "BUYER" && ["DEPOSIT_PENDING", "BALANCE_PENDING"].includes(booking.status) && (() => {
             const type = booking.status === "DEPOSIT_PENDING" ? "DEPOSIT" : "BALANCE";
             const payment = booking.payments?.find((entry) => entry.type === type);
             const processing = payment?.status === "PROCESSING";
             if (booking.payments?.some((entry) => entry.status === "REQUIRES_REVIEW")) return null;
-            if (processing) return <div className="mt-5 border-t pt-4 text-sm"><p>Payment awaiting confirmation. If you have already paid, do not pay again.</p><button disabled={busy === booking.id} onClick={() => payInstallment(booking, type, true)} className="mt-2 rounded-lg border px-3 py-2">Check payment status</button></div>;
+            if (processing) return <div className="mt-5 rounded-2xl border border-[#d8d1bf] bg-white/60 p-4 text-sm"><p>Payment awaiting confirmation. If you have already paid, do not pay again.</p><button disabled={busy === booking.id} onClick={() => payInstallment(booking, type, true)} className="mt-3 min-h-11 rounded-full border border-[#c9c1ac] px-4 py-2 font-medium">Check payment status</button></div>;
             const selectedProvider = paymentProvider[booking.id] || "PAYHERO";
-            const providerLabel = selectedProvider === "PESAPAL" ? "Continue to Pesapal" : selectedProvider === "MPESA" ? "Pay with M-Pesa" : "Pay with PayHero";
-            return <div className="mt-5 flex flex-wrap items-center gap-2 border-t pt-4">
+            return <div className="mt-5 flex flex-col gap-2 rounded-2xl border border-[#d8d1bf] bg-white/60 p-4 sm:flex-row sm:flex-wrap sm:items-center">
               <label className="sr-only" htmlFor={`service-payment-provider-${booking.id}`}>Payment method</label>
-              <select id={`service-payment-provider-${booking.id}`} aria-label="Payment method" value={selectedProvider} onChange={(event) => setPaymentProvider({ ...paymentProvider, [booking.id]: event.target.value })} className="rounded-lg border px-3 py-2 text-sm text-slate-700">
+              <select id={`service-payment-provider-${booking.id}`} aria-label="Payment method" value={selectedProvider} onChange={(event) => setPaymentProvider({ ...paymentProvider, [booking.id]: event.target.value })} className="min-h-11 w-full rounded-full border border-[#c9c1ac] bg-white px-4 py-2 text-sm text-[#263a34] sm:w-auto">
                 <option value="PAYHERO">PayHero M-Pesa</option>
                 <option value="PESAPAL">Pesapal</option>
                 <option value="MPESA">Safaricom M-Pesa STK</option>
               </select>
-              <input type="tel" inputMode="tel" required={selectedProvider !== "PESAPAL"} disabled={processing} placeholder="M-Pesa phone (07… or 254…)" value={phone[booking.id] || ""} onChange={(event) => setPhone({ ...phone, [booking.id]: event.target.value })} className="w-64 max-w-full rounded-lg border px-3 py-2 text-sm disabled:bg-slate-100"/>
-              <button disabled={busy === booking.id || processing} onClick={() => payInstallment(booking, type)} className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-medium text-white disabled:opacity-50">{busy === booking.id ? "Starting…" : selectedProvider === "PESAPAL" ? `Pay ${type === "DEPOSIT" ? "deposit" : "balance"} with Pesapal` : type === "DEPOSIT" ? "Pay 50% deposit" : "Pay remaining balance"}</button>
-              {selectedProvider === "PESAPAL" && <span className="text-xs text-slate-500">You will be redirected to Pesapal.</span>}
+              {selectedProvider !== "PESAPAL" && <input type="tel" inputMode="tel" required disabled={processing} aria-label="M-Pesa phone number" placeholder="M-Pesa phone (07… or 254…)" value={phone[booking.id] || ""} onChange={(event) => setPhone({ ...phone, [booking.id]: event.target.value })} className="min-h-11 w-full rounded-full border border-[#c9c1ac] bg-white px-4 text-sm text-[#263a34] disabled:bg-slate-100 sm:w-64"/>}
+              <button disabled={busy === booking.id || processing} onClick={() => payInstallment(booking, type)} className="min-h-11 w-full rounded-full bg-[#19825f] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#126b4e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">{busy === booking.id ? "Starting…" : selectedProvider === "PESAPAL" ? `Pay ${type === "DEPOSIT" ? "deposit" : "balance"} with Pesapal` : type === "DEPOSIT" ? "Pay 50% deposit" : "Pay remaining balance"}</button>
+              {selectedProvider === "PESAPAL" && <span className="text-xs text-[#657168]">You will be redirected to Pesapal.</span>}
             </div>;
           })()}
         </article>;
       })}</div>}
+      </div>
     </main>
   );
 }
