@@ -18,7 +18,7 @@ export default function Cart() {
   const router = useRouter(); // ✅ define router here
 
   const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || "kshs";
-  const { cartItems } = useSelector((state) => state.cart);
+  const { cartItems, isHydrated } = useSelector((state) => state.cart);
   const dispatch = useDispatch();
 
   const [cartArray, setCartArray] = useState([]);
@@ -224,7 +224,7 @@ export default function Cart() {
     createCartArray();
   }, [cartItems, createCartArray]);
 
-  if (loading && cartArray.length === 0) {
+  if (!isHydrated || (loading && cartArray.length === 0)) {
     return (
       <div className="min-h-[80vh] mx-6 flex items-center justify-center text-slate-400">
         <h1 className="text-2xl sm:text-4xl font-semibold">Loading cart...</h1>
