@@ -73,7 +73,7 @@ export function deleteOwnedProduct(storeId, id) {
   });
 }
 export function findBulkProducts(ids) {
-  return prisma.product.findMany({ where: { id: { in: ids }, isAvailable: true, ...marketplaceWhere }, include: {
+  return prisma.product.findMany({ where: { id: { in: ids }, ...marketplaceWhere }, include: {
     store: true,
     rating: { select: { id: true, rating: true, review: true, user: { select: { name: true, image: true } }, createdAt: true } },
   } });

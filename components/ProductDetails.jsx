@@ -177,8 +177,8 @@ const ProductDetails = ({ product }) => {
                             </div>
                         )
                     )}
-                    {!isBookableService && <button data-testid="add-to-cart" onClick={() => !cart[productId] ? addToCartHandler() : router.push('/cart')} className="bg-slate-800 text-white px-10 py-3 text-sm font-medium rounded hover:bg-slate-900 active:scale-95 transition">
-                        {!cart[productId] ? 'Add to Cart' : 'View Cart'}
+                    {!isBookableService && <button data-testid="add-to-cart" disabled={!product.isAvailable && !cart[productId]} onClick={() => !cart[productId] ? addToCartHandler() : router.push('/cart')} className="bg-slate-800 text-white px-10 py-3 text-sm font-medium rounded hover:bg-slate-900 active:scale-95 transition disabled:cursor-not-allowed disabled:opacity-50">
+                        {cart[productId] ? 'View Cart' : product.isAvailable ? 'Add to Cart' : 'Unavailable'}
                     </button>}
                     {isBookableService && <button data-testid="request-viewing" onClick={() => setServiceFormOpen((value) => !value)} className="rounded bg-indigo-600 px-6 py-3 text-sm font-medium text-white hover:bg-indigo-700">Request a quote</button>}
                 </div>

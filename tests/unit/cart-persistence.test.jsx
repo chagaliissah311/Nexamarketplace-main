@@ -1,9 +1,17 @@
 import { StrictMode } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { useDispatch, useSelector } from "react-redux";
 import StoreProvider from "../../app/StoreProvider.js";
 import cartReducer, { addToCart, hydrateCart } from "../../lib/features/cart/cartSlice.js";
+
+const { prisma } = vi.hoisted(() => ({
+  prisma: { product: { findMany: vi.fn() } },
+}));
+
+vi.mock("@/lib/prisma", () => ({ default: prisma }));
+
+import { findBulkProducts } from "../../modules/catalog/catalog.repository.js";
 
 function CartProbe() {
   const { cartItems, isHydrated } = useSelector((state) => state.cart);
@@ -53,5 +61,15 @@ describe("cart hydration", () => {
     const secondMount = renderCart();
     await waitFor(() => expect(screen.getByTestId("cart-state").textContent).toBe("true:1"));
     secondMount.unmount();
+  });
+
+  it("returns unavailable products to the cart lookup", async () => {
+    prisma.product.findMany.mockResolvedValue([]);
+
+    await findBulkProducts(["unavailable-item"]);
+
+    const { where } = prisma.product.findMany.mock.calls[0][0];
+    expect(where.id).toEqual({ in: ["unavailable-item"] });
+    expect(where).not.toHaveProperty("isAvailable");
   });
 });

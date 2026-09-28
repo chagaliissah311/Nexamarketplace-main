@@ -265,6 +265,7 @@ export default function Cart() {
                     <div>
                       <p className="max-sm:text-sm">{item.name}</p>
                       <p className="text-xs text-slate-500">{item.category}</p>
+                      {!item.isAvailable && <p className="text-xs font-medium text-red-600">Unavailable. Remove this item to continue.</p>}
                       <p>{currency}{item.price}</p>
                     </div>
                   </td>
@@ -290,6 +291,7 @@ export default function Cart() {
           <OrderSummary
             totalPrice={totalPrice}
             items={cartArray}
+            hasUnavailableItems={cartArray.some((item) => !item.isAvailable)}
             paymentMethod={paymentMethod}
             setPaymentMethod={setPaymentMethod}
             mpesaPhone={mpesaPhone}

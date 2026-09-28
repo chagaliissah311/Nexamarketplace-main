@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 const OrderSummary = ({ 
     totalPrice, 
     items,
+    hasUnavailableItems = false,
     paymentMethod,
     setPaymentMethod,
     mpesaPhone,
@@ -54,6 +55,11 @@ const OrderSummary = ({
 
     const handlePlaceOrder = async (e) => {
         e.preventDefault();
+
+        if (hasUnavailableItems) {
+            toast.error('Remove unavailable items before placing your order.');
+            return;
+        }
 
         const orderData = {
             items: items.map(item => ({ productId: item.id, quantity: item.quantity })),
@@ -252,10 +258,10 @@ const OrderSummary = ({
             
             <button 
                 onClick={handlePlaceOrder} 
-                disabled={isProcessing}
-                className={`w-full text-white py-2.5 rounded active:scale-95 transition-all ${isProcessing ? 'bg-slate-400 cursor-not-allowed' : 'bg-slate-700 hover:bg-slate-900'}`}
+                disabled={isProcessing || hasUnavailableItems}
+                className={`w-full text-white py-2.5 rounded active:scale-95 transition-all ${isProcessing || hasUnavailableItems ? 'bg-slate-400 cursor-not-allowed' : 'bg-slate-700 hover:bg-slate-900'}`}
             >
-                {isProcessing ? 'Opening Pesapal...' : 'Place Order'}
+                {isProcessing ? 'Opening Pesapal...' : hasUnavailableItems ? 'Remove unavailable items' : 'Place Order'}
             </button>
 
             {showAddressModal && <AddressModal setShowAddressModal={setShowAddressModal} onAddressAdded={setSelectedAddress} />}
