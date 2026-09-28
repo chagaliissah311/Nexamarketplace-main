@@ -1,7 +1,8 @@
 'use client'
 import Image from "next/image"
+import Link from "next/link"
 import { useState } from "react"
-import { CircleDollarSignIcon, ShoppingBasketIcon, StarIcon, TagsIcon, Wallet, MessageCircle, Share2 } from "lucide-react"
+import { CalendarDays, CircleDollarSignIcon, ShoppingBasketIcon, StarIcon, TagsIcon, Wallet, MessageCircle, Share2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import useSWR from 'swr'
 import RentalFlowDashboard from '@/components/RentalFlowDashboard'
@@ -24,6 +25,12 @@ export default function Dashboard() {
   })
 
   const { data: ordersData, error: ordersErr, isValidating: ordersLoading } = useSWR("/api/store/orders", fetcher, {
+    refreshInterval: 60000,
+    revalidateOnFocus: true,
+    shouldRetryOnError: false,
+  })
+
+  const { data: serviceBookingsData, error: serviceBookingsErr, isLoading: serviceBookingsLoading } = useSWR("/api/services/bookings", fetcher, {
     refreshInterval: 60000,
     revalidateOnFocus: true,
     shouldRetryOnError: false,
@@ -56,6 +63,8 @@ export default function Dashboard() {
 
   const currentProducts = productsData?.products || []
   const currentOrders = ordersData?.orders || []
+  const vendorBookings = (serviceBookingsData?.bookings || []).filter((booking) => booking.viewerRole === "SELLER")
+  const quoteRequests = vendorBookings.filter((booking) => booking.status === "INQUIRY")
 
   const totalEarnings = profileData?.store?.earnings
     ? Number(profileData.store.earnings.netEarnings) || 0
@@ -96,6 +105,7 @@ export default function Dashboard() {
     { title: 'Total Earnings', value: getOrdersCardValue(`${currency} ${totalEarnings.toLocaleString()}`), icon: CircleDollarSignIcon },
     { title: 'Pending Earnings', value: getOrdersCardValue(`${currency} ${pendingEarnings.toLocaleString()}`), icon: CircleDollarSignIcon },
     { title: isRentalStore ? 'Viewing Requests' : 'Total Orders', value: getOrdersCardValue(currentOrders.length), icon: TagsIcon },
+    ...(!isRentalStore ? [{ title: 'Service quote requests', value: serviceBookingsLoading ? 'Loading...' : quoteRequests.length, icon: CalendarDays, href: '/services/bookings' }] : []),
     { title: 'Average Rating', value: productsErr ? 'N/A' : (!productsData ? 'Loading...' : `${averageRating.toFixed(1)} / 5`), icon: StarIcon },
     { title: 'Total Ratings', value: getProductsCardValue(allRatings.length), icon: StarIcon },
     { title: 'Messages', value: 'Inbox', icon: MessageCircle, href: '/messages' },
@@ -184,6 +194,41 @@ export default function Dashboard() {
             </div>
           </div>
           <VendorOrdersBoard orders={vendorOrders} />
+        </section>}
+
+        {!isRentalStore && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-[0.2em] text-slate-400">Custom services</p>
+              <h2 className="text-xl font-semibold text-slate-800">Service quote requests</h2>
+            </div>
+            <Link href="/services/bookings" className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">Manage service bookings</Link>
+          </div>
+          {serviceBookingsErr ? (
+            <p role="alert" className="text-sm text-red-700">Unable to load service quote requests.</p>
+          ) : serviceBookingsLoading && !serviceBookingsData ? (
+            <p className="text-sm text-slate-500">Loading service quote requests...</p>
+          ) : quoteRequests.length === 0 ? (
+            <p className="text-sm text-slate-500">No pending quote requests.</p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {quoteRequests.map((booking) => (
+                <article key={booking.id} className="py-4 first:pt-0 last:pb-0">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <Link href={`/product/${encodeURIComponent(booking.product?.id || "")}`} className="font-semibold text-slate-800 hover:text-indigo-700">
+                        {booking.product?.name || "Service listing"}
+                      </Link>
+                      <p className="mt-1 text-xs text-slate-500">Received {new Date(booking.createdAt).toLocaleString()}</p>
+                    </div>
+                    <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">Awaiting quote</span>
+                  </div>
+                  {booking.requirements && <p className="mt-3 text-sm text-slate-600">{booking.requirements}</p>}
+                  {booking.eventDate && <p className="mt-2 text-xs text-slate-500">Requested for {new Date(booking.eventDate).toLocaleString()}</p>}
+                </article>
+              ))}
+            </div>
+          )}
         </section>}
       </div>
 
