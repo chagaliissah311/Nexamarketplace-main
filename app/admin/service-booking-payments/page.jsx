@@ -6,6 +6,8 @@ import { AlertTriangle, Check, RefreshCw } from "lucide-react";
 
 const emptyDraft = { action: "", note: "", refundReference: "" };
 
+const paymentProviderFromReference = (reference) => reference?.startsWith("SBP-PP-") ? "PESAPAL" : reference?.startsWith("SBP-MP-") ? "MPESA" : "PAYHERO";
+
 function formatAmount(amount, currency = "KES") {
   return `${currency} ${Number(amount).toLocaleString("en-KE", { maximumFractionDigits: 2 })}`;
 }
@@ -128,7 +130,7 @@ export default function ServiceBookingPaymentReviewsPage() {
                   <div><dt className="text-xs uppercase text-slate-500">Buyer</dt><dd className="mt-1 font-medium text-slate-900">{booking.buyer?.name || "Unknown"}<span className="block font-normal text-slate-600">{booking.buyer?.email}</span></dd></div>
                   <div><dt className="text-xs uppercase text-slate-500">Seller</dt><dd className="mt-1 font-medium text-slate-900">{booking.seller?.name || "Unknown"}<span className="block font-normal text-slate-600">{booking.seller?.email}</span></dd></div>
                   <div><dt className="text-xs uppercase text-slate-500">Booking status</dt><dd className="mt-1 font-medium text-slate-900">{booking.status.replaceAll("_", " ")}</dd></div>
-                  <div><dt className="text-xs uppercase text-slate-500">PayHero external reference</dt><dd className="mt-1 break-all font-mono text-xs text-slate-800">{payment.payheroReference || "Not recorded"}</dd></div>
+                  <div><dt className="text-xs uppercase text-slate-500">{paymentProviderFromReference(payment.payheroReference)} external reference</dt><dd className="mt-1 break-all font-mono text-xs text-slate-800">{payment.payheroReference || "Not recorded"}</dd></div>
                   <div><dt className="text-xs uppercase text-slate-500">Provider reference</dt><dd className="mt-1 break-all font-mono text-xs text-slate-800">{payment.providerReference || "Not recorded"}</dd></div>
                   <div><dt className="text-xs uppercase text-slate-500">Provider receipt</dt><dd className="mt-1 break-all font-mono text-xs text-slate-800">{payment.providerReceipt || "Missing"}</dd></div>
                   <div><dt className="text-xs uppercase text-slate-500">Paid at</dt><dd className="mt-1 text-slate-800">{payment.paidAt ? new Date(payment.paidAt).toLocaleString() : "Not recorded"}</dd></div>
