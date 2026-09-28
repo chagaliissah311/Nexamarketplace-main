@@ -24,7 +24,8 @@ async function safeAggregate(model, args) {
 export async function readAdminDashboard() {
   const sixtyDaysAgo = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
   const [products, orders, stores, revenue, recentOrders, totalApplications, pendingApplications,
-    verifiedProfiles, approvedContributions, totalDownloads, flaggedContributions, earnings, periodOrders, categoryItems] = await Promise.all([
+    verifiedProfiles, approvedContributions, totalDownloads, flaggedContributions, earnings, periodOrders, categoryItems,
+    serviceBookingRevenue] = await Promise.all([
     prisma.product.count(),
     prisma.order.count(),
     prisma.store.count(),
@@ -49,9 +50,11 @@ export async function readAdminDashboard() {
       where: { order: { createdAt: { gte: sixtyDaysAgo } } },
       select: { quantity: true, product: { select: { category: true } } },
     }),
+    prisma.serviceBookingPayment.aggregate({ where: { status: "COMPLETED" }, _sum: { amount: true } }),
   ]);
   return {
     products, orders, stores, grossRevenue: revenue._sum.total || 0, recentOrders, periodOrders, categoryItems,
+    serviceBookingRevenue: serviceBookingRevenue._sum.amount || 0,
     contributors: {
       totalApplications, pendingApplications, verifiedProfiles, approvedContributions,
       totalDownloads, flaggedContributions, totalEarnings: earnings._sum.totalEarnings || 0,
@@ -63,7 +66,8 @@ export async function readPlatformAnalytics() {
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
   const [users, stores, products, orders, paidOrders, marketplaceRevenue, refunds, contributions,
     approvedContributions, downloads, votes, completedVotes, voteRevenue, events, tickets,
-    ticketRevenue, checkIns, serviceBookings, subscriptions, activeSubscriptions, dailyOrders] = await Promise.all([
+    ticketRevenue, checkIns, serviceBookings, subscriptions, activeSubscriptions, dailyOrders,
+    serviceBookingPayments] = await Promise.all([
     prisma.user.count(), prisma.store.count(), prisma.product.count(), prisma.order.count(),
     prisma.order.count({ where: { isPaid: true } }),
     prisma.order.aggregate({ where: { isPaid: true }, _sum: { total: true } }),
@@ -74,12 +78,13 @@ export async function readPlatformAnalytics() {
     prisma.eventCheckIn.count(), safeCount(prisma.serviceBooking), safeCount(prisma.userSubscription),
     safeCount(prisma.userSubscription, { where: { status: "ACTIVE" } }),
     prisma.order.findMany({ where: { createdAt: { gte: thirtyDaysAgo } }, select: { createdAt: true, total: true, isPaid: true } }),
+    prisma.serviceBookingPayment.aggregate({ where: { status: "COMPLETED", createdAt: { gte: thirtyDaysAgo } }, _sum: { amount: true } }),
   ]);
   return { users, stores, products, orders, paidOrders, marketplaceRevenue: marketplaceRevenue._sum.total || 0,
     refunds, contributions, approvedContributions, downloads, votes, completedVotes,
     voteRevenue: voteRevenue._sum.totalPrice || 0, voteCount: voteRevenue._sum.voteCount || 0,
     events, tickets, ticketRevenue: ticketRevenue._sum.price || 0, checkIns, serviceBookings,
-    subscriptions, activeSubscriptions, dailyOrders };
+    subscriptions, activeSubscriptions, dailyOrders, serviceBookingPayments: serviceBookingPayments._sum.amount || 0 };
 }
 
 export async function readActionQueue() {

@@ -12,3 +12,22 @@ export async function readAdminOrders({ cursor, take = 50, where = {} } = {}) {
 }
 
 export function writeOrderStatus(orderId, status) { return prisma.order.update({ where: { id: orderId }, data: { status } }) }
+
+export async function readAdminServiceBookings({ cursor, take = 50 } = {}) {
+  const resolvedTake = Math.min(Math.max(take, 1), 100)
+  const rows = await prisma.serviceBooking.findMany({
+    take: resolvedTake + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    orderBy: { createdAt: 'desc' },
+    include: {
+      product: { select: { name: true, category: true } },
+      store: { select: { name: true } },
+      buyer: { select: { name: true, email: true } },
+      seller: { select: { name: true } },
+      payments: { select: { id: true, type: true, amount: true, status: true, payheroReference: true, providerReference: true, paidAt: true } },
+    },
+  })
+  const hasMore = rows.length > resolvedTake
+  if (hasMore) rows.pop()
+  return { bookings: rows, nextCursor: hasMore ? rows[resolvedTake - 1].id : null, hasMore, pageSize: resolvedTake }
+}

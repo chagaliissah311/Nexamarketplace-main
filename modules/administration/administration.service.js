@@ -43,8 +43,8 @@ export async function getAdminDashboard() {
   });
   return {
     products: dashboard.products, orders: dashboard.orders, stores: dashboard.stores,
-    grossRevenue: dashboard.grossRevenue, recentOrders: dashboard.recentOrders, contributors: dashboard.contributors,
-    platformRevenue: Math.round(dashboard.grossRevenue * 0.1 * 100) / 100,
+    grossRevenue: dashboard.grossRevenue + dashboard.serviceBookingRevenue, recentOrders: dashboard.recentOrders, contributors: dashboard.contributors,
+    platformRevenue: Math.round((dashboard.grossRevenue + dashboard.serviceBookingRevenue) * 0.1 * 100) / 100,
     kpis: {
       totalRevenue: { value: currentRevenue, change: change(currentRevenue, previousRevenue) },
       activeUsers: { value: currentUsers, change: change(currentUsers, previousUsers) },
@@ -74,6 +74,7 @@ export async function getPlatformAnalytics() {
     contributionApprovalRate: data.contributions ? (data.approvedContributions / data.contributions) * 100 : 0,
     voteCompletionRate: data.votes ? (data.completedVotes / data.votes) * 100 : 0,
     checkInRate: data.tickets ? (data.checkIns / data.tickets) * 100 : 0,
+    totalRevenue: data.marketplaceRevenue + data.serviceBookingPayments,
   };
 }
 

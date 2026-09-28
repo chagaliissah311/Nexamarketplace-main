@@ -10,6 +10,10 @@ function ClientDate({ dateString }) {
     return <>{new Date(dateString).toLocaleDateString()}</>
 }
 
+function formatAmount(amount, currency = "KES") {
+  return `${currency} ${Number(amount).toLocaleString("en-KE", { maximumFractionDigits: 2 })}`
+}
+
 export default function AdminOrdersManagement() {
     const [orders, setOrders] = useState([])
     const [loading, setLoading] = useState(true)
@@ -101,7 +105,7 @@ export default function AdminOrdersManagement() {
                                         <div className="text-xs text-gray-400">{order?.user?.email}</div>
                                     </td>
                                     <td className="px-4 py-4 font-semibold text-slate-900">
-                                        Ksh {order?.total || 0}
+                                        {order?.kind === "service_booking" ? formatAmount(order?.total) : `Ksh ${order?.total || 0}`}
                                     </td>
                                     <td className="px-4 py-4">
                                         <span className={`px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide ${
@@ -130,7 +134,7 @@ export default function AdminOrdersManagement() {
                 <div onClick={() => setIsModalOpen(false)} className="fixed inset-0 flex items-center justify-center bg-black/50 text-slate-700 text-sm backdrop-blur-xs z-50 p-4">
                     <div onClick={e => e.stopPropagation()} className="bg-white rounded-lg shadow-xl max-w-2xl w-full p-6 relative max-h-[90vh] overflow-y-auto">
                         <h2 className="text-xl font-bold text-slate-900 mb-4">
-                            Fulfillment Update Manager
+                            {selectedOrder.kind === "service_booking" ? "Service Booking" : "Fulfillment Update Manager"}
                         </h2>
 
                         <div className="grid grid-cols-2 gap-4 mb-4 bg-slate-50 p-4 rounded-lg border">
@@ -141,11 +145,31 @@ export default function AdminOrdersManagement() {
                             </div>
                             <div>
                                 <h3 className="font-semibold text-xs uppercase tracking-wider text-gray-400 mb-1">Financial Overview</h3>
-                                <p className="font-bold text-slate-900 text-base">Ksh {selectedOrder?.total || 0}</p>
-                                <p className="text-xs text-gray-500">Method: {selectedOrder?.paymentMethod || "M-PESA"}</p>
+                                <p className="font-bold text-slate-900 text-base">{formatAmount(selectedOrder?.total)}</p>
+                                <p className="text-xs text-gray-500">Method: {selectedOrder?.paymentMethod || "PAYHERO"}</p>
                             </div>
                         </div>
 
+                        {selectedOrder.kind === "service_booking" ? (
+                            <div className="mb-6">
+                                <h3 className="font-semibold text-sm text-slate-800 mb-2">Payments</h3>
+                                <div className="space-y-2">
+                                    {selectedOrder?.payments?.map((payment, i) => (
+                                        <div key={i} className="flex items-center gap-4 border border-slate-100 rounded p-3 bg-white shadow-xs">
+                                            <div className="flex-1">
+                                                <p className="text-slate-900 font-medium">{payment?.type} · {payment?.status}</p>
+                                                <p className="text-xs text-purple-600">Ref: {payment?.payheroReference || payment?.providerReference || "N/A"}</p>
+                                            </div>
+                                            <div className="text-right text-xs">
+                                                <p className="font-semibold text-slate-800">{formatAmount(payment?.amount)}</p>
+                                                <p className="text-gray-400">Paid: {payment?.paidAt ? new Date(payment.paidAt).toLocaleDateString() : "N/A"}</p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        ) : (
+                            <>
                         <div className="mb-6">
                             <h3 className="font-semibold text-sm text-slate-800 mb-2">Items Breakdown</h3>
                             <div className="space-y-2">
@@ -223,6 +247,8 @@ export default function AdminOrdersManagement() {
                                 </button>
                             </div>
                         </div>
+                            </>
+                        )}
                     </div>
                 </div>
             )}

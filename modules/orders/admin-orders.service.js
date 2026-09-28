@@ -1,7 +1,8 @@
-import { readAdminOrders, writeOrderStatus } from './admin-orders.repository.js'
+import { readAdminOrders, readAdminServiceBookings, writeOrderStatus } from './admin-orders.repository.js'
 import { ORDER_STATUS } from './domain/order-status.js'
 
 export const findAdminOrders = (options) => readAdminOrders(options)
+export const findAdminServiceBookings = (options) => readAdminServiceBookings(options)
 export function updateOrderStatus(orderId, status) {
   if (!orderId || !status) throw new Error('orderId and status are required')
   const normalized = String(status).toUpperCase()

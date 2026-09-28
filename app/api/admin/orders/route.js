@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { requireAdmin } from "@/lib/adminAuth";
-import { findAdminOrders, updateOrderStatus } from "@/modules/orders";
+import { findAdminOrders, findAdminServiceBookings, updateOrderStatus } from "@/modules/orders";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 
@@ -27,10 +27,30 @@ export async function GET(request) {
     const cursor = searchParams.get("cursor");
     const take = Math.min(parseInt(searchParams.get("limit") || "50", 10), 100);
 
-    const result = await findAdminOrders({ cursor, take });
+    const [ordersResult, bookingsResult] = await Promise.all([
+      findAdminOrders({ cursor, take }),
+      findAdminServiceBookings({ cursor, take }),
+    ]);
 
-    log.info({ adminId: admin.userId, count: result.orders.length, hasMore: result.hasMore });
-    return NextResponse.json(result, { headers: { "Cache-Control": `private, max-age=${CACHE_TTL}` } });
+    const orders = ordersResult.orders.map(order => ({ ...order, kind: "order" }));
+    const bookings = bookingsResult.bookings.map(booking => ({
+      id: booking.id,
+      kind: "service_booking",
+      status: booking.status,
+      createdAt: booking.createdAt,
+      total: booking.payments?.filter(p => p.status === "COMPLETED").reduce((sum, p) => sum + Number(p.amount), 0) || 0,
+      user: booking.buyer ? { name: booking.buyer.name, email: booking.buyer.email } : null,
+      product: booking.product ? { name: booking.product.name, category: booking.product.category } : null,
+      store: booking.store ? { name: booking.store.name } : null,
+      payments: booking.payments,
+    }));
+
+    const combined = [...orders, ...bookings].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    const hasMore = ordersResult.hasMore || bookingsResult.hasMore;
+    const nextCursor = hasMore ? (combined[combined.length - 1]?.id || null) : null;
+
+    log.info({ adminId: admin.userId, count: combined.length, hasMore });
+    return NextResponse.json({ orders: combined, nextCursor, hasMore }, { headers: { "Cache-Control": `private, max-age=${CACHE_TTL}` } });
   } catch (error) {
     log.error({ error: { message: error.message, stack: error.stack } }, "Admin orders error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
