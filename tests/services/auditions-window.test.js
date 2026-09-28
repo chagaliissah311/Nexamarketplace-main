@@ -4,7 +4,7 @@ vi.mock("@/lib/prisma", () => ({ default: { $transaction: vi.fn() } }));
 vi.mock("@/modules/entertainment", () => ({ createOrganizerEvent: vi.fn(), deleteOrganizerEvent: vi.fn() }));
 
 import prisma from "@/lib/prisma";
-import { applyToAudition } from "@/modules/auditions/auditions.service";
+import { applyToAudition } from "@/modules/auditions";
 
 afterEach(() => vi.useRealTimers());
 

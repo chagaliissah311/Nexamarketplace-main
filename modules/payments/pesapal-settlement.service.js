@@ -5,7 +5,7 @@ import { getPesapalTransactionStatus } from "@/lib/pesapal";
 import logger from "@/lib/logger";
 import { amountsMatch, getPesapalAmount, normalizePesapalStatus, PAYMENT_RESULT } from "./payment-state.js";
 import { findPendingPesapalTrackingIds, findPesapalOrders, findPesapalTrackingIdByMerchantReference, runPaymentTransaction } from "./payments.repository.js";
-import { queueOrderFulfillment } from "@/modules/orders/order-fulfillment.js";
+import { queueOrderFulfillment } from "@/modules/orders";
 
 const log = logger.child({ module: "payments.pesapal" });
 

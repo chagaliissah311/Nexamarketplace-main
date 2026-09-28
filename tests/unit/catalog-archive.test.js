@@ -6,7 +6,7 @@ const { prisma } = vi.hoisted(() => ({
 
 vi.mock("@/lib/prisma", () => ({ default: prisma }));
 
-import { archiveCatalogProduct } from "@/modules/catalog/catalog.repository.js";
+import { removeCatalogProduct } from "@/modules/catalog";
 
 describe("catalog product archive", () => {
   const tx = { product: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() } };
@@ -19,7 +19,7 @@ describe("catalog product archive", () => {
   });
 
   it("hides the product without deleting order-linked history", async () => {
-    await expect(archiveCatalogProduct("product-1")).resolves.toMatchObject({ storeId: "store-1", archivedAt: expect.any(Date) });
+    await expect(removeCatalogProduct("product-1")).resolves.toMatchObject({ storeId: "store-1", archivedAt: expect.any(Date) });
 
     expect(tx.product.update).toHaveBeenCalledWith({ where: { id: "product-1" }, data: { archivedAt: expect.any(Date) } });
     expect(tx.product.delete).not.toHaveBeenCalled();
@@ -28,7 +28,7 @@ describe("catalog product archive", () => {
   it("returns null when the product does not exist", async () => {
     tx.product.findUnique.mockResolvedValue(null);
 
-    await expect(archiveCatalogProduct("missing-product")).resolves.toBeNull();
+    await expect(removeCatalogProduct("missing-product")).resolves.toBeNull();
     expect(tx.product.update).not.toHaveBeenCalled();
   });
 });

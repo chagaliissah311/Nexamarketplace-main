@@ -8,7 +8,7 @@ vi.mock("@/modules/access/access.repository.js", () => ({ findUserAccess: mocks.
 vi.mock("@/lib/logger", () => ({ default: { child: () => ({ warn: vi.fn() }) } }));
 vi.mock("@/lib/ticketQr", () => ({ createTicketQrCode: vi.fn() }));
 
-import { getUserAccessLibrary } from "@/modules/access/access.service.js";
+import { getUserAccessLibrary } from "@/modules/access";
 
 beforeEach(() => { vi.clearAllMocks(); mocks.access.mockResolvedValue([[], [], []]); });
 

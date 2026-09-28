@@ -1,9 +1,9 @@
 'use client'
-import { Search, ShoppingCart, Package, MessageCircle, ChevronDown, Wallet, Menu, X, AlertTriangle, CalendarDays, UserCheck } from "lucide-react";
+import { Search, ShoppingCart, Package, MessageCircle, ChevronDown, Wallet, Menu, X, AlertTriangle, CalendarDays, UserCheck, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import NotificationsBell from './NotificationsBell'
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { useUser, UserButton } from "@clerk/nextjs";
 
@@ -30,8 +30,20 @@ const Navbar = () => {
   const [mobileServicesOpen, setMobileServicesOpen] = useState(false);
   const [mobileContactOpen, setMobileContactOpen] = useState(false);
   const [mobileGenresOpen, setMobileGenresOpen] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const cartCount = useSelector(state => state.cart.total);
   const isPublishingAccount = ['VENDOR', 'CONTRIBUTOR'].includes(user?.publicMetadata?.role);
+
+  useEffect(() => {
+    setIsAdmin(false);
+    if (!user) return;
+    const controller = new AbortController();
+    fetch('/api/admin/access', { cache: 'no-store', signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => setIsAdmin(Boolean(data?.isAdmin)))
+      .catch(error => { if (error.name !== 'AbortError') setIsAdmin(false); });
+    return () => controller.abort();
+  }, [user]);
 
   const handleDropdown = (name) => setActiveDropdown(name);
   const handleDropdownLeave = () => setActiveDropdown('');
@@ -110,6 +122,8 @@ const Navbar = () => {
                 </>
               ) : null}
 
+              {isAdmin && <Link href="/admin" prefetch={false} className="inline-flex items-center gap-2 text-slate-600 transition-colors hover:text-slate-800"><ShieldCheck size={18}/>Admin panel</Link>}
+
               {!user ? (
                 <Link
                   href="/sign-in"
@@ -171,6 +185,7 @@ const Navbar = () => {
                 <MobileLink href="/" close={() => setMobileOpen(false)}>Home</MobileLink>
                 <MobileLink href="/about" close={() => setMobileOpen(false)}>About NexaAfriqa</MobileLink>
                 <MobileLink href="/auditions" close={() => setMobileOpen(false)}>My auditions</MobileLink>
+                {isAdmin && <MobileLink href="/admin" close={() => setMobileOpen(false)}><ShieldCheck size={18}/>Admin panel</MobileLink>}
 
                 <div className="border-t border-slate-100 pt-3 mt-3">
                   <button

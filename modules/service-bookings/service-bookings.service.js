@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
 import { getPayHeroTransactionStatus, initiatePayHeroPayment, validatePayHeroPayment } from "@/lib/payhero";
 import { getPesapalConfig, getPesapalTransactionStatus, normalizePesapalBillingAddress, submitPesapalOrder } from "@/lib/pesapal";
-import { getPesapalAmount, normalizePesapalStatus, PAYMENT_RESULT } from "@/modules/payments/payment-state.js";
+import { getPesapalAmount, normalizePesapalStatus, PAYMENT_RESULT } from "@/modules/payments";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
 import { failServiceBookingPayment, failServiceBookingPaymentByReference, findBookableService, findServiceBooking, findServiceBookingForPayment, findServiceBookingPaymentByReferences, listRecentServiceBookingPaymentResolutions, listServiceBookingPaymentReviews, listServiceBookings, reserveServiceBookingPayment, resolveServiceBookingPaymentReview, saveServiceBookingProviderReference, settleServiceBookingPayment, transitionServiceBooking, upsertServiceBooking } from "./service-bookings.repository.js";
 

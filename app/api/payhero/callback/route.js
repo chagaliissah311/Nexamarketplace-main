@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getPayHeroTransactionStatus } from "@/lib/payhero";
 import { settlePayHeroOrders } from "@/modules/payments";
 import { handleVotePaymentSuccess } from "@/modules/voting";
-import { queueOrderFulfillment } from "@/modules/orders/order-fulfillment.js";
+import { queueOrderFulfillment } from "@/modules/orders";
 import { reconcileServiceBookingPaymentCallback } from "@/modules/service-bookings";
 
 function readCallback(payload) {

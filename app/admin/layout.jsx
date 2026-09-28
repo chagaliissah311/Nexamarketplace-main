@@ -31,12 +31,8 @@ export default async function AdminRootLayout({ children }) {
         clientLogger.error("Admin layout currentUser() failed:", err);
     }
 
-    const adminEmail = process.env.ADMIN_EMAIL?.toLowerCase();
-    if (!adminEmail) {
-        redirect("/");
-    }
-
-    const isAdminByEmail = clerkEmail === adminEmail && clerkEmail !== "";
+    const adminEmail = (process.env.ADMIN_EMAIL || "").toLowerCase();
+    const isAdminByEmail = adminEmail !== "" && clerkEmail === adminEmail;
 
     let isAdminByDb = false;
     try {

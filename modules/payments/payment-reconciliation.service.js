@@ -1,7 +1,7 @@
 import { applyOrderReconciliation, findOrderForReconciliation, findOrdersForReconciliation } from "./payments.repository.js";
 import { findPendingMpesaOrders, settleVerifiedMpesaOrder } from "./payments.repository.js";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
-import { queueOrderFulfillment } from "@/modules/orders/order-fulfillment.js";
+import { queueOrderFulfillment } from "@/modules/orders";
 
 export const RECONCILIATION_ACTIONS = ["MARK_PAID", "CANCEL", "REFUND", "FLAG"];
 
