@@ -49,7 +49,7 @@ export function findPublicStoreProducts(storeId, cursor, take) {
 }
 export function findOwnerStoreProducts(storeId, cursor, take) {
   return prisma.product.findMany({
-    where: { storeId }, take: take + 1,
+    where: { storeId, event: { is: null } }, take: take + 1,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}), orderBy: { createdAt: "desc" },
     select: {
       id: true, name: true, description: true, mrp: true, price: true, images: true,

@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 export async function findProducts({ type, category, storeId, role, userId, cursor, take = 50 } = {}) {
   const resolvedTake = Math.min(Math.max(take, 1), 100);
   const where = {};
+  if (role !== "ADMIN") where.event = { is: null };
   if (type) where.type = type;
   if (category && category !== "ALL") where.category = category;
 
