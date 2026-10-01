@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 export async function POST(request) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const limit = await checkRateLimit(`fundraising-kyc-phone:${userId}`, 3, 60 * 60_000, { failClosed: true });
+  const rateLimitPrefix = process.env.SMS_PROVIDER === "onscreen" ? "fundraising-kyc-phone-onscreen" : "fundraising-kyc-phone";
+  const limit = await checkRateLimit(`${rateLimitPrefix}:${userId}`, 3, 60 * 60_000, { failClosed: true });
   if (!limit.allowed) return NextResponse.json({ error: "Phone verification is temporarily unavailable or rate-limited" }, { status: limit.status || 429 });
   try {
     const body = await request.json();
