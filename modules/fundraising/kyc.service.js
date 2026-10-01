@@ -3,7 +3,7 @@ import { normalizeKenyanMpesaPhone } from "@/lib/mpesaStkPush";
 import redis from "@/lib/redisClient";
 import { sendKycPhoneVerificationCode } from "@/lib/kycSms";
 import { verifyKycUpload } from "@/lib/kycStorage";
-import { encryptKycValue } from "./kyc-crypto.js";
+import { decryptKycValue, encryptKycValue } from "./kyc-crypto.js";
 import { appendFundraisingAuditLog } from "./fundraising.service.js";
 import {
   createFundraisingKycSubmission,
@@ -103,8 +103,6 @@ export async function submitCreatorFundraisingKyc(userId, input) {
   const idNumber = String(input.idNumber || "").replace(/[\s-]/g, "");
   if (!/^\d{6,12}$/.test(idNumber)) throw new Error("INVALID_NATIONAL_ID_NUMBER");
   const phone = normalizeKycPhone(input.phone);
-  const verified = await redis.get(verifiedPhoneKey(userId, phone));
-  if (verified !== "verified") throw new Error("KYC_PHONE_NOT_VERIFIED");
 
   const fileKeys = {};
   for (const kind of fileKinds) {
@@ -123,18 +121,17 @@ export async function submitCreatorFundraisingKyc(userId, input) {
     idNumberEncrypted: encryptKycValue(idNumber),
     idNumberLastFour: idNumber.slice(-4),
     phoneNumberEncrypted: encryptKycValue(phone),
-    phoneVerifiedAt: new Date(),
+    phoneVerifiedAt: null,
     idDocumentStorageKey: fileKeys.id_document,
     selfieStorageKey: fileKeys.selfie,
     beneficiaryProofStorageKey: fileKeys.beneficiary_proof,
     documentStorageKeys: Object.values(fileKeys),
   });
-  await redis.del(verifiedPhoneKey(userId, phone));
   await appendFundraisingAuditLog({
     actorId: userId,
     action: "KYC_SUBMITTED",
     entity: { type: "KYC_SUBMISSION", id: submission.id },
-    after: { status: "pending", phoneVerified: true, idNumberLastFour: submission.idNumberLastFour },
+    after: { status: "pending", phoneVerified: false, idNumberLastFour: submission.idNumberLastFour },
   });
   return submission;
 }
@@ -142,7 +139,11 @@ export async function submitCreatorFundraisingKyc(userId, input) {
 export async function getFundraisingKycReviewQueue(status) {
   const normalized = ["pending", "needs_more_info", "approved", "rejected"].includes(status) ? status : "pending";
   const rows = await listFundraisingKycQueue(normalized);
-  return rows.map(({ user, ...row }) => ({ ...row, applicant: user }));
+  return rows.map(({ user, phoneNumberEncrypted, ...row }) => ({
+    ...row,
+    phoneNumber: phoneNumberEncrypted ? decryptKycValue(phoneNumberEncrypted) : null,
+    applicant: user,
+  }));
 }
 
 export async function reviewFundraisingKyc(actorId, input) {
@@ -155,7 +156,10 @@ export async function reviewFundraisingKyc(actorId, input) {
   const before = await findFundraisingKycSubmissionForAdmin(input.submissionId);
   if (!before) return null;
   if (!["pending", "needs_more_info"].includes(before.status)) throw new Error("KYC_STATUS_NOT_REVIEWABLE");
-  if (nextStatus === "approved" && !before.phoneVerifiedAt) throw new Error("KYC_PHONE_NOT_VERIFIED");
+  const confirmPhoneManually = nextStatus === "approved" && input.phoneManuallyVerified === true && !before.phoneVerifiedAt;
+  if (nextStatus === "approved" && !before.phoneVerifiedAt && !before.phoneManuallyVerifiedAt && !confirmPhoneManually) {
+    throw new Error("KYC_PHONE_REVIEW_REQUIRED");
+  }
   if (nextStatus === "approved" && ![before.idDocumentStorageKey, before.selfieStorageKey, before.beneficiaryProofStorageKey].every(Boolean)) {
     throw new Error("KYC_DOCUMENTS_INCOMPLETE");
   }
@@ -164,6 +168,7 @@ export async function reviewFundraisingKyc(actorId, input) {
     status: nextStatus,
     reviewedById: actorId,
     reviewNote: reviewNote || null,
+    ...(confirmPhoneManually ? { phoneManuallyVerifiedAt: new Date(), phoneManuallyVerifiedById: actorId } : {}),
   });
   if (!updated) throw new Error("KYC_STATUS_CHANGED");
   await appendFundraisingAuditLog({
@@ -171,7 +176,11 @@ export async function reviewFundraisingKyc(actorId, input) {
     action: `KYC_${nextStatus.toUpperCase()}`,
     entity: { type: "KYC_SUBMISSION", id: updated.id },
     before: { status: before.status },
-    after: { status: nextStatus, reviewNote: reviewNote || null },
+    after: {
+      status: nextStatus,
+      reviewNote: reviewNote || null,
+      phoneManuallyVerified: Boolean(before.phoneManuallyVerifiedAt || confirmPhoneManually),
+    },
   });
   return updated;
 }

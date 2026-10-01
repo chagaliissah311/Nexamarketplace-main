@@ -19,6 +19,7 @@ export async function PATCH(request) {
     return NextResponse.json({ submission: result });
   } catch (error) {
     if (error.message === "KYC_STATUS_NOT_REVIEWABLE" || error.message === "KYC_STATUS_CHANGED") return NextResponse.json({ error: error.message }, { status: 409 });
+    if (error.message === "KYC_PHONE_REVIEW_REQUIRED") return NextResponse.json({ error: "Confirm the applicant's phone number before approving this KYC application" }, { status: 400 });
     if (error.name === "ZodError" || error.message.startsWith("KYC_")) return NextResponse.json({ error: "Invalid KYC review request" }, { status: 400 });
     return NextResponse.json({ error: "KYC review is temporarily unavailable" }, { status: 500 });
   }

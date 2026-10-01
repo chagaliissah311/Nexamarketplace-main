@@ -24,7 +24,10 @@ vi.mock("@/lib/redisClient", () => ({ default: {
 } }));
 vi.mock("@/lib/kycSms", () => ({ sendKycPhoneVerificationCode: mocks.sendSms }));
 vi.mock("@/lib/kycStorage", () => ({ verifyKycUpload: mocks.verifyUpload }));
-vi.mock("@/modules/fundraising/kyc-crypto.js", () => ({ encryptKycValue: (value) => `encrypted:${value}` }));
+vi.mock("@/modules/fundraising/kyc-crypto.js", () => ({
+  encryptKycValue: (value) => `encrypted:${value}`,
+  decryptKycValue: (value) => `decrypted:${value}`,
+}));
 vi.mock("@/modules/fundraising/fundraising.service.js", () => ({ appendFundraisingAuditLog: mocks.appendAudit }));
 vi.mock("@/modules/fundraising/kyc.repository.js", () => ({
   findLatestFundraisingKyc: mocks.latestKyc,
@@ -42,6 +45,7 @@ vi.mock("@/modules/fundraising/fundraising.repository.js", () => ({ findFundrais
 
 import {
   assertCampaignOwnerKycApproved,
+  getFundraisingKycReviewQueue,
   reviewFundraisingKyc,
   sendFundraisingKycPhoneCode,
   submitCreatorFundraisingKyc,
@@ -91,35 +95,74 @@ describe("fundraising creator KYC", () => {
     await expect(sendFundraisingKycPhoneCode("user-3", "0712345678")).resolves.not.toHaveProperty("debugCode");
   });
 
-  it("encrypts identity/phone data and accepts only owner-scoped private uploads", async () => {
-    await sendFundraisingKycPhoneCode("user-1", "0712345678");
-    const code = mocks.sendSms.mock.calls[0][1];
-    await verifyFundraisingKycPhoneCode("user-1", "0712345678", code);
-
+  it("accepts KYC submission without OTP and stores identity/phone encrypted", async () => {
     await expect(submitCreatorFundraisingKyc("user-1", { idNumber: "12-345-1234", phone: "0712345678", files })).resolves.toMatchObject({ status: "pending" });
     expect(mocks.createSubmission).toHaveBeenCalledWith(expect.objectContaining({
       idNumberEncrypted: "encrypted:123451234",
       idNumberLastFour: "1234",
       phoneNumberEncrypted: "encrypted:254712345678",
-      phoneVerifiedAt: expect.any(Date),
+      phoneVerifiedAt: null,
       documentStorageKeys: Object.values(files),
     }));
+    expect(mocks.sendSms).not.toHaveBeenCalled();
     expect(mocks.verifyUpload).toHaveBeenCalledTimes(3);
   });
 
-  it("requires a verified phone before KYC submission", async () => {
-    await expect(submitCreatorFundraisingKyc("user-1", { idNumber: "123451234", phone: "0712345678", files })).rejects.toThrow("KYC_PHONE_NOT_VERIFIED");
-    expect(mocks.createSubmission).not.toHaveBeenCalled();
+  it("returns the applicant phone to the admin queue without returning ciphertext", async () => {
+    mocks.listQueue.mockResolvedValue([{ id: "kyc-1", phoneNumberEncrypted: "ciphertext", user: { name: "Creator", email: "creator@example.test" } }]);
+
+    await expect(getFundraisingKycReviewQueue("pending")).resolves.toMatchObject([{
+      id: "kyc-1",
+      phoneNumber: "decrypted:ciphertext",
+      applicant: { name: "Creator", email: "creator@example.test" },
+    }]);
   });
 
-  it("requires complete documents and verified phone before approval", async () => {
-    mocks.findSubmission.mockResolvedValue({ id: "kyc-1", status: "pending", phoneVerifiedAt: null, idDocumentStorageKey: null, selfieStorageKey: null, beneficiaryProofStorageKey: null });
-    await expect(reviewFundraisingKyc("admin-1", { submissionId: "kyc-1", status: "approved" })).rejects.toThrow("KYC_PHONE_NOT_VERIFIED");
+  it("requires explicit manual phone review before approving an unverified number", async () => {
+    mocks.findSubmission.mockResolvedValue({
+      id: "kyc-1", userId: "user-1", status: "pending", phoneVerifiedAt: null, phoneManuallyVerifiedAt: null,
+      idDocumentStorageKey: files.id_document, selfieStorageKey: files.selfie, beneficiaryProofStorageKey: files.beneficiary_proof,
+    });
+    await expect(reviewFundraisingKyc("admin-1", { submissionId: "kyc-1", status: "approved" })).rejects.toThrow("KYC_PHONE_REVIEW_REQUIRED");
     expect(mocks.updateStatus).not.toHaveBeenCalled();
+  });
+
+  it("records the admin phone confirmation when approving KYC", async () => {
+    mocks.findSubmission.mockResolvedValue({
+      id: "kyc-1", userId: "user-1", status: "pending", phoneVerifiedAt: null, phoneManuallyVerifiedAt: null,
+      idDocumentStorageKey: files.id_document, selfieStorageKey: files.selfie, beneficiaryProofStorageKey: files.beneficiary_proof,
+    });
+    mocks.updateStatus.mockImplementation(async (_id, _statuses, data) => ({ id: "kyc-1", userId: "user-1", ...data }));
+
+    await expect(reviewFundraisingKyc("admin-1", {
+      submissionId: "kyc-1", status: "approved", phoneManuallyVerified: true,
+    })).resolves.toMatchObject({ status: "approved", phoneManuallyVerifiedById: "admin-1", phoneManuallyVerifiedAt: expect.any(Date) });
+    expect(mocks.appendAudit).toHaveBeenCalledWith(expect.objectContaining({
+      actorId: "admin-1",
+      after: expect.objectContaining({ phoneManuallyVerified: true }),
+    }));
+  });
+
+  it("does not confirm the phone when rejecting an application", async () => {
+    mocks.findSubmission.mockResolvedValue({ id: "kyc-1", userId: "user-1", status: "pending", phoneVerifiedAt: null, phoneManuallyVerifiedAt: null });
+    mocks.updateStatus.mockImplementation(async (_id, _statuses, data) => ({ id: "kyc-1", userId: "user-1", ...data }));
+
+    await reviewFundraisingKyc("admin-1", {
+      submissionId: "kyc-1", status: "rejected", reviewNote: "Documents do not match", phoneManuallyVerified: true,
+    });
+
+    expect(mocks.updateStatus).toHaveBeenCalledWith("kyc-1", ["pending"], expect.not.objectContaining({ phoneManuallyVerifiedAt: expect.any(Date) }));
   });
 
   it("blocks payout eligibility until an approved phone-verified KYC exists", async () => {
     mocks.findApprovedKyc.mockResolvedValue(null);
     await expect(assertCampaignOwnerKycApproved("creator-1")).rejects.toThrow("FUNDRAISING_KYC_REQUIRED_FOR_PAYOUT");
+  });
+
+  it("accepts admin-confirmed phone review for payout eligibility", async () => {
+    const reviewedKyc = { id: "kyc-1", userId: "creator-1", phoneManuallyVerifiedAt: new Date() };
+    mocks.findApprovedKyc.mockResolvedValue(reviewedKyc);
+
+    await expect(assertCampaignOwnerKycApproved("creator-1")).resolves.toBe(reviewedKyc);
   });
 });

@@ -25,7 +25,6 @@ export async function POST(request) {
   } catch (error) {
     if (error.name === "ZodError") return NextResponse.json({ error: "Invalid KYC submission" }, { status: 400 });
     if (["KYC_ALREADY_PENDING", "KYC_ALREADY_APPROVED"].includes(error.message)) return NextResponse.json({ error: error.message }, { status: 409 });
-    if (error.message === "KYC_PHONE_NOT_VERIFIED") return NextResponse.json({ error: "Verify your phone number before submitting" }, { status: 400 });
     if (error.message.startsWith("KYC_") || error.message.startsWith("INVALID_")) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ error: "Unable to submit KYC" }, { status: 500 });
   }

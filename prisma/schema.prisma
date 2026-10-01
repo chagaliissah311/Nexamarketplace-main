@@ -65,6 +65,7 @@ model User {
   reviewedPayoutRequests PayoutRequest[] @relation("PayoutRequestReviewer")
   kycSubmissions KycSubmission[] @relation("KycSubmitter")
   reviewedKycSubmissions KycSubmission[] @relation("KycReviewer")
+  phoneReviewedKycSubmissions KycSubmission[] @relation("KycPhoneReviewer")
   campaignReportsFiled CampaignReport[] @relation("CampaignReportReporter")
   campaignReportsReviewed CampaignReport[] @relation("CampaignReportReviewer")
   fundraisingAuditLogs AuditLog[] @relation("FundraisingAuditActor")
@@ -1829,6 +1830,8 @@ model KycSubmission {
   idNumberLastFour    String?
   phoneNumberEncrypted String?
   phoneVerifiedAt     DateTime?
+  phoneManuallyVerifiedAt DateTime?
+  phoneManuallyVerifiedById String?
   idDocumentStorageKey String?
   selfieStorageKey    String?
   beneficiaryProofStorageKey String?
@@ -1840,6 +1843,7 @@ model KycSubmission {
 
   user     User  @relation("KycSubmitter", fields: [userId], references: [id], onDelete: Cascade)
   reviewer User? @relation("KycReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  phoneReviewer User? @relation("KycPhoneReviewer", fields: [phoneManuallyVerifiedById], references: [id], onDelete: SetNull)
 
   @@index([userId, status, createdAt])
   @@index([status, createdAt])

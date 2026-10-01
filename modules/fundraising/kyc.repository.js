@@ -4,12 +4,12 @@ export function findLatestFundraisingKyc(userId) {
   return prisma.kycSubmission.findFirst({
     where: { userId },
     orderBy: { createdAt: "desc" },
-    select: { id: true, status: true, phoneVerifiedAt: true, idNumberLastFour: true, reviewNote: true, createdAt: true, updatedAt: true },
+    select: { id: true, status: true, phoneVerifiedAt: true, phoneManuallyVerifiedAt: true, idNumberLastFour: true, reviewNote: true, createdAt: true, updatedAt: true },
   });
 }
 
 export function createFundraisingKycSubmission(data) {
-  return prisma.kycSubmission.create({ data, select: { id: true, userId: true, status: true, phoneVerifiedAt: true, idNumberLastFour: true, createdAt: true } });
+  return prisma.kycSubmission.create({ data, select: { id: true, userId: true, status: true, phoneVerifiedAt: true, phoneManuallyVerifiedAt: true, idNumberLastFour: true, createdAt: true } });
 }
 
 export function findFundraisingKycSubmissionForAdmin(id) {
@@ -20,7 +20,9 @@ export function findFundraisingKycSubmissionForAdmin(id) {
       userId: true,
       status: true,
       idNumberLastFour: true,
+      phoneNumberEncrypted: true,
       phoneVerifiedAt: true,
+      phoneManuallyVerifiedAt: true,
       idDocumentStorageKey: true,
       selfieStorageKey: true,
       beneficiaryProofStorageKey: true,
@@ -42,7 +44,9 @@ export function listFundraisingKycQueue(status = "pending") {
       userId: true,
       status: true,
       idNumberLastFour: true,
+      phoneNumberEncrypted: true,
       phoneVerifiedAt: true,
+      phoneManuallyVerifiedAt: true,
       reviewNote: true,
       createdAt: true,
       user: { select: { name: true, email: true } },
@@ -56,12 +60,12 @@ export async function updateFundraisingKycStatus(id, allowedStatuses, data) {
     data: { ...data, reviewedAt: new Date() },
   });
   if (result.count !== 1) return null;
-  return prisma.kycSubmission.findUnique({ where: { id }, select: { id: true, userId: true, status: true, reviewedById: true, reviewNote: true, reviewedAt: true } });
+  return prisma.kycSubmission.findUnique({ where: { id }, select: { id: true, userId: true, status: true, reviewedById: true, reviewNote: true, reviewedAt: true, phoneManuallyVerifiedAt: true, phoneManuallyVerifiedById: true } });
 }
 
 export function findApprovedKycForPayout(userId) {
   return prisma.kycSubmission.findFirst({
-    where: { userId, status: "approved", phoneVerifiedAt: { not: null } },
+    where: { userId, status: "approved", OR: [{ phoneVerifiedAt: { not: null } }, { phoneManuallyVerifiedAt: { not: null } }] },
     orderBy: { reviewedAt: "desc" },
     select: { id: true, userId: true, status: true },
   });
@@ -84,7 +88,7 @@ export function createFundraisingPayoutRequest(data) {
 export function createFundraisingPayoutIfKycApproved(data) {
   return prisma.$transaction(async (tx) => {
     const approvedKyc = await tx.kycSubmission.findFirst({
-      where: { userId: data.recipientId, status: "approved", phoneVerifiedAt: { not: null } },
+      where: { userId: data.recipientId, status: "approved", OR: [{ phoneVerifiedAt: { not: null } }, { phoneManuallyVerifiedAt: { not: null } }] },
       select: { id: true },
     });
     if (!approvedKyc) throw new Error("FUNDRAISING_KYC_REQUIRED_FOR_PAYOUT");
