@@ -60,12 +60,16 @@ export async function sendFundraisingKycPhoneCode(userId, rawPhone) {
   const key = otpKey(userId, phone);
   await redis.setex(key, OTP_TTL_SECONDS, JSON.stringify({ hash: hashOtp(userId, phone, code), attempts: 0 }));
   try {
-    await sendKycPhoneVerificationCode(phone, code);
+    const delivery = await sendKycPhoneVerificationCode(phone, code);
+    return {
+      phoneLastFour: phone.slice(-4),
+      expiresInSeconds: OTP_TTL_SECONDS,
+      ...(delivery?.provider === "dev-stub" ? { debugCode: delivery.debugCode } : {}),
+    };
   } catch (error) {
     await redis.del(key);
     throw error;
   }
-  return { phoneLastFour: phone.slice(-4), expiresInSeconds: OTP_TTL_SECONDS };
 }
 
 export async function verifyFundraisingKycPhoneCode(userId, rawPhone, submittedCode) {

@@ -76,6 +76,18 @@ describe("fundraising creator KYC", () => {
     expect(mocks.sendSms).toHaveBeenCalledWith("254712345678", expect.stringMatching(/^\d{6}$/));
   });
 
+  it("returns the OTP only when SMS delivery uses the development stub", async () => {
+    mocks.sendSms.mockResolvedValue({ sent: true, provider: "dev-stub", debugCode: "123456" });
+
+    await expect(sendFundraisingKycPhoneCode("user-1", "0712345678")).resolves.toMatchObject({
+      phoneLastFour: "5678",
+      debugCode: "123456",
+    });
+
+    mocks.sendSms.mockResolvedValue({ sent: true, provider: "africas-talking" });
+    await expect(sendFundraisingKycPhoneCode("user-2", "0712345678")).resolves.not.toHaveProperty("debugCode");
+  });
+
   it("encrypts identity/phone data and accepts only owner-scoped private uploads", async () => {
     await sendFundraisingKycPhoneCode("user-1", "0712345678");
     const code = mocks.sendSms.mock.calls[0][1];
