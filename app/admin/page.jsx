@@ -35,6 +35,7 @@ export default function AdminDashboard() {
     ['Homepage banners', 'Edit the main hero banners and promo text', '/admin/homepage', Mail],
     ['About & leadership', 'Publish founders, contributors, sponsors, and ambassadors', '/admin/about', Users],
     ['Newsletter', 'Manage newsletter subscribers', '/admin/newsletter', Mail],
+    ['Fundraising moderation', 'Review campaign submissions and KYC', '/fundraising-admin', ShieldCheck],
   ]
   return <div className="space-y-6">
     <div><p className="text-xs font-semibold uppercase tracking-[.18em] text-[#6C63FF]">Overview</p><h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Welcome back</h2><p className="mt-1 text-slate-500">Here is what is happening across NexaAfriqa today.</p></div>

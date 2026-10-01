@@ -34,11 +34,8 @@ const CreatorsSection = () => {
           </p>
 
           <div className="mt-10 flex flex-wrap gap-4">
-            <Link href="/creators" className="inline-flex items-center justify-center rounded-full bg-white text-slate-950 px-8 py-4 text-base font-semibold shadow-2xl shadow-slate-950/20 transition hover:bg-slate-100">
-              Discover Creators
-            </Link>
-            <Link href="/creators/join" className="inline-flex items-center justify-center rounded-full bg-violet-500 hover:bg-violet-400 px-8 py-4 text-base font-semibold text-white shadow-2xl shadow-violet-900/20 transition">
-              Join Creators
+            <Link href="/fundraising" className="inline-flex items-center justify-center rounded-full bg-violet-500 hover:bg-violet-400 px-8 py-4 text-base font-semibold text-white shadow-2xl shadow-violet-900/20 transition">
+              Donate to a Cause
             </Link>
             <Link href="/events" className="inline-flex items-center justify-center rounded-full bg-amber-500 hover:bg-amber-400 px-8 py-4 text-base font-semibold text-white shadow-2xl shadow-amber-900/20 transition">
               🎫 Explore Events & Tickets

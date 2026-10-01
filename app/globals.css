@@ -227,3 +227,50 @@
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
+
+.fundraising-theme[data-theme="dark"] {
+  color-scheme: dark;
+  background: #0c1512;
+  color: #edf4ef;
+}
+
+.fundraising-theme[data-theme="dark"] :is([class~="bg-white"], [class~="bg-[#f7f8f4]"]) {
+  background-color: #111d19;
+}
+
+.fundraising-theme[data-theme="dark"] :is([class~="bg-slate-50"], [class~="bg-slate-100"]) {
+  background-color: #1a2a24;
+}
+
+.fundraising-theme[data-theme="dark"] :is([class~="border-slate-100"], [class~="border-slate-200"], [class~="border-slate-300"]) {
+  border-color: #354a40;
+}
+
+.fundraising-theme[data-theme="dark"] :is([class~="text-slate-900"], [class~="text-slate-800"]) {
+  color: #edf4ef;
+}
+
+.fundraising-theme[data-theme="dark"] :is([class~="text-slate-700"], [class~="text-slate-600"], [class~="text-slate-500"]) {
+  color: #bdcbc3;
+}
+
+.fundraising-theme > main,
+.fundraising-theme > header {
+  animation: fundraisingEnter 220ms ease-out both;
+}
+
+@keyframes fundraisingEnter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fundraising-theme *,
+  .fundraising-theme *::before,
+  .fundraising-theme *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

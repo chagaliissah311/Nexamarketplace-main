@@ -4,8 +4,77 @@ import logger from '../lib/logger'
 import { createPurchaseEntitlements } from '../modules/entertainment/index.js'
 import { sendTicketEmail } from '../lib/ticketEmail.js'
 import { ticketPdfRequest } from '../lib/ticketPdfRequest.js'
+import { runStaleMpesaDonationReconciliation } from '../modules/fundraising/index.js'
+import { emailFundraisingDonationReceipt as sendFundraisingReceipt, processDueRecurringDonationPlans, sendRecurringDonationReminders,
+  sendFundraisingDonationConfirmationSms, collectFundraisingMilestonesForDonation, sendFundraisingMilestoneEmail,
+  listFundraisingCampaignUpdateRecipients, sendFundraisingCampaignUpdateEmail } from '../modules/fundraising/index.js'
 
 const log = logger.child({ area: 'inngest' });
+
+export const emailFundraisingDonationReceipt = inngest.createFunction(
+  { id: "email-fundraising-donation-receipt", retries: 5, triggers: [{ event: "fundraising/donation.confirmed" }] },
+  async ({ event, step }) => {
+    const donationId = event.data?.donationId;
+    if (!donationId) throw new Error("Missing donation ID for receipt delivery");
+    return step.run(`email-fundraising-receipt-${donationId}`, () => sendFundraisingReceipt(donationId));
+  },
+);
+
+export const smsFundraisingDonationConfirmation = inngest.createFunction(
+  { id: "sms-fundraising-donation-confirmation", retries: 5, triggers: [{ event: "fundraising/donation.confirmed" }] },
+  async ({ event, step }) => {
+    const donationId = event.data?.donationId;
+    if (!donationId) throw new Error("Missing donation ID for SMS confirmation");
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com";
+    return step.run(`sms-fundraising-confirmation-${donationId}`, () => sendFundraisingDonationConfirmationSms(donationId, baseUrl));
+  },
+);
+
+export const emailFundraisingMilestoneNotifications = inngest.createFunction(
+  { id: "email-fundraising-milestone-notifications", retries: 5, triggers: [{ event: "fundraising/donation.confirmed" }] },
+  async ({ event, step }) => {
+    const donationId = event.data?.donationId;
+    if (!donationId) throw new Error("Missing donation ID for milestone notification");
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com";
+    const milestones = await step.run(`collect-fundraising-milestones-${donationId}`, () => collectFundraisingMilestonesForDonation(donationId));
+    const sentMilestones = [];
+    for (const notice of milestones) {
+      sentMilestones.push(await step.run(`email-fundraising-milestone-${notice.id}`, () => sendFundraisingMilestoneEmail(notice, baseUrl)));
+    }
+    return { milestones: sentMilestones };
+  },
+);
+
+export const emailFundraisingCampaignUpdate = inngest.createFunction(
+  { id: "email-fundraising-campaign-update", retries: 5, triggers: [{ event: "fundraising/campaign.update.published" }] },
+  async ({ event, step }) => {
+    const updateId = event.data?.updateId;
+    if (!updateId) throw new Error("Missing campaign update ID");
+    const { update, emails } = await step.run(`fundraising-update-recipients-${updateId}`, () => listFundraisingCampaignUpdateRecipients(updateId));
+    if (!update) return { sent: 0, skipped: true };
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com";
+    for (let index = 0; index < emails.length; index += 1) {
+      await step.run(`fundraising-update-${updateId}-recipient-${index}`, () => sendFundraisingCampaignUpdateEmail({ email: emails[index], update, baseUrl }));
+    }
+    return { sent: emails.length };
+  },
+);
+
+export const remindUpcomingFundraisingRecurringDonations = inngest.createFunction(
+  { id: "remind-upcoming-fundraising-recurring-donations", retries: 3, triggers: [{ cron: "0 * * * *" }] },
+  async ({ step }) => sendRecurringDonationReminders({
+    step,
+    baseUrl: process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com",
+  }),
+);
+
+export const processDueFundraisingRecurringDonations = inngest.createFunction(
+  { id: "process-due-fundraising-recurring-donations", retries: 3, triggers: [{ cron: "*/15 * * * *" }] },
+  async ({ step }) => processDueRecurringDonationPlans({
+    step,
+    origin: process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com",
+  }),
+);
 
 export const fulfillPaidOrders = inngest.createFunction(
   { id: "fulfill-paid-orders", name: "Fulfill paid orders", retries: 5, triggers: [{ event: "order/payment.confirmed" }] },
@@ -186,10 +255,10 @@ export const sendNotification = inngest.createFunction(
 
 // ✅ FIXED: Combined configurations into the 1st argument so the handler function is exactly the 2nd argument.
 export const nightlyPriceAlertsEngine = inngest.createFunction(
-  { 
+  {
     id: "nexa-nightly-price-alerts",
     name: "Nexa Nightly Price Alerts",
-    cron: "0 2 * * *" // The cron trigger belongs inside the configuration object
+    triggers: [{ cron: "0 2 * * *" }],
   },
   async ({ step }) => {
     
@@ -275,7 +344,7 @@ export const expireUnpaidMpesaOrders = inngest.createFunction(
   {
     id: "expire-unpaid-mpesa-orders",
     name: "Expire Unpaid MPESA Orders",
-    cron: "*/30 * * * *"
+    triggers: [{ cron: "*/30 * * * *" }],
   },
   async () => {
     const now = new Date();
@@ -327,7 +396,7 @@ export const expireStaleVotes = inngest.createFunction(
   {
     id: "expire-stale-votes",
     name: "Expire stale pending votes",
-    cron: "*/5 * * * *",
+    triggers: [{ cron: "*/5 * * * *" }],
   },
   async ({ step }) => {
     const result = await step.run("expire-stale-votes", async () => {
@@ -373,8 +442,20 @@ export const expireStaleVotes = inngest.createFunction(
   }
 );
 
+export const reconcileStaleFundraisingDonations = inngest.createFunction(
+  {
+    id: "reconcile-stale-fundraising-donations",
+    name: "Reconcile stale fundraising donations",
+    retries: 5,
+    triggers: [{ cron: "* * * * *" }],
+  },
+  async ({ step }) => {
+    return runStaleMpesaDonationReconciliation({ step });
+  },
+);
+
 export const eventJourneyAutomation = inngest.createFunction(
-  { id: "event-journey-automation", name: "Event reminders and campaign announcements", cron: "*/15 * * * *" },
+  { id: "event-journey-automation", name: "Event reminders and campaign announcements", triggers: [{ cron: "*/15 * * * *" }] },
   async ({ step }) => step.run("process-event-journey", async () => {
     const now = new Date();
     const reminderEnd = new Date(now.getTime() + 24 * 60 * 60 * 1000);

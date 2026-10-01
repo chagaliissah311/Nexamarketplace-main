@@ -3,6 +3,8 @@ import { settlePesapalPayment } from "@/modules/payments/index.js";
 import { settlePesapalVote } from "@/lib/pesapalVoteSettlement";
 import { settlePesapalContribution } from "@/lib/pesapalContributionSettlement";
 import { reconcileServiceBookingPaymentCallback } from "@/modules/service-bookings";
+import { settlePesapalFundraisingDonation } from "@/modules/fundraising";
+import { extractClientIp } from "@/lib/mpesaSecurity";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/pesapal/callback" });
@@ -10,6 +12,7 @@ export const dynamic = "force-dynamic";
 
 async function handleCallback(request, { redirect }) {
   const url = new URL(request.url);
+  const ipAddress = extractClientIp(request);
   let body = {};
   if (request.method === "POST") {
     const contentType = request.headers.get("content-type") || "";
@@ -38,10 +41,15 @@ async function handleCallback(request, { redirect }) {
   }
 
   try {
-    let result = await settlePesapalPayment(trackingId, merchantReference);
+    const fundraisingMerchantReference = typeof merchantReference === "string" && merchantReference.startsWith("FUND-");
+    let fundraisingPayment = false;
+    let result = fundraisingMerchantReference
+      ? await settlePesapalFundraisingDonation({ trackingId, merchantReference, ipAddress })
+      : await settlePesapalPayment(trackingId, merchantReference);
+    if (fundraisingMerchantReference) fundraisingPayment = Boolean(result.handled);
     let serviceBookingPayment = false;
     let votePayment = false;
-    if (!result.settled && ["Order not found", "Tracking ID is required"].includes(result.reason)) {
+    if (!fundraisingPayment && !result.settled && ["Order not found", "Tracking ID is required"].includes(result.reason)) {
       const serviceResult = await reconcileServiceBookingPaymentCallback([trackingId, merchantReference].filter(Boolean));
       if (serviceResult) {
         result = serviceResult;
@@ -59,6 +67,8 @@ async function handleCallback(request, { redirect }) {
       const paymentState = result.settled || result.alreadyPaid ? "success" : "pending";
       const destination = contributionId
         ? `/study/contribution-${encodeURIComponent(contributionId)}?payment=${paymentState}`
+        : fundraisingPayment
+          ? `/?fundraising=payment-${paymentState}`
         : serviceBookingPayment
           ? `/services/bookings?payment=${paymentState}`
           : votePayment

@@ -17,6 +17,7 @@ const sections = [
     ['Disputes', '/admin/disputes', AlertTriangle], ['Payouts', '/admin/payouts', Wallet],
     ['Service Payment Reviews', '/admin/service-booking-payments', ClipboardCheck],
     ['Finance Center', '/admin/finance', Wallet], ['Trust & Safety', '/admin/trust', ShieldCheck],
+    ['Fundraising Console', '/fundraising-admin', ClipboardCheck],
   ] },
   { label: 'Programs', links: [
     ['Contributors', '/admin/contributors', Users], ['Creators', '/admin/creators', ShieldCheck], ['Audition Applications', '/admin/auditions', CalendarDays],

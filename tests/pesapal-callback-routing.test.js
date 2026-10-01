@@ -4,12 +4,14 @@ const mocks = vi.hoisted(() => ({
   settlePesapalPayment: vi.fn(),
   settlePesapalVote: vi.fn(),
   settlePesapalContribution: vi.fn(),
+  settlePesapalFundraisingDonation: vi.fn(),
   reconcileServiceBookingPaymentCallback: vi.fn(),
 }));
 
 vi.mock("@/modules/payments/index.js", () => ({ settlePesapalPayment: mocks.settlePesapalPayment }));
 vi.mock("@/lib/pesapalVoteSettlement", () => ({ settlePesapalVote: mocks.settlePesapalVote }));
 vi.mock("@/lib/pesapalContributionSettlement", () => ({ settlePesapalContribution: mocks.settlePesapalContribution }));
+vi.mock("@/modules/fundraising", () => ({ settlePesapalFundraisingDonation: mocks.settlePesapalFundraisingDonation }));
 vi.mock("@/modules/service-bookings", () => ({ reconcileServiceBookingPaymentCallback: mocks.reconcileServiceBookingPaymentCallback }));
 vi.mock("@/lib/logger", () => ({ default: { child: () => ({ error: vi.fn() }) } }));
 
@@ -24,6 +26,7 @@ describe("Pesapal callback return routing", () => {
     mocks.reconcileServiceBookingPaymentCallback.mockResolvedValue(null);
     mocks.settlePesapalVote.mockResolvedValue({ settled: false, reason: "Vote not found" });
     mocks.settlePesapalContribution.mockResolvedValue({ settled: false });
+    mocks.settlePesapalFundraisingDonation.mockResolvedValue({ handled: false, settled: false, reason: "DONATION_NOT_FOUND" });
   });
 
   it("returns completed votes to the voting page", async () => {
@@ -58,5 +61,19 @@ describe("Pesapal callback return routing", () => {
     const response = await GET(callbackRequest("&contributionId=study-1"));
 
     expect(response.headers.get("location")).toBe("https://example.test/study/contribution-study-1?payment=success");
+  });
+
+  it("dispatches fundraising IPNs using the stored merchant reference", async () => {
+    mocks.settlePesapalFundraisingDonation.mockResolvedValue({ handled: true, settled: true, donationId: "donation-1" });
+
+    const response = await GET(callbackRequest("&OrderMerchantReference=FUND-donation-1-merchant"));
+
+    expect(mocks.settlePesapalFundraisingDonation).toHaveBeenCalledWith({
+      trackingId: "tracking-1",
+      merchantReference: "FUND-donation-1-merchant",
+      ipAddress: "unknown",
+    });
+    expect(mocks.settlePesapalPayment).not.toHaveBeenCalled();
+    expect(response.headers.get("location")).toBe("https://example.test/?fundraising=payment-success");
   });
 });

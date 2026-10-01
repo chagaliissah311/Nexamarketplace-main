@@ -3,8 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ findMany: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ default: { product: { findMany: mocks.findMany } } }));
 
-import { listOwnerStoreProducts } from "@/modules/catalog";
-import { findProducts } from "@/modules/catalog/product-query.service.js";
+import { listOwnerStoreProducts, findProducts } from "@/modules/catalog";
 
 describe("seller product dashboard query", () => {
   beforeEach(() => vi.clearAllMocks());

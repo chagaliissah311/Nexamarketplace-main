@@ -41,6 +41,7 @@ function matchesPrefix(pathname: string, prefix: string) {
 export function isProtectedPagePath(pathname: string) {
   return [
     '/admin',
+    '/fundraising-admin',
     '/store',
     '/orders',
     '/cart',

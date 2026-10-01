@@ -49,6 +49,22 @@ model User {
   auditionApplications    AuditionApplication[]
   serviceBookingsAsBuyer ServiceBooking[]        @relation("ServiceBookingBuyer")
   serviceBookingsAsSeller ServiceBooking[]       @relation("ServiceBookingSeller")
+  fundraisingCampaigns Campaign[] @relation("CampaignOwner")
+  beneficiaryCampaigns Campaign[] @relation("CampaignBeneficiary")
+  fundraisingDonations Donation[] @relation("DonationDonor")
+  donorProfile DonorProfile?
+  recurringFundraisingDonations RecurringDonation[]
+  campaignUpdates CampaignUpdate[] @relation("CampaignUpdateAuthor")
+  fundraisingPayouts Payout[] @relation("FundraisingPayoutRecipient")
+  fundraisingPayoutRequests PayoutRequest[] @relation("PayoutRequestRequester")
+  reviewedPayoutRequests PayoutRequest[] @relation("PayoutRequestReviewer")
+  kycSubmissions KycSubmission[] @relation("KycSubmitter")
+  reviewedKycSubmissions KycSubmission[] @relation("KycReviewer")
+  campaignReportsFiled CampaignReport[] @relation("CampaignReportReporter")
+  campaignReportsReviewed CampaignReport[] @relation("CampaignReportReviewer")
+  fundraisingAuditLogs AuditLog[] @relation("FundraisingAuditActor")
+  fundraisingAdminMembership FundraisingAdminMembership? @relation("FundraisingAdminMember")
+  fundraisingAdminGrants FundraisingAdminMembership[] @relation("FundraisingAdminGrantor")
 }
 
 model VerificationProfile {
@@ -1519,4 +1535,399 @@ enum BookingStatus {
   CONFIRMED
   CANCELLED
   COMPLETED
+}
+
+enum CampaignStatus {
+  draft
+  pending_review
+  active
+  paused
+  completed
+  cancelled
+  rejected
+}
+
+enum FundraisingAdminRole {
+  super_admin
+  moderator
+  finance
+}
+
+enum DonationStatus {
+  initiated
+  pending
+  confirmed
+  failed
+  refunded
+}
+
+enum RecurringDonationStatus {
+  active
+  paused
+  cancelled
+}
+
+enum FundraisingPaymentProvider {
+  mpesa
+  pesapal
+}
+
+enum PayoutRequestStatus {
+  pending
+  approved
+  rejected
+  cancelled
+}
+
+enum KycSubmissionStatus {
+  pending
+  approved
+  rejected
+  needs_more_info
+}
+
+enum CampaignReportStatus {
+  open
+  reviewing
+  actioned
+  dismissed
+}
+
+model CampaignCategory {
+  id          String     @id @default(cuid())
+  name        String     @unique
+  slug        String     @unique
+  description String?
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  campaigns   Campaign[]
+
+  @@index([isActive, name])
+}
+
+model Campaign {
+  id              String            @id @default(cuid())
+  ownerId         String
+  beneficiaryId   String?
+  categoryId      String?
+  title           String
+  slug            String            @unique
+  summary         String
+  story           String
+  // Store integer cents to avoid rounding in fundraising totals.
+  goalAmountCents BigInt
+  currency        String            @default("KES")
+  coverImageUrl   String?
+  status          CampaignStatus    @default(draft)
+  expiresAt       DateTime?
+  publishedAt     DateTime?
+  completedAt     DateTime?
+  moderationNote  String?
+  beneficiaryPhotoUrl String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  owner          User              @relation("CampaignOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  beneficiary    User?             @relation("CampaignBeneficiary", fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  category       CampaignCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  updates        CampaignUpdate[]
+  donations      Donation[]
+  payoutRequests PayoutRequest[]
+  payouts        Payout[]
+  reports        CampaignReport[]
+  auditLogs      AuditLog[]
+  recurringDonations RecurringDonation[]
+  milestoneNotifications FundraisingCampaignMilestoneNotification[]
+
+  @@index([ownerId, status, createdAt])
+  @@index([beneficiaryId, status])
+  @@index([categoryId, status, createdAt])
+  @@index([status, createdAt])
+}
+
+model CampaignUpdate {
+  id         String   @id @default(cuid())
+  campaignId String
+  authorId   String
+  title      String
+  body       String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  author   User     @relation("CampaignUpdateAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([campaignId, createdAt])
+  @@index([authorId, createdAt])
+}
+
+model FundraisingCampaignMilestoneNotification {
+  id                String   @id @default(cuid())
+  campaignId        String
+  milestonePercent  Int
+  claimedAt         DateTime?
+  sentAt            DateTime?
+  createdAt         DateTime @default(now())
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, milestonePercent])
+  @@index([sentAt, createdAt])
+}
+
+model Donation {
+  id                String                      @id @default(cuid())
+  campaignId        String
+  donorId           String?
+  amountCents       BigInt
+  chargeAmountCents BigInt                      @default(0)
+  platformFeeCents  BigInt                      @default(0)
+  providerFeeCents  BigInt                      @default(0)
+  beneficiaryAmountCents BigInt                 @default(0)
+  currency          String                      @default("KES")
+  status            DonationStatus              @default(initiated)
+  paymentProvider   FundraisingPaymentProvider
+  providerReference String?
+  providerMerchantReference String?
+  providerCheckoutUrl String?
+  providerReceipt   String?
+  idempotencyKey    String                      @unique
+  donorName         String?
+  donorEmail        String?
+  donorPhoneEncrypted String?
+  smsConsent        Boolean                     @default(false)
+  campaignUpdatesConsent Boolean                @default(false)
+  smsConfirmationSentAt DateTime?
+  donorMessage      String?                     @db.VarChar(280)
+  isAnonymous       Boolean                     @default(false)
+  coverFees         Boolean                     @default(false)
+  showInLeaderboard Boolean                     @default(false)
+  recurringDonationId String?
+  confirmedAt       DateTime?
+  receiptEmailedAt  DateTime?
+  refundedAt        DateTime?
+  createdAt         DateTime                    @default(now())
+  updatedAt         DateTime                    @updatedAt
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  donor    User?    @relation("DonationDonor", fields: [donorId], references: [id], onDelete: SetNull)
+  recurringDonation RecurringDonation? @relation(fields: [recurringDonationId], references: [id], onDelete: SetNull)
+  dispute FundraisingDispute?
+  refundTransfer FundraisingTransfer?
+
+  @@unique([paymentProvider, providerReference])
+  @@unique([paymentProvider, providerMerchantReference])
+  @@unique([paymentProvider, providerReceipt])
+  @@index([campaignId, status, createdAt])
+  @@index([donorId, createdAt])
+  @@index([status, createdAt])
+  @@index([recurringDonationId, createdAt])
+}
+
+model RecurringDonation {
+  id                String                  @id @default(cuid())
+  donorId           String
+  campaignId        String
+  amountCents       BigInt
+  phoneEncrypted    String
+  coverFees         Boolean                 @default(false)
+  isAnonymous       Boolean                 @default(false)
+  showInLeaderboard Boolean                 @default(false)
+  status            RecurringDonationStatus @default(active)
+  frequency         String                  @default("monthly")
+  nextChargeAt      DateTime
+  reminderSentAt    DateTime?
+  pendingDonationId String?
+  failureCount      Int                     @default(0)
+  lastFailureAt     DateTime?
+  cancelledAt       DateTime?
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  donor      User       @relation(fields: [donorId], references: [id], onDelete: Cascade)
+  campaign   Campaign   @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  donations  Donation[]
+
+  @@index([status, nextChargeAt])
+  @@index([donorId, status, createdAt])
+  @@index([campaignId, status])
+  @@index([pendingDonationId])
+}
+
+model DonorProfile {
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  displayName      String?
+  bio              String?
+  defaultAnonymous Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Payout {
+  id                String                      @id @default(cuid())
+  campaignId        String
+  payoutRequestId   String?
+  recipientId       String
+  amountCents       BigInt
+  currency          String                      @default("KES")
+  paymentProvider   FundraisingPaymentProvider
+  providerReference String?
+  providerReceipt   String?
+  status            PayoutStatus                @default(PENDING)
+  failureReason     String?
+  createdAt         DateTime                    @default(now())
+  completedAt       DateTime?
+
+  campaign  Campaign       @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  request   PayoutRequest? @relation(fields: [payoutRequestId], references: [id], onDelete: SetNull)
+  recipient User           @relation("FundraisingPayoutRecipient", fields: [recipientId], references: [id], onDelete: Restrict)
+  transfer FundraisingTransfer?
+
+  @@index([campaignId, status, createdAt])
+  @@index([recipientId, createdAt])
+  @@index([payoutRequestId])
+}
+
+model PayoutRequest {
+  id                   String              @id @default(cuid())
+  campaignId           String
+  requesterId          String
+  reviewedById         String?
+  requestedAmountCents BigInt
+  status               PayoutRequestStatus @default(pending)
+  note                 String?
+  reviewNote           String?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  reviewedAt           DateTime?
+
+  campaign  Campaign @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  requester User     @relation("PayoutRequestRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  reviewer  User?    @relation("PayoutRequestReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  payouts   Payout[]
+
+  @@index([campaignId, status, createdAt])
+  @@index([requesterId, status, createdAt])
+  @@index([reviewedById, reviewedAt])
+}
+
+model KycSubmission {
+  id                  String              @id @default(cuid())
+  userId              String
+  reviewedById        String?
+  status              KycSubmissionStatus @default(pending)
+  idNumberEncrypted   String?
+  idNumberLastFour    String?
+  phoneNumberEncrypted String?
+  phoneVerifiedAt     DateTime?
+  idDocumentStorageKey String?
+  selfieStorageKey    String?
+  beneficiaryProofStorageKey String?
+  documentStorageKeys String[]            @default([])
+  reviewNote          String?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  reviewedAt          DateTime?
+
+  user     User  @relation("KycSubmitter", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer User? @relation("KycReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, status, createdAt])
+  @@index([status, createdAt])
+}
+
+model FundraisingAdminMembership {
+  id          String              @id @default(cuid())
+  userId      String              @unique
+  role        FundraisingAdminRole
+  isActive    Boolean             @default(true)
+  grantedById String?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  user      User  @relation("FundraisingAdminMember", fields: [userId], references: [id], onDelete: Cascade)
+  grantedBy User? @relation("FundraisingAdminGrantor", fields: [grantedById], references: [id], onDelete: SetNull)
+
+  @@index([role, isActive])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  campaignId String?
+  entityType String
+  entityId   String
+  action     String
+  details    Json     @default("{}")
+  createdAt  DateTime @default(now())
+
+  user     User?     @relation("FundraisingAuditActor", fields: [userId], references: [id], onDelete: SetNull)
+  campaign Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+
+  @@index([campaignId, createdAt])
+  @@index([userId, createdAt])
+  @@index([entityType, entityId])
+}
+
+model CampaignReport {
+  id           String               @id @default(cuid())
+  campaignId   String
+  reporterId   String
+  reviewedById String?
+  reason       String
+  details      String?
+  status       CampaignReportStatus @default(open)
+  reviewNote   String?
+  createdAt    DateTime             @default(now())
+  reviewedAt   DateTime?
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  reporter User     @relation("CampaignReportReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  reviewer User?    @relation("CampaignReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([campaignId, status, createdAt])
+  @@index([reporterId, createdAt])
+  @@index([status, createdAt])
+}
+
+// A durable reservation is committed before contacting a payment provider.
+// Unknown outcomes stay processing; repeated admin clicks never resend money.
+model FundraisingTransfer {
+  id String @id @default(cuid())
+  kind String
+  payoutId String? @unique
+  donationId String? @unique
+  amountCents BigInt
+  reservedCents BigInt
+  paymentProvider FundraisingPaymentProvider
+  status String @default("pending")
+  recipientEncrypted String?
+  providerConversationId String? @unique
+  providerReceipt String?
+  failureCode String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  completedAt DateTime?
+  payout Payout? @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+  donation Donation? @relation(fields: [donationId], references: [id], onDelete: Restrict)
+  @@unique([paymentProvider, providerReceipt])
+  @@index([status, createdAt])
+}
+
+model FundraisingDispute {
+  id String @id @default(cuid())
+  donationId String @unique
+  openedById String
+  reason String
+  status String @default("open")
+  resolutionNote String?
+  resolvedById String?
+  createdAt DateTime @default(now())
+  resolvedAt DateTime?
+  donation Donation @relation(fields: [donationId], references: [id], onDelete: Restrict)
+  @@index([status, createdAt])
 }
