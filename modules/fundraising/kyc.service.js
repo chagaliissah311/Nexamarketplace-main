@@ -64,7 +64,7 @@ export async function sendFundraisingKycPhoneCode(userId, rawPhone) {
     return {
       phoneLastFour: phone.slice(-4),
       expiresInSeconds: OTP_TTL_SECONDS,
-      ...(delivery?.provider === "dev-stub" ? { debugCode: delivery.debugCode } : {}),
+      ...(delivery?.provider === "dev-stub" || delivery?.provider === "onscreen" ? { debugCode: delivery.debugCode } : {}),
     };
   } catch (error) {
     await redis.del(key);

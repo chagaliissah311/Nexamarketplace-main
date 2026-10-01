@@ -18,6 +18,7 @@ export default function CreatorKycForm() {
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [phoneVerified, setPhoneVerified] = useState(false);
+  const [phoneCodeDisplayed, setPhoneCodeDisplayed] = useState(false);
   const [files, setFiles] = useState({});
   const [isSendingCode, setIsSendingCode] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
@@ -46,8 +47,10 @@ export default function CreatorKycForm() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to send verification code");
       if (result.debugCode) {
-        setMessage(`Development mode: use code ${result.debugCode} for the phone verification test.`);
+        setPhoneCodeDisplayed(true);
+        setMessage(`No SMS was sent. Enter code ${result.debugCode}. This code does not prove you own this phone number.`);
       } else {
+        setPhoneCodeDisplayed(false);
         setMessage(`A code was sent to the number ending in ${result.phoneLastFour}.`);
       }
     } catch (caughtError) {
@@ -67,7 +70,7 @@ export default function CreatorKycForm() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to verify phone");
       setPhoneVerified(true);
-      setMessage("Phone number verified.");
+      setMessage(phoneCodeDisplayed ? "Code accepted. Your phone number has not been confirmed by SMS." : "Phone number verified.");
     } catch (caughtError) {
       setError(caughtError.message);
     } finally {
@@ -146,7 +149,7 @@ export default function CreatorKycForm() {
               <div><label htmlFor="kyc-phone" className="block text-sm font-semibold text-slate-800">Kenyan phone number</label><input id="kyc-phone" type="tel" autoComplete="tel" value={phone} onChange={(event) => { setPhone(event.target.value); setPhoneVerified(false); }} placeholder="0712 345 678" required className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100" /></div>
               <button type="button" onClick={sendCode} disabled={isSendingCode || !phone} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-800 disabled:opacity-50">{isSendingCode ? <LoaderCircle className="animate-spin" size={16} /> : null}Send code</button>
             </div>
-            {!phoneVerified ? <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"><div><label htmlFor="kyc-otp" className="block text-sm font-semibold text-slate-800">SMS verification code</label><input id="kyc-otp" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))} maxLength={6} className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base tracking-[0.25em] outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100" /></div><button type="button" onClick={verifyCode} disabled={isVerifying || otp.length !== 6} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50">{isVerifying ? <LoaderCircle className="animate-spin" size={16} /> : null}Verify phone</button></div> : <p className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-800"><Check size={17} /> Phone verified</p>}
+            {!phoneVerified ? <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"><div><label htmlFor="kyc-otp" className="block text-sm font-semibold text-slate-800">Verification code</label><input id="kyc-otp" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))} maxLength={6} className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base tracking-[0.25em] outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100" /></div><button type="button" onClick={verifyCode} disabled={isVerifying || otp.length !== 6} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50">{isVerifying ? <LoaderCircle className="animate-spin" size={16} /> : null}Verify phone</button></div> : <p className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-800"><Check size={17} /> {phoneCodeDisplayed ? "Code accepted; phone not confirmed" : "Phone verified"}</p>}
 
             <div className="space-y-4">
               {documentFields.map((field) => (

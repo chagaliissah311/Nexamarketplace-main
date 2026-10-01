@@ -76,7 +76,7 @@ describe("fundraising creator KYC", () => {
     expect(mocks.sendSms).toHaveBeenCalledWith("254712345678", expect.stringMatching(/^\d{6}$/));
   });
 
-  it("returns the OTP only when SMS delivery uses the development stub", async () => {
+  it("returns the OTP only for the development stub or explicit on-screen mode", async () => {
     mocks.sendSms.mockResolvedValue({ sent: true, provider: "dev-stub", debugCode: "123456" });
 
     await expect(sendFundraisingKycPhoneCode("user-1", "0712345678")).resolves.toMatchObject({
@@ -84,8 +84,11 @@ describe("fundraising creator KYC", () => {
       debugCode: "123456",
     });
 
+    mocks.sendSms.mockResolvedValue({ sent: true, provider: "onscreen", debugCode: "654321" });
+    await expect(sendFundraisingKycPhoneCode("user-2", "0712345678")).resolves.toMatchObject({ debugCode: "654321" });
+
     mocks.sendSms.mockResolvedValue({ sent: true, provider: "africas-talking" });
-    await expect(sendFundraisingKycPhoneCode("user-2", "0712345678")).resolves.not.toHaveProperty("debugCode");
+    await expect(sendFundraisingKycPhoneCode("user-3", "0712345678")).resolves.not.toHaveProperty("debugCode");
   });
 
   it("encrypts identity/phone data and accepts only owner-scoped private uploads", async () => {

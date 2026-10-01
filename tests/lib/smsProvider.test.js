@@ -23,4 +23,20 @@ describe("sms provider fallback", () => {
       debugCode: "654321",
     });
   });
+
+  it("returns an on-screen code in production only when explicitly selected", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("SMS_PROVIDER", "onscreen");
+
+    const { sendSmsMessage } = await import("@/lib/smsProvider.js");
+
+    await expect(sendSmsMessage({
+      to: "+254712345678",
+      message: "Your NexaAfriqa verification code is 654321. It expires in 10 minutes.",
+    })).resolves.toMatchObject({
+      sent: true,
+      provider: "onscreen",
+      debugCode: "654321",
+    });
+  });
 });

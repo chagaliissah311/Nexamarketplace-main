@@ -47,5 +47,5 @@ Fundraising staff roles are stored separately from marketplace roles: `super_adm
 - Provision a dedicated private Cloudflare R2 bucket and set `KYC_R2_BUCKET_NAME`. Reuse the configured R2 credentials, but do not expose this bucket through `R2_PUBLIC_URL` or a public custom domain.
 - Configure bucket CORS for the production site and local development origins. Allow browser `PUT` uploads with `Content-Type`, `x-amz-meta-owner`, and `x-amz-meta-documentkind` headers.
 - Set high-entropy `FUNDRAISING_KYC_ENCRYPTION_KEY` and `KYC_OTP_SECRET` values in the deployment secret manager. Do not rotate the encryption key without re-encrypting existing ID/phone fields.
-- Configure `AT_USERNAME` and `AT_API_KEY` for Africa's Talking SMS. OTP delivery fails closed when SMS credentials are missing.
+- Configure `SMS_PROVIDER=africas-talking` with `AT_USERNAME` and `AT_API_KEY` for SMS OTP delivery. Alternatively, `SMS_PROVIDER=onscreen` displays the code in the app without proving phone ownership; enable it only when that tradeoff is accepted. OTP delivery otherwise fails closed when credentials are missing.
 - Apply the Phase 6 migration before serving KYC or moderation routes. Admin document links are generated only after server-side role checks and expire after three minutes.
