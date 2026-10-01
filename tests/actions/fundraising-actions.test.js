@@ -26,17 +26,18 @@ describe("fundraising campaign server actions", () => {
 
   it("uses the authenticated Clerk user for each mutation", async () => {
     mocks.auth.mockResolvedValue({ userId: "owner-1" });
-    mocks.create.mockResolvedValue({ id: "campaign-1" });
-    mocks.update.mockResolvedValue({ id: "campaign-1" });
-    mocks.submit.mockResolvedValue({ id: "campaign-1" });
+    mocks.create.mockResolvedValue({ id: "campaign-1", slug: "campaign-1" });
+    mocks.update.mockResolvedValue({ id: "campaign-1", slug: "campaign-1" });
+    mocks.submit.mockResolvedValue({ id: "campaign-1", slug: "campaign-1" });
 
     await createCampaignAction({ title: "input" });
     await updateCampaignAction("campaign-1", { title: "input" });
     await submitCampaignForReviewAction("campaign-1");
 
     expect(mocks.create).toHaveBeenCalledWith("owner-1", { title: "input" });
+    expect(mocks.submit).toHaveBeenNthCalledWith(1, "owner-1", "campaign-1");
     expect(mocks.update).toHaveBeenCalledWith("owner-1", "campaign-1", { title: "input" });
-    expect(mocks.submit).toHaveBeenCalledWith("owner-1", "campaign-1");
+    expect(mocks.submit).toHaveBeenNthCalledWith(2, "owner-1", "campaign-1");
   });
 
   it("rejects unauthenticated mutations before calling the service", async () => {

@@ -6,12 +6,33 @@ export { FUNDRAISING_CAMPAIGNS_TAG, FUNDRAISING_DISCOVER_TAG, fundraisingCampaig
 
 const REVALIDATE_SECONDS = 300;
 
+const DEFAULT_FUNDRAISING_CATEGORIES = [
+  { id: "health", name: "Health", slug: "health" },
+  { id: "education", name: "Education", slug: "education" },
+  { id: "emergency", name: "Emergency", slug: "emergency" },
+  { id: "community", name: "Community", slug: "community" },
+  { id: "environment", name: "Environment", slug: "environment" },
+  { id: "livelihoods", name: "Livelihoods", slug: "livelihoods" },
+];
+
 const getCachedCategories = unstable_cache(
-  async () => prisma.campaignCategory.findMany({
-    where: { isActive: true },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true, slug: true },
-  }),
+  async () => {
+    const categories = await prisma.campaignCategory.findMany({
+      where: { isActive: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, slug: true },
+    });
+
+    if (categories.length > 0) return categories;
+
+    await Promise.all(DEFAULT_FUNDRAISING_CATEGORIES.map((category) => prisma.campaignCategory.upsert({
+      where: { id: category.id },
+      update: { name: category.name, slug: category.slug, isActive: true },
+      create: { id: category.id, name: category.name, slug: category.slug, isActive: true },
+    })));
+
+    return DEFAULT_FUNDRAISING_CATEGORIES;
+  },
   ["fundraising-active-categories"],
   { revalidate: REVALIDATE_SECONDS, tags: [FUNDRAISING_DISCOVER_TAG] },
 );

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   findCategories: vi.fn(),
+  upsertCategory: vi.fn(),
   findCampaigns: vi.fn(),
   countCampaigns: vi.fn(),
   groupCampaignDonations: vi.fn(),
@@ -12,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/cache", () => ({ unstable_cache: (callback) => callback }));
 vi.mock("@/lib/prisma", () => ({
   default: {
-    campaignCategory: { findMany: mocks.findCategories },
+    campaignCategory: { findMany: mocks.findCategories, upsert: mocks.upsertCategory },
     campaign: { findMany: mocks.findCampaigns, count: mocks.countCampaigns, findFirst: mocks.findCampaign },
     donation: { groupBy: mocks.groupCampaignDonations, aggregate: mocks.aggregateDonations },
   },
@@ -42,6 +43,7 @@ describe("public fundraising campaign reads", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.findCategories.mockResolvedValue([{ id: "health", name: "Health", slug: "health" }]);
+    mocks.upsertCategory.mockResolvedValue({ id: "health", name: "Health", slug: "health", isActive: true });
     mocks.findCampaigns.mockResolvedValue([campaign()]);
     mocks.countCampaigns.mockResolvedValue(1);
     mocks.groupCampaignDonations.mockResolvedValue([{
@@ -101,5 +103,13 @@ describe("public fundraising campaign reads", () => {
       { id: "health", name: "Health", slug: "health" },
     ]);
     expect(mocks.findCategories).toHaveBeenCalledWith(expect.objectContaining({ where: { isActive: true } }));
+  });
+
+  it("falls back to default categories when the category table is empty", async () => {
+    mocks.findCategories.mockResolvedValueOnce([]);
+    await expect(getPublicFundraisingCategories()).resolves.toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "health", name: "Health" }),
+      expect.objectContaining({ id: "education", name: "Education" }),
+    ]));
   });
 });

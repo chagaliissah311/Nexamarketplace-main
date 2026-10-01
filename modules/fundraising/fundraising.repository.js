@@ -1,5 +1,14 @@
 import prisma from "@/lib/prisma";
 
+const DEFAULT_FUNDRAISING_CATEGORIES = [
+  { id: "health", name: "Health", slug: "health" },
+  { id: "education", name: "Education", slug: "education" },
+  { id: "emergency", name: "Emergency", slug: "emergency" },
+  { id: "community", name: "Community", slug: "community" },
+  { id: "environment", name: "Environment", slug: "environment" },
+  { id: "livelihoods", name: "Livelihoods", slug: "livelihoods" },
+];
+
 const campaignActionSelect = {
   id: true,
   ownerId: true,
@@ -24,8 +33,21 @@ export function createFundraisingAuditLog(data) {
   return prisma.auditLog.create({ data });
 }
 
-export function findFundraisingCampaignCategory(id) {
-  return prisma.campaignCategory.findUnique({ where: { id }, select: { id: true, isActive: true } });
+export async function findFundraisingCampaignCategory(id) {
+  const existing = await prisma.campaignCategory.findUnique({ where: { id }, select: { id: true, isActive: true } });
+  if (existing) return existing;
+
+  const fallback = DEFAULT_FUNDRAISING_CATEGORIES.find((category) => category.id === id);
+  if (!fallback) return null;
+
+  const row = await prisma.campaignCategory.upsert({
+    where: { id: fallback.id },
+    update: { name: fallback.name, slug: fallback.slug, isActive: true },
+    create: { id: fallback.id, name: fallback.name, slug: fallback.slug, isActive: true },
+    select: { id: true, isActive: true },
+  });
+
+  return row;
 }
 
 export function findFundraisingCampaignUser(id) {

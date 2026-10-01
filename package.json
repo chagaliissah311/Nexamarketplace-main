@@ -24,6 +24,7 @@
     "ops:backup:verify": "node scripts/ops/verify-backup.mjs",
     "ops:restore": "node scripts/ops/restore-database.mjs",
     "seed:education": "node scripts/seed-education-catalogue.mjs",
+    "seed:fundraising-categories": "node scripts/seed-fundraising-categories.mjs",
     "build": "prisma generate && node scripts/build.js",
     "start": "next start",
     "postinstall": "prisma generate",

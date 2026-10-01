@@ -45,7 +45,11 @@ export default function CreatorKycForm() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to send verification code");
-      setMessage(`A code was sent to the number ending in ${result.phoneLastFour}.`);
+      if (result.debugCode) {
+        setMessage(`Development mode: use code ${result.debugCode} for the phone verification test.`);
+      } else {
+        setMessage(`A code was sent to the number ending in ${result.phoneLastFour}.`);
+      }
     } catch (caughtError) {
       setError(caughtError.message);
     } finally {

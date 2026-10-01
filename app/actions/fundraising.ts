@@ -27,8 +27,9 @@ async function requireActorId() {
 export async function createCampaignAction(input: unknown) {
   const actorId = await requireActorId();
   const campaign = await createFundraisingCampaign(actorId, input);
-  invalidateCampaignPages(campaign.slug);
-  return campaign;
+  const submitted = await submitFundraisingCampaignForReview(actorId, campaign.id);
+  invalidateCampaignPages(submitted.slug);
+  return submitted;
 }
 
 export async function updateCampaignAction(campaignId: string, input: unknown) {
