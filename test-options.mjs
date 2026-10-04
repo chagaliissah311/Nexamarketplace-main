@@ -1,6 +1,10 @@
 import { Client } from 'pg'
 
-const PGBOUNCER_URL = 'postgresql://neondb_owner:npg_QnFH7ShGr3IJ@localhost:6432/neondb?options=endpoint%3Dep-fancy-poetry-aqza1m1l'
+const PGBOUNCER_URL = process.env.PGBOUNCER_URL
+
+if (!PGBOUNCER_URL) {
+  throw new Error('PGBOUNCER_URL is required')
+}
 
 async function main() {
   const client = new Client({ connectionString: PGBOUNCER_URL })

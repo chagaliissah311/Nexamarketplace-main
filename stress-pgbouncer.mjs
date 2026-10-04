@@ -1,8 +1,12 @@
 import { Client } from 'pg'
 
-const PGBOUNCER_URL = process.argv[2] || 'postgresql://neondb_owner:npg_QnFH7ShGr3IJ@localhost:6432/neondb'
+const PGBOUNCER_URL = process.argv[2] || process.env.PGBOUNCER_URL
 const CONCURRENT_CLIENTS = parseInt(process.argv[3] || '50', 10)
 const DURATION_MS = parseInt(process.argv[4] || '30000', 10)
+
+if (!PGBOUNCER_URL) {
+  throw new Error('Pass a connection URL as the first argument or set PGBOUNCER_URL')
+}
 
 let completed = 0
 let errors = 0
@@ -34,7 +38,7 @@ async function runClient(id) {
 }
 
 async function main() {
-  console.log(`Starting ${CONCURRENT_CLIENTS} clients against ${PGBOUNCER_URL} for ${DURATION_MS}ms`)
+  console.log(`Starting ${CONCURRENT_CLIENTS} clients for ${DURATION_MS}ms`)
   const interval = setInterval(() => {
     const elapsed = Date.now() - startTime
     const qps = (completed / (elapsed / 1000)).toFixed(1)
