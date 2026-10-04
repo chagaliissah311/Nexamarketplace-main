@@ -93,23 +93,37 @@ export async function POST(request) {
       return NextResponse.json({ error: `Too many files (max ${MAX_FILES})` }, { status: 400 });
     }
 
-    const uploadedUrls = [];
-    for (const image of imageFiles) {
-      if (image.size > MAX_FILE_SIZE) {
-        logger.warn({ userId, requestId, name: image.name, size: image.size }, 'Upload rejected - file too large');
-        return NextResponse.json({ error: `File too large: ${image.name}` }, { status: 400 });
-      }
+    let uploadedUrls = [];
+    const imageUrlsRaw = String(formData.get("imageUrls") || "").trim();
+    if (imageUrlsRaw) {
       try {
-        const buffer = Buffer.from(await image.arrayBuffer());
-        const response = await imagekit.upload({
-          file: buffer,
-          fileName: image.name || `rental-${Date.now()}`,
-          folder: "rentals/images",
-        });
-        if (response && response.url) uploadedUrls.push(response.url);
-      } catch (uploadErr) {
-        logger.error({ userId, requestId, err: uploadErr, file: image.name }, 'ImageKit upload failed');
-        return NextResponse.json({ error: `Failed to upload image: ${image.name}` }, { status: 502 });
+        const parsed = JSON.parse(imageUrlsRaw);
+        if (Array.isArray(parsed)) {
+          uploadedUrls = parsed.filter((url) => typeof url === "string" && url.startsWith("https://"));
+        }
+      } catch (parseErr) {
+        logger.warn({ userId, requestId, err: parseErr }, 'Failed to parse imageUrls');
+      }
+    }
+
+    if (!uploadedUrls.length && imageFiles.length) {
+      for (const image of imageFiles) {
+        if (image.size > MAX_FILE_SIZE) {
+          logger.warn({ userId, requestId, name: image.name, size: image.size }, 'Upload rejected - file too large');
+          return NextResponse.json({ error: `File too large: ${image.name}` }, { status: 400 });
+        }
+        try {
+          const buffer = Buffer.from(await image.arrayBuffer());
+          const response = await imagekit.upload({
+            file: buffer,
+            fileName: image.name || `rental-${Date.now()}`,
+            folder: "rentals/images",
+          });
+          if (response && response.url) uploadedUrls.push(response.url);
+        } catch (uploadErr) {
+          logger.error({ userId, requestId, err: uploadErr, file: image.name }, 'ImageKit upload failed');
+          return NextResponse.json({ error: `Failed to upload image: ${image.name}` }, { status: 502 });
+        }
       }
     }
 
