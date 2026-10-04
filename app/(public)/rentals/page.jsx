@@ -1,11 +1,10 @@
 "use client"; // 🚀 FIXED: Added use client boundary marker to allow state usage inside App Router pages
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import Loading from "@/components/Loading";
-import { MapPin, Loader2, X } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useAuth } from "@clerk/nextjs";
+import { MapPin, X } from "lucide-react";
 import clientLogger from '@/lib/clientLogger'
 
 export default function RentalsPage() {
@@ -65,6 +64,13 @@ export default function RentalsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {rentals.map(house => (
             <div key={house.id} className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
+              <Link href={`/rentals/${house.id}`} className="relative block h-52 bg-slate-100">
+                {house.images?.[0] ? (
+                  <Image src={house.images[0]} alt={house.name} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" className="object-cover" />
+                ) : (
+                  <span className="flex h-full items-center justify-center text-sm text-slate-400">No image available</span>
+                )}
+              </Link>
               <div className="p-5 flex-1 flex flex-col">
                 <h3 className="font-bold text-slate-800 line-clamp-1">{house.name}</h3>
                 

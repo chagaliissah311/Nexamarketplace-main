@@ -1,10 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import RentalViewingDetails from '@/components/RentalViewingDetails';
 import { buildWhatsAppLink } from '@/lib/whatsapp-link';
 
+const EMPTY_BOOKINGS: Array<any> = [];
+
 export default function RentalFlowDashboard({
-  bookings = [],
+  bookings = EMPTY_BOOKINGS,
   currentUserRole = 'CLIENT',
   userPhone,
 }: {
@@ -13,6 +16,7 @@ export default function RentalFlowDashboard({
   userPhone?: string | null;
 }) {
   const [localBookings, setLocalBookings] = useState(bookings);
+  useEffect(() => { setLocalBookings(bookings); }, [bookings]);
 
   const updateBooking = (bookingId: string, nextStatus: string) => {
     setLocalBookings((current) =>
@@ -42,7 +46,7 @@ export default function RentalFlowDashboard({
       ) : (
         <div className="space-y-4">
           {localBookings.map((booking) => {
-            const phone = booking.client?.whatsappNumber || booking.client?.phoneNumber || userPhone;
+            const phone = booking.paymentPhone || booking.mpesaPhone || booking.client?.whatsappNumber || booking.client?.phoneNumber || userPhone;
             const whatsappLink = phone ? buildWhatsAppLink(phone, `Hi ${booking.client?.name || 'there'}, I am contacting you about your rental booking for ${booking.unit?.property?.name || 'the property'}.`) : null;
 
             return (
@@ -100,6 +104,8 @@ export default function RentalFlowDashboard({
                     )}
                   </div>
                 </div>
+                {phone && <p className="mt-2 text-sm text-slate-700"><strong>Contact phone:</strong> {phone}</p>}
+                <RentalViewingDetails booking={booking} />
               </div>
             );
           })}

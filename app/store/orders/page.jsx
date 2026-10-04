@@ -3,6 +3,7 @@ import Image from "next/image"
 import { useCallback, useEffect, useState } from "react"
 import clientLogger from '@/lib/clientLogger'
 import Loading from "@/components/Loading"
+import RentalViewingDetails from "@/components/RentalViewingDetails"
 
 // Helper component to prevent Next.js Hydration Mismatch Errors
 function ClientDate({ dateString }) {
@@ -213,6 +214,13 @@ export default function StoreOrders() {
                             <p><span className="text-purple-700 font-medium">Email:</span> {selectedOrder?.user?.email || "N/A"}</p>
                             <p><span className="text-purple-700 font-medium">Phone:</span> {selectedOrder?.user?.phoneNumber || selectedOrder?.paymentPhone || selectedOrder?.mpesaPhone || "N/A"}</p>
                         </div>
+
+                        {selectedOrder.orderItems?.some((item) => item.product?.category === 'KENYAN_RENTAL_HOUSES') && (
+                            <section className="mb-4 rounded-lg bg-slate-50 p-3">
+                                <h3 className="font-semibold text-slate-800">Viewing Request</h3>
+                                <RentalViewingDetails booking={selectedOrder} />
+                            </section>
+                        )}
 
                         <div className="mb-4 grid gap-3 rounded-lg bg-slate-50 p-3 text-sm sm:grid-cols-2">
                             <div>
