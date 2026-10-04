@@ -38,8 +38,8 @@ import {
   processDueRecurringDonationPlans,
   sendRecurringDonationReminders,
   startRecurringDonationCycle,
-} from "@/modules/fundraising/recurring-donation.service.js";
-import { encryptRecurringPhone } from "@/modules/fundraising/recurring-donation-crypto.js";
+} from "../../modules/fundraising/recurring-donation.service.js";
+import { encryptRecurringPhone } from "../../modules/fundraising/recurring-donation-crypto.js";
 
 const plan = {
   id: "plan-1", donorId: "donor-1", campaignId: "campaign-1", amountCents: 10_000n,

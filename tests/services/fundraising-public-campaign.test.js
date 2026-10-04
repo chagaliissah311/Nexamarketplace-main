@@ -23,7 +23,7 @@ import {
   getPublicCampaignBySlug,
   getPublicCampaignPage,
   getPublicFundraisingCategories,
-} from "@/modules/fundraising/public-campaign.service.js";
+} from "../../modules/fundraising/public-campaign.service.js";
 
 const campaign = (overrides = {}) => ({
   id: "campaign-1",

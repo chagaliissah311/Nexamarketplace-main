@@ -43,7 +43,7 @@
 - `RESEND_API_KEY`, `DONATION_RECEIPT_EMAIL_FROM` (or the existing `TICKET_EMAIL_FROM` fallback).
 - Choose `SMS_PROVIDER=africas-talking` with `AT_USERNAME` and `AT_API_KEY`, or `SMS_PROVIDER=twilio` with `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM`.
 - Keep `FUNDRAISING_PHONE_ENCRYPTION_KEY`, `FUNDRAISING_KYC_ENCRYPTION_KEY`, and `KYC_OTP_SECRET` separate, high entropy, and backed up in the secret manager. Do not rotate encryption keys without an explicit re-encryption plan.
-- Configure `KYC_R2_BUCKET_NAME` and the existing R2 credentials (`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_ENDPOINT`) for private KYC storage.
+- Configure `KYC_R2_BUCKET_NAME=nexa-pdfs` and the existing R2 credentials (`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_ENDPOINT`) for private KYC storage. Keep the bucket private; KYC documents use the `fundraising-kyc/` prefix.
 
 **Fees and telemetry**
 
@@ -90,4 +90,4 @@
 - Authenticated donation, campaign-create/admin-approval E2E tests are present but require dedicated donor/owner/admin storage states, a seeded active campaign/category, and explicit staging write permission. They were skipped in the current environment rather than run against the configured shared database.
 - No Lighthouse CLI or axe WCAG audit was available in this environment. A Playwright browser smoke was run for discovery, language/theme switching, and campaign/empty-state rendering; a full Lighthouse/axe pass remains a launch task.
 - Translation is complete for the main public discovery, campaign, checkout, management, donor dashboard, and protection flows. Some KYC and admin queue prose still uses English; review these screens with native Swahili QA before advertising full-module localization.
-- The existing architecture script still reports legacy private-module import/direct-Prisma debt in other fundraising files and tests; these are not launch blockers for the Phase 8 flows, but should be handled in a separate cleanup.
+- The architecture check now passes. The donation form uses the browser-safe `lib/fundraisingDonationFees.shared.js` helper; service unit tests import their isolated subjects through relative paths, matching the existing internal-test convention.

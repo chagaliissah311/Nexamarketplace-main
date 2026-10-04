@@ -14,7 +14,7 @@ vi.mock("@/modules/fundraising/donor.repository.js", () => ({
   findConfirmedFundraisingDonationForReceipt: mocks.findEmailReceipt,
 }));
 
-import { getFundraisingDonorDashboard, getFundraisingDonationReceipt } from "@/modules/fundraising/donor.service.js";
+import { getFundraisingDonorDashboard, getFundraisingDonationReceipt } from "../../modules/fundraising/donor.service.js";
 
 describe("fundraising donor dashboard", () => {
   beforeEach(() => {

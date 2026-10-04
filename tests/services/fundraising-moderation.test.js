@@ -12,7 +12,7 @@ vi.mock("@/modules/fundraising/fundraising.repository.js", () => ({
 }));
 vi.mock("@/modules/fundraising/fundraising.service.js", () => ({ appendFundraisingAuditLog: mocks.appendAudit }));
 
-import { getFundraisingModerationQueue, moderateFundraisingCampaign } from "@/modules/fundraising/fundraising-admin.service.js";
+import { getFundraisingModerationQueue, moderateFundraisingCampaign } from "../../modules/fundraising/fundraising-admin.service.js";
 
 describe("fundraising campaign moderation", () => {
   beforeEach(() => {

@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ getReceipt: vi.fn(), markEmailed: vi.fn() }));
 vi.mock("@/modules/fundraising/donor.repository.js", () => ({ markFundraisingDonationReceiptEmailed: mocks.markEmailed }));
 vi.mock("@/modules/fundraising/donor.service.js", () => ({ getConfirmedDonationReceiptForEmail: mocks.getReceipt }));
 
-import { emailFundraisingDonationReceipt, generateFundraisingDonationReceiptPdf } from "@/modules/fundraising/donation-receipt.service.js";
+import { emailFundraisingDonationReceipt, generateFundraisingDonationReceiptPdf } from "../../modules/fundraising/donation-receipt.service.js";
 
 const receipt = {
   id: "donation-1", amountCents: "100000", chargeAmountCents: "105000", platformFeeCents: "2000", providerFeeCents: "3000",

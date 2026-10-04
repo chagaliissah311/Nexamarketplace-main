@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateFundraisingDonationFees } from "@/modules/fundraising/donation-fees.shared.js";
+import { calculateFundraisingDonationFees } from "../../lib/fundraisingDonationFees.shared.js";
 
 const config = {
   platformFeeBps: 500,

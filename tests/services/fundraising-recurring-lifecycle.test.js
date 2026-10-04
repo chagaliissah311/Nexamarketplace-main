@@ -6,7 +6,7 @@ vi.mock("@/modules/fundraising/recurring-donation.repository.js", () => ({
   advanceFundraisingRecurringPlan: mocks.advancePlan,
 }));
 
-import { updateRecurringDonationAfterAttempt } from "@/modules/fundraising/recurring-donation-lifecycle.service.js";
+import { updateRecurringDonationAfterAttempt } from "../../modules/fundraising/recurring-donation-lifecycle.service.js";
 
 describe("monthly donation attempt lifecycle", () => {
   beforeEach(() => {

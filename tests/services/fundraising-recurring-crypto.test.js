@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { decryptRecurringPhone, encryptRecurringPhone } from "@/modules/fundraising/recurring-donation-crypto.js";
+import { decryptRecurringPhone, encryptRecurringPhone } from "../../modules/fundraising/recurring-donation-crypto.js";
 
 describe("monthly donor phone encryption", () => {
   it("round-trips the normalized number without storing plaintext", () => {

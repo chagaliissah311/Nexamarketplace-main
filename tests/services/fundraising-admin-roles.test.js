@@ -25,7 +25,7 @@ vi.mock("@/modules/fundraising/admin.repository.js", () => ({
   disableFundraisingAdminMembership: mocks.disable,
 }));
 
-import { getFundraisingAdminRole, grantFundraisingAdminRole, requireFundraisingAdminRole, revokeFundraisingAdminRole } from "@/modules/fundraising/fundraising-admin.service.js";
+import { getFundraisingAdminRole, grantFundraisingAdminRole, requireFundraisingAdminRole, revokeFundraisingAdminRole } from "../../modules/fundraising/fundraising-admin.service.js";
 
 describe("fundraising admin RBAC", () => {
   beforeEach(() => {

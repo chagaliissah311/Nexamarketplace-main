@@ -46,6 +46,19 @@ beforeEach(() => {
   provider.submit.mockResolvedValue({ ConversationID: "conversation" });
 });
 describe("fundraising payout safety", () => {
+  it("accepts an approved phone with an attributed manual verification", async () => {
+    db.kycSubmission.findFirst.mockResolvedValue({ status: "approved", phoneNumberEncrypted: "encrypted", phoneManuallyVerifiedAt: new Date(), phoneManuallyVerifiedById: "reviewer" });
+    await expect(requestCreatorPayout("owner", "cause", { requestedAmountCents: 1000 })).resolves.toMatchObject({ requestedAmountCents: 1000n });
+  });
+  it.each([
+    { phoneManuallyVerifiedAt: new Date() },
+    { phoneManuallyVerifiedById: "reviewer" },
+    {},
+  ])("rejects an incomplete phone verification: %j", async (verification) => {
+    db.kycSubmission.findFirst.mockResolvedValue({ status: "approved", phoneNumberEncrypted: "encrypted", ...verification });
+    await expect(requestCreatorPayout("owner", "cause", { requestedAmountCents: 1000 })).rejects.toThrow("FUNDRAISING_KYC_REQUIRED_FOR_PAYOUT");
+    expect(db.payoutRequest.create).not.toHaveBeenCalled();
+  });
   it("rejects over-withdrawal", async () => {
     await expect(requestCreatorPayout("owner", "cause", { requestedAmountCents: 10100 })).rejects.toThrow("PAYOUT_AMOUNT_EXCEEDS_AVAILABLE_BALANCE");
     expect(db.payoutRequest.create).not.toHaveBeenCalled();

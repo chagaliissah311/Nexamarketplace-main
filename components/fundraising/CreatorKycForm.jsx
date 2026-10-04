@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
 import { ArrowLeft, Check, FileUp, LoaderCircle, ShieldCheck } from "lucide-react";
+import { KYC_RELAY_MAX_BYTES, KYC_RELAY_MAX_LABEL } from "@/lib/kycUpload.shared";
 
 const documentFields = [
   { kind: "id_document", label: "National ID / passport", accept: "image/jpeg,image/png,image/webp,application/pdf" },
@@ -17,6 +18,7 @@ export default function CreatorKycForm() {
   const [idNumber, setIdNumber] = useState("");
   const [phone, setPhone] = useState("");
   const [files, setFiles] = useState({});
+  const [uploading, setUploading] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -35,19 +37,21 @@ export default function CreatorKycForm() {
   async function uploadFile(kind, file) {
     if (!file) return;
     setError("");
-    const authResponse = await fetch("/api/fundraising/kyc/upload", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind, contentType: file.type, size: file.size }),
-    });
-    const upload = await authResponse.json();
-    if (!authResponse.ok) throw new Error(upload.error || "Unable to authorize private upload");
-    const response = await fetch(upload.uploadUrl, {
-      method: "PUT",
-      headers: upload.requiredHeaders,
-      body: file,
-    });
-    if (!response.ok) throw new Error("Private document upload failed");
-    setFiles((current) => ({ ...current, [kind]: upload.storageKey }));
+    if (file.size <= 0 || file.size > KYC_RELAY_MAX_BYTES) throw new Error(`Choose a document smaller than ${KYC_RELAY_MAX_LABEL}.`);
+    if (!documentFields.find((field) => field.kind === kind)?.accept.split(",").includes(file.type)) throw new Error("Choose a JPG, PNG, WebP or an allowed PDF document.");
+    setUploading((current) => ({ ...current, [kind]: true }));
+    setFiles((current) => { const next = { ...current }; delete next[kind]; return next; });
+    try {
+      const body = new FormData();
+      body.append("kind", kind); body.append("file", file);
+      const response = await fetch("/api/fundraising/kyc/upload", { method: "POST", body });
+      const upload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(upload.error || (response.status === 413 ? "Choose a document smaller than 4 MB." : "Private document upload failed. Please try again."));
+      setFiles((current) => ({ ...current, [kind]: upload.storageKey }));
+    } catch (caught) {
+      if (caught instanceof TypeError) throw new Error("Could not reach the upload service. Check your connection and try again.");
+      throw caught;
+    } finally { setUploading((current) => ({ ...current, [kind]: false })); }
   }
 
   async function submitKyc(event) {
@@ -110,15 +114,15 @@ export default function CreatorKycForm() {
               {documentFields.map((field) => (
                 <label key={field.kind} className="block rounded-xl border border-dashed border-slate-300 p-4 hover:border-emerald-600">
                   <span className="flex items-center gap-2 text-sm font-semibold text-slate-800"><FileUp size={17} className="text-emerald-800" />{field.label}</span>
-                  <input type="file" accept={field.accept} required={!files[field.kind]} onChange={async (event) => { try { await uploadFile(field.kind, event.target.files?.[0]); } catch (caughtError) { setError(caughtError.message); } }} className="mt-3 block w-full text-sm text-slate-600 file:mr-3 file:min-h-9 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:text-xs file:font-semibold" />
-                  <span className="mt-2 block text-xs text-slate-500">{files[field.kind] ? "Uploaded to private storage" : "Private upload · JPG, PNG, WebP or PDF · Max 10 MB"}</span>
+                  <input type="file" accept={field.accept} disabled={uploading[field.kind]} required={!files[field.kind]} onChange={async (event) => { try { await uploadFile(field.kind, event.target.files?.[0]); } catch (caughtError) { setError(caughtError.message); } }} className="mt-3 block w-full text-sm text-slate-600 file:mr-3 file:min-h-9 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:text-xs file:font-semibold" />
+                  <span className="mt-2 block text-xs text-slate-500">{uploading[field.kind] ? "Uploading securely…" : files[field.kind] ? "Uploaded to private storage" : `Private upload · JPG, PNG, WebP or PDF · Max ${KYC_RELAY_MAX_LABEL}`}</span>
                 </label>
               ))}
             </div>
 
             {error ? <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p> : null}
             {message ? <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{message}</p> : null}
-            <button type="submit" disabled={isSubmitting || documentFields.some((field) => !files[field.kind])} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-800 px-5 text-sm font-bold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50">{isSubmitting ? <LoaderCircle className="animate-spin" size={17} /> : null}Submit KYC for review</button>
+            <button type="submit" disabled={isSubmitting || Object.values(uploading).some(Boolean) || documentFields.some((field) => !files[field.kind])} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-800 px-5 text-sm font-bold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50">{isSubmitting ? <LoaderCircle className="animate-spin" size={17} /> : null}Submit KYC for review</button>
           </form>
         )}
       </div>

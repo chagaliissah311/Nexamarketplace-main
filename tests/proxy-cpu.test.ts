@@ -27,6 +27,7 @@ describe('public read proxy optimization', () => {
     const res = await proxy(new NextRequest(`https://nexaafriqa.com${path}`, {
       headers: { origin: 'https://nexaafriqa.com' },
     }), {} as any)
+    if (!(res instanceof Response)) throw new Error('Expected a proxy response')
     expect(mocks.clerk).not.toHaveBeenCalled()
     expect(mocks.limit).toHaveBeenCalled()
     expect(res.headers.get('vary')).toContain('Origin')
@@ -37,11 +38,13 @@ describe('public read proxy optimization', () => {
     const res = await proxy(new NextRequest('https://nexaafriqa.com/api/homepage', {
       method: 'POST', headers: { origin: 'https://untrusted.example' },
     }), {} as any)
+    if (!(res instanceof Response)) throw new Error('Expected a proxy response')
     expect(mocks.clerk).toHaveBeenCalled()
     expect(res.status).toBe(403)
   })
   it('still redirects signed-out users from protected pages', async () => {
     const res = await proxy(new NextRequest('https://nexaafriqa.com/store'), {} as any)
+    if (!(res instanceof Response)) throw new Error('Expected a proxy response')
     expect(res.status).toBe(307)
     expect(res.headers.get('location')).toContain('/sign-in')
   })

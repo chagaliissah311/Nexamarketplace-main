@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
 import { ArrowRight, Check, CircleAlert, PartyPopper, Smartphone } from "lucide-react";
-import { calculateFundraisingDonationFees } from "@/modules/fundraising/donation-fees.shared.js";
+import { calculateFundraisingDonationFees } from "@/lib/fundraisingDonationFees.shared.js";
 import { useFundraisingPreferences } from "./FundraisingPreferences";
 
 const presets = [100, 500, 1000, 2500];

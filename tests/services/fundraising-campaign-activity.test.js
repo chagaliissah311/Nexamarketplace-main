@@ -16,7 +16,7 @@ vi.mock("@/modules/fundraising/donation.repository.js", () => ({
   listFundraisingLeaderboard: mocks.listLeaderboard,
 }));
 
-import { getPublicCampaignActivity } from "@/modules/fundraising/campaign-activity.service.js";
+import { getPublicCampaignActivity } from "../../modules/fundraising/campaign-activity.service.js";
 
 describe("public fundraising live activity", () => {
   beforeEach(() => {

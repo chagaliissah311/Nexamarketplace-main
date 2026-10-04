@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertFundraisingDisputeTransition, canTransitionFundraisingDispute } from "@/modules/fundraising/dispute-state.js";
+import { assertFundraisingDisputeTransition, canTransitionFundraisingDispute } from "../../modules/fundraising/dispute-state.js";
 
 describe("fundraising dispute state machine", () => {
   it("allows only the normal open-to-resolution paths", () => {

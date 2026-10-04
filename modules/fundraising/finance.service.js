@@ -21,7 +21,8 @@ const reviewInput = z.object({ requestId: z.string().min(1), decision: z.enum(["
 
 async function approvedCreatorKyc(tx, ownerId) {
   const kyc = await tx.kycSubmission.findFirst({ where: { userId: ownerId }, orderBy: { createdAt: "desc" } });
-  if (kyc?.status !== "approved" || !kyc.phoneVerifiedAt || !kyc.phoneNumberEncrypted) throw new Error("FUNDRAISING_KYC_REQUIRED_FOR_PAYOUT");
+  const phoneVerified = kyc?.phoneVerifiedAt || (kyc?.phoneManuallyVerifiedAt && kyc?.phoneManuallyVerifiedById);
+  if (kyc?.status !== "approved" || !phoneVerified || !kyc.phoneNumberEncrypted) throw new Error("FUNDRAISING_KYC_REQUIRED_FOR_PAYOUT");
   return kyc;
 }
 

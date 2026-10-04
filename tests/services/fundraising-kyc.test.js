@@ -50,7 +50,7 @@ import {
   sendFundraisingKycPhoneCode,
   submitCreatorFundraisingKyc,
   verifyFundraisingKycPhoneCode,
-} from "@/modules/fundraising/kyc.service.js";
+} from "../../modules/fundraising/kyc.service.js";
 
 const files = {
   id_document: "fundraising-kyc/user-1/id_document/id.pdf",

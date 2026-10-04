@@ -18,7 +18,7 @@ When the donor covers fees, provider percentage fees are grossed up against the 
 
 ## Disputes and refunds
 
-Open disputes hold the campaign's beneficiary proceeds out of payout availability until finance resolves the case. Cancelling a campaign creates or reopens a refund case for each confirmed donation; it does not send funds automatically because the original payment destination is not retained. Finance confirms the donor's destination and resolves each case through the supported refund workflow. Automated M-Pesa refunds send the intended gift amount in whole shillings; payment fees are not included. The recipient phone is collected during finance review, encrypted at rest, and checked against the provider callback before settlement. Pesapal refunds are completed in the provider portal, then recorded by finance with the provider refund reference. Unknown or failed M-Pesa outcomes remain reserved until manually reconciled.
+Open disputes hold the campaign's beneficiary proceeds out of payout availability until finance resolves the case. Cancelling a campaign creates or reopens a refund case for each confirmed donation; it does not send funds automatically because the original payment destination is not retained. Finance confirms the donor's destination and resolves each case through the supported refund workflow. M-Pesa refunds use the explicitly configured FUNDRAISING_REFUND_POLICY (full_charge or donation_only); there is no default. Fee shortfalls require separately funded platform accounts and FUNDRAISING_REFUND_FEE_SOURCE=platform. See fundraising-phase6.md before enabling refunds. The recipient phone is collected during finance review, encrypted at rest, and checked against the provider callback before settlement. Pesapal refunds are completed in the provider portal, then recorded by finance with the provider refund reference. Unknown or failed M-Pesa outcomes remain reserved until manually reconciled.
 
 ## Notifications and campaign updates
 
@@ -36,7 +36,7 @@ The scheduler sends a reminder about 24 hours before a due charge, then starts a
 
 ## Creator KYC and administration
 
-Configure `KYC_R2_BUCKET_NAME` as a dedicated private bucket using the existing R2 credentials. Set bucket CORS to permit authenticated site origins to `PUT` signed uploads with `Content-Type`, `x-amz-meta-owner`, and `x-amz-meta-documentkind` headers. Files are stored under per-user keys and only admins receive short-lived signed download links.
+Set `KYC_R2_BUCKET_NAME=nexa-pdfs` to store private KYC documents in the existing R2 bucket under the `fundraising-kyc/` prefix. Keep the bucket private. The current KYC form uploads through the same-origin app server (4 MB per document); browser-to-R2 CORS is not required for that path. Files are stored under per-user keys and only admins receive short-lived signed download links.
 
 Set `FUNDRAISING_KYC_ENCRYPTION_KEY` and `KYC_OTP_SECRET` to separate high-entropy deployment secrets. National ID and phone values are encrypted with AES-256-GCM; the OTP secret is used only to HMAC temporary codes stored in Redis. Configure `AT_USERNAME` and `AT_API_KEY` for Africa's Talking SMS delivery. Phone challenges expire after 10 minutes, allow five guesses, and the verified-phone grant expires after 15 minutes.
 
@@ -44,8 +44,8 @@ Fundraising staff roles are stored separately from marketplace roles: `super_adm
 
 ## KYC deployment requirements
 
-- Provision a dedicated private Cloudflare R2 bucket and set `KYC_R2_BUCKET_NAME`. Reuse the configured R2 credentials, but do not expose this bucket through `R2_PUBLIC_URL` or a public custom domain.
-- Configure bucket CORS for the production site and local development origins. Allow browser `PUT` uploads with `Content-Type`, `x-amz-meta-owner`, and `x-amz-meta-documentkind` headers.
+- Set `KYC_R2_BUCKET_NAME=nexa-pdfs` and keep the bucket private; KYC documents use the separate `fundraising-kyc/` object prefix. Reuse the configured R2 credentials, but do not expose this bucket through `R2_PUBLIC_URL` or a public custom domain.
+- Current KYC uploads are relayed by the app server and require no browser-to-R2 connection. Only legacy clients using signed direct uploads require R2 CORS.
 - Set high-entropy `FUNDRAISING_KYC_ENCRYPTION_KEY` and `KYC_OTP_SECRET` values in the deployment secret manager. Do not rotate the encryption key without re-encrypting existing ID/phone fields.
 - Configure `SMS_PROVIDER=africas-talking` with `AT_USERNAME` and `AT_API_KEY` for SMS OTP delivery. Alternatively, `SMS_PROVIDER=onscreen` displays the code in the app without proving phone ownership; enable it only when that tradeoff is accepted. OTP delivery otherwise fails closed when credentials are missing.
 - Apply the Phase 6 migration before serving KYC or moderation routes. Admin document links are generated only after server-side role checks and expire after three minutes.
