@@ -114,7 +114,7 @@ export default function StoreOrders() {
         })
         if (!hasPendingPayment) return
 
-        const poll = setInterval(() => fetchOrders(true), 3000)
+        const poll = setInterval(() => fetchOrders(true), 30000)
         return () => clearInterval(poll)
     }, [fetchOrders, orders])
 

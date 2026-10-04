@@ -124,7 +124,7 @@ export default function Messages() {
       }
     }
 
-    const interval = window.setInterval(refresh, 5000)
+    const interval = window.setInterval(refresh, 30000)
     return () => window.clearInterval(interval)
   }, [currentUserId, active?.id])
 

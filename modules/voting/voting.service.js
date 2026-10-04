@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
 import logger from "@/lib/logger";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
+import cache from "@/lib/cache";
 
 const UNIT_PRICE_CENTS = 1000;
 const VOTE_PAYMENT_TTL_MS = 15 * 60 * 1000; // 15 minutes
@@ -11,6 +12,13 @@ const VOTE_OPTION_SELECT = {
   voteCount: true, totalRevenue: true, isActive: true, isArchived: true,
   createdAt: true, updatedAt: true,
 };
+
+async function invalidateLeaderboardCache(pollId) {
+  try {
+    await cache.invalidateCacheTag(`votes:leaderboard:${pollId}`);
+    await cache.invalidateCacheTag("votes:leaderboard:all");
+  } catch {}
+}
 
 function normalizeMpesaPhone(phone) {
   const digits = String(phone || "").replace(/\D/g, "");
@@ -379,6 +387,8 @@ export async function createVoteRecord(userId, optionId, voteCount, phoneNumber,
     metadata: { fraudFlags },
   });
 
+  invalidateLeaderboardCache(option.pollId);
+
   return { vote, totalPrice, qty, fraudFlags, idempotent: false };
 }
 
@@ -558,6 +568,8 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
 
     return { alreadyProcessed: false };
   });
+
+  invalidateLeaderboardCache(vote.pollId);
 
   return { success: true, alreadyProcessed: result.alreadyProcessed, voteCountAdded: result.alreadyProcessed ? 0 : vote.voteCount };
 }

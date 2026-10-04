@@ -221,7 +221,7 @@ export default function CreateStore() {
 
   useEffect(() => {
     if (alreadySubmitted && status === "pending") {
-      const interval = setInterval(() => fetchSellerStatus(true), 5000)
+      const interval = setInterval(() => fetchSellerStatus(true), 30000)
       return () => clearInterval(interval)
     }
   }, [alreadySubmitted, status, fetchSellerStatus])

@@ -87,7 +87,7 @@ export default function VotePage() {
   const { data: leaderboardData, mutate: mutateLeaderboard } = useSWR(
     "/api/votes/leaderboard",
     fetcher,
-    { refreshInterval: 4000, revalidateOnFocus: true }
+    { refreshInterval: 30000, revalidateOnFocus: false }
   );
 
   useEffect(() => {
@@ -129,7 +129,7 @@ export default function VotePage() {
     const interval = setInterval(() => {
       const hasPending = userVotesRef.current.some((v) => v.paymentStatus === "PENDING" || v.paymentStatus === "PROCESSING");
       if (hasPending) refreshVoteHistory();
-    }, 3000);
+    }, 15000);
     return () => clearInterval(interval);
   }, [isSignedIn, userId, refreshVoteHistory]);
 

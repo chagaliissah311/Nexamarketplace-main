@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getLeaderboard, getPollLeaderboard, getRevenueByCategory, getRevenueByPoll, formatKes } from "@/modules/voting/index.js";
+import cache from "@/lib/cache";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,12 @@ export async function GET(request) {
       });
     }
 
-    const data = pollId ? await getPollLeaderboard(pollId, limit) : await getLeaderboard(category, limit);
+    const cacheKey = pollId ? `votes:leaderboard:${pollId}:${limit}` : `votes:leaderboard:${category || "all"}:${limit}`;
+    const data = await cache.getCached(cacheKey, async () => {
+      const result = pollId ? await getPollLeaderboard(pollId, limit) : await getLeaderboard(category, limit);
+      return result;
+    }, { ttl: 30 });
+
     const categoriesList = [...new Set(data.map((o) => o.category))];
     return NextResponse.json({
       success: true,
