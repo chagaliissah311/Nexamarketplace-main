@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@clerk/nextjs';
 import Link from 'next/link';
 import { createCampaignAction } from '@/app/actions/fundraising';
@@ -47,6 +47,7 @@ export default function CampaignWizard({ categories = [] }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(null);
   const [photoUploading, setPhotoUploading] = useState(false);
+  const feedbackRef = useRef(null);
 
   const stepLabels = [t('campaignWizardBasics'), t('campaignWizardStory'), t('campaignWizardReview')];
   const draftStorageKey = userId ? `fundraising-campaign-draft:${userId}` : null;
@@ -60,17 +61,36 @@ export default function CampaignWizard({ categories = [] }) {
 
     try {
       const savedDraft = window.localStorage.getItem(draftStorageKey);
-      if (savedDraft) setDraft({ ...defaultDraft, ...JSON.parse(savedDraft) });
+      if (savedDraft) {
+        const saved = JSON.parse(savedDraft);
+        const fields = saved.version === 1 ? saved.draft : saved;
+        setDraft(Object.fromEntries(Object.entries(defaultDraft).map(([key, fallback]) => [key, typeof fields?.[key] === 'string' ? fields[key] : fallback])));
+        if (saved.version === 1) {
+          setStep(Number.isInteger(saved.step) ? Math.max(0, Math.min(2, saved.step)) : 0);
+          if (saved.success?.id && saved.success?.status) setSuccess(saved.success);
+        }
+      }
     } catch {
-      window.localStorage.removeItem(draftStorageKey);
+      // Storage can be blocked or full; keep the form usable in memory.
     }
     setDraftLoaded(true);
   }, [draftStorageKey, isLoaded]);
 
   useEffect(() => {
-    if (!draftLoaded || !draftStorageKey || success) return;
-    window.localStorage.setItem(draftStorageKey, JSON.stringify(draft));
-  }, [draft, draftLoaded, draftStorageKey, success]);
+    if (!draftLoaded || !draftStorageKey) return;
+    try {
+      window.localStorage.setItem(draftStorageKey, JSON.stringify({ version: 1, draft, step, success }));
+    } catch {
+      // A draft persistence failure must never interrupt campaign submission.
+    }
+  }, [draft, draftLoaded, draftStorageKey, step, success]);
+
+  useEffect(() => {
+    if (success || error) {
+      feedbackRef.current?.focus();
+      feedbackRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    }
+  }, [success, error]);
 
   const totalGoalCents = useMemo(() => {
     const value = Number(draft.goalAmount);
@@ -117,6 +137,7 @@ export default function CampaignWizard({ categories = [] }) {
   }
 
   async function submitCampaign() {
+    if (isSubmitting) return;
     if (!canMoveNext()) {
       setError(t('campaignReviewError'));
       return;
@@ -139,11 +160,15 @@ export default function CampaignWizard({ categories = [] }) {
       };
 
       const result = await createCampaignAction(payload);
-      setSuccess(result);
+      if (!result.ok) {
+        setError(result.error);
+        if (result.savedCampaign) setSuccess({ ...result.savedCampaign, submissionError: result.error });
+        return;
+      }
+      setSuccess(result.campaign);
       setStep(stepLabels.length - 1);
-    } catch (caughtError) {
-      const message = caughtError?.message || t('campaignCreateError');
-      setError(message === 'UNAUTHORIZED' ? t('campaignSignInError') : message);
+    } catch {
+      setError('We could not confirm your submission. Check Manage campaigns before trying again. Your entered details have been kept.');
     } finally {
       setIsSubmitting(false);
     }
@@ -171,10 +196,11 @@ export default function CampaignWizard({ categories = [] }) {
   if (success) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 text-slate-900">
-        <div className="rounded-3xl border border-emerald-200 bg-emerald-50 p-8 shadow-sm">
+        <div ref={feedbackRef} tabIndex={-1} role="status" className="rounded-3xl border border-emerald-200 bg-emerald-50 p-8 shadow-sm">
             <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-700">{t('campaignSaved')}</p>
           <h1 className="mt-4 text-3xl font-bold text-slate-900">{success.title}</h1>
-          <p className="mt-3 text-slate-700">{t('campaignCreatedDraft')}</p>
+          <p className="mt-3 text-slate-700">{success.submissionError || (success.status === 'pending_review' ? 'Your fundraiser was submitted for review. You can follow its progress in Manage campaigns.' : t('campaignCreatedDraft'))}</p>
+          <Link href="/fundraising/manage" className="mt-5 inline-flex rounded-xl bg-emerald-700 px-5 py-3 font-semibold text-white">Manage campaigns</Link>
           <div className="mt-6 grid gap-3 rounded-2xl bg-white p-4 text-sm text-slate-700">
             <div className="flex items-center justify-between gap-4"><span>Status</span><strong className="font-semibold text-slate-900">{success.status}</strong></div>
             <div className="flex items-center justify-between gap-4"><span>Goal</span><strong className="font-semibold text-slate-900">KES {formatMoneyInput((Number(success.goalAmountCents) / 100).toString())}</strong></div>
@@ -186,7 +212,8 @@ export default function CampaignWizard({ categories = [] }) {
               setSuccess(null);
               setDraft(defaultDraft);
               setStep(0);
-              if (draftStorageKey) window.localStorage.removeItem(draftStorageKey);
+              setError('');
+              try { if (draftStorageKey) window.localStorage.removeItem(draftStorageKey); } catch {}
             }}
             className="mt-6 inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
           >
@@ -221,7 +248,7 @@ export default function CampaignWizard({ categories = [] }) {
 
       <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
         {error ? (
-          <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</div>
+          <div ref={feedbackRef} tabIndex={-1} className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error} <Link href="/fundraising/manage" className="underline">Manage campaigns</Link></div>
         ) : null}
 
         {step === 0 ? (
@@ -399,7 +426,7 @@ export default function CampaignWizard({ categories = [] }) {
           <button
             type="button"
             onClick={() => setStep((current) => Math.max(current - 1, 0))}
-            disabled={step === 0}
+            disabled={step === 0 || isSubmitting}
             className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {t('back')}
@@ -416,7 +443,7 @@ export default function CampaignWizard({ categories = [] }) {
           ) : (
             <button
               type="button"
-              disabled={isSubmitting}
+              disabled={isSubmitting || photoUploading}
               onClick={submitCampaign}
               className="inline-flex items-center justify-center rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
             >
@@ -424,6 +451,7 @@ export default function CampaignWizard({ categories = [] }) {
             </button>
           )}
         </div>
+        {isSubmitting && <p role="status" className="mt-4 text-sm text-emerald-800">Submitting your fundraiser for review. Please keep this page open.</p>}
       </div>
     </div>
   );
