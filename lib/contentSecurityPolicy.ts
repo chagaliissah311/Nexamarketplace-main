@@ -25,7 +25,7 @@ export function buildCsp() {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.googleapis.com",
     "img-src 'self' data: https: blob:",
     "font-src 'self' data: https:",
-    `connect-src 'self' ${clerkCaptchaSource} https://upload.imagekit.io https://clerk.accounts.dev https://clerk.nexaafriqa.com https://*.clerk.accounts.dev https://*.clerk.com https://*.clerkusercontent.com https://clerk-telemetry.com https://*.clerk-telemetry.com https://*.vercel.com https://*.vercel.app wss:`,
+    `connect-src 'self' https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io ${clerkCaptchaSource} https://upload.imagekit.io https://clerk.accounts.dev https://clerk.nexaafriqa.com https://*.clerk.accounts.dev https://*.clerk.com https://*.clerkusercontent.com https://clerk-telemetry.com https://*.clerk-telemetry.com https://*.vercel.com https://*.vercel.app wss:`,
     `frame-src 'self' ${clerkCaptchaSource} https://clerk.accounts.dev https://clerk.nexaafriqa.com https://*.clerk.accounts.dev https://*.clerk.com https://www.youtube-nocookie.com`,
     "object-src 'none'",
     "base-uri 'self'",

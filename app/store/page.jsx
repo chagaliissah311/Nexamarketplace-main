@@ -19,19 +19,28 @@ export default function Dashboard() {
   const router = useRouter()
 
   const { data: productsData, error: productsErr, isValidating: productsLoading } = useSWR("/api/store/products", fetcher, {
-    refreshInterval: 60000,
+    refreshInterval: 300000,
+    refreshWhenHidden: false,
+    refreshWhenOffline: false,
+    focusThrottleInterval: 60000,
     revalidateOnFocus: true,
     shouldRetryOnError: false,
   })
 
   const { data: ordersData, error: ordersErr, isValidating: ordersLoading } = useSWR("/api/store/orders", fetcher, {
-    refreshInterval: 60000,
+    refreshInterval: 300000,
+    refreshWhenHidden: false,
+    refreshWhenOffline: false,
+    focusThrottleInterval: 60000,
     revalidateOnFocus: true,
     shouldRetryOnError: false,
   })
 
   const { data: serviceBookingsData, error: serviceBookingsErr, isLoading: serviceBookingsLoading } = useSWR("/api/services/bookings", fetcher, {
-    refreshInterval: 60000,
+    refreshInterval: 300000,
+    refreshWhenHidden: false,
+    refreshWhenOffline: false,
+    focusThrottleInterval: 60000,
     revalidateOnFocus: true,
     shouldRetryOnError: false,
   })

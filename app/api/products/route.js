@@ -78,7 +78,7 @@ export async function GET(request) {
           if (cached) {
             const cachedJson = typeof cached === "string" ? JSON.parse(cached) : cached;
             log.warn({ reason: cb.reason, cacheKey }, 'Circuit open: serving cache');
-            return NextResponse.json(cachedJson, { status: 200, headers: { 'X-Cache': 'HIT-STALE' } });
+            return NextResponse.json(cachedJson, { status: 200, headers: { 'X-Cache': 'HIT-STALE', 'Cache-Control': 'no-store' } });
           }
         } catch (e) {
           log.warn({ err: e.message }, 'Circuit open and cache read failed');
@@ -106,7 +106,7 @@ export async function GET(request) {
           const cachedJson = typeof cached === "string" ? JSON.parse(cached) : cached;
           return NextResponse.json(cachedJson, {
             status: 200,
-            headers: { "X-Cache": "HIT", "Cache-Control": "public, max-age=300, stale-while-revalidate=60" },
+            headers: { "X-Cache": "HIT", "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=30" },
           });
         }
       } catch (redisError) {
@@ -162,7 +162,7 @@ export async function GET(request) {
             const staleJson = typeof stale === 'string' ? JSON.parse(stale) : stale;
             return NextResponse.json(staleJson, {
               status: 200,
-              headers: { 'X-Cache': 'HIT-STALE', 'Cache-Control': 'public, max-age=0, stale-while-revalidate=60' },
+              headers: { 'X-Cache': 'HIT-STALE', 'Cache-Control': 'no-store' },
             });
           }
         } catch (cacheError) {
@@ -216,7 +216,7 @@ export async function GET(request) {
 
       return NextResponse.json(response, {
         status: 200,
-        headers: { "X-Cache": "MISS", "Cache-Control": canCache ? "public, max-age=300, stale-while-revalidate=60" : "public, max-age=30, stale-while-revalidate=30" },
+        headers: { "X-Cache": "MISS", "Cache-Control": canCache ? "public, max-age=0, s-maxage=60, stale-while-revalidate=30" : "public, max-age=0, s-maxage=30, stale-while-revalidate=30" },
       });
     } catch (dbError) {
       log.error({ error: dbError.message }, "Products DB fetch failed");
@@ -226,7 +226,7 @@ export async function GET(request) {
           if (stale) {
             return NextResponse.json(typeof stale === 'string' ? JSON.parse(stale) : stale, {
               status: 200,
-              headers: { 'X-Cache': 'HIT-STALE', 'Cache-Control': 'public, max-age=0, stale-while-revalidate=60' },
+              headers: { 'X-Cache': 'HIT-STALE', 'Cache-Control': 'no-store' },
             });
           }
         } catch (cacheError) {

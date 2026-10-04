@@ -12,7 +12,6 @@ import { sanitizeHomepageConfig } from "@/lib/homepageConfig";
 
 const log = logger.child({ route: "/api/homepage" });
 const DATA_PATH = path.join(process.cwd(), "data", "homepage.json");
-const NO_STORE_HEADERS = { "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0" };
 
 export const dynamic = "force-dynamic";
 
@@ -82,9 +81,9 @@ export async function GET() {
       const cached = await redis.get(cacheKey);
       if (cached) {
         const safeCached = sanitizeHomepageConfig(JSON.parse(cached));
-        log.info({ event: "cache_hit" }, "Homepage config served from Redis");
+        log.debug({ event: "cache_hit" }, "Homepage config served from Redis");
         return NextResponse.json(safeCached, {
-          headers: NO_STORE_HEADERS,
+          headers: { "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=30" },
         });
       }
     } catch {}
@@ -96,11 +95,11 @@ export async function GET() {
       await redis.setex(cacheKey, 300, JSON.stringify(parsed));
     } catch {}
     return NextResponse.json(parsed, {
-      headers: NO_STORE_HEADERS,
+      headers: { "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=30" },
     });
   } catch (err) {
     log.error({ error: { message: err.message, stack: err.stack } }, "Failed to read homepage.json");
-    return NextResponse.json({}, { status: 200 });
+    return NextResponse.json({}, { status: 200, headers: { "Cache-Control": "no-store" } });
   }
 }
 

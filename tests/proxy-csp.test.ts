@@ -34,5 +34,8 @@ describe('production Content Security Policy', () => {
     for (const directive of ['script-src', 'connect-src', 'frame-src']) {
       expect(directives[directive]).toContain('https://challenges.cloudflare.com')
     }
+    expect(directives['connect-src']).toContain('https://*.ingest.sentry.io')
+    expect(directives['connect-src']).toContain('https://*.ingest.us.sentry.io')
+    expect(directives['connect-src']).toContain('https://*.ingest.de.sentry.io')
   })
 })

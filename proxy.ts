@@ -1,5 +1,5 @@
 import { clerkMiddleware, type ClerkMiddlewareAuth } from '@clerk/nextjs/server'
-import { NextResponse, type NextRequest } from 'next/server'
+import { NextResponse, type NextRequest, type NextFetchEvent } from 'next/server'
 import logger from './lib/logger'
 import { checkRateLimit } from '@/lib/redisRateLimiter'
 import { buildCsp } from '@/lib/contentSecurityPolicy'
@@ -17,6 +17,7 @@ function getHostname(origin: string): string {
 }
 
 function setCorsHeaders(res: NextResponse, origin: string | null) {
+  res.headers.append('Vary', 'Origin')
   if (!origin) return
   const allowed = isAllowedOrigin(origin)
   if (allowed) {
@@ -103,8 +104,9 @@ function validateCsrfToken(req: NextRequest) {
   return false
 }
 
-async function proxyHandler(auth: ClerkMiddlewareAuth, req: NextRequest) {
-  const { userId } = await auth()
+async function proxyHandler(auth: ClerkMiddlewareAuth | null, req: NextRequest) {
+  const needsIdentity = isApiRoutePath(req.nextUrl.pathname) || isProtectedPagePath(req.nextUrl.pathname)
+  const userId = auth && needsIdentity && req.method !== 'OPTIONS' ? (await auth()).userId : null
 
   // Preserve links to the former contributor application URL. The application
   // page lives outside the protected contributor layout so unapproved users can
@@ -121,7 +123,7 @@ async function proxyHandler(auth: ClerkMiddlewareAuth, req: NextRequest) {
   }
 
   try {
-    logger.info({ path: req.nextUrl?.pathname, method: req.method, userId }, 'proxy: incoming request')
+    logger.debug({ path: req.nextUrl?.pathname, method: req.method, userId }, 'proxy: incoming request')
   } catch {
     // ignore logging errors
   }
@@ -194,10 +196,20 @@ async function proxyHandler(auth: ClerkMiddlewareAuth, req: NextRequest) {
 
 const hasClerkPublishableKey = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY)
 
-export default hasClerkPublishableKey
+const authenticatedProxy = hasClerkPublishableKey
   ? clerkMiddleware(proxyHandler)
   : process.env.CI === 'true'
     ? (req: NextRequest) => NextResponse.next()
     : (() => {
         throw new Error('Missing NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY')
       })
+
+export default function proxy(req: NextRequest, event: NextFetchEvent) {
+  // These exact read endpoints return public data and never consume Clerk auth.
+  // Mutations and every other route retain Clerk context and existing checks.
+  if (['GET', 'HEAD'].includes(req.method) &&
+      ['/api/products', '/api/homepage'].includes(req.nextUrl.pathname)) {
+    return proxyHandler(null, req)
+  }
+  return authenticatedProxy(req, event)
+}
