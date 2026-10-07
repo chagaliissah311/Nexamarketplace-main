@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { PAYMENTS_UNAVAILABLE_MESSAGE } from '@/lib/paymentProviders'
 
 export default function StudyPaymentButton({ contributionId }) {
+  const [loading, setLoading] = useState(false)
   const [waitingForPayment, setWaitingForPayment] = useState(false)
   const pollTimer = useRef(null)
   const checkedReturn = useRef(false)
@@ -58,12 +58,26 @@ export default function StudyPaymentButton({ contributionId }) {
     return () => clearInterval(pollTimer.current)
   }, [waitingForPayment, waitForPayment])
 
+  const startPayment = async () => {
+    setLoading(true)
+    try {
+      const response = await fetch('/api/pesapal/contribution/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contributionId }) })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || 'Payment could not be started')
+      window.location.assign(data.redirectUrl)
+    } catch (error) {
+      toast.error(error.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return (
     <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-3">
       <p className="font-semibold text-slate-900">Pay KES 10 to download this PDF</p>
-      <p className="text-sm text-slate-600">{PAYMENTS_UNAVAILABLE_MESSAGE}</p>
-      <button type="button" disabled className="w-full rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-        {waitingForPayment ? 'Checking payment...' : 'Payments unavailable'}
+      <p className="text-sm text-slate-600">You will be redirected to Pesapal to complete payment securely.</p>
+      <button type="button" onClick={startPayment} disabled={loading || waitingForPayment} className="w-full rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+        {loading ? 'Opening Pesapal...' : waitingForPayment ? 'Waiting for payment...' : 'Pay with Pesapal'}
       </button>
     </div>
   )

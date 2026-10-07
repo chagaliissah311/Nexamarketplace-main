@@ -6,7 +6,7 @@ import { AlertTriangle, Check, RefreshCw } from "lucide-react";
 
 const emptyDraft = { action: "", note: "", refundReference: "" };
 
-const paymentProviderFromReference = (reference) => reference?.startsWith("SBP-PP-") ? "RETIRED_GATEWAY" : reference?.startsWith("SBP-MP-") ? "MPESA" : "PAYHERO";
+const paymentProviderFromReference = (reference) => reference?.startsWith("SBP-PP-") ? "PESAPAL" : reference?.startsWith("SBP-MP-") ? "MPESA" : "PAYHERO";
 
 function formatAmount(amount, currency = "KES") {
   return `${currency} ${Number(amount).toLocaleString("en-KE", { maximumFractionDigits: 2 })}`;

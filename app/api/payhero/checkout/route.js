@@ -10,7 +10,7 @@ const log = logger.child({ route: "/api/payhero/checkout" });
 
 export async function POST(request) {
   if (!isPaymentProviderEnabled("PAYHERO")) {
-    return NextResponse.json({ error: "PayHero is temporarily unavailable. Please try again later." }, { status: 503 });
+    return NextResponse.json({ error: "PayHero is temporarily unavailable. Please use Pesapal." }, { status: 503 });
   }
   try {
     const { userId } = await auth();

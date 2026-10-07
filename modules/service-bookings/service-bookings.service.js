@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
 import { getPayHeroTransactionStatus, initiatePayHeroPayment, validatePayHeroPayment } from "@/lib/payhero";
-
+import { getPesapalConfig, getPesapalTransactionStatus, normalizePesapalBillingAddress, submitPesapalOrder } from "@/lib/pesapal";
+import { getPesapalAmount, normalizePesapalStatus, PAYMENT_RESULT } from "@/modules/payments";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
 import { failServiceBookingPayment, failServiceBookingPaymentByReference, findBookableService, findServiceBooking, findServiceBookingForPayment, findServiceBookingPaymentByReferences, listRecentServiceBookingPaymentResolutions, listServiceBookingPaymentReviews, listServiceBookings, reserveServiceBookingPayment, resolveServiceBookingPaymentReview, saveServiceBookingProviderReference, settleServiceBookingPayment, transitionServiceBooking, upsertServiceBooking } from "./service-bookings.repository.js";
 
 const transitions = { INQUIRY: ["QUOTED", "CANCELLED"], QUOTED: ["ACCEPTED", "CANCELLED"], ACCEPTED: ["DEPOSIT_PENDING", "CANCELLED"], DEPOSIT_PENDING: ["CANCELLED"], CONFIRMED: ["IN_PROGRESS", "DISPUTED"], IN_PROGRESS: ["DELIVERED", "DISPUTED"], DELIVERED: ["BALANCE_PENDING", "DISPUTED"], BALANCE_PENDING: ["DISPUTED"], COMPLETED: [], CANCELLED: [], DISPUTED: [] };
 const clean = (value, max = 2000) => typeof value === "string" ? value.trim().slice(0, max) : "";
-const paymentProviderFromReference = (reference) => reference?.startsWith("SBP-PP-") ? "RETIRED_GATEWAY" : reference?.startsWith("SBP-MP-") ? "MPESA" : "PAYHERO";
+const paymentProviderFromReference = (reference) => reference?.startsWith("SBP-PP-") ? "PESAPAL" : reference?.startsWith("SBP-MP-") ? "MPESA" : "PAYHERO";
 
 function normalizeMpesaPhone(phone) {
   const value = String(phone || "").replace(/[\s-]/g, "");
@@ -102,7 +103,7 @@ export async function updateServiceBooking(userId, input) {
   });
 }
 
-export async function initiateServiceBookingPayment(userId, bookingId, type, paymentPhone, origin, requestedProvider = "") {
+export async function initiateServiceBookingPayment(userId, bookingId, type, paymentPhone, origin, requestedProvider = "PESAPAL") {
   const booking = await findServiceBookingForPayment(bookingId);
   if (!booking) throw new Error("BOOKING_NOT_FOUND");
   if (booking.buyerId !== userId) throw new Error("FORBIDDEN");
@@ -112,16 +113,20 @@ export async function initiateServiceBookingPayment(userId, bookingId, type, pay
   if (booking.status !== expectedStatus) throw new Error("PAYMENT_NOT_DUE");
   const amount = installment === "DEPOSIT" ? Number(booking.depositAmount) : Number(booking.quotedAmount) - Number(booking.depositAmount);
   if (!Number.isInteger(amount) || amount < 10) throw new Error("INVALID_PAYMENT_AMOUNT");
-  const provider = String(requestedProvider || "").trim().toUpperCase();
+  const provider = String(requestedProvider || "PESAPAL").trim().toUpperCase();
   if (!isPaymentProviderEnabled(provider)) throw new Error("INVALID_PAYMENT_PROVIDER");
   let normalizedPhone = "";
+  let pesapalBillingAddress;
   if (provider === "PAYHERO") {
     ({ normalizedPhone } = validatePayHeroPayment({ amount, phone: paymentPhone }));
   } else if (provider === "MPESA") {
     getMpesaConfig();
     normalizedPhone = normalizeMpesaPhone(paymentPhone);
+  } else {
+    getPesapalConfig();
+    pesapalBillingAddress = normalizePesapalBillingAddress({ email: booking.buyer?.email, phone: paymentPhone });
   }
-  const providerCode = provider === "MPESA" ? "MP" : "PH";
+  const providerCode = provider === "PESAPAL" ? "PP" : provider === "MPESA" ? "MP" : "PH";
   const reference = `SBP-${providerCode}-${randomUUID()}`;
   const now = new Date();
   const { payment } = await reserveServiceBookingPayment({ bookingId, buyerId: userId, type: installment, reference, now });
@@ -132,7 +137,22 @@ export async function initiateServiceBookingPayment(userId, bookingId, type, pay
       await saveServiceBookingProviderReference(payment.id, result.reference);
       return { reference: result.reference || reference, amount, type: installment, provider };
     }
-
+    if (provider === "PESAPAL") {
+      const { ipnId } = getPesapalConfig();
+      const result = await submitPesapalOrder({
+        id: reference,
+        currency: process.env.PESAPAL_CURRENCY?.trim() || "KES",
+        amount: Number(amount.toFixed(2)),
+        description: `Service booking ${installment.toLowerCase()}`,
+        callback_url: `${origin}/api/pesapal/callback`,
+        cancellation_url: `${origin}/services/bookings?payment=cancelled`,
+        notification_id: ipnId,
+        billing_address: pesapalBillingAddress,
+      });
+      if (!result.order_tracking_id || !result.redirect_url) throw new Error("Pesapal did not return a payment redirect URL");
+      await saveServiceBookingProviderReference(payment.id, String(result.order_tracking_id));
+      return { reference, redirectUrl: result.redirect_url, amount, type: installment, provider };
+    }
     const result = await initiateMpesaServiceStk({ amount, phone: normalizedPhone, reference, type: installment, origin });
     await saveServiceBookingProviderReference(payment.id, result.checkoutRequestId);
     return { reference, amount, type: installment, provider, checkoutRequestId: result.checkoutRequestId };
@@ -156,9 +176,28 @@ export async function reconcileServiceBookingPaymentCallback(references) {
   if (!payment) return null;
   if (payment.status === "COMPLETED") return { settled: false, alreadyPaid: true };
   const provider = paymentProviderFromReference(payment.payheroReference);
-  if (provider === "RETIRED_GATEWAY") return { settled: false, status: "PENDING", needsSupport: true };
   if (provider === "MPESA") return { settled: false, status: "PENDING" };
-
+  if (provider === "PESAPAL") {
+    const incomingTrackingId = references.find((reference) => typeof reference === "string" && !reference.startsWith("SBP-"));
+    if (incomingTrackingId && payment.providerReference && incomingTrackingId !== payment.providerReference) throw new Error("PAYMENT_REFERENCE_MISMATCH");
+    const trackingId = payment.providerReference || incomingTrackingId;
+    if (!trackingId) return { settled: false, status: "PENDING", needsSupport: true };
+    const providerResult = await getPesapalTransactionStatus(trackingId);
+    const merchantReference = providerResult.merchant_reference || providerResult.merchantReference;
+    if (merchantReference && merchantReference !== payment.payheroReference) throw new Error("PAYMENT_REFERENCE_MISMATCH");
+    if (!payment.providerReference) {
+      if (merchantReference !== payment.payheroReference) throw new Error("PAYMENT_REFERENCE_MISMATCH");
+      await saveServiceBookingProviderReference(payment.id, trackingId);
+    }
+    const status = normalizePesapalStatus(providerResult);
+    if (status === PAYMENT_RESULT.FAILED || status === PAYMENT_RESULT.INVALID) {
+      await failServiceBookingPayment(payment.id, payment.payheroReference);
+      return { settled: false, status: "FAILED" };
+    }
+    if (status !== PAYMENT_RESULT.COMPLETED) return { settled: false, status: "PENDING" };
+    const receipt = providerResult.confirmation_code || providerResult.confirmationCode || providerResult.order_tracking_id || trackingId;
+    return settleServiceBookingPayment([payment.payheroReference], getPesapalAmount(providerResult), String(receipt), providerResult.payment_phone || providerResult.phone_number);
+  }
   const providerReference = payment.providerReference || references.find((reference) => typeof reference === "string" && !reference.startsWith("SBP-"));
   if (!providerReference) return { settled: false, status: "PENDING", needsSupport: true };
   let payload;

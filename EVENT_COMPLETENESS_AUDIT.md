@@ -72,6 +72,7 @@ The platform has a **strong foundation** for event marketing and ticket sales, w
 **What's Working:**
 - ✅ Short checkout flow: select ticket → enter info → pay → confirm
 - ✅ M-Pesa payment option
+- ✅ Pesapal payment option
 - ✅ Payment callback validation before issuing ticket
 - ✅ Idempotency controls prevent duplicate charges
 - ✅ Duplicate ticket creation prevented with guardrails
@@ -84,6 +85,7 @@ The platform has a **strong foundation** for event marketing and ticket sales, w
 
 **Minor Gaps:**
 - No transparent fee display before payment (mentioned in messaging only)
+- Payment phone field required for Pesapal but optional context check could be clearer
 
 ---
 

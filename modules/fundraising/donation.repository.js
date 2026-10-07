@@ -17,7 +17,7 @@ export function findDonationByIdempotencyKey(idempotencyKey) {
 export async function createDonationOrGetExisting(data) {
   try {
     return await prisma.$transaction(async (tx) => {
-      // Serialize per donor across payment requests and recurring jobs. API limits
+      // Serialize per donor across both providers and recurring jobs. API limits
       // alone can be bypassed by alternating endpoints or concurrent requests.
       await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${data.donorId} FOR UPDATE`;
       const existing = await tx.donation.findUnique({ where: { idempotencyKey: data.idempotencyKey } });
@@ -121,11 +121,32 @@ export function findDonationByProviderReference(paymentProvider, providerReferen
   });
 }
 
+export function findPesapalDonationForCallback(trackingId, merchantReference) {
+  const references = [];
+  if (trackingId) references.push({ providerReference: trackingId });
+  if (merchantReference) references.push({ providerMerchantReference: merchantReference });
+  if (!references.length) return Promise.resolve(null);
+  return prisma.donation.findFirst({ where: { paymentProvider: "pesapal", OR: references } });
+}
+
 export function findPendingMpesaDonationsBefore(cutoff, take = 100) {
   return prisma.donation.findMany({
     where: {
       status: "pending",
       paymentProvider: "mpesa",
+      updatedAt: { lte: cutoff },
+    },
+    select: { id: true },
+    orderBy: { updatedAt: "asc" },
+    take,
+  });
+}
+
+export function findPendingPesapalDonationsBefore(cutoff, take = 100) {
+  return prisma.donation.findMany({
+    where: {
+      status: "pending",
+      paymentProvider: "pesapal",
       updatedAt: { lte: cutoff },
     },
     select: { id: true },
@@ -141,9 +162,32 @@ export function findDonationForMpesaReconciliation(id) {
   });
 }
 
+export function findDonationForPesapalReconciliation(id) {
+  return prisma.donation.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      campaignId: true,
+      status: true,
+      paymentProvider: true,
+      providerReference: true,
+      providerMerchantReference: true,
+      amountCents: true,
+      chargeAmountCents: true,
+    },
+  });
+}
+
 export function touchPendingDonationForMpesaReconciliation(id, now = new Date()) {
   return prisma.donation.updateMany({
     where: { id, status: "pending", paymentProvider: "mpesa" },
+    data: { updatedAt: now },
+  });
+}
+
+export function touchPendingDonationForPesapalReconciliation(id, now = new Date()) {
+  return prisma.donation.updateMany({
+    where: { id, status: "pending", paymentProvider: "pesapal" },
     data: { updatedAt: now },
   });
 }
@@ -186,5 +230,25 @@ export async function saveDonationProviderReference(id, paymentProvider, provide
     data: { providerReference },
   });
   if (result.count !== 1) return null;
+  return prisma.donation.findUnique({ where: { id } });
+}
+
+export async function saveDonationPesapalMerchantReference(id, merchantReference) {
+  const result = await prisma.donation.updateMany({
+    where: { id, status: "pending", paymentProvider: "pesapal", providerMerchantReference: null },
+    data: { providerMerchantReference: merchantReference },
+  });
+  if (!result.count) return null;
+  return prisma.donation.findUnique({ where: { id } });
+}
+
+export async function saveDonationPesapalCheckout(id, merchantReference, trackingId, checkoutUrl) {
+  const result = await prisma.donation.updateMany({
+    // A verified callback may settle the donation before submitOrder returns.
+    // Save checkout metadata without changing that terminal payment status.
+    where: { id, paymentProvider: "pesapal", providerMerchantReference: merchantReference, OR: [{ providerReference: null }, { providerReference: trackingId }] },
+    data: { providerReference: trackingId, providerCheckoutUrl: checkoutUrl },
+  });
+  if (!result.count) return null;
   return prisma.donation.findUnique({ where: { id } });
 }

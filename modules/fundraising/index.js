@@ -8,10 +8,10 @@ export { openFundraisingDispute, closeFundraisingDispute, reviewFundraisingDispu
 export { createFundraisingCampaign, submitFundraisingCampaignForReview, updateFundraisingCampaign } from "./campaign.service.js";
 export { assertCampaignStatusTransition } from "./campaign-state.js";
 export { canTransitionFundraisingDispute, assertFundraisingDisputeTransition } from "./dispute-state.js";
-export { reconcileStaleMpesaDonation, settleMpesaFundraisingDonation } from "./donation-callback.service.js";
+export { reconcileStaleMpesaDonation, reconcileStalePesapalDonation, settleMpesaFundraisingDonation, settlePesapalFundraisingDonation } from "./donation-callback.service.js";
 export { canTransitionDonationStatus } from "./donation-state.js";
 export { runStaleMpesaDonationReconciliation } from "./donation-reconciliation-job.service.js";
-export { listStaleMpesaDonationIds, MAX_DONATION_AMOUNT_CENTS, MIN_DONATION_AMOUNT_CENTS, startMpesaDonation, transitionDonationStatus } from "./donation.service.js";
+export { listStaleMpesaDonationIds, listStalePesapalDonationIds, MAX_DONATION_AMOUNT_CENTS, MIN_DONATION_AMOUNT_CENTS, startMpesaDonation, startPesapalDonation, transitionDonationStatus } from "./donation.service.js";
 export { getCampaignDonationTotal } from "./donation.repository.js";
 export { calculateFundraisingDonationFees, getFundraisingFeeConfig } from "./donation-fees.service.js";
 export { getPublicCampaignActivity } from "./campaign-activity.service.js";

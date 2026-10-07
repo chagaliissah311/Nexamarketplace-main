@@ -1,5 +1,5 @@
 import { initiatePayHeroPayment } from "@/lib/payhero";
-import { findPayHeroCheckoutOrders, findCheckoutUser, savePayHeroCheckout } from "./payments.repository.js";
+import { findPayHeroCheckoutOrders, findPesapalCheckoutUser, savePayHeroCheckout } from "./payments.repository.js";
 
 export async function createPayHeroCheckout({ userId, orderIds, paymentPhone = "", origin }) {
   const ids = [...new Set((orderIds || []).filter((id) => typeof id === "string" && id.trim()).map((id) => id.trim()))];
@@ -9,7 +9,7 @@ export async function createPayHeroCheckout({ userId, orderIds, paymentPhone = "
   const amount = orders.reduce((sum, order) => sum + Number(order.total), 0);
   if (!Number.isFinite(amount) || amount <= 0) throw new Error("Invalid payment amount");
   const reference = `NEXA-${orders[0].id}-${Date.now()}`;
-  const user = await findCheckoutUser(userId);
+  const user = await findPesapalCheckoutUser(userId);
   const callbackUrl = process.env.PAYHERO_CALLBACK_URL?.trim() || `${origin}/api/payhero/callback`;
   const provider = await initiatePayHeroPayment({ amount, phone: paymentPhone, reference, callbackUrl, customerName: user?.email });
   const query = new URLSearchParams({ payment: "processing", reference: provider.reference });

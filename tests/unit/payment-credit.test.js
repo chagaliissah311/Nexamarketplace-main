@@ -5,11 +5,12 @@ const { db, provider } = vi.hoisted(() => ({
   provider: vi.fn(),
 }));
 vi.mock("@/lib/prisma", () => ({ default: db }));
-
+vi.mock("@/lib/pesapal", () => ({ getPesapalTransactionStatus: provider }));
 vi.mock("@/lib/logger", () => ({ default: { child: () => ({ error: vi.fn(), warn: vi.fn() }) } }));
 vi.mock("@/modules/catalog/index.js", () => ({ classifyListing: vi.fn(), LISTING_KIND: { EVENT: "EVENT" } }));
 vi.mock("@/modules/orders/index.js", () => ({ paidOrderStatus: () => "CONFIRMED" }));
 
+import { settlePesapalPayment } from "../../modules/payments/pesapal-settlement.service.js";
 import { settleVerifiedMpesaOrder } from "../../modules/payments/payments.repository.js";
 
 describe("vendor payment credits", () => {
@@ -30,6 +31,25 @@ describe("vendor payment credits", () => {
       return { count: 1 };
     });
     db.vendorBalance.upsert.mockImplementation(async ({ create }) => { balance += create.balance; });
+  });
+
+  it("credits a 500 Pesapal order only once across repeated confirmations", async () => {
+    await settlePesapalPayment("tracking-1");
+    await settlePesapalPayment("tracking-1");
+    expect(balance).toBe(500);
+    expect(db.vendorBalance.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it("credits only the winner of simultaneous Pesapal confirmations", async () => {
+    await Promise.all([settlePesapalPayment("tracking-1"), settlePesapalPayment("tracking-1")]);
+    expect(balance).toBe(500);
+  });
+
+  it("does not credit again when fulfillment fails and payment is retried", async () => {
+    db.order.update.mockRejectedValueOnce(new Error("fulfillment failed"));
+    await settlePesapalPayment("tracking-1");
+    await settlePesapalPayment("tracking-1");
+    expect(balance).toBe(500);
   });
 
   it("credits only the winner of simultaneous M-Pesa reconciliation", async () => {

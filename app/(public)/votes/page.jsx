@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@clerk/nextjs";
-import { ENABLED_PAYMENT_PROVIDERS, PAYMENT_PROVIDER_LABELS, PAYMENTS_UNAVAILABLE_MESSAGE, isPaymentProviderEnabled } from "@/lib/paymentProviders";
+import { ENABLED_PAYMENT_PROVIDERS, PAYMENT_PROVIDER_LABELS } from "@/lib/paymentProviders";
 import useSWR from "swr";
 import VotingCountdown from "@/components/VotingCountdown";
 
@@ -48,7 +48,7 @@ export default function VotePage() {
   const [selectedOption, setSelectedOption] = useState(null);
   const [voteCount, setVoteCount] = useState(1);
   const [phoneNumber, setPhoneNumber] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState(ENABLED_PAYMENT_PROVIDERS[0] || "");
+  const [paymentMethod, setPaymentMethod] = useState("PESAPAL");
   const [voting, setVoting] = useState(false);
   const [userVotes, setUserVotes] = useState([]);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
@@ -178,7 +178,6 @@ export default function VotePage() {
   };
 
   const confirmVote = useCallback(async () => {
-    if (!isPaymentProviderEnabled(paymentMethod)) return alert(PAYMENTS_UNAVAILABLE_MESSAGE);
     if (!pendingVote) return;
     const { optionId, voteCount, phone } = pendingVote;
     setVoting(true);
@@ -194,6 +193,18 @@ export default function VotePage() {
 
       await savePhoneToProfile(phone);
       localStorage.setItem("votePhone", phone);
+
+      if (paymentMethod === "PESAPAL") {
+        const pesapalRes = await fetch("/api/pesapal/vote/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ voteId: voteData.vote.id }),
+        });
+        const pesapalData = await pesapalRes.json();
+        if (!pesapalRes.ok || !pesapalData.redirectUrl) throw new Error(pesapalData.error || "Pesapal checkout failed");
+        window.location.assign(pesapalData.redirectUrl);
+        return;
+      }
 
       if (paymentMethod === "MPESA") {
         const mpesaRes = await fetch("/api/stkpush", {
@@ -219,7 +230,7 @@ export default function VotePage() {
         return;
       }
 
-      throw new Error("Payments are currently unavailable.");
+      throw new Error("Pesapal checkout did not return a payment redirect.");
     } catch (e) {
       alert(e.message);
     } finally {
@@ -336,13 +347,13 @@ export default function VotePage() {
                 <div className="flex gap-4 mb-2 text-sm font-semibold">
                   <span>Payment method</span>
                 </div>
-                {!ENABLED_PAYMENT_PROVIDERS.length && <p role="status">{PAYMENTS_UNAVAILABLE_MESSAGE}</p>}<div className="mb-3 flex flex-wrap gap-4 text-sm">{ENABLED_PAYMENT_PROVIDERS.map((provider) => <label key={provider}><input type="radio" name="vote-payment" value={provider} checked={paymentMethod === provider} onChange={() => setPaymentMethod(provider)} className="mr-2" />{PAYMENT_PROVIDER_LABELS[provider] || provider}</label>)}</div>
+                <div className="mb-3 flex flex-wrap gap-4 text-sm">{ENABLED_PAYMENT_PROVIDERS.map((provider) => <label key={provider}><input type="radio" name="vote-payment" value={provider} checked={paymentMethod === provider} onChange={() => setPaymentMethod(provider)} className="mr-2" />{PAYMENT_PROVIDER_LABELS[provider] || provider}</label>)}</div>
                 <label className="block text-sm font-medium mb-1">Payment phone number</label>
                 <input value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="2547XXXXXXXX" className="w-full border rounded-lg px-3 py-2" />
                 {userPhone && <p className="text-xs text-green-600 mt-1">✓ Saved: {userPhone}</p>}
               </div>
 
-              <button onClick={handleVoteClick} disabled={voting || !isPaymentProviderEnabled(paymentMethod)} className="w-full bg-red-600 hover:bg-red-700 disabled:bg-red-400 text-white font-semibold py-3 rounded-lg transition">
+              <button onClick={handleVoteClick} disabled={voting} className="w-full bg-red-600 hover:bg-red-700 disabled:bg-red-400 text-white font-semibold py-3 rounded-lg transition">
                 {voting ? "Processing..." : `Vote now — KES ${totalPay.toLocaleString()}`}
               </button>
             </div>
@@ -477,7 +488,7 @@ export default function VotePage() {
             <p className="text-xs text-gray-400 text-center">Complete payment using your selected method.</p>
             <div className="flex gap-3">
               <button onClick={() => setShowConfirm(false)} className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition">Cancel</button>
-              <button onClick={confirmVote} disabled={voting || !isPaymentProviderEnabled(paymentMethod)} className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition disabled:opacity-50">
+              <button onClick={confirmVote} disabled={voting} className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition disabled:opacity-50">
                 {voting ? "Processing..." : "Confirm & Pay"}
               </button>
             </div>

@@ -4,7 +4,7 @@ import { calculateFundraisingDonationFees } from "../../lib/fundraisingDonationF
 const config = {
   platformFeeBps: 500,
   mpesa: { providerFeeBps: 250, providerFixedFeeCents: 25 },
-
+  pesapal: { providerFeeBps: 300, providerFixedFeeCents: 40 },
 };
 
 describe("fundraising donation fee quotes", () => {
@@ -30,7 +30,7 @@ describe("fundraising donation fee quotes", () => {
     });
   });
 
-it("rejects non-safe gift totals", () => {
-    expect(() => calculateFundraisingDonationFees({ amountCents: Number.MAX_SAFE_INTEGER, paymentProvider: "mpesa", coverFees: true, config: { ...config, platformFeeBps: 10_000 } })).toThrow("INVALID_DONATION_FEE_TOTAL");
+  it("rejects non-safe gift totals", () => {
+    expect(() => calculateFundraisingDonationFees({ amountCents: Number.MAX_SAFE_INTEGER, paymentProvider: "pesapal", coverFees: true, config: { ...config, platformFeeBps: 10_000 } })).toThrow("INVALID_DONATION_FEE_TOTAL");
   });
 });

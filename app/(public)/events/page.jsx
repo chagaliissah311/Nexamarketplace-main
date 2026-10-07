@@ -4,13 +4,14 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, MapPin, Search, SlidersHorizontal, Ticket } from "lucide-react";
 import { format } from "date-fns";
+import { admissionTiers, isAuditionOnly } from "@/lib/eventTicketing";
 import Loading from "@/components/Loading";
 import { eventMatchesFilters } from "@/lib/eventDiscovery";
 import { getYouTubeThumbnailUrl } from "@/lib/youtube";
 
 const initialFilters = { search: "", location: "", category: "", dateRange: "", priceMax: "", userLat: "", userLng: "" };
 const lowestPrice = (event) => {
-  const prices = (event.ticketTiers || []).map((tier) => Number(tier.price)).filter(Number.isFinite);
+  const prices = admissionTiers(event).map((tier) => Number(tier.price)).filter(Number.isFinite);
   return prices.length ? Math.min(...prices) : 0;
 };
 
@@ -37,7 +38,7 @@ export default function EventsPage() {
       <header className="overflow-hidden rounded-3xl bg-slate-950 px-6 py-10 text-white md:px-10">
         <p className="text-xs font-semibold uppercase tracking-[0.22em] text-violet-300">NexaAfriqa events</p>
         <h1 className="mt-3 max-w-3xl text-3xl font-bold md:text-5xl">Find your next unforgettable experience</h1>
-        <div className="mt-3 flex flex-wrap items-center gap-4"><p className="max-w-2xl text-sm leading-6 text-slate-300">Discover verified events and see transparent availability. Online payments are currently unavailable.</p><Link href="/organizer/dashboard" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-100">Host an event</Link></div>
+        <div className="mt-3 flex flex-wrap items-center gap-4"><p className="max-w-2xl text-sm leading-6 text-slate-300">Discover verified events, see transparent availability, and pay securely with Pesapal.</p><Link href="/organizer/dashboard" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-100">Host an event</Link></div>
         <label className="mt-7 flex max-w-2xl items-center gap-3 rounded-2xl bg-white px-4 py-3 text-slate-900 shadow-lg">
           <Search className="h-5 w-5 text-slate-400" /><span className="sr-only">Search events or organizers</span>
           <input value={filters.search} onChange={(event) => setFilter("search", event.target.value)} className="w-full bg-transparent text-sm outline-none" placeholder="Search by event, organizer or venue" />
@@ -74,7 +75,8 @@ export default function EventsPage() {
         <div className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {visibleEvents.map((event, index) => {
             const price = lowestPrice(event);
-            const tiers = event.ticketTiers || [];
+            const auditionOnly = isAuditionOnly(event);
+            const tiers = admissionTiers(event);
             const remaining = tiers.reduce((sum, tier) => sum + (tier.capacity == null ? 0 : Math.max(tier.capacity - (tier.soldCount || 0), 0)), 0);
             const soldOut = tiers.length > 0 && tiers.every((tier) => tier.capacity != null && tier.soldCount >= tier.capacity);
             const coverImage = event.heroImage || event.product?.images?.[0] || getYouTubeThumbnailUrl(event.promoVideoUrl);
@@ -82,7 +84,7 @@ export default function EventsPage() {
               <div className="h-36 bg-gradient-to-br from-violet-500 via-indigo-600 to-slate-900 bg-cover bg-center p-4" style={coverImage ? { backgroundImage: `linear-gradient(to top, rgba(15,23,42,.35), rgba(15,23,42,.05)), url(${coverImage})` } : undefined}>{index < 3 && <span className="rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-800">Featured</span>}</div>
               <div className="p-5"><h3 className="text-lg font-bold text-slate-900"><Link href={`/events/${event.slug}`}>{event.title}</Link></h3>
                 <div className="mt-3 space-y-2 text-sm text-slate-500"><p className="flex items-center gap-2"><CalendarDays className="h-4 w-4" />{format(new Date(event.startsAt), "EEE, dd MMM · h:mm a")}</p><p className="flex items-center gap-2"><MapPin className="h-4 w-4" />{event.venue || "Venue to be confirmed"}</p></div>
-                <div className="mt-5 flex items-end justify-between border-t border-slate-100 pt-4"><div><p className="text-xs text-slate-400">From</p><p className="font-bold text-slate-900">{price === 0 ? "Free" : `KES ${price.toLocaleString()}`}</p></div><div className={`text-right text-xs font-semibold ${soldOut ? "text-rose-600" : remaining > 0 && remaining <= 10 ? "text-amber-700" : "text-emerald-700"}`}><Ticket className="mr-1 inline h-4 w-4" />{soldOut ? "Sold out" : remaining > 0 ? `${remaining} remaining` : "Available"}</div></div>
+                <div className="mt-5 flex items-end justify-between border-t border-slate-100 pt-4"><div><p className="text-xs text-slate-400">{auditionOnly ? "Performer applications" : "From"}</p><p className="font-bold text-slate-900">{auditionOnly ? "Audition registration" : price === 0 ? "Free" : `KES ${price.toLocaleString()}`}</p></div><div className={`text-right text-xs font-semibold ${soldOut ? "text-rose-600" : remaining > 0 && remaining <= 10 ? "text-amber-700" : "text-emerald-700"}`}><Ticket className="mr-1 inline h-4 w-4" />{auditionOnly ? "View audition times" : soldOut ? "Sold out" : remaining > 0 ? `${remaining} remaining` : "Available"}</div></div>
                 <Link href={`/events/${event.slug}`} className="mt-5 flex w-full items-center justify-center rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white">View event</Link>
               </div>
             </article>;

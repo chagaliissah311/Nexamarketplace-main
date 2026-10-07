@@ -1095,11 +1095,15 @@ export function getVoteForReconciliation(voteId) {
 export function getReconciledVote(voteId) {
   return prisma.vote.findUnique({ where: { id: voteId } });
 }
-
+export function findPendingPesapalVote(voteId, userId) {
+  return prisma.vote.findFirst({ where: { id: voteId, userId, paymentMethod: "PESAPAL", paymentStatus: "PENDING" } });
+}
 export function findPendingPayHeroVote(voteId, userId) {
   return prisma.vote.findFirst({ where: { id: voteId, userId, paymentMethod: "PAYHERO", paymentStatus: "PENDING" } });
 }
-
+export function attachVotePesapalTracking(id, pesapalTrackingId, pesapalMerchantReference) {
+  return prisma.vote.update({ where: { id }, data: { pesapalTrackingId, pesapalMerchantReference } });
+}
 export function attachVotePayHeroTracking(id, reference, checkoutRequestId) {
   return prisma.vote.update({ where: { id }, data: { paymentRef: reference, checkoutRequestId } });
 }

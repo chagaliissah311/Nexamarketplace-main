@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request) {
   if (!isPaymentProviderEnabled("MPESA")) {
-    return NextResponse.json({ success: false, error: "M-Pesa is temporarily unavailable. Please try again later." }, { status: 503 });
+    return NextResponse.json({ success: false, error: "M-Pesa is temporarily unavailable. Please use Pesapal." }, { status: 503 });
   }
   let claimedVoteId = null;
   try {
@@ -42,7 +42,7 @@ export async function POST(request) {
     if (!userId) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
-
+    
     const { amount, phone, orderId, orderIds } = await request.json();
     const normalizedPhone = normalizeMpesaPhone(phone);
     if (!/^254\d{9,12}$/.test(normalizedPhone)) {
@@ -200,7 +200,7 @@ export async function POST(request) {
     const mpesaNow = new Date();
     const eatOffset = 3 * 60 * 60 * 1000; // EAT is UTC+3
     const eatDate = new Date(mpesaNow.getTime() + eatOffset);
-
+    
     const timestamp = eatDate.getUTCFullYear().toString() +
       (eatDate.getUTCMonth() + 1).toString().padStart(2, '0') +
       eatDate.getUTCDate().toString().padStart(2, '0') +
@@ -268,7 +268,7 @@ export async function POST(request) {
   if (data.ResponseCode === "0") {
     if (data.CheckoutRequestID) {
       await attachStkCheckout(orders.map((order) => order.id), voteIds, data.CheckoutRequestID, normalizedPhone);
-
+      
       await createAuditLog({
         userId,
         entityType: "MPESA_STK_PUSH",

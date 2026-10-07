@@ -2,28 +2,28 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   findDonationByProviderReference: vi.fn(),
-
+  findPesapalDonationForCallback: vi.fn(),
   findDonationStatus: vi.fn(),
   updateDonationStatusIfCurrent: vi.fn(),
   verifyStkPayment: vi.fn(),
-
+  getPesapalTransactionStatus: vi.fn(),
   auditCreate: vi.fn(),
   queueReceipt: vi.fn(),
 }));
 
 vi.mock("@/modules/fundraising/donation.repository.js", () => ({
   findDonationByProviderReference: mocks.findDonationByProviderReference,
-
+  findPesapalDonationForCallback: mocks.findPesapalDonationForCallback,
   findDonationStatus: mocks.findDonationStatus,
   updateDonationStatusIfCurrent: mocks.updateDonationStatusIfCurrent,
 }));
 vi.mock("@/lib/mpesaStkQuery", () => ({ verifyStkPayment: mocks.verifyStkPayment }));
-
+vi.mock("@/lib/pesapal", () => ({ getPesapalTransactionStatus: mocks.getPesapalTransactionStatus }));
 vi.mock("@/modules/fundraising/donation-events.service.js", () => ({ queueFundraisingDonationReceipt: mocks.queueReceipt }));
 vi.mock("@/lib/prisma", () => ({ default: { auditLog: { create: mocks.auditCreate } } }));
 vi.mock("@/lib/logger", () => ({ default: { child: () => ({ error: vi.fn(), warn: vi.fn() }) } }));
 
-import { settleMpesaFundraisingDonation } from "@/modules/fundraising";
+import { settleMpesaFundraisingDonation, settlePesapalFundraisingDonation } from "@/modules/fundraising";
 
 const pendingDonation = (overrides = {}) => ({
   id: "donation-1",
@@ -136,5 +136,51 @@ describe("M-Pesa donation callback", () => {
 
     expect(mocks.updateDonationStatusIfCurrent).toHaveBeenCalledWith("donation-1", "pending", "failed", undefined);
     expect(result).toMatchObject({ handled: true, settled: false, status: "failed" });
+  });
+});
+
+describe("Pesapal donation callback", () => {
+  it("confirms a pending donation after provider status and amount verification", async () => {
+    mocks.findPesapalDonationForCallback.mockResolvedValue(pendingDonation({ paymentProvider: "pesapal", providerReference: "pesapal-track-1", providerMerchantReference: "merchant-1" }));
+    mocks.getPesapalTransactionStatus.mockResolvedValue({ status_code: 1, order_tracking_id: "pesapal-track-1", merchant_reference: "merchant-1", amount: 150, confirmation_code: "PESA123" });
+    mocks.findDonationStatus.mockResolvedValue({ id: "donation-1", status: "pending" });
+    mocks.updateDonationStatusIfCurrent.mockResolvedValue({ status: "confirmed" });
+
+    const result = await settlePesapalFundraisingDonation({ trackingId: "pesapal-track-1", ipAddress: "203.0.113.3" });
+
+    expect(mocks.getPesapalTransactionStatus).toHaveBeenCalledWith("pesapal-track-1");
+    expect(mocks.updateDonationStatusIfCurrent).toHaveBeenCalledWith("donation-1", "pending", "confirmed", "PESA123");
+    expect(result).toMatchObject({ handled: true, settled: true, status: "confirmed" });
+  });
+
+  it("audits duplicate callbacks without changing a confirmed donation", async () => {
+    mocks.findPesapalDonationForCallback.mockResolvedValue(pendingDonation({ status: "confirmed", paymentProvider: "pesapal", providerReference: "pesapal-track-1", providerMerchantReference: "merchant-1" }));
+    mocks.getPesapalTransactionStatus.mockResolvedValue({ status_code: 1, order_tracking_id: "pesapal-track-1", merchant_reference: "merchant-1", amount: 150 });
+
+    const result = await settlePesapalFundraisingDonation({ trackingId: "pesapal-track-1" });
+
+    expect(result).toMatchObject({ settled: true, alreadyProcessed: true, reason: "DUPLICATE" });
+    expect(mocks.updateDonationStatusIfCurrent).not.toHaveBeenCalled();
+    expect(mocks.auditCreate).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ action: "DONATION_CALLBACK_DUPLICATE" }) }));
+  });
+
+  it("audits amount mismatch and leaves the donation pending", async () => {
+    mocks.findPesapalDonationForCallback.mockResolvedValue(pendingDonation({ paymentProvider: "pesapal", providerReference: "pesapal-track-1", providerMerchantReference: "merchant-1" }));
+    mocks.getPesapalTransactionStatus.mockResolvedValue({ status_code: 1, order_tracking_id: "pesapal-track-1", merchant_reference: "merchant-1", amount: 149 });
+
+    const result = await settlePesapalFundraisingDonation({ trackingId: "pesapal-track-1" });
+
+    expect(result.reason).toBe("DONATION_CALLBACK_AMOUNT_MISMATCH");
+    expect(mocks.updateDonationStatusIfCurrent).not.toHaveBeenCalled();
+  });
+
+  it("rejects a provider tracking ID mismatch without changing the donation", async () => {
+    mocks.findPesapalDonationForCallback.mockResolvedValue(pendingDonation({ paymentProvider: "pesapal", providerReference: "pesapal-track-1", providerMerchantReference: "merchant-1" }));
+    mocks.getPesapalTransactionStatus.mockResolvedValue({ status_code: 1, order_tracking_id: "other-tracking-id", merchant_reference: "merchant-1", amount: 150 });
+
+    const result = await settlePesapalFundraisingDonation({ trackingId: "pesapal-track-1" });
+
+    expect(result.reason).toBe("DONATION_CALLBACK_REFERENCE_MISMATCH");
+    expect(mocks.updateDonationStatusIfCurrent).not.toHaveBeenCalled();
   });
 });

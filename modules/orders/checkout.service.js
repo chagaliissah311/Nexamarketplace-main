@@ -1,10 +1,7 @@
 // Checkout application service. Consumers import through modules/orders/index.js.
 import prisma from "@/lib/prisma";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
-
-import { ENABLED_PAYMENT_PROVIDERS } from "@/lib/paymentProviders";
-
-const supportedPaymentMethods = ENABLED_PAYMENT_PROVIDERS;
+import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
 
 function isValidItem(item) {
   if (!item || typeof item !== "object") return false;
@@ -20,7 +17,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
     throw new Error("Invalid items");
   }
 
-  if (!supportedPaymentMethods.includes(paymentMethod)) {
+  if (!isPaymentProviderEnabled(paymentMethod)) {
     throw new Error(`Payment method ${paymentMethod || "UNKNOWN"} is not supported`);
   }
 
@@ -51,13 +48,16 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
   const [products, checkingUser] = await Promise.all([
     prisma.product.findMany({
       where: { id: { in: productIds }, isAvailable: true },
-      select: { id: true, price: true, type: true, maxCapacity: true, name: true, storeId: true, ticketsSold: true, event: { select: { id: true, ticketTiers: true } } },
+      select: { id: true, price: true, type: true, isCustomService: true, maxCapacity: true, name: true, storeId: true, ticketsSold: true, event: { select: { id: true, ticketTiers: true } } },
     }),
     prisma.user.findUnique({ where: { id: userId }, select: { role: true } }),
   ]);
 
   if (products.length !== productIds.length) {
     throw new Error("One or more products are unavailable or invalid");
+  }
+  if (products.some((product) => product.isCustomService)) {
+    throw new Error("Custom services must be booked through the service quote flow");
   }
   if (coupon?.storeId && products.some((product) => product.storeId !== coupon.storeId)) throw new Error("Coupon does not apply to every item in this checkout");
   if (coupon?.eventId && products.some((product) => product.event?.id !== coupon.eventId)) throw new Error("Coupon does not apply to this event");
@@ -105,7 +105,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
   }
 
   const transactionActions = [];
-
+  
   // ⏱️ PAYMENT TTL: 15 minutes for pending gateway payments
   const paymentTTL = 15 * 60 * 1000; // 15 minutes in milliseconds
   const now = new Date();
@@ -165,8 +165,8 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
           shippingAddress: shippingAddress || undefined,
           isCouponUsed: Boolean(coupon),
           coupon: coupon ? { code: coupon.code, description: coupon.description, discount: Number(coupon.discount) } : undefined,
-          paymentInitiatedAt: now,
-          paymentExpiresAt: paymentExpiresAt,
+          paymentInitiatedAt: paymentMethod === "PESAPAL" ? now : undefined,
+          paymentExpiresAt: paymentMethod === "PESAPAL" ? paymentExpiresAt : undefined,
           orderItems: { create: orderItemsCreate },
         },
         include: { orderItems: true },

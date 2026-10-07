@@ -9,6 +9,8 @@ Configure the fee policy in the deployment environment:
 | `FUNDRAISING_PLATFORM_FEE_BPS` | Platform fee in basis points; 100 bps = 1% | `0` |
 | `FUNDRAISING_MPESA_FEE_BPS` | M-Pesa percentage fee in basis points | `0` |
 | `FUNDRAISING_MPESA_FIXED_FEE_CENTS` | M-Pesa fixed fee in KES cents | `0` |
+| `FUNDRAISING_PESAPAL_FEE_BPS` | Pesapal percentage fee in basis points | `0` |
+| `FUNDRAISING_PESAPAL_FIXED_FEE_CENTS` | Pesapal fixed fee in KES cents | `0` |
 
 Set provider values from the current commercial tariff for the merchant account before enabling fee coverage in production. Provider tariffs can vary by account and transaction type. Zero defaults intentionally avoid inventing or charging a fee before the operator configures an approved policy.
 
@@ -16,7 +18,7 @@ When the donor covers fees, provider percentage fees are grossed up against the 
 
 ## Disputes and refunds
 
-Open disputes hold the campaign's beneficiary proceeds out of payout availability until finance resolves the case. Cancelling a campaign creates or reopens a refund case for each confirmed donation; it does not send funds automatically because the original payment destination is not retained. Finance confirms the donor's destination and resolves each case through the supported refund workflow. M-Pesa refunds use the explicitly configured FUNDRAISING_REFUND_POLICY (full_charge or donation_only); there is no default. Fee shortfalls require separately funded platform accounts and FUNDRAISING_REFUND_FEE_SOURCE=platform. See fundraising-phase6.md before enabling refunds. The recipient phone is collected during finance review, encrypted at rest, and checked against the provider callback before settlement.  Unknown or failed M-Pesa outcomes remain reserved until manually reconciled.
+Open disputes hold the campaign's beneficiary proceeds out of payout availability until finance resolves the case. Cancelling a campaign creates or reopens a refund case for each confirmed donation; it does not send funds automatically because the original payment destination is not retained. Finance confirms the donor's destination and resolves each case through the supported refund workflow. M-Pesa refunds use the explicitly configured FUNDRAISING_REFUND_POLICY (full_charge or donation_only); there is no default. Fee shortfalls require separately funded platform accounts and FUNDRAISING_REFUND_FEE_SOURCE=platform. See fundraising-phase6.md before enabling refunds. The recipient phone is collected during finance review, encrypted at rest, and checked against the provider callback before settlement. Pesapal refunds are completed in the provider portal, then recorded by finance with the provider refund reference. Unknown or failed M-Pesa outcomes remain reserved until manually reconciled.
 
 ## Notifications and campaign updates
 

@@ -7,12 +7,10 @@ import Loading from "@/components/Loading";
 import { MapPin, X } from "lucide-react";
 import clientLogger from '@/lib/clientLogger'
 
-import { ENABLED_PAYMENT_PROVIDERS, PAYMENTS_UNAVAILABLE_MESSAGE } from "@/lib/paymentProviders";
-
 export default function RentalsPage() {
   const [rentals, setRentals] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [booking, setBooking] = useState({ loading: false, error: "", phone: "", preferredDate: "", notes: "", paymentMethod: "" });
+  const [booking, setBooking] = useState({ loading: false, error: "", phone: "", preferredDate: "", notes: "", paymentMethod: "PESAPAL" });
   const [bookingHouseId, setBookingHouseId] = useState(null);
 
   const openBooking = (house) => setBookingHouseId(house.id);
@@ -32,7 +30,7 @@ export default function RentalsPage() {
       if (res.ok) {
         alert("Booking request sent! Awaiting landlord confirmation.");
         closeBooking();
-        setBooking({ loading: false, error: "", phone: "", preferredDate: "", notes: "", paymentMethod: "" });
+        setBooking({ loading: false, error: "", phone: "", preferredDate: "", notes: "", paymentMethod: "PESAPAL" });
       } else {
         setBooking((p) => ({ ...p, loading: false, error: data.error || "Booking failed" }));
       }
@@ -75,7 +73,7 @@ export default function RentalsPage() {
               </Link>
               <div className="p-5 flex-1 flex flex-col">
                 <h3 className="font-bold text-slate-800 line-clamp-1">{house.name}</h3>
-
+                
                 <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
                   <MapPin size={12} /> {house.location || "Eldoret / Location Pending"}
                 </p>
@@ -125,7 +123,7 @@ export default function RentalsPage() {
             </div>
             <div>
               <div className="flex gap-4 mb-3 text-sm font-semibold text-slate-700">
-                <p role="status">{PAYMENTS_UNAVAILABLE_MESSAGE}</p>
+                <label><input type="radio" checked={booking.paymentMethod === 'PESAPAL'} onChange={() => setBooking((p) => ({ ...p, paymentMethod: 'PESAPAL' }))} /> Pesapal</label>
               </div>
               <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Payment phone number <span className="text-red-500">*</span></label>
               <input type="tel" value={booking.phone} onChange={(e) => setBooking((p) => ({ ...p, phone: e.target.value }))} placeholder="2547..." className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400" />
@@ -140,7 +138,7 @@ export default function RentalsPage() {
             </div>
             {booking.error && <p className="text-red-600 text-xs">{booking.error}</p>}
             <div className="flex gap-3">
-              <button onClick={startBooking} disabled={booking.loading || !ENABLED_PAYMENT_PROVIDERS.length} className="flex-1 bg-green-600 text-white text-sm font-bold py-2.5 rounded-xl hover:bg-green-700 disabled:opacity-50 transition">{booking.loading ? "Submitting..." : "Submit Booking Request"}</button>
+              <button onClick={startBooking} disabled={booking.loading} className="flex-1 bg-green-600 text-white text-sm font-bold py-2.5 rounded-xl hover:bg-green-700 disabled:opacity-50 transition">{booking.loading ? "Submitting..." : "Submit Booking Request"}</button>
               <button onClick={closeBooking} disabled={booking.loading} className="px-4 py-2.5 border border-slate-200 text-slate-600 text-sm font-bold rounded-xl hover:bg-slate-50 transition">Cancel</button>
             </div>
           </div>

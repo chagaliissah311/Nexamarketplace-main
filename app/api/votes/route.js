@@ -32,7 +32,7 @@ export async function POST(request) {
       return NextResponse.json({ success: false, error: "Too many requests" }, { status: 429 });
     }
     const body = await request.json();
-    const { optionId, voteCount, phoneNumber, paymentMethod = "", pollId } = body;
+    const { optionId, voteCount, phoneNumber, paymentMethod = "PESAPAL", pollId } = body;
     if (!optionId || !voteCount || !phoneNumber) {
       return NextResponse.json({ success: false, error: "optionId, voteCount and phoneNumber are required" }, { status: 400 });
     }
