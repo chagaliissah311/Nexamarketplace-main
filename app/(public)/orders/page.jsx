@@ -1,4 +1,5 @@
 'use client'
+import PaymentAvailability from "@/components/PaymentAvailability";
 import PageTitle from "@/components/PageTitle"
 import { useCallback, useEffect, useState } from "react";
 import OrderItem from "@/components/OrderItem";
@@ -301,7 +302,7 @@ export default function Orders() {
                                             <p className="text-sm font-semibold text-slate-800">Booking #{order.id?.slice(-8).toUpperCase()}</p>
                                             <p className="text-sm text-slate-600">Amount due: <strong>KES {Number(order.total || 0).toLocaleString()}</strong></p>
                                         </div>
-                                        <button
+                                        <PaymentAvailability><button
                                             type="button"
                                             data-testid="pay-booking-fee"
                                             className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
@@ -309,7 +310,7 @@ export default function Orders() {
                                             onClick={() => startPayment(order)}
                                         >
                                             {processingOrderId === order.id ? 'Starting payment...' : isExpiredOrder(order) ? 'Retry payment' : 'Pay booking fee'}
-                                        </button>
+                                        </button></PaymentAvailability>
                                     </div>
                                 ))}
                             </div>
@@ -376,7 +377,7 @@ export default function Orders() {
                                 </div>
                                 {(isAwaitingPayment(order) || isExpiredOrder(order) || isViewingPaymentDue(order)) && (
                                     <div className="mt-3 flex flex-wrap justify-end gap-2">
-                                        <button
+                                        <PaymentAvailability><button
                                             type="button"
                                             data-testid="pay-booking-fee"
                                             disabled={processingOrderId === order.id}
@@ -384,7 +385,7 @@ export default function Orders() {
                                             className="rounded-md bg-slate-900 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
                                         >
                                             {processingOrderId === order.id ? 'Working...' : isExpiredOrder(order) ? 'Retry payment' : isViewingPaymentDue(order) ? 'Pay booking fee' : 'Pay now'}
-                                        </button>
+                                        </button></PaymentAvailability>
                                         {canCancelOrder(order) && <button
                                             type="button"
                                             disabled={processingOrderId === order.id}

@@ -1,5 +1,6 @@
 'use client'
 
+import PaymentAvailability from "@/components/PaymentAvailability";
 import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
@@ -76,9 +77,9 @@ export default function StudyPaymentButton({ contributionId }) {
     <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-3">
       <p className="font-semibold text-slate-900">Pay KES 10 to download this PDF</p>
       <p className="text-sm text-slate-600">You will be redirected to Pesapal to complete payment securely.</p>
-      <button type="button" onClick={startPayment} disabled={loading || waitingForPayment} className="w-full rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+      <PaymentAvailability><button type="button" onClick={startPayment} disabled={loading || waitingForPayment} className="w-full rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
         {loading ? 'Opening Pesapal...' : waitingForPayment ? 'Waiting for payment...' : 'Pay with Pesapal'}
-      </button>
+      </button></PaymentAvailability>
     </div>
   )
 }

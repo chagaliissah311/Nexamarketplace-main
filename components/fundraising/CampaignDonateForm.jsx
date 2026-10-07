@@ -1,5 +1,7 @@
 'use client';
 
+import { PAYMENT_MAINTENANCE_ENABLED } from "@/lib/paymentMaintenance";
+import PaymentAvailability from "@/components/PaymentAvailability";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
@@ -94,6 +96,7 @@ export default function CampaignDonateForm({ campaignId, slug, feeConfig, initia
 
   async function startDonation(event) {
     event.preventDefault();
+    if (PAYMENT_MAINTENANCE_ENABLED) return;
     setError("");
     const amountKes = Number(amount);
     if (!Number.isSafeInteger(amountKes) || amountKes < 10 || amountKes > 10_000_000) {
@@ -294,10 +297,10 @@ export default function CampaignDonateForm({ campaignId, slug, feeConfig, initia
               </fieldset>
 
               {error ? <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
-              <button type="submit" disabled={isSubmitting} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:cursor-wait disabled:opacity-60">
+              <PaymentAvailability><button type="submit" disabled={isSubmitting} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:cursor-wait disabled:opacity-60">
                 {isSubmitting ? t("startSecureCheckout") : paymentProvider === "mpesa" ? t("sendMpesaPrompt") : t("continueToPay", { amount: formatKes(quote.chargeAmountCents, locale) })}
                 {!isSubmitting ? <ArrowRight size={17} aria-hidden="true" /> : null}
-              </button>
+              </button></PaymentAvailability>
               <p className="text-center text-xs leading-5 text-slate-500">Fee rates use the configured fundraising policy; provider fees may vary by account tariff.</p>
             </form>
           )}

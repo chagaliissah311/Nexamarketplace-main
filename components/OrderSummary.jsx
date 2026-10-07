@@ -1,3 +1,4 @@
+import PaymentAvailability from "@/components/PaymentAvailability";
 import { PlusIcon, SquarePenIcon, XIcon } from 'lucide-react';
 import React from 'react'
 import AddressModal from './AddressModal';
@@ -249,13 +250,13 @@ const OrderSummary = ({
                 <p className='font-medium text-right'>{currency}{coupon ? (totalPrice - (coupon.discount / 100 * totalPrice)).toFixed(2) : totalPrice.toLocaleString()}</p>
             </div>
             
-            <button 
+            <PaymentAvailability><button 
                 onClick={handlePlaceOrder} 
                 disabled={isProcessing || hasUnavailableItems}
                 className={`w-full text-white py-2.5 rounded active:scale-95 transition-all ${isProcessing || hasUnavailableItems ? 'bg-slate-400 cursor-not-allowed' : 'bg-slate-700 hover:bg-slate-900'}`}
             >
                 {isProcessing ? 'Opening Pesapal...' : hasUnavailableItems ? 'Remove unavailable items' : 'Place Order'}
-            </button>
+            </button></PaymentAvailability>
 
             {showAddressModal && <AddressModal setShowAddressModal={setShowAddressModal} onAddressAdded={setSelectedAddress} />}
 

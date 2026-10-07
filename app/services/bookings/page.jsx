@@ -1,5 +1,6 @@
 "use client";
 
+import PaymentAvailability from "@/components/PaymentAvailability";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
@@ -198,7 +199,7 @@ export default function ServiceBookingsPage() {
             return <div className="mt-5 flex flex-col gap-2 rounded-2xl border border-[#d8d1bf] bg-white/60 p-4 sm:flex-row sm:flex-wrap sm:items-center">
               <span className="min-h-11 rounded-full border border-[#c9c1ac] bg-white px-4 py-2 text-sm font-medium text-[#263a34]">{selectedProvider}</span>
               <input type="tel" inputMode="tel" disabled={processing} aria-label="Phone number for Pesapal" placeholder="Phone number for Pesapal (optional)" value={phone[booking.id] || ""} onChange={(event) => setPhone({ ...phone, [booking.id]: event.target.value })} className="min-h-11 w-full rounded-full border border-[#c9c1ac] bg-white px-4 text-sm text-[#263a34] disabled:bg-slate-100 sm:w-64"/>
-              <button disabled={busy === booking.id || processing} onClick={() => payInstallment(booking, type)} className="min-h-11 w-full rounded-full bg-[#19825f] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#126b4e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">{busy === booking.id ? "Starting…" : `Pay ${type === "DEPOSIT" ? "deposit" : "balance"} with Pesapal`}</button>
+              <PaymentAvailability><button disabled={busy === booking.id || processing} onClick={() => payInstallment(booking, type)} className="min-h-11 w-full rounded-full bg-[#19825f] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#126b4e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">{busy === booking.id ? "Starting…" : `Pay ${type === "DEPOSIT" ? "deposit" : "balance"} with Pesapal`}</button></PaymentAvailability>
               {selectedProvider === "PESAPAL" && <span className="text-xs text-[#657168]">You will be redirected to Pesapal.</span>}
             </div>;
           })()}

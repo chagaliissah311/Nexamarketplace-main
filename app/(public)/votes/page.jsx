@@ -1,5 +1,6 @@
 "use client";
 
+import PaymentAvailability from "@/components/PaymentAvailability";
 import Image from "next/image";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@clerk/nextjs";
@@ -488,9 +489,9 @@ export default function VotePage() {
             <p className="text-xs text-gray-400 text-center">Complete payment using your selected method.</p>
             <div className="flex gap-3">
               <button onClick={() => setShowConfirm(false)} className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition">Cancel</button>
-              <button onClick={confirmVote} disabled={voting} className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition disabled:opacity-50">
+              <PaymentAvailability><button onClick={confirmVote} disabled={voting} className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition disabled:opacity-50">
                 {voting ? "Processing..." : "Confirm & Pay"}
-              </button>
+              </button></PaymentAvailability>
             </div>
           </div>
         </div>
