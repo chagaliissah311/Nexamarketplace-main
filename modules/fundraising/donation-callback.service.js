@@ -1,9 +1,8 @@
 import { z } from "zod";
-import { getPesapalAmount, normalizePesapalStatus, PAYMENT_RESULT } from "@/modules/payments";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
-import { getPesapalTransactionStatus } from "@/lib/pesapal";
+
 import { appendFundraisingAuditLog } from "./fundraising.service.js";
-import { findDonationByProviderReference, findDonationForMpesaReconciliation, findDonationForPesapalReconciliation, findDonationStatus, findPesapalDonationForCallback, touchPendingDonationForMpesaReconciliation, touchPendingDonationForPesapalReconciliation } from "./donation.repository.js";
+import { findDonationByProviderReference, findDonationForMpesaReconciliation, findDonationStatus, touchPendingDonationForMpesaReconciliation } from "./donation.repository.js";
 import { transitionDonationStatus } from "./donation.service.js";
 import { queueFundraisingDonationReceipt } from "./donation-events.service.js";
 
@@ -18,14 +17,6 @@ const mpesaCallbackInput = z.object({
   amountKes: z.number().finite().nonnegative().optional(),
   receipt: z.string().trim().min(1).max(128).optional(),
   ipAddress: z.string().trim().max(255).optional(),
-});
-
-const pesapalCallbackInput = z.object({
-  trackingId: z.string().trim().min(1).optional(),
-  merchantReference: z.string().trim().min(1).optional(),
-  ipAddress: z.string().trim().max(255).optional(),
-}).refine((input) => Boolean(input.trackingId || input.merchantReference), {
-  message: "A tracking ID or merchant reference is required",
 });
 
 async function auditCallback(donation, action, nextStatus, ipAddress, details = {}) {
@@ -106,58 +97,6 @@ export async function settleMpesaFundraisingDonation(input) {
   return applyVerifiedStatus(donation, "confirmed", callback.receipt, callback.ipAddress, { provider: "mpesa" });
 }
 
-export async function settlePesapalFundraisingDonation(input) {
-  const callback = pesapalCallbackInput.parse(input);
-  const donation = await findPesapalDonationForCallback(callback.trackingId, callback.merchantReference);
-  if (!donation) return { handled: false, reason: "DONATION_NOT_FOUND" };
-  if (callback.merchantReference && donation.providerMerchantReference !== callback.merchantReference) {
-    return recordMismatch(donation, "DONATION_CALLBACK_MERCHANT_REFERENCE_MISMATCH", callback.ipAddress, { merchantReferenceMatched: false });
-  }
-  if (!callback.trackingId) {
-    await auditCallback(donation, "DONATION_CALLBACK_TRACKING_ID_MISSING", donation.status, callback.ipAddress, { provider: "pesapal" });
-    return { handled: true, settled: false, status: "pending", reason: "TRACKING_ID_MISSING" };
-  }
-  if (donation.providerReference && donation.providerReference !== callback.trackingId) {
-    return recordMismatch(donation, "DONATION_CALLBACK_REFERENCE_MISMATCH", callback.ipAddress, { trackingIdMatched: false });
-  }
-
-  const providerResult = await getPesapalTransactionStatus(callback.trackingId);
-  const responseTrackingId = providerResult.order_tracking_id ?? providerResult.orderTrackingId ?? providerResult.OrderTrackingId;
-  if (!responseTrackingId || String(responseTrackingId) !== callback.trackingId) {
-    return recordMismatch(donation, "DONATION_CALLBACK_REFERENCE_MISMATCH", callback.ipAddress, { providerReferenceMatched: false });
-  }
-  const responseMerchantReference = providerResult.merchant_reference ?? providerResult.merchantReference ?? providerResult.OrderMerchantReference;
-  if (donation.providerMerchantReference && String(responseMerchantReference || "") !== donation.providerMerchantReference) {
-    return recordMismatch(donation, "DONATION_CALLBACK_MERCHANT_REFERENCE_MISMATCH", callback.ipAddress, { providerMerchantReferenceMatched: false });
-  }
-
-  const providerStatus = normalizePesapalStatus(providerResult);
-  if (providerStatus === PAYMENT_RESULT.PENDING) {
-    if (donation.status !== "pending") return applyVerifiedStatus(donation, "pending", undefined, callback.ipAddress, { provider: "pesapal" });
-    await auditCallback(donation, "DONATION_CALLBACK_PENDING", donation.status, callback.ipAddress, { provider: "pesapal" });
-    return { handled: true, settled: false, status: "pending" };
-  }
-  if (providerStatus === PAYMENT_RESULT.FAILED || providerStatus === PAYMENT_RESULT.INVALID) {
-    return applyVerifiedStatus(donation, "failed", undefined, callback.ipAddress, { provider: "pesapal" });
-  }
-  if (providerStatus !== PAYMENT_RESULT.COMPLETED) {
-    return recordMismatch(donation, "DONATION_CALLBACK_UNVERIFIED", callback.ipAddress, { provider: "pesapal" });
-  }
-
-  const amountKes = Number(getPesapalAmount(providerResult));
-  const receivedCents = Number.isFinite(amountKes) ? amountKes * 100 : null;
-  const expectedChargeCents = donation.chargeAmountCents ?? donation.amountCents;
-  if (receivedCents === null || !Number.isSafeInteger(receivedCents) || BigInt(receivedCents) !== expectedChargeCents) {
-    return recordMismatch(donation, "DONATION_CALLBACK_AMOUNT_MISMATCH", callback.ipAddress, {
-      expectedAmountCents: expectedChargeCents.toString(),
-      receivedAmountCents: receivedCents,
-    });
-  }
-
-  const receipt = providerResult.confirmation_code ?? providerResult.confirmationCode ?? providerResult.payment_reference;
-  return applyVerifiedStatus(donation, "confirmed", receipt ? String(receipt) : undefined, callback.ipAddress, { provider: "pesapal" });
-}
-
 export async function reconcileStaleMpesaDonation(donationId) {
   const donation = await findDonationForMpesaReconciliation(donationId);
   if (!donation || donation.status !== "pending" || donation.paymentProvider !== "mpesa") {
@@ -223,32 +162,4 @@ export async function reconcileStaleMpesaDonation(donationId) {
     providerResultCode: resultCode,
   });
   return { reconciled: result.status === "failed", status: result.status || "failed", reason: result.reason };
-}
-
-export async function reconcileStalePesapalDonation(donationId) {
-  const donation = await findDonationForPesapalReconciliation(donationId);
-  if (!donation || donation.status !== "pending" || donation.paymentProvider !== "pesapal") {
-    return { reconciled: false, reason: "NOT_PENDING_PESAPAL_DONATION" };
-  }
-
-  const trackingId = donation.providerReference || null;
-  const merchantReference = donation.providerMerchantReference || null;
-  if (!trackingId && !merchantReference) {
-    const touched = await touchPendingDonationForPesapalReconciliation(donation.id);
-    if (touched.count !== 1) return { reconciled: false, reason: "STATUS_CHANGED" };
-    throw new Error("PESAPAL_DONATION_CHECKOUT_REFERENCE_MISSING");
-  }
-
-  const touched = await touchPendingDonationForPesapalReconciliation(donation.id);
-  if (touched.count !== 1) return { reconciled: false, reason: "STATUS_CHANGED" };
-
-  const settled = await settlePesapalFundraisingDonation({
-    trackingId: trackingId || undefined,
-    merchantReference: merchantReference || undefined,
-  });
-  return {
-    reconciled: settled?.settled ?? false,
-    status: donation.status,
-    reason: settled?.reason || (settled?.handled ? "HANDLED" : "UNHANDLED"),
-  };
 }

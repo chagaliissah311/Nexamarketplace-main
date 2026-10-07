@@ -12,28 +12,26 @@ import toast from "react-hot-toast";
 
 import { useRouter } from "next/navigation"; // ✅ import
 
-import { checkoutDestination } from "@/lib/checkoutDestination";
-import { ENABLED_PAYMENT_PROVIDERS } from "@/lib/paymentProviders";
-
 export default function Cart() {
   const router = useRouter(); // ✅ define router here
 
   const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || "kshs";
-  const { cartItems, isHydrated } = useSelector((state) => state.cart);
+  const { cartItems } = useSelector((state) => state.cart);
   const dispatch = useDispatch();
 
   const [cartArray, setCartArray] = useState([]);
   const [totalPrice, setTotalPrice] = useState(0);
   const [loading, setLoading] = useState(false);
 
-  const [paymentMethod, setPaymentMethod] = useState(ENABLED_PAYMENT_PROVIDERS[0]);
+  // ➕ New States for M-Pesa Integration
+  const [paymentMethod, setPaymentMethod] = useState("");
   const [mpesaPhone, setMpesaPhone] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const handlePesapalCheckout = async (orderData = {}) => {
+  const handleMpesaCheckout = async (orderData = {}) => {
     setIsProcessing(true);
     try {
-      const orderDataResult = await handleCreateOrder(undefined, { ...orderData, paymentMethod: "PESAPAL", paymentPhone: mpesaPhone }, {
+      const orderDataResult = await handleCreateOrder(undefined, { ...orderData, paymentMethod: "MPESA", paymentPhone: mpesaPhone }, {
         redirectOnSuccess: false,
         clearCartOnSuccess: false,
         successMessage: "",
@@ -42,21 +40,26 @@ export default function Cart() {
       const orders = orderDataResult?.orders || [];
       if (orders.length === 0) return;
 
-      const response = await fetch("/api/pesapal/checkout", {
+      const response = await fetch("/api/stkpush", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderIds: orders.map((order) => order.id), phone: mpesaPhone }),
+        body: JSON.stringify({
+          amount: Number(totalPrice),
+          phone: mpesaPhone,
+          orderIds: orders.map((order) => order.id),
+        }),
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.redirectUrl) {
-        toast.error(result.error || "Pesapal checkout could not be started.");
+      if (!response.ok || !result.success) {
+        toast.error(result.error || "M-Pesa checkout could not be started.");
         return;
       }
 
+      toast.success("M-Pesa payment prompt sent. Complete the payment on your phone.");
       dispatch(clearCart());
-      window.location.assign(result.redirectUrl);
+      router.push("/orders?payment=success");
     } catch (error) {
-      clientLogger.error("Pesapal checkout error:", error);
+      clientLogger.error("M-Pesa checkout error:", error);
       toast.error("A server communication error occurred.");
     } finally {
       setIsProcessing(false);
@@ -111,7 +114,6 @@ export default function Cart() {
      }
    }, [cartItems]);
 
-
   const handleDeleteItemFromCart = (productId) => {
     dispatch(deleteItemFromCart({ productId }));
   };
@@ -124,7 +126,7 @@ export default function Cart() {
       manageProcessing = true,
     } = options;
 
-    if (!mpesaPhone && paymentMethod === "PESAPAL") {
+    if (!mpesaPhone && paymentMethod === "MPESA") {
       toast.error("Please enter your payment phone number.");
       return null;
     }
@@ -163,10 +165,7 @@ export default function Cart() {
       if (res.ok) {
         if (successMessage) toast.success(successMessage);
         if (clearCartOnSuccess) dispatch(clearCart());
-        if (redirectOnSuccess) {
-          const destination = checkoutDestination(data.orders || [], cartArray);
-          router.push(destination);
-        }
+        if (redirectOnSuccess) router.push("/orders");
         return data;
       } else {
         toast.error(data.error || "Failed to create order");
@@ -185,7 +184,7 @@ export default function Cart() {
     createCartArray();
   }, [cartItems, createCartArray]);
 
-  if (!isHydrated || (loading && cartArray.length === 0)) {
+  if (loading && cartArray.length === 0) {
     return (
       <div className="min-h-[80vh] mx-6 flex items-center justify-center text-slate-400">
         <h1 className="text-2xl sm:text-4xl font-semibold">Loading cart...</h1>
@@ -226,7 +225,6 @@ export default function Cart() {
                     <div>
                       <p className="max-sm:text-sm">{item.name}</p>
                       <p className="text-xs text-slate-500">{item.category}</p>
-                      {!item.isAvailable && <p className="text-xs font-medium text-red-600">Unavailable. Remove this item to continue.</p>}
                       <p>{currency}{item.price}</p>
                     </div>
                   </td>
@@ -252,13 +250,12 @@ export default function Cart() {
           <OrderSummary
             totalPrice={totalPrice}
             items={cartArray}
-            hasUnavailableItems={cartArray.some((item) => !item.isAvailable)}
             paymentMethod={paymentMethod}
             setPaymentMethod={setPaymentMethod}
             mpesaPhone={mpesaPhone}
             setMpesaPhone={setMpesaPhone}
             isProcessing={isProcessing}
-            onPesapalPay={handlePesapalCheckout}
+            onMpesaPay={handleMpesaCheckout}
             onCreateOrder={handleCreateOrder}
           />
         </div>

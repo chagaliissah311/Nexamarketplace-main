@@ -19,16 +19,9 @@ test("critical private journeys reject anonymous requests", async ({ request }) 
   const cases = [
     request.get("/api/messages"),
     request.post("/api/messages", { data: { vendorId: "vendor_1", body: "Hello" } }),
-    request.post("/api/pesapal/checkout", { data: { orderIds: ["order_1"] } }),
     request.post("/api/store/create", { data: {} }),
   ];
 
   const responses = await Promise.all(cases);
   for (const response of responses) expect(response.status()).toBe(401);
-});
-
-test("payment callbacks reject malformed provider payloads", async ({ request }) => {
-  const pesapal = await request.post("/api/pesapal/callback", { data: {} });
-  expect(pesapal.status()).toBe(400);
-  await expect(pesapal.json()).resolves.toMatchObject({ error: "OrderTrackingId is required" });
 });

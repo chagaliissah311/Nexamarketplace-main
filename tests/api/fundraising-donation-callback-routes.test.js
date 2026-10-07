@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   verifyMpesaToken: vi.fn(),
   validateJsonRequest: vi.fn(),
   settleMpesaFundraisingDonation: vi.fn(),
-  settlePesapalFundraisingDonation: vi.fn(),
+
   revalidateTag: vi.fn(),
   auth: vi.fn(),
   getStatus: vi.fn(),
@@ -30,7 +30,7 @@ vi.mock("@/lib/requestValidation", () => ({ validateJsonRequest: mocks.validateJ
 vi.mock("@/lib/cache", () => ({ invalidateCacheTag: mocks.invalidateCacheTag }));
 vi.mock("@/modules/fundraising", () => ({
   settleMpesaFundraisingDonation: mocks.settleMpesaFundraisingDonation,
-  settlePesapalFundraisingDonation: mocks.settlePesapalFundraisingDonation,
+
   getFundraisingDonationStatusForDonor: mocks.getStatus,
   FUNDRAISING_CAMPAIGNS_TAG: "fundraising-campaigns",
   fundraisingActivityTag: mocks.fundraisingActivityTag,
@@ -38,7 +38,6 @@ vi.mock("@/modules/fundraising", () => ({
 vi.mock("@/lib/logger", () => ({ default: { child: () => ({ error: vi.fn(), info: vi.fn() }) } }));
 
 import { POST as mpesaPost } from "@/app/api/fundraising/donations/mpesa-callback/route.js";
-import { GET as pesapalGet, POST as pesapalPost } from "@/app/api/fundraising/donations/pesapal-callback/route.js";
 
 describe("fundraising payment callback routes", () => {
   beforeEach(() => {
@@ -50,7 +49,7 @@ describe("fundraising payment callback routes", () => {
     mocks.validateCallbackTimestamp.mockReturnValue({ valid: true });
     mocks.validateJsonRequest.mockReturnValue({ ok: true });
     mocks.settleMpesaFundraisingDonation.mockResolvedValue({ handled: true, settled: true });
-    mocks.settlePesapalFundraisingDonation.mockResolvedValue({ handled: true, settled: true });
+
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -80,37 +79,4 @@ describe("fundraising payment callback routes", () => {
     expect(response.status).toBe(200);
   });
 
-  it("dispatches Pesapal tracking IDs to the provider-verifying service", async () => {
-    const response = await pesapalPost(new Request("https://example.test/api/fundraising/donations/pesapal-callback", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ OrderTrackingId: "pesapal-track-1", OrderMerchantReference: "FUND-donation-1" }),
-    }));
-
-    expect(mocks.settlePesapalFundraisingDonation).toHaveBeenCalledWith({ trackingId: "pesapal-track-1", merchantReference: "FUND-donation-1", ipAddress: "203.0.113.20" });
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toMatchObject({ orderTrackingId: "pesapal-track-1", status: 1 });
-  });
-
-  it("redirects the hosted-checkout browser return to the app", async () => {
-    const response = await pesapalGet(new Request("https://example.test/api/fundraising/donations/pesapal-callback?OrderTrackingId=pesapal-track-1&OrderMerchantReference=FUND-donation-1"));
-
-    expect(response.headers.get("location")).toBe("https://example.test/?fundraising=payment-success");
-  });
-
-  it("returns a signed-in donor to their campaign to verify hosted checkout status", async () => {
-    mocks.auth.mockResolvedValue({ userId: "donor-1" });
-    mocks.getStatus.mockResolvedValue({ id: "donation-1", campaign: { slug: "community-clinic" } });
-
-    const response = await pesapalGet(new Request("https://example.test/api/fundraising/donations/pesapal-callback?OrderTrackingId=pesapal-track-1&donationId=donation-1"));
-
-    expect(mocks.getStatus).toHaveBeenCalledWith("donation-1", "donor-1");
-    expect(response.headers.get("location")).toBe("https://example.test/fundraising/community-clinic?donationId=donation-1");
-  });
-
-  it("does not show payment success for a duplicate failed callback", async () => {
-    mocks.settlePesapalFundraisingDonation.mockResolvedValue({ handled: true, settled: false, alreadyProcessed: true, reason: "DUPLICATE" });
-    const response = await pesapalGet(new Request("https://example.test/api/fundraising/donations/pesapal-callback?OrderTrackingId=failed-track"));
-    expect(response.headers.get("location")).toBe("https://example.test/?fundraising=payment-pending");
-  });
 });

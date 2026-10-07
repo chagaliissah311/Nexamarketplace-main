@@ -5,7 +5,7 @@ import Link from "next/link";
 import toast from "react-hot-toast";
 import { ShieldCheck, Flag, Pin, CalendarDays, CheckCircle2, Clock3, MapPin, RefreshCw } from "lucide-react";
 import styles from "./bookings.module.css";
-import { ENABLED_PAYMENT_PROVIDERS } from "@/lib/paymentProviders";
+import { ENABLED_PAYMENT_PROVIDERS, PAYMENTS_UNAVAILABLE_MESSAGE } from "@/lib/paymentProviders";
 
 const NEXT_ACTIONS = {
   INQUIRY: [{ status: "QUOTED", label: "Send quote", seller: true }, { status: "CANCELLED", label: "Cancel" }],
@@ -92,6 +92,7 @@ export default function ServiceBookingsPage() {
   }
 
   async function payInstallment(booking, type, refresh = false) {
+    if (!refresh && !ENABLED_PAYMENT_PROVIDERS.length) return toast.error(PAYMENTS_UNAVAILABLE_MESSAGE);
     setBusy(booking.id);
     try {
       const response = await fetch(`/api/services/bookings/${booking.id}/payment`, {
@@ -107,9 +108,6 @@ export default function ServiceBookingsPage() {
         else if (data.results?.some((result) => result?.providerVerified)) toast("M-Pesa confirmed payment; the receipt is still awaiting confirmation. Do not pay again.");
         else if (data.results?.some((result) => result?.status === "PENDING")) toast("Payment confirmation is still pending. Do not pay again.");
         else toast.success("Payment status checked");
-      } else if (data.payment?.provider === "PESAPAL" && data.payment.redirectUrl) {
-        window.location.assign(data.payment.redirectUrl);
-        return;
       } else toast.success(`${type === "DEPOSIT" ? "Deposit" : "Balance"} M-Pesa prompt sent`);
       load();
     } catch (error) {
@@ -195,11 +193,12 @@ export default function ServiceBookingsPage() {
             if (booking.payments?.some((entry) => entry.status === "REQUIRES_REVIEW")) return null;
             if (processing) return <div className="mt-5 rounded-2xl border border-[#d8d1bf] bg-white/60 p-4 text-sm"><p>Payment awaiting confirmation. If you have already paid, do not pay again.</p><button disabled={busy === booking.id} onClick={() => payInstallment(booking, type, true)} className="mt-3 min-h-11 rounded-full border border-[#c9c1ac] px-4 py-2 font-medium">Check payment status</button></div>;
             const selectedProvider = ENABLED_PAYMENT_PROVIDERS[0];
+            if (!selectedProvider) return <p role="status" className="mt-5 p-4">{PAYMENTS_UNAVAILABLE_MESSAGE}</p>;
             return <div className="mt-5 flex flex-col gap-2 rounded-2xl border border-[#d8d1bf] bg-white/60 p-4 sm:flex-row sm:flex-wrap sm:items-center">
               <span className="min-h-11 rounded-full border border-[#c9c1ac] bg-white px-4 py-2 text-sm font-medium text-[#263a34]">{selectedProvider}</span>
-              <input type="tel" inputMode="tel" disabled={processing} aria-label="Phone number for Pesapal" placeholder="Phone number for Pesapal (optional)" value={phone[booking.id] || ""} onChange={(event) => setPhone({ ...phone, [booking.id]: event.target.value })} className="min-h-11 w-full rounded-full border border-[#c9c1ac] bg-white px-4 text-sm text-[#263a34] disabled:bg-slate-100 sm:w-64"/>
-              <button disabled={busy === booking.id || processing} onClick={() => payInstallment(booking, type)} className="min-h-11 w-full rounded-full bg-[#19825f] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#126b4e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">{busy === booking.id ? "Starting…" : `Pay ${type === "DEPOSIT" ? "deposit" : "balance"} with Pesapal`}</button>
-              {selectedProvider === "PESAPAL" && <span className="text-xs text-[#657168]">You will be redirected to Pesapal.</span>}
+              <input type="tel" inputMode="tel" disabled={processing} aria-label="Payment phone number" placeholder="Payment phone number (optional)" value={phone[booking.id] || ""} onChange={(event) => setPhone({ ...phone, [booking.id]: event.target.value })} className="min-h-11 w-full rounded-full border border-[#c9c1ac] bg-white px-4 text-sm text-[#263a34] disabled:bg-slate-100 sm:w-64"/>
+              <button disabled={busy === booking.id || processing} onClick={() => payInstallment(booking, type)} className="min-h-11 w-full rounded-full bg-[#19825f] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#126b4e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">{busy === booking.id ? "Starting…" : `Pay ${type === "DEPOSIT" ? "deposit" : "balance"} `}</button>
+
             </div>;
           })()}
         </article>;

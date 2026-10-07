@@ -1,9 +1,8 @@
 import prisma from "@/lib/prisma";
 import { getSellerNetAmount, recordOrderEarnings, recordRefundDebit } from "@/modules/earnings";
 
-export function findPesapalCheckoutOrders(userId, orderIds) { return prisma.order.findMany({ where: { id: { in: orderIds }, userId, paymentMethod: "PESAPAL", isPaid: false }, select: { id: true, total: true } }); }
-export function findPesapalCheckoutUser(userId) { return prisma.user.findUnique({ where: { id: userId }, select: { email: true } }); }
-export function savePesapalCheckout(userId, orderIds, data) { return prisma.order.updateMany({ where: { id: { in: orderIds }, userId, isPaid: false }, data }); }
+export function findCheckoutUser(userId) { return prisma.user.findUnique({ where: { id: userId }, select: { email: true } }); }
+
 export function findPayHeroCheckoutOrders(userId, orderIds) { return prisma.order.findMany({ where: { id: { in: orderIds }, userId, paymentMethod: "PAYHERO", isPaid: false }, select: { id: true, total: true } }); }
 export function savePayHeroCheckout(userId, orderIds, data) { return prisma.order.updateMany({ where: { id: { in: orderIds }, userId, isPaid: false }, data }); }
 export function findPayHeroOrders(reference) { return prisma.order.findMany({ where: { payheroReference: reference }, include: { orderItems: true }, orderBy: { createdAt: "asc" } }); }
@@ -34,43 +33,6 @@ export async function settlePayHeroOrders(references, amount, receipt, phone) {
       if (!capacityExceeded) for (const item of order.orderItems) await tx.product.update({ where: { id: item.productId }, data: { ticketsSold: { increment: item.quantity } } });
     }
     return { settled: true, capacityExceeded, orderIds: orders.map((order) => order.id) };
-  });
-}
-
-export function findPesapalOrders(trackingId, merchantReference) {
-  return prisma.order.findMany({
-    where: {
-      OR: [
-        { pesapalTrackingId: trackingId },
-        ...(merchantReference ? [{ pesapalMerchantReference: merchantReference }] : []),
-      ],
-    },
-    include: { orderItems: { include: { product: { select: { type: true } } } } }, orderBy: { createdAt: "asc" },
-  });
-}
-
-export async function findPesapalTrackingIdByMerchantReference(merchantReference) {
-  if (!merchantReference) return null;
-  const order = await prisma.order.findFirst({
-    where: { pesapalMerchantReference: merchantReference },
-    select: { pesapalTrackingId: true },
-  });
-  return order?.pesapalTrackingId || null;
-}
-
-export function findPendingPesapalTrackingIds(userId, limit = 3, now = new Date()) {
-  const reconciliationCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-  return prisma.order.findMany({
-    where: {
-      userId,
-      isPaid: false,
-      pesapalTrackingId: { not: null },
-      paymentInitiatedAt: { gte: reconciliationCutoff },
-    },
-    orderBy: { paymentInitiatedAt: "desc" },
-    take: Math.min(Math.max(Number(limit) || 3, 1), 5),
-    distinct: ["pesapalTrackingId"],
-    select: { pesapalTrackingId: true },
   });
 }
 

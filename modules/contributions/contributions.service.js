@@ -590,10 +590,6 @@ export async function markContributionOrderPaid(orderId, mpesaReceipt) {
     data: { isPaid: true, mpesaReceipt },
   });
 }
-export async function prepareContributionPesapalCheckout(orderId, userId) {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
-  return { email: user?.email || "", saveTracking: (trackingId, merchantReference) => prisma.contributionOrder.update({ where: { id: orderId }, data: { pesapalTrackingId: trackingId, pesapalMerchantReference: merchantReference } }) };
-}
 
 export async function requestPayout(userId, amount) {
   const result = await prisma.$transaction(async (tx) => {

@@ -32,11 +32,7 @@
 - `FUNDRAISING_TRANSFER_CALLBACK_ORIGIN` set to the canonical HTTPS origin.
 - `FUNDRAISING_TRANSFER_CALLBACK_SECRET` must be at least 32 characters and kept stable.
 
-**Pesapal**
 
-- `PESAPAL_ENVIRONMENT=production` (use the sandbox value in staging).
-- `PESAPAL_CONSUMER_KEY`, `PESAPAL_CONSUMER_SECRET`, `PESAPAL_IPN_ID`.
-- `PESAPAL_CANCEL_URL` may be set to the production cancellation destination.
 
 **Email and SMS**
 
@@ -47,13 +43,13 @@
 
 **Fees and telemetry**
 
-- Set the approved fee policy: `FUNDRAISING_PLATFORM_FEE_BPS`, `FUNDRAISING_MPESA_FEE_BPS`, `FUNDRAISING_MPESA_FIXED_FEE_CENTS`, `FUNDRAISING_PESAPAL_FEE_BPS`, `FUNDRAISING_PESAPAL_FIXED_FEE_CENTS`.
+- Set the approved fee policy: `FUNDRAISING_PLATFORM_FEE_BPS`, `FUNDRAISING_MPESA_FEE_BPS`, `FUNDRAISING_MPESA_FIXED_FEE_CENTS`.
 - Confirm production Sentry project/DSN ownership. `sendDefaultPii` is disabled; client replay masks all text and inputs. Set `SENTRY_TRACES_SAMPLE_RATE` to an approved rate (default 0.1 for server/edge).
 
 ## Sandbox to production
 
 1. Keep payment providers in sandbox until checkout, callbacks, reconciliation, refunds, and B2C payouts have passed staging tests with provider test accounts.
-2. Configure production credentials, callback URLs, IP allowlists, Pesapal IPN registration, and B2C callback origin/secret in the secret manager.
+2. Configure production credentials, callback URLs, IP allowlists, and B2C callback origin/secret in the secret manager.
 3. Deploy the app and migrations before enabling live donation traffic. Verify `/api/status`, the Inngest endpoint, Redis, and private R2 access.
 4. Make one controlled low-value production donation, verify the provider callback and receipt, then test one consented SMS confirmation.
 5. Reconcile the test donation; validate fee allocation, receipt PDF, campaign totals, provider receipt, and the admin export.

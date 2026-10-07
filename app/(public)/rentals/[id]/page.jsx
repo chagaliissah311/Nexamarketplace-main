@@ -8,6 +8,8 @@ import Image from "next/image"
 import RatingModal from "@/components/RatingModal"
 import clientLogger from '@/lib/clientLogger'
 
+import { ENABLED_PAYMENT_PROVIDERS, PAYMENTS_UNAVAILABLE_MESSAGE } from "@/lib/paymentProviders";
+
 export default function RentalBookingPage() {
   const params = useParams()
   const rentalId = params?.id
@@ -21,7 +23,7 @@ export default function RentalBookingPage() {
   const [preferredDate, setPreferredDate] = useState("")
   const [notes, setNotes] = useState("")
   const [requiresApproval, setRequiresApproval] = useState(false)
-  const [paymentMethod, setPaymentMethod] = useState("PESAPAL")
+  const [paymentMethod, setPaymentMethod] = useState("")
 
   useEffect(() => {
     if (!rentalId) return
@@ -268,7 +270,7 @@ export default function RentalBookingPage() {
 <form onSubmit={handleBookViewing} className="space-y-4 max-w-md">
   <div>
     <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
-      Pesapal contact phone <span className="text-red-500">*</span>
+      Contact phone <span className="text-red-500">*</span>
     </label>
     <input
       type="tel"
@@ -310,7 +312,7 @@ export default function RentalBookingPage() {
 
   {bookingStatus === "success" && !requiresApproval && (
     <div className="bg-green-50 border border-green-200 text-green-700 rounded-xl p-3 text-xs">
-      Booking request submitted. Complete payment through Pesapal when the landlord approves the viewing.
+      Booking request submitted. Online payments are currently unavailable.
     </div>
   )}
 
@@ -320,11 +322,11 @@ export default function RentalBookingPage() {
     </div>
   )}
 
-                <p className="text-sm font-semibold text-slate-700">Payment method: Pesapal</p>
+                <p className="text-sm font-semibold text-slate-700">{PAYMENTS_UNAVAILABLE_MESSAGE}</p>
                 <button
                   type="submit"
                   data-testid="request-viewing"
-                  disabled={bookingStatus === "loading"}
+                  disabled={bookingStatus === "loading" || !ENABLED_PAYMENT_PROVIDERS.length}
                   className="w-full bg-green-600 text-white text-sm font-bold py-3 rounded-xl hover:bg-green-700 disabled:opacity-50 transition flex items-center justify-center gap-2"
                 >
                   {bookingStatus === "loading" ? (

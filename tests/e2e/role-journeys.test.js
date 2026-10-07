@@ -6,7 +6,7 @@ const accounts = {
   admin: { id: "user_admin_01", name: "Nexa Admin", email: "admin@example.test" },
 };
 
-const { prisma, auth, checkRateLimit, createPesapalCheckout } = vi.hoisted(() => ({
+const { prisma, auth, checkRateLimit } = vi.hoisted(() => ({
   prisma: {
     order: { findFirst: vi.fn(), update: vi.fn() },
     store: { findFirst: vi.fn() },
@@ -14,7 +14,7 @@ const { prisma, auth, checkRateLimit, createPesapalCheckout } = vi.hoisted(() =>
   },
   auth: vi.fn(),
   checkRateLimit: vi.fn(),
-  createPesapalCheckout: vi.fn(),
+
 }));
 
 vi.mock("@/lib/prisma", () => ({ default: prisma }));
@@ -22,9 +22,7 @@ vi.mock("@clerk/nextjs/server", () => ({ auth }));
 vi.mock("@/lib/redisRateLimiter", () => ({ checkRateLimit }));
 vi.mock("@/lib/cache", () => ({ invalidateCacheTag: vi.fn() }));
 vi.mock("@/services/notification.service", () => ({ notifyRentalBookingDecided: vi.fn() }));
-vi.mock("@/services/pesapal-checkout.service", () => ({ createPesapalCheckout }));
 
-import { POST as startCustomerPayment } from "@/app/api/orders/[orderId]/pay/route.js";
 import { PATCH as updateVendorOrder } from "@/app/api/store/orders/route.js";
 import { updateOrderStatus } from "@/services/adminOrder.service.js";
 
@@ -32,34 +30,6 @@ describe("role journeys", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     checkRateLimit.mockResolvedValue({ allowed: true });
-  });
-
-  it("lets an authenticated customer retry payment only for their own order", async () => {
-    auth.mockResolvedValue({ userId: accounts.customer.id });
-    prisma.order.findFirst.mockResolvedValue({
-      id: "order_rental_01",
-      total: 8500,
-      isPaid: false,
-      status: "VIEWING_COMPLETED",
-      paymentMethod: "PESAPAL",
-      paymentPhone: "254712345678",
-      mpesaPhone: null,
-      orderItems: [{ product: { category: "KENYAN_RENTAL_HOUSES" } }],
-    });
-    prisma.order.update.mockResolvedValue({ id: "order_rental_01" });
-    createPesapalCheckout.mockResolvedValue({ redirectUrl: "https://pay.pesapal.com/checkout", trackingId: "tracking_01" });
-
-    const response = await startCustomerPayment(
-      new Request("http://localhost/api/orders/order_rental_01/pay", { method: "POST", body: JSON.stringify({}) }),
-      { params: { orderId: "order_rental_01" } },
-    );
-
-    expect(response.status).toBe(200);
-    expect(prisma.order.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "order_rental_01", userId: accounts.customer.id } }));
-    expect(createPesapalCheckout).toHaveBeenCalledWith(expect.objectContaining({
-      userId: accounts.customer.id,
-      orderIds: ["order_rental_01"],
-    }));
   });
 
   it("lets a vendor transition only an order belonging to their store", async () => {

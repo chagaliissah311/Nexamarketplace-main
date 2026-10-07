@@ -8,7 +8,8 @@ import clientLogger from '@/lib/clientLogger'
 import { useAuth } from '@clerk/nextjs';
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ENABLED_PAYMENT_PROVIDERS } from "@/lib/paymentProviders";
+
+import { isPaymentProviderEnabled, PAYMENTS_UNAVAILABLE_MESSAGE } from "@/lib/paymentProviders";
 
 export default function Orders() {
     const { userId } = useAuth();
@@ -73,13 +74,14 @@ export default function Orders() {
     }, [fetchOrders, orders, router, searchParams]);
 
     const startPayment = async (order) => {
+        if (!isPaymentProviderEnabled(order.paymentMethod)) return toast.error(PAYMENTS_UNAVAILABLE_MESSAGE);
         setProcessingOrderId(order.id)
         setActionError('')
         try {
             const response = await fetch(`/api/orders/${order.id}/pay`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ paymentMethod: ENABLED_PAYMENT_PROVIDERS[0], phone: order.paymentPhone || order.mpesaPhone }),
+                body: JSON.stringify({ paymentMethod: order.paymentMethod, phone: order.paymentPhone || order.mpesaPhone }),
             })
             const data = await response.json()
             if (!response.ok) throw new Error(data.error || 'Payment could not be started')
@@ -305,10 +307,10 @@ export default function Orders() {
                                             type="button"
                                             data-testid="pay-booking-fee"
                                             className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
-                                            disabled={processingOrderId === order.id}
+                                            disabled={processingOrderId === order.id || !isPaymentProviderEnabled(order.paymentMethod)}
                                             onClick={() => startPayment(order)}
                                         >
-                                            {processingOrderId === order.id ? 'Starting payment...' : isExpiredOrder(order) ? 'Retry payment' : 'Pay booking fee'}
+                                            {!isPaymentProviderEnabled(order.paymentMethod) ? 'Payments unavailable' : processingOrderId === order.id ? 'Starting payment...' : isExpiredOrder(order) ? 'Retry payment' : 'Pay booking fee'}
                                         </button>
                                     </div>
                                 ))}
@@ -355,7 +357,7 @@ export default function Orders() {
                                     <p className="text-xs font-medium text-gray-500 mt-0.5">Total: Ksh {order.total || 0}</p>
                                     <p className="text-[11px] text-slate-500 mt-1">{getPrimaryAccessHint(order)}</p>
                                 </div>
-                                
+
                                 <div>
                                     {(() => {
                                         const badge = getOrderStatusBadge(order)
@@ -365,7 +367,7 @@ export default function Orders() {
                                                     {badge.text}
                                                 </span>
                                                 {(isAwaitingPayment(order) || isViewingPaymentDue(order)) && (
-                                                    <p className="mt-2 text-[11px] text-indigo-600/80 max-w-[180px]">Please complete Pesapal payment to finalize this booking.</p>
+                                                    <p className="mt-2 text-[11px] text-indigo-600/80 max-w-[180px]">{PAYMENTS_UNAVAILABLE_MESSAGE}</p>
                                                 )}
                                                 {isExpiredOrder(order) && (
                                                     <p className="mt-2 text-[11px] text-red-600/80 max-w-[180px]">This booking payment has expired.</p>
@@ -379,11 +381,11 @@ export default function Orders() {
                                         <button
                                             type="button"
                                             data-testid="pay-booking-fee"
-                                            disabled={processingOrderId === order.id}
+                                            disabled={processingOrderId === order.id || !isPaymentProviderEnabled(order.paymentMethod)}
                                             onClick={() => startPayment(order)}
                                             className="rounded-md bg-slate-900 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
                                         >
-                                            {processingOrderId === order.id ? 'Working...' : isExpiredOrder(order) ? 'Retry payment' : isViewingPaymentDue(order) ? 'Pay booking fee' : 'Pay now'}
+                                            {!isPaymentProviderEnabled(order.paymentMethod) ? 'Payments unavailable' : processingOrderId === order.id ? 'Working...' : isExpiredOrder(order) ? 'Retry payment' : isViewingPaymentDue(order) ? 'Pay booking fee' : 'Pay now'}
                                         </button>
                                         {canCancelOrder(order) && <button
                                             type="button"

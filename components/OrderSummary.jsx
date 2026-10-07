@@ -1,20 +1,19 @@
+import { ENABLED_PAYMENT_PROVIDERS, PAYMENT_PROVIDER_LABELS, PAYMENTS_UNAVAILABLE_MESSAGE, isPaymentProviderEnabled } from "@/lib/paymentProviders";
 import { PlusIcon, SquarePenIcon, XIcon } from 'lucide-react';
 import React from 'react'
 import AddressModal from './AddressModal';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
-import { ENABLED_PAYMENT_PROVIDERS, PAYMENT_PROVIDER_LABELS } from '@/lib/paymentProviders';
 
 const OrderSummary = ({ 
     totalPrice, 
     items,
-    hasUnavailableItems = false,
     paymentMethod,
     setPaymentMethod,
     mpesaPhone,
     setMpesaPhone,
     isProcessing,
-    onPesapalPay,
+    onMpesaPay,
     onCreateOrder
 }) => {
 
@@ -55,11 +54,7 @@ const OrderSummary = ({
 
     const handlePlaceOrder = async (e) => {
         e.preventDefault();
-
-        if (hasUnavailableItems) {
-            toast.error('Remove unavailable items before placing your order.');
-            return;
-        }
+        if (!isPaymentProviderEnabled(paymentMethod)) return toast.error(PAYMENTS_UNAVAILABLE_MESSAGE);
 
         const orderData = {
             items: items.map(item => ({ productId: item.id, quantity: item.quantity })),
@@ -88,8 +83,8 @@ const OrderSummary = ({
             orderData.couponCode = coupon.code;
         }
 
-        if (paymentMethod === 'PESAPAL') {
-            onPesapalPay(orderData);
+        if (paymentMethod === 'MPESA') {
+            onMpesaPay(orderData);
             return;
         }
 
@@ -99,17 +94,13 @@ const OrderSummary = ({
     return (
         <div className='w-full max-w-lg lg:max-w-[340px] bg-slate-50/30 border border-slate-200 text-slate-500 text-sm rounded-xl p-7'>
             <h2 className='text-xl font-medium text-slate-600'>Payment Summary</h2>
-            
-            <p className='text-slate-400 text-xs my-4'>Payment Method</p>
-            
-            {ENABLED_PAYMENT_PROVIDERS.map(provider => (
-                <label key={provider} className='mt-2 flex items-center gap-2 font-medium text-slate-700'>
-                    <input type="radio" name="payment" checked={paymentMethod === provider} onChange={() => setPaymentMethod(provider)} />
-                    {PAYMENT_PROVIDER_LABELS[provider] || provider}
-                </label>
-            ))}
 
-            {paymentMethod === 'PESAPAL' && (
+            <p className='text-slate-400 text-xs my-4'>Payment Method</p>
+
+            {!ENABLED_PAYMENT_PROVIDERS.length && <p role="status">{PAYMENTS_UNAVAILABLE_MESSAGE}</p>}
+            {ENABLED_PAYMENT_PROVIDERS.map(provider => <label key={provider}><input type="radio" name="payment" checked={paymentMethod === provider} onChange={() => setPaymentMethod(provider)} />{PAYMENT_PROVIDER_LABELS[provider]}</label>)}
+
+            {paymentMethod === 'MPESA' && (
                 <div className='mt-2 animate-fadeIn'>
                     <label className='text-xs text-slate-400 block mb-1'>Payment Phone Number</label>
                     <input 
@@ -149,7 +140,7 @@ const OrderSummary = ({
                     )
                 }
             </div>
-            
+
             <div className='my-4 py-4 border-y border-slate-200 text-slate-400'>
                 <p>Delivery Type</p>
                 <select 
@@ -243,18 +234,18 @@ const OrderSummary = ({
                     )
                 }
             </div>
-            
+
             <div className='flex justify-between py-4'>
                 <p>Total:</p>
                 <p className='font-medium text-right'>{currency}{coupon ? (totalPrice - (coupon.discount / 100 * totalPrice)).toFixed(2) : totalPrice.toLocaleString()}</p>
             </div>
-            
+
             <button 
                 onClick={handlePlaceOrder} 
-                disabled={isProcessing || hasUnavailableItems}
-                className={`w-full text-white py-2.5 rounded active:scale-95 transition-all ${isProcessing || hasUnavailableItems ? 'bg-slate-400 cursor-not-allowed' : 'bg-slate-700 hover:bg-slate-900'}`}
+                disabled={isProcessing || !isPaymentProviderEnabled(paymentMethod)}
+                className={`w-full text-white py-2.5 rounded active:scale-95 transition-all ${isProcessing ? 'bg-slate-400 cursor-not-allowed' : 'bg-slate-700 hover:bg-slate-900'}`}
             >
-                {isProcessing ? 'Opening Pesapal...' : hasUnavailableItems ? 'Remove unavailable items' : 'Place Order'}
+                {!ENABLED_PAYMENT_PROVIDERS.length ? 'Payments unavailable' : isProcessing ? 'Processing...' : 'Place Order'}
             </button>
 
             {showAddressModal && <AddressModal setShowAddressModal={setShowAddressModal} onAddressAdded={setSelectedAddress} />}

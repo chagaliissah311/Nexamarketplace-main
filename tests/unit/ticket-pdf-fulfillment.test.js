@@ -41,10 +41,10 @@ it.each([{ isPaid: false, status: "PENDING" }, { isPaid: true, status: "REFUNDED
   expect(mocks.transaction).not.toHaveBeenCalled();
 });
 
-it.each(["VIP", "Student", "Early Bird"])("preserves a Pesapal purchase's %s tier through fulfillment and email", async (name) => {
+it.each(["VIP", "Student", "Early Bird"])("preserves a paid purchase's %s tier through fulfillment and email", async (name) => {
   const product = { id: "p1", type: "IN_PERSON_SESSION" };
   const attendeeData = { name: "Guest", email: "guest@example.com" };
-  mocks.order.mockResolvedValue({ id: "o1", isPaid: true, status: "PAID", paymentMethod: "PESAPAL", userId: "u1", orderItems: [{ product, quantity: 2, ticketTierId: "selected-tier", attendeeData }] });
+  mocks.order.mockResolvedValue({ id: "o1", isPaid: true, status: "PAID", paymentMethod: "MPESA", userId: "u1", orderItems: [{ product, quantity: 2, ticketTierId: "selected-tier", attendeeData }] });
   mocks.tickets.mockResolvedValue([{ id: "t1", ticketCode: "CODE", attendeeEmail: attendeeData.email, tier: { id: "selected-tier", name } }]);
   const step = { run: (_name, fn) => fn(), sendEvent: vi.fn() };
   await fulfillPaidOrders.handler({ event: { data: { orderIds: ["o1"] } }, step });

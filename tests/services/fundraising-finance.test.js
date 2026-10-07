@@ -134,18 +134,7 @@ describe("fundraising payout safety", () => {
     expect(db.fundraisingTransfer.create).toHaveBeenCalledWith({ data: expect.objectContaining({ kind: "refund", amountCents: 5000n, reservedCents: 4800n, recipientEncrypted: "encrypted:254712345678" }) });
     expect(db.fundraisingDispute.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: "refund_pending" }) }));
   });
-  it("records a manual provider refund and closes the dispute", async () => {
-    const donation = { id: "donation", campaignId: "campaign", status: "confirmed", paymentProvider: "pesapal", amountCents: 5000n, chargeAmountCents: 5000n, beneficiaryAmountCents: 4800n };
-    const dispute = { id: "dispute", donationId: donation.id, status: "open", donation };
-    db.fundraisingDispute.findUnique = vi.fn().mockResolvedValue(dispute);
-    db.fundraisingTransfer.findUnique = vi.fn().mockResolvedValue(null);
-    db.donation.update = vi.fn();
-    db.fundraisingDispute.updateMany = vi.fn().mockResolvedValue({ count: 1 });
-    const result = await reviewFundraisingDispute("finance", { disputeId: dispute.id, decision: "refund_manual", note: "Pesapal portal refund confirmed", providerReference: "PES-REF-123" });
-    expect(result).toEqual({ id: dispute.id, status: "refunded" });
-    expect(db.donation.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: "refunded" }) }));
-    expect(db.fundraisingDispute.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: "refunded", resolutionNote: expect.stringContaining("PES-REF-123") }) }));
-  });
+
   it("lets a finance admin open a dispute for a confirmed donor's gift", async () => {
     db.donation.findFirst = vi.fn().mockResolvedValue({ id: "donation", campaignId: "campaign" });
     db.donation.findUnique = vi.fn().mockResolvedValue({ id: "donation", status: "confirmed" });
@@ -197,5 +186,17 @@ describe("fundraising payout safety", () => {
       data: expect.objectContaining({ action: "LATE_PAYMENT_REFUND_REVIEW" }),
     }));
     expect(result).toMatchObject({ id: "donation-1", status: "confirmed" });
+  });
+it("records a manual provider refund and closes the dispute", async () => {
+    const donation = { id: "donation", campaignId: "campaign", status: "confirmed", paymentProvider: "retired_gateway", amountCents: 5000n, chargeAmountCents: 5000n, beneficiaryAmountCents: 4800n };
+    const dispute = { id: "dispute", donationId: donation.id, status: "open", donation };
+    db.fundraisingDispute.findUnique = vi.fn().mockResolvedValue(dispute);
+    db.fundraisingTransfer.findUnique = vi.fn().mockResolvedValue(null);
+    db.donation.update = vi.fn();
+    db.fundraisingDispute.updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const result = await reviewFundraisingDispute("finance", { disputeId: dispute.id, decision: "refund_manual", note: "External provider refund confirmed", providerReference: "MANUAL-REF-123" });
+    expect(result).toEqual({ id: dispute.id, status: "refunded" });
+    expect(db.donation.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: "refunded" }) }));
+    expect(db.fundraisingDispute.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: "refunded", resolutionNote: expect.stringContaining("MANUAL-REF-123") }) }));
   });
 });

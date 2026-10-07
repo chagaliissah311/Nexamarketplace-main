@@ -62,7 +62,7 @@ export default async function FundraisingDonorDashboardPage() {
                 <article key={donation.id} className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center">
                   <div className="min-w-0">
                     <Link href={`/fundraising/${donation.campaign.slug}`} className="font-semibold text-slate-900 hover:text-emerald-800">{donation.campaign.title}</Link>
-                    <p className="mt-1 text-sm text-slate-500">{donation.confirmedAt ? new Date(donation.confirmedAt).toLocaleDateString(locale === "sw" ? "sw-KE" : "en-KE", { dateStyle: "medium" }) : messages.donationConfirmed} · {donation.paymentProvider === "mpesa" ? "M-Pesa" : "Pesapal"}{donation.providerReceipt ? ` · ${donation.providerReceipt}` : ""}</p>
+                    <p className="mt-1 text-sm text-slate-500">{donation.confirmedAt ? new Date(donation.confirmedAt).toLocaleDateString(locale === "sw" ? "sw-KE" : "en-KE", { dateStyle: "medium" }) : messages.donationConfirmed} · {donation.paymentProvider === "mpesa" ? "M-Pesa" : "Other"}{donation.providerReceipt ? ` · ${donation.providerReceipt}` : ""}</p>
                   </div>
                   <div className="flex items-center justify-between gap-4 sm:justify-end">
                     <span className="font-semibold text-slate-900">KES {formatKes(donation.amountCents, locale)}</span>

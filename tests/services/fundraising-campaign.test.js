@@ -20,7 +20,7 @@ vi.mock("@/modules/fundraising/fundraising.repository.js", () => ({
 }));
 vi.mock("@/modules/fundraising/fundraising.service.js", () => ({ appendFundraisingAuditLog: mocks.appendFundraisingAuditLog }));
 vi.mock("@/lib/prisma", () => ({ default: { donation: {}, auditLog: {} } }));
-vi.mock("@/lib/pesapal", () => ({ getPesapalConfig: vi.fn(), normalizePesapalBillingAddress: vi.fn(), submitPesapalOrder: vi.fn() }));
+
 vi.mock("@/lib/mpesaStkPush", async (importOriginal) => ({ ...await importOriginal(), initiateMpesaStkPush: vi.fn() }));
 
 import { createFundraisingCampaign, submitFundraisingCampaignForReview, updateFundraisingCampaign } from "@/modules/fundraising";

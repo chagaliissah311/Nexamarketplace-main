@@ -20,8 +20,6 @@
   "prismaDebt": [
     "app/actions/rental-flow.ts",
     "lib/mpesaContributionSettlement.js",
-    "lib/pesapalContributionSettlement.js",
-    "lib/pesapalVoteSettlement.js",
     "lib/push-notifications.ts",
     "lib/queries.js",
     "middlewares/authSeller.js"

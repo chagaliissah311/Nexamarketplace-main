@@ -9,12 +9,9 @@ const provider = vi.hoisted(() => ({ push: vi.fn(), query: vi.fn(), submit: vi.f
 vi.mock("@/lib/prisma", () => ({ default: db }));
 vi.mock("@/lib/mpesaStkPush", () => ({ initiateMpesaStkPush: provider.push, normalizeKenyanMpesaPhone: () => "254712345678" }));
 vi.mock("@/lib/mpesaStkQuery", () => ({ verifyStkPayment: provider.query }));
-vi.mock("@/lib/pesapal", () => ({
-  submitPesapalOrder: provider.submit, getPesapalTransactionStatus: provider.status,
-  getPesapalConfig: () => ({ ipnId: "ipn" }), normalizePesapalBillingAddress: () => ({ email_address: "donor@example.test" }),
-}));
+
 vi.mock("@/modules/fundraising/donation-events.service.js", () => ({ queueFundraisingDonationReceipt: vi.fn().mockResolvedValue({ ids: ["receipt-event-1"] }) }));
-import { startMpesaDonation, startPesapalDonation, transitionDonationStatus, settleMpesaFundraisingDonation, settlePesapalFundraisingDonation, reconcileStaleMpesaDonation, getCampaignDonationTotal } from "@/modules/fundraising";
+import { startMpesaDonation, transitionDonationStatus, settleMpesaFundraisingDonation, reconcileStaleMpesaDonation, getCampaignDonationTotal } from "@/modules/fundraising";
 
 let rows;
 const copy = (row) => row ? { ...row } : null;
@@ -27,7 +24,7 @@ function matches(row, where) {
 }
 const request = { donorId: "donor", campaignId: "campaign", amountCents: 15000, phone: "0712345678", donorEmail: "donor@example.test", idempotencyKey: "payment-attempt-0001" };
 const origin = "https://example.test";
-const starts = { mpesa: startMpesaDonation, pesapal: startPesapalDonation };
+const starts = { mpesa: startMpesaDonation };
 
 function seed(paymentProvider = "mpesa", overrides = {}) {
   const id = `donation-${rows.size + 1}`;
@@ -40,8 +37,7 @@ function callback(row, success = true, amount = 150) {
     provider.query.mockResolvedValue({ verified: success, result: { CheckoutRequestID: row.providerReference, ResultCode: success ? "0" : "1032" } });
     return settleMpesaFundraisingDonation({ checkoutRequestId: row.providerReference, resultCode: success ? "0" : "1032", amountKes: amount, receipt: `receipt-${row.id}` });
   }
-  provider.status.mockResolvedValue({ status_code: success ? 1 : 2, order_tracking_id: row.providerReference, merchant_reference: row.providerMerchantReference, amount, confirmation_code: `receipt-${row.id}` });
-  return settlePesapalFundraisingDonation({ trackingId: row.providerReference, merchantReference: row.providerMerchantReference });
+
 }
 
 beforeEach(() => {
@@ -69,7 +65,7 @@ beforeEach(() => {
   provider.submit.mockResolvedValue({ order_tracking_id: "checkout", redirect_url: "https://pay.example.test" });
 });
 
-describe.each(["mpesa", "pesapal"])("%s payment flow", (paymentProvider) => {
+describe.each(["mpesa"])("%s payment flow", (paymentProvider) => {
   it("double-tap creates one donation and sends one payment request", async () => {
     const results = await Promise.all([starts[paymentProvider](request, origin), starts[paymentProvider](request, origin)]);
     expect(rows.size).toBe(1);
@@ -102,6 +98,9 @@ describe.each(["mpesa", "pesapal"])("%s payment flow", (paymentProvider) => {
     await expect(starts[paymentProvider]({ ...request, amountCents: 16000 }, origin)).rejects.toThrow("IDEMPOTENCY_KEY_REUSED");
   });
 
+});
+
+describe.each(["mpesa"])("%s existing payment settlement", (paymentProvider) => {
   it("settles concurrent duplicate callbacks once and counts one contribution", async () => {
     const row = seed(paymentProvider);
     const results = await Promise.all(Array.from({ length: 12 }, () => callback(row)));
@@ -153,32 +152,6 @@ it("races scheduled reconciliation against a callback without double counting", 
   const row = seed();
   const results = await Promise.all([callback(row), reconcileStaleMpesaDonation(row.id)]);
   expect(results[0].settled).toBe(true);
-  expect(row.status).toBe("confirmed");
-  expect(await getCampaignDonationTotal("campaign")).toBe(15000n);
-});
-
-it("accepts a verified Pesapal callback before the checkout response is saved", async () => {
-  provider.submit.mockImplementation(async ({ id }) => {
-    provider.status.mockResolvedValue({ status_code: 1, order_tracking_id: "early-track", merchant_reference: id, amount: 150 });
-    expect(await settlePesapalFundraisingDonation({ trackingId: "early-track", merchantReference: id })).toMatchObject({ settled: true });
-    return { order_tracking_id: "early-track", redirect_url: "https://pay.example.test" };
-  });
-  await expect(startPesapalDonation(request, origin)).resolves.toMatchObject({ donation: { status: "confirmed", providerReference: "early-track" } });
-  expect(await getCampaignDonationTotal("campaign")).toBe(15000n);
-});
-
-it("requires a verified merchant reference before accepting an unbound tracking ID", async () => {
-  const row = seed("pesapal", { providerReference: null });
-  provider.status.mockResolvedValue({ status_code: 1, order_tracking_id: "unrelated-payment", amount: 150 });
-  expect(await settlePesapalFundraisingDonation({ trackingId: "unrelated-payment", merchantReference: row.providerMerchantReference })).toMatchObject({ reason: "DONATION_CALLBACK_MERCHANT_REFERENCE_MISMATCH" });
-  expect(row.status).toBe("pending");
-});
-
-it("audits a stale pending Pesapal event after confirmation without regressing status", async () => {
-  const row = seed("pesapal");
-  await callback(row);
-  provider.status.mockResolvedValue({ status_code: 0, order_tracking_id: row.providerReference, merchant_reference: row.providerMerchantReference });
-  expect(await settlePesapalFundraisingDonation({ trackingId: row.providerReference })).toMatchObject({ reason: "OUT_OF_ORDER" });
   expect(row.status).toBe("confirmed");
   expect(await getCampaignDonationTotal("campaign")).toBe(15000n);
 });

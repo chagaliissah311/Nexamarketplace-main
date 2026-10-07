@@ -18,10 +18,6 @@ export function getFundraisingFeeConfig() {
       providerFeeBps: readFeeBps("FUNDRAISING_MPESA_FEE_BPS"),
       providerFixedFeeCents: readNonnegativeInteger("FUNDRAISING_MPESA_FIXED_FEE_CENTS"),
     },
-    pesapal: {
-      providerFeeBps: readFeeBps("FUNDRAISING_PESAPAL_FEE_BPS"),
-      providerFixedFeeCents: readNonnegativeInteger("FUNDRAISING_PESAPAL_FIXED_FEE_CENTS"),
-    },
   };
 }
 

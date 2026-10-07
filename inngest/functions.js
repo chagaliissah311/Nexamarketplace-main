@@ -133,7 +133,7 @@ export const syncUserCreation = inngest.createFunction(
     },
     async ({ event }) => { 
         const { data } = event;
-        
+
         log.info({ event: 'sync-user-create', data }, 'Inngest trigger received');
 
         if (!data || !data.id) {
@@ -144,7 +144,7 @@ export const syncUserCreation = inngest.createFunction(
 
         try {
             log.info({ userId: data.id }, 'Writing user record to database');
-            
+
             const newUser = await prisma.user.create({
                 data: {
                     id: data.id,
@@ -153,7 +153,7 @@ export const syncUserCreation = inngest.createFunction(
                     image: data.image_url || data.profile_image_url || null,
                 }
             });
-            
+
             log.info({ user: newUser }, 'Database write successful');
             return { success: true, user: newUser };
         } catch (error) {
@@ -196,7 +196,7 @@ export const syncUserDeletion = inngest.createFunction(
     },
     async ({ event }) => {
         const { data } = event;
-        
+
         try {
           await prisma.user.delete({
             where: { id: data.id }
@@ -261,7 +261,7 @@ export const nightlyPriceAlertsEngine = inngest.createFunction(
     triggers: [{ cron: "0 2 * * *" }],
   },
   async ({ step }) => {
-    
+
     const savedProfiles = await step.run("retrieve-active-monitors", async () => {
       return await prisma.savedSearch.findMany({
         include: { user: true },
@@ -351,7 +351,7 @@ export const expireUnpaidMpesaOrders = inngest.createFunction(
 
     const expiredOrders = await prisma.order.findMany({
       where: {
-        paymentMethod: { in: ["MPESA", "PESAPAL"] },
+        paymentMethod: { in: ["MPESA"] },
         isPaid: false,
         paymentExpiresAt: { lt: now },
         status: { in: ["ORDER_PLACED", "BOOKING_REQUESTED", "VIEWING_SCHEDULED"] },

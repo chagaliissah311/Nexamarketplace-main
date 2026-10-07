@@ -1,12 +1,11 @@
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { initiateMpesaStkPush, normalizeKenyanMpesaPhone } from "@/lib/mpesaStkPush";
-import { getPesapalConfig, normalizePesapalBillingAddress, submitPesapalOrder } from "@/lib/pesapal";
+
 import { calculateFundraisingDonationFees } from "./donation-fees.shared.js";
 import { getFundraisingFeeConfig } from "./donation-fees.service.js";
 import { attachDonationToRecurringPlan, findFundraisingRecurringPlanForCharge, findRecurringPlanWithPendingDonation } from "./recurring-donation.repository.js";
 import { updateRecurringDonationAfterAttempt } from "./recurring-donation-lifecycle.service.js";
-import { createDonationOrGetExisting, findCampaignStatus, findDonationByIdempotencyKey, findDonationStatus, findPendingMpesaDonationsBefore, findPendingPesapalDonationsBefore, saveDonationPesapalCheckout, saveDonationPesapalMerchantReference, saveDonationProviderReference, updateDonationStatusIfCurrent } from "./donation.repository.js";
+import { createDonationOrGetExisting, findCampaignStatus, findDonationByIdempotencyKey, findDonationStatus, findPendingMpesaDonationsBefore, saveDonationProviderReference, updateDonationStatusIfCurrent } from "./donation.repository.js";
 import { assertDonationStatusTransition, donationStatusSchema } from "./donation-state.js";
 import { encryptRecurringPhone } from "./recurring-donation-crypto.js";
 
@@ -15,11 +14,6 @@ export const MAX_DONATION_AMOUNT_CENTS = 1_000_000_000;
 
 export async function listStaleMpesaDonationIds(cutoff, take = 100) {
   const donations = await findPendingMpesaDonationsBefore(cutoff, take);
-  return donations.map(({ id }) => id);
-}
-
-export async function listStalePesapalDonationIds(cutoff, take = 100) {
-  const donations = await findPendingPesapalDonationsBefore(cutoff, take);
   return donations.map(({ id }) => id);
 }
 
@@ -49,7 +43,6 @@ const startDonationFields = z.object({
 });
 
 const startMpesaDonationInput = startDonationFields.extend({ phone: z.string().trim().min(1) }).strict();
-const startPesapalDonationInput = startDonationFields.extend({ phone: z.string().trim().optional().default("") }).strict();
 
 function assertDonationMatchesRequest(donation, input, paymentProvider) {
   if (donation.donorId !== input.donorId || donation.campaignId !== input.campaignId || donation.amountCents !== BigInt(input.amountCents) || donation.paymentProvider !== paymentProvider || (donation.smsConsent ?? false) !== input.smsConsent || (donation.campaignUpdatesConsent ?? false) !== input.campaignUpdatesConsent || (input.recurringDonationId && donation.recurringDonationId !== input.recurringDonationId)) {
@@ -61,8 +54,6 @@ function existingDonationResult(donation) {
   return {
     donation,
     checkoutRequestId: donation.paymentProvider === "mpesa" ? donation.providerReference : undefined,
-    trackingId: donation.paymentProvider === "pesapal" ? donation.providerReference : undefined,
-    redirectUrl: donation.providerCheckoutUrl || undefined,
     reused: true,
   };
 }
@@ -172,71 +163,5 @@ export async function startMpesaDonation(input, origin) {
     error.donationId = donation.id;
     throw error;
   }
-}
-
-export async function startPesapalDonation(input, origin) {
-  const parsed = startPesapalDonationInput.parse(input);
-  if (parsed.recurringDonationId) throw new Error("RECURRING_DONATIONS_REQUIRE_MPESA_APPROVAL");
-  const phone = parsed.phone ? normalizeKenyanMpesaPhone(parsed.phone) : "";
-  if (parsed.smsConsent && !phone) throw new Error("SMS_PHONE_REQUIRED");
-  const billingAddress = normalizePesapalBillingAddress({ email: parsed.donorEmail, phone });
-  let donation = await findOrCreateDonation(parsed, "pesapal", phone || null);
-  if (donation.status !== "initiated") return existingDonationResult(donation);
-
-  const campaign = await findCampaignStatus(parsed.campaignId);
-  if (!campaign || campaign.status !== "active") throw new Error("CAMPAIGN_NOT_AVAILABLE");
-  const { ipnId } = getPesapalConfig();
-
-  try {
-    donation = await transitionDonationStatus({ donationId: donation.id, nextStatus: "pending" });
-  } catch (error) {
-    if (!["DONATION_STATUS_CHANGED", "INVALID_DONATION_STATUS_TRANSITION"].includes(error.message)) throw error;
-    const currentDonation = await findDonationByIdempotencyKey(parsed.idempotencyKey);
-    if (currentDonation && currentDonation.status !== "initiated") return existingDonationResult(currentDonation);
-    throw error;
-  }
-
-  const merchantReference = `FUND-${donation.id}-${randomUUID()}`;
-  const reservedDonation = await saveDonationPesapalMerchantReference(donation.id, merchantReference);
-  if (!reservedDonation) {
-    const currentDonation = await findDonationByIdempotencyKey(parsed.idempotencyKey);
-    if (currentDonation && currentDonation.status !== "initiated") return existingDonationResult(currentDonation);
-    throw new Error("DONATION_PAYMENT_REFERENCE_NOT_SAVED");
-  }
-
-  const originUrl = new URL(origin).origin;
-  let result;
-  try {
-    result = await submitPesapalOrder({
-      id: merchantReference,
-      currency: "KES",
-      amount: Number(donation.chargeAmountCents ?? donation.amountCents ?? parsed.amountCents) / 100,
-      description: `Fundraising donation ${donation.id}`,
-      callback_url: `${originUrl}/api/fundraising/donations/pesapal-callback?donationId=${encodeURIComponent(donation.id)}`,
-      cancellation_url: process.env.PESAPAL_CANCEL_URL?.trim() || `${originUrl}/?fundraising=cancelled`,
-      notification_id: ipnId,
-      billing_address: billingAddress,
-    });
-  } catch (error) {
-    error.donationId = donation.id;
-    throw error;
-  }
-  if (!result.order_tracking_id || !result.redirect_url) {
-    throw new Error("Pesapal did not return a payment redirect URL");
-  }
-
-  const savedDonation = await saveDonationPesapalCheckout(
-    donation.id,
-    merchantReference,
-    String(result.order_tracking_id),
-    String(result.redirect_url),
-  );
-  if (!savedDonation) throw new Error("DONATION_PAYMENT_REFERENCE_NOT_SAVED");
-  return {
-    donation: savedDonation,
-    trackingId: String(result.order_tracking_id),
-    redirectUrl: String(result.redirect_url),
-    reused: false,
-  };
 }
 

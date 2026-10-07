@@ -1,7 +1,7 @@
 import { findUserAccess } from "./access.repository.js";
 import prisma from "@/lib/prisma";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
-import { reconcilePendingMpesaOrdersForUser, reconcilePendingPesapalOrdersForUser } from "@/modules/payments/index.js";
+import { reconcilePendingMpesaOrdersForUser } from "@/modules/payments/index.js";
 import logger from "@/lib/logger";
 import { createTicketQrCode } from "@/lib/ticketQr";
 
@@ -37,7 +37,6 @@ async function repairMissingEventEntitlements(userId) {
 
 export async function getUserAccessLibrary(userId) {
   await Promise.allSettled([
-    reconcilePendingPesapalOrdersForUser(userId),
     reconcilePendingMpesaOrdersForUser(userId),
   ]);
   await repairMissingEventEntitlements(userId);

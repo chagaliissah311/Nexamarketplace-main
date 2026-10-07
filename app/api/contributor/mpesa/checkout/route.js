@@ -15,7 +15,7 @@ function normalizePhone(phone) {
 
 export async function POST(request) {
   if (!isPaymentProviderEnabled("MPESA")) {
-    return NextResponse.json({ error: "M-Pesa is temporarily unavailable. Please use Pesapal." }, { status: 503 });
+    return NextResponse.json({ error: "M-Pesa is temporarily unavailable. Please try again later." }, { status: 503 });
   }
   try {
     const { userId } = await auth();

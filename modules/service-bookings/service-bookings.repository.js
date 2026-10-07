@@ -1,6 +1,6 @@
 import prisma from "@/lib/prisma";
 
-const paymentMethodForReference = (reference) => reference?.startsWith("SBP-PP-") ? "PESAPAL" : reference?.startsWith("SBP-MP-") ? "MPESA" : "PAYHERO";
+const paymentMethodForReference = (reference) => reference?.startsWith("SBP-PP-") ? "RETIRED_GATEWAY" : reference?.startsWith("SBP-MP-") ? "MPESA" : "PAYHERO";
 
 export function listServiceBookings(userId, status) {
   return prisma.serviceBooking.findMany({ where: { OR: [{ buyerId: userId }, { sellerId: userId }], ...(status ? { status } : {}) }, take: 50, orderBy: { createdAt: "desc" }, include: {

@@ -1,3 +1,4 @@
+import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
 import { assertOrderTransition } from "./domain/order-status.js";
 import {
   findOrderById,
@@ -57,7 +58,7 @@ export async function prepareOrderPayment(userId, orderId, { requestedMethod, ph
     throw new Error("ORDER_NOT_PAYABLE");
   }
   const paymentMethod = requestedMethod || order.paymentMethod;
-  if (paymentMethod !== "PESAPAL") throw new Error("PAYMENT_METHOD_UNSUPPORTED");
+  if (!isPaymentProviderEnabled(paymentMethod)) throw new Error("PAYMENT_METHOD_UNSUPPORTED");
   const paymentPhone = phone || order.paymentPhone || order.mpesaPhone || "";
   await updateOrder(order.id, {
     paymentMethod,

@@ -40,20 +40,4 @@ describe("scheduled M-Pesa donation reconciliation runner", () => {
     });
   });
 
-  it("scans both M-Pesa and Pesapal donations for stale reconciliation", async () => {
-    const now = new Date("2026-09-29T12:10:00.000Z");
-    mocks.donationFindMany.mockResolvedValue([]);
-    const step = { run: vi.fn((_name, callback) => callback()) };
-
-    await runStaleMpesaDonationReconciliation({ step, now });
-
-    expect(mocks.donationFindMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({ paymentProvider: "mpesa", status: "pending" }),
-      take: 100,
-    }));
-    expect(mocks.donationFindMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({ paymentProvider: "pesapal", status: "pending" }),
-      take: 100,
-    }));
-  });
 });

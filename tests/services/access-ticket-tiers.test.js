@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ orders: vi.fn(), issue: vi.fn(), access: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ default: { order: { findMany: mocks.orders } } }));
 vi.mock("@/modules/entertainment/index.js", () => ({ createPurchaseEntitlements: mocks.issue }));
-vi.mock("@/modules/payments/index.js", () => ({ reconcilePendingMpesaOrdersForUser: vi.fn(), reconcilePendingPesapalOrdersForUser: vi.fn() }));
+vi.mock("@/modules/payments/index.js", () => ({ reconcilePendingMpesaOrdersForUser: vi.fn(),  }));
 vi.mock("@/modules/access/access.repository.js", () => ({ findUserAccess: mocks.access }));
 vi.mock("@/lib/logger", () => ({ default: { child: () => ({ warn: vi.fn() }) } }));
 vi.mock("@/lib/ticketQr", () => ({ createTicketQrCode: vi.fn() }));

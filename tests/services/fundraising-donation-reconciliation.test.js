@@ -2,27 +2,27 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   findDonationForMpesaReconciliation: vi.fn(),
-  findDonationForPesapalReconciliation: vi.fn(),
+
   findDonationStatus: vi.fn(),
-  findPesapalDonationForCallback: vi.fn(),
+
   updateDonationStatusIfCurrent: vi.fn(),
   touchPendingDonationForMpesaReconciliation: vi.fn(),
-  touchPendingDonationForPesapalReconciliation: vi.fn(),
+
   verifyStkPayment: vi.fn(),
   auditCreate: vi.fn(),
 }));
 
 vi.mock("@/modules/fundraising/donation.repository.js", () => ({
   findDonationForMpesaReconciliation: mocks.findDonationForMpesaReconciliation,
-  findDonationForPesapalReconciliation: mocks.findDonationForPesapalReconciliation,
+
   findDonationStatus: mocks.findDonationStatus,
-  findPesapalDonationForCallback: mocks.findPesapalDonationForCallback,
+
   updateDonationStatusIfCurrent: mocks.updateDonationStatusIfCurrent,
   touchPendingDonationForMpesaReconciliation: mocks.touchPendingDonationForMpesaReconciliation,
-  touchPendingDonationForPesapalReconciliation: mocks.touchPendingDonationForPesapalReconciliation,
+
 }));
 vi.mock("@/lib/mpesaStkQuery", () => ({ verifyStkPayment: mocks.verifyStkPayment }));
-vi.mock("@/lib/pesapal", () => ({ getPesapalTransactionStatus: vi.fn().mockResolvedValue({ status_code: "1", amount: 150, order_tracking_id: "pesapal-track-1", merchant_reference: "merchant-1", confirmation_code: "CONF-123" }) }));
+
 vi.mock("@/modules/fundraising/donation-events.service.js", () => ({ queueFundraisingDonationReceipt: vi.fn().mockResolvedValue({ ids: ["receipt-event-1"] }) }));
 vi.mock("@/lib/prisma", () => ({ default: { auditLog: { create: mocks.auditCreate } } }));
 vi.mock("@/lib/logger", () => ({ default: { child: () => ({ error: vi.fn(), warn: vi.fn() }) } }));
@@ -42,10 +42,9 @@ describe("stale M-Pesa donation reconciliation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.findDonationForMpesaReconciliation.mockResolvedValue(donation);
-    mocks.findDonationForPesapalReconciliation.mockResolvedValue({ ...donation, paymentProvider: "pesapal", providerReference: "pesapal-track-1", providerMerchantReference: "merchant-1" });
-    mocks.findPesapalDonationForCallback.mockResolvedValue({ ...donation, paymentProvider: "pesapal", providerReference: "pesapal-track-1", providerMerchantReference: "merchant-1" });
+
     mocks.touchPendingDonationForMpesaReconciliation.mockResolvedValue({ count: 1 });
-    mocks.touchPendingDonationForPesapalReconciliation.mockResolvedValue({ count: 1 });
+
     mocks.auditCreate.mockResolvedValue({ id: "audit-1" });
   });
 
@@ -105,11 +104,4 @@ describe("stale M-Pesa donation reconciliation", () => {
     expect(mocks.verifyStkPayment).not.toHaveBeenCalled();
   });
 
-  it("reconciles stale Pesapal donations through the provider-verifying callback flow", async () => {
-    const settlePesapalFundraisingDonation = await import("@/modules/fundraising").then((mod) => mod.settlePesapalFundraisingDonation);
-    const donationWithPesapal = { ...donation, paymentProvider: "pesapal", providerReference: "pesapal-track-1", providerMerchantReference: "merchant-1", amountCents: 15_000n };
-    mocks.findPesapalDonationForCallback.mockResolvedValue(donationWithPesapal);
-
-    await expect(settlePesapalFundraisingDonation({ trackingId: "pesapal-track-1", merchantReference: "merchant-1" })).resolves.toMatchObject({ settled: true });
-  });
 });

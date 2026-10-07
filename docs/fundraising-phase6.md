@@ -7,7 +7,7 @@
 - Donor velocity: at most ten new donations per donor per ten minutes, across providers and recurring jobs. A database row lock prevents concurrent requests bypassing the limit; idempotent replays do not consume extra quota.
 - Payouts: creator request, finance approval/rejection, separate execution to the creator's KYC-verified phone, then authenticated provider settlement. Campaign row locks and durable reservations prevent concurrent over-withdrawal and duplicate approval/execution. Staff cannot approve their own requests.
 - Disputes: donors and finance can open disputes; donors can withdraw open cases; finance can reject or authorize refunds. Disputed proceeds are held out of payout availability. Cancellation stops monthly plans and unsent payouts and queues confirmed donations for refund review; late confirmations also enter that queue.
-- Refunds: M-Pesa B2C refunds require finance to verify the destination against the original receipt. Pesapal refunds are processed in the provider portal and recorded by finance with a reconciliation reference. These are administrative workflows, not an automatic chargeback system. Unknown B2C outcomes remain reserved and cannot be resent. Provider status queries are available from finance screens. A status response missing the original reference, matching amount, recipient or receipt cannot mark a transfer successful.
+- Refunds: M-Pesa B2C refunds require finance to verify the destination against the original receipt.  These are administrative workflows, not an automatic chargeback system. Unknown B2C outcomes remain reserved and cannot be resent. Provider status queries are available from finance screens. A status response missing the original reference, matching amount, recipient or receipt cannot mark a transfer successful.
 - Beneficiary photos: upload a JPG/PNG/WebP up to 5 MB in campaign creation, or add/replace a photo on a draft in `/fundraising/manage`. ImageKit ownership metadata is verified server-side. The public campaign page displays the photo separately from private KYC documents.
 
 ## Risk rules
@@ -29,7 +29,7 @@ The refund policy has **no default**. The owner has confirmed creator-phone payo
 - If that amount exceeds the campaign's net beneficiary proceeds, refunds additionally require `FUNDRAISING_REFUND_FEE_SOURCE=platform`. This explicitly assigns the fee shortfall to separately funded platform/provider accounts, never another campaign. Do not set it without approval and funding.
 - M-Pesa B2C amounts must be whole shillings. A fractional refund is blocked rather than silently rounded. Finance must use a supported provider refund path in that case.
 
-Provider references: [Safaricom B2C](https://developer.safaricom.co.ke/apis/BusinessToCustomer), [transaction status](https://developer.safaricom.co.ke/apis/TransactionStatus), [Pesapal refund processing](https://developer.pesapal.com/how-to-integrate/e-commerce/api-30-json/refund-request).
+Provider references: [Safaricom B2C](https://developer.safaricom.co.ke/apis/BusinessToCustomer), [transaction status](https://developer.safaricom.co.ke/apis/TransactionStatus).
 
 ## Database changes prepared, not applied
 
