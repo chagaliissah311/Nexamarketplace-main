@@ -2,7 +2,7 @@ import Image from 'next/image'
 import { findPublicStoreById, findPublicStoreServices } from '@/modules/stores/index.js'
 import Link from 'next/link'
 import { StoreVerifiedBadge } from '@/components/VerifiedBadge'
-import { CalendarDays, CheckCircle2, MessageCircle, PackageCheck, Star } from 'lucide-react'
+import { CalendarDays, CheckCircle2, MessageCircle, PackageCheck, Star, Play } from 'lucide-react'
 import ProductCard from '@/components/ProductCard'
 
 export const dynamic = 'force-dynamic'
@@ -53,6 +53,9 @@ export default async function StorePage({ params }) {
       </div>
 
       <p className="mt-6 leading-7 text-slate-700">{store.description}</p>
+      <Link href={`/stores/${store.id}/videos`} className="mt-5 inline-flex items-center gap-2 rounded-full bg-violet-600 px-5 py-3 text-sm font-semibold text-white hover:bg-violet-700">
+        <Play size={18} aria-hidden="true" /> Watch videos
+      </Link>
 
       <div className="mt-6 grid grid-cols-2 gap-3 border-t border-slate-100 pt-5 sm:grid-cols-5" aria-label="Seller trust indicators">
         <TrustMetric icon={Star} label="Rating" value={metrics.reviewCount ? `${Number(metrics.averageRating).toFixed(1)} (${metrics.reviewCount})` : 'New'} />

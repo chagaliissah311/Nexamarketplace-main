@@ -6,6 +6,7 @@ import { invalidateCacheTag } from '@/lib/cache';
 import { createEventForProduct } from "@/modules/entertainment/index.js";
 import { publishListing } from "@/modules/catalog/index.js";
 import { findApprovedStoreForOwner } from "@/modules/stores/index.js";
+import { parseStoreVideo, STORE_VIDEO_HELP } from '@/lib/storeVideo';
 
 const log = logger.child({ route: "/api/store/product" });
 const MAX_IMAGE_FILES = 6;
@@ -90,7 +91,11 @@ export async function POST(request) {
     const reminderEnabled = body.reminderEnabled === true;
     const calendarIntegration = body.calendarIntegration === true;
     const uploadedImages = Array.isArray(body.images) ? body.images.map(trustedMediaUrl).filter(Boolean) : [];
-    const uploadedVideos = Array.isArray(body.videoPreviews) ? body.videoPreviews.map(trustedMediaUrl).filter(Boolean) : [];
+    const videoUrls = body.videoPreviews ?? [];
+    if (!Array.isArray(videoUrls) || videoUrls.length > MAX_VIDEO_FILES || videoUrls.some(value => !parseStoreVideo(value))) {
+      return NextResponse.json({ error: `Add at most one video URL. ${STORE_VIDEO_HELP}` }, { status: 400 });
+    }
+    const uploadedVideos = videoUrls.map(value => parseStoreVideo(value).url);
 
     if (!name || !description || !category || price <= 0) {
       return NextResponse.json({ error: "Missing or invalid required fields" }, { status: 400 });

@@ -137,6 +137,8 @@ export async function findPublicStoreServices(storeId) {
           mrp: true,
           images: true,
           type: true,
+          videoPreviewUrl: true,
+          videoPreviews: true,
         },
       });
 

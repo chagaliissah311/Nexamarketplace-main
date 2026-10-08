@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/image', () => ({
@@ -11,12 +11,29 @@ vi.mock('@/lib/imageKitClientUpload', () => ({
 }))
 
 import StoreAddProduct from '@/app/store/add-product/page.jsx'
+import { uploadToImageKit } from '@/lib/imageKitClientUpload'
 
 afterEach(() => {
+  cleanup()
   vi.restoreAllMocks()
 })
 
 describe('store add-product form', () => {
+  it('submits a video URL without uploading a video file', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ store: { storeType: 'GENERAL' } }) })
+    render(<StoreAddProduct />)
+    fireEvent.change(screen.getByPlaceholderText('Enter product name'), { target: { value: 'Dance lesson' } })
+    fireEvent.change(screen.getByPlaceholderText('Enter product description'), { target: { value: 'Learn a dance' } })
+    fireEvent.change(screen.getByLabelText('Offer Price (kshs)'), { target: { value: '100' } })
+    fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'DANCE' } })
+    fireEvent.change(screen.getByLabelText('Video URL (optional)'), { target: { value: 'https://youtu.be/dQw4w9WgXcQ' } })
+    fireEvent.click(screen.getByTestId('submit-product'))
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith('/api/store/product', expect.objectContaining({ method: 'POST' })))
+    const request = globalThis.fetch.mock.calls.find(([url]) => url === '/api/store/product')[1]
+    expect(JSON.parse(request.body).videoPreviews).toEqual(['https://youtu.be/dQw4w9WgXcQ'])
+    expect(uploadToImageKit).not.toHaveBeenCalled()
+    await screen.findByRole('status')
+  })
   it('shows an inline error when required product details are missing', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,

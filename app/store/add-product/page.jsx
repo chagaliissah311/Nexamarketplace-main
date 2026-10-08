@@ -5,10 +5,11 @@ import { useState, useEffect } from "react"
 import { toast } from "react-hot-toast"
 import clientLogger from '@/lib/clientLogger'
 import { uploadToImageKit } from '@/lib/imageKitClientUpload'
+import { parseStoreVideo, STORE_VIDEO_HELP } from '@/lib/storeVideo'
 
 export default function StoreAddProduct() {
     const [images, setImages] = useState({ 1: null, 2: null, 3: null, 4: null })
-    const [videos, setVideos] = useState({ 1: null })
+    const [videoUrl, setVideoUrl] = useState('')
     const [storeType, setStoreType] = useState("GENERAL") // ⚡ ADDED: State to track landlord vs general merchant status
     
     const [productInfo, setProductInfo] = useState({
@@ -85,19 +86,16 @@ export default function StoreAddProduct() {
 
         try {
             const imageFiles = Object.values(images).filter(Boolean)
-            const videoFiles = Object.values(videos).filter(Boolean)
+            const video = storeType !== 'RENTALS' && videoUrl.trim() ? parseStoreVideo(videoUrl) : null
+            if (storeType !== 'RENTALS' && videoUrl.trim() && !video) throw new Error(STORE_VIDEO_HELP)
             for (const file of imageFiles) {
                 if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type) || file.size > 10 * 1024 * 1024) throw new Error('Images must be JPG, PNG, WebP or GIF and no larger than 10 MB')
             }
-            for (const file of videoFiles) {
-                if (!['video/mp4', 'video/quicktime', 'video/webm'].includes(file.type) || file.size > 25 * 1024 * 1024) throw new Error('Video must be MP4, MOV or WebM and no larger than 25 MB')
-            }
             const uploadedImages = await Promise.all(imageFiles.map(file => uploadToImageKit(file, '/products/images')))
-            const uploadedVideos = await Promise.all(videoFiles.map(file => uploadToImageKit(file, '/products/videos')))
             const payload = {
                 ...productInfo,
                 images: uploadedImages.map(item => item.url),
-                videoPreviews: uploadedVideos.map(item => item.url),
+                videoPreviews: video ? [video.url] : [],
             }
 
              const res = await fetch("/api/store/product", {
@@ -118,7 +116,7 @@ export default function StoreAddProduct() {
                     isAvailable: true, isCustomService: false, eventDate: "", eventVenue: "", maxCapacity: "", downloadUrl: "", ticketTierName: "Standard Admission", ticketTierPrice: "", ticketTierCapacity: "", allowWaitlist: true, allowCancellation: true, cancellationPolicy: "Refunds available up to 24 hours before the event.", refundPolicy: "Tickets are refundable before the event starts if canceled within 24 hours.", reminderEnabled: true, calendarIntegration: true
                 })
                 setImages({ 1: null, 2: null, 3: null, 4: null })
-                setVideos({ 1: null })
+                setVideoUrl('')
             } else {
                 const message = data.error || `Failed to add product (status ${res.status})`
                 setFormMessage({ type: "error", text: message })
@@ -164,18 +162,13 @@ export default function StoreAddProduct() {
 
             {storeType !== "RENTALS" && (
                 <>
-                    <p className="mt-4">Video Previews (Optional)</p>
-                    <div className="flex gap-3 mt-2 flex-wrap">
-                        {Object.keys(videos).map((key) => (
-                            <label key={key} htmlFor={`upload_videos_${key}`}>
-                                <div className="h-15 w-28 border border-slate-200 rounded cursor-pointer flex items-center justify-center bg-slate-50">
-                                    {videos[key] ? <span className="text-xs">✓ Added</span> : '+ Add Video'}
-                                </div>
-                                <input type="file" accept='video/*' id={`upload_videos_${key}`} 
-                                    onChange={e => setVideos({ ...videos, [key]: e.target.files[0] })} hidden />
-                            </label>
-                        ))}
-                    </div>
+                    <label className="mt-4 flex max-w-lg flex-col gap-2">
+                        Video URL (optional)
+                        <input type="url" value={videoUrl} onChange={e => setVideoUrl(e.target.value)} maxLength={2048}
+                            placeholder="https://www.youtube.com/watch?v=..." aria-describedby="video-url-help"
+                            className="w-full rounded border border-slate-200 p-2 px-4" />
+                    </label>
+                    <p id="video-url-help" className="mt-2 max-w-lg text-sm">{STORE_VIDEO_HELP} Your video will appear on your store’s Videos page when this product is published and available.</p>
                 </>
             )}
 
