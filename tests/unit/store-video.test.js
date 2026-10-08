@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { getProductVideos, parseStoreVideo } from '@/lib/storeVideo'
 
 describe('store video links', () => {
+  it('embeds full TikTok video links and preserves the numeric ID', () => {
+    const url = 'https://www.tiktok.com/@scout2015/video/6718335390845095173?lang=en'
+    expect(parseStoreVideo(url)).toEqual({ url, type: 'tiktok', src: 'https://www.tiktok.com/player/v1/6718335390845095173?autoplay=0' })
+  })
+  it.each(['https://www.tiktok.com.evil.test/@user/video/6718335390845095173', 'https://www.tiktok.com/@user', 'https://www.tiktok.com/@user/video/invalid', 'https://vm.tiktok.com/abc/'])('rejects unembeddable TikTok links %s', value => {
+    expect(parseStoreVideo(value)).toBeNull()
+  })
   it('converts YouTube links to the allowed privacy embed host', () => {
     expect(parseStoreVideo(' https://youtu.be/dQw4w9WgXcQ ')).toEqual({
       url: 'https://youtu.be/dQw4w9WgXcQ', type: 'youtube', src: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',

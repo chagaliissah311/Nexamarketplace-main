@@ -5,7 +5,7 @@ import { useState, useEffect } from "react"
 import { toast } from "react-hot-toast"
 import clientLogger from '@/lib/clientLogger'
 import { uploadToImageKit } from '@/lib/imageKitClientUpload'
-import { parseStoreVideo, STORE_VIDEO_HELP } from '@/lib/storeVideo'
+import { normalizeStoreVideoInput, STORE_VIDEO_HELP } from '@/lib/storeVideo'
 
 export default function StoreAddProduct() {
     const [images, setImages] = useState({ 1: null, 2: null, 3: null, 4: null })
@@ -86,7 +86,7 @@ export default function StoreAddProduct() {
 
         try {
             const imageFiles = Object.values(images).filter(Boolean)
-            const video = storeType !== 'RENTALS' && videoUrl.trim() ? parseStoreVideo(videoUrl) : null
+            const video = storeType !== 'RENTALS' && videoUrl.trim() ? normalizeStoreVideoInput(videoUrl) : null
             if (storeType !== 'RENTALS' && videoUrl.trim() && !video) throw new Error(STORE_VIDEO_HELP)
             for (const file of imageFiles) {
                 if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type) || file.size > 10 * 1024 * 1024) throw new Error('Images must be JPG, PNG, WebP or GIF and no larger than 10 MB')
@@ -95,7 +95,7 @@ export default function StoreAddProduct() {
             const payload = {
                 ...productInfo,
                 images: uploadedImages.map(item => item.url),
-                videoPreviews: video ? [video.url] : [],
+                videoPreviews: video ? [video] : [],
             }
 
              const res = await fetch("/api/store/product", {

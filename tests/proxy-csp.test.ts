@@ -37,5 +37,6 @@ describe('production Content Security Policy', () => {
     expect(directives['connect-src']).toContain('https://*.ingest.sentry.io')
     expect(directives['connect-src']).toContain('https://*.ingest.us.sentry.io')
     expect(directives['connect-src']).toContain('https://*.ingest.de.sentry.io')
+    expect(directives['frame-src']).toContain('https://www.tiktok.com')
   })
 })

@@ -27,6 +27,11 @@ it('provides an empty state for vendors without videos', async () => {
   render(await StoreVideosPage({ params: Promise.resolve({ id: 'vendor-1' }) }))
   expect(screen.getByText('Videos are on the way')).toBeTruthy()
 })
+it('renders a TikTok player on the vendor video page', async () => {
+  mocks.products.mockResolvedValue([{ id: 'dance', name: 'Dance', videoPreviews: ['https://www.tiktok.com/@scout2015/video/6718335390845095173'] }])
+  render(await StoreVideosPage({ params: Promise.resolve({ id: 'vendor-1' }) }))
+  expect(screen.getByTitle('Dance — video 1').getAttribute('src')).toBe('https://www.tiktok.com/player/v1/6718335390845095173?autoplay=0')
+})
 it('does not load videos for unavailable stores', async () => {
   mocks.store.mockResolvedValue(null)
   await expect(StoreVideosPage({ params: Promise.resolve({ id: 'hidden' }) })).rejects.toThrow('NOT_FOUND')

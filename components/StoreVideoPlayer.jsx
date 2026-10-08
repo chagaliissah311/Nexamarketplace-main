@@ -6,8 +6,8 @@ export default function StoreVideoPlayer({ video, title }) {
   const [failed, setFailed] = useState(false)
   return (
     <div>
-      <div className="aspect-video overflow-hidden rounded-2xl bg-slate-950">
-        {video.type === 'youtube' ? (
+      <div className={`${video.type === 'tiktok' ? 'mx-auto aspect-[9/16] w-full max-w-sm' : 'aspect-video'} overflow-hidden rounded-2xl bg-slate-950`}>
+        {video.type === 'youtube' || video.type === 'tiktok' ? (
           <iframe src={video.src} title={title} loading="lazy" className="h-full w-full border-0"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />

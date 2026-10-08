@@ -6,7 +6,8 @@ import { invalidateCacheTag } from '@/lib/cache';
 import { createEventForProduct } from "@/modules/entertainment/index.js";
 import { publishListing } from "@/modules/catalog/index.js";
 import { findApprovedStoreForOwner } from "@/modules/stores/index.js";
-import { parseStoreVideo, STORE_VIDEO_HELP } from '@/lib/storeVideo';
+import { normalizeStoreVideoInput, STORE_VIDEO_HELP } from '@/lib/storeVideo';
+import { resolveStoreVideo } from '@/lib/resolveStoreVideo';
 
 const log = logger.child({ route: "/api/store/product" });
 const MAX_IMAGE_FILES = 6;
@@ -92,10 +93,9 @@ export async function POST(request) {
     const calendarIntegration = body.calendarIntegration === true;
     const uploadedImages = Array.isArray(body.images) ? body.images.map(trustedMediaUrl).filter(Boolean) : [];
     const videoUrls = body.videoPreviews ?? [];
-    if (!Array.isArray(videoUrls) || videoUrls.length > MAX_VIDEO_FILES || videoUrls.some(value => !parseStoreVideo(value))) {
+    if (!Array.isArray(videoUrls) || videoUrls.length > MAX_VIDEO_FILES || videoUrls.some(value => !normalizeStoreVideoInput(value))) {
       return NextResponse.json({ error: `Add at most one video URL. ${STORE_VIDEO_HELP}` }, { status: 400 });
     }
-    const uploadedVideos = videoUrls.map(value => parseStoreVideo(value).url);
 
     if (!name || !description || !category || price <= 0) {
       return NextResponse.json({ error: "Missing or invalid required fields" }, { status: 400 });
@@ -123,8 +123,11 @@ export async function POST(request) {
       return NextResponse.json({ error: `Too many image files (max ${MAX_IMAGE_FILES})` }, { status: 400 });
     }
 
-    if (uploadedVideos.length !== (body.videoPreviews?.length || 0) || uploadedVideos.length > MAX_VIDEO_FILES) {
-      return NextResponse.json({ error: `Too many video files (max ${MAX_VIDEO_FILES})` }, { status: 400 });
+    let uploadedVideos;
+    try {
+      uploadedVideos = await Promise.all(videoUrls.map(resolveStoreVideo));
+    } catch (error) {
+      return NextResponse.json({ error: error.message }, { status: 422 });
     }
 
     // Persist the product before initializing optional event metadata so a

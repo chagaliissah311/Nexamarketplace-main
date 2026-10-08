@@ -19,18 +19,18 @@ afterEach(() => {
 })
 
 describe('store add-product form', () => {
-  it('submits a video URL without uploading a video file', async () => {
+  it.each(['https://youtu.be/dQw4w9WgXcQ', 'https://vt.tiktok.com/ZSbgWdUT8/'])('submits video URL %s without uploading a video file', async videoUrl => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ store: { storeType: 'GENERAL' } }) })
     render(<StoreAddProduct />)
     fireEvent.change(screen.getByPlaceholderText('Enter product name'), { target: { value: 'Dance lesson' } })
     fireEvent.change(screen.getByPlaceholderText('Enter product description'), { target: { value: 'Learn a dance' } })
     fireEvent.change(screen.getByLabelText('Offer Price (kshs)'), { target: { value: '100' } })
     fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'DANCE' } })
-    fireEvent.change(screen.getByLabelText('Video URL (optional)'), { target: { value: 'https://youtu.be/dQw4w9WgXcQ' } })
+    fireEvent.change(screen.getByLabelText('Video URL (optional)'), { target: { value: videoUrl } })
     fireEvent.click(screen.getByTestId('submit-product'))
     await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith('/api/store/product', expect.objectContaining({ method: 'POST' })))
     const request = globalThis.fetch.mock.calls.find(([url]) => url === '/api/store/product')[1]
-    expect(JSON.parse(request.body).videoPreviews).toEqual(['https://youtu.be/dQw4w9WgXcQ'])
+    expect(JSON.parse(request.body).videoPreviews).toEqual([videoUrl])
     expect(uploadToImageKit).not.toHaveBeenCalled()
     await screen.findByRole('status')
   })
