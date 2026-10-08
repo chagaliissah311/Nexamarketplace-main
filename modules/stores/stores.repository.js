@@ -43,11 +43,11 @@ export function findOwnerDashboardSummary(userId) {
     const store = await tx.store.findFirst({ where: { userId, status: "approved" }, include: { _count: { select: { products: true, orders: true, conversationsAsVendor: true } } } });
     if (!store) return null;
     const [revenue, pendingOrders, activeProducts] = await Promise.all([
-      tx.order.aggregate({ where: { storeId: store.id, status: "COMPLETED", isPaid: true }, _sum: { totalPrice: true } }),
+      tx.order.aggregate({ where: { storeId: store.id, status: "COMPLETED", isPaid: true }, _sum: { total: true } }),
       tx.order.count({ where: { storeId: store.id, status: { in: ["ORDER_PLACED", "BOOKING_REQUESTED", "CONFIRMED"] } } }),
       tx.product.count({ where: { storeId: store.id, isAvailable: true } }),
     ]);
-    return { ...store, metrics: { totalRevenue: revenue._sum.totalPrice || 0, pendingOrders, activeProducts } };
+    return { ...store, metrics: { totalRevenue: revenue._sum.total || 0, pendingOrders, activeProducts } };
   });
 }
 
