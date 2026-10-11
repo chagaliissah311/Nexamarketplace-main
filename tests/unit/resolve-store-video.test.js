@@ -1,5 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { resolveStoreVideo } from '@/lib/resolveStoreVideo'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+let resolveStoreVideo
+beforeEach(async () => {
+  vi.resetModules()
+  ;({ resolveStoreVideo } = await import('@/lib/resolveStoreVideo'))
+})
 import { normalizeStoreVideoInput } from '@/lib/storeVideo'
 
 const short = 'https://vt.tiktok.com/ZSbgWdUT8/'
@@ -8,6 +12,31 @@ const redirect = location => new Response(null, { status: 302, headers: { locati
 afterEach(() => vi.unstubAllGlobals())
 
 describe('TikTok share links', () => {
+  it('shares concurrent requests and reuses successful resolutions', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(redirect(full))
+    vi.stubGlobal('fetch', fetchMock)
+    expect(await Promise.all([resolveStoreVideo(short), resolveStoreVideo(short)])).toEqual([full, full])
+    expect(await resolveStoreVideo(short)).toBe(full)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+  it('retries failures instead of caching them', async () => {
+    const fetchMock = vi.fn().mockRejectedValueOnce(new Error('timeout')).mockResolvedValue(redirect(full))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(resolveStoreVideo(short)).rejects.toThrow('Try again')
+    expect(await resolveStoreVideo(short)).toBe(full)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+  it('expires successful resolutions after one hour', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(0)
+    const fetchMock = vi.fn().mockResolvedValue(redirect(full))
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      await resolveStoreVideo(short)
+      now.mockReturnValue(3600001)
+      await resolveStoreVideo(short)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    } finally { now.mockRestore() }
+  })
   it.each([short, 'https://vm.tiktok.com/ABC123/', 'https://www.tiktok.com/t/ABC123/'])('accepts share input %s', url => {
     expect(normalizeStoreVideoInput(url)).toBe(url)
   })

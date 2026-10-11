@@ -159,7 +159,6 @@ function AccessPage() {
                             </a>
                           ) : null}
                           <div className="flex flex-wrap gap-3 pt-1">
-                            <a href={`/api/tickets/${ticket.ticketCode}?format=pdf`} className="inline-flex items-center gap-1 text-sm font-medium text-violet-700"><DownloadIcon size={14} /> Ticket PDF</a>
                             <a href={`/api/tickets/${ticket.ticketCode}?format=calendar`} className="inline-flex items-center gap-1 text-sm font-medium text-violet-700"><CalendarDaysIcon size={14} /> Add to calendar</a>
                             <button onClick={() => ticketAction(ticket.ticketCode, "resend")} className="inline-flex items-center gap-1 text-sm font-medium text-violet-700"><MailIcon size={14} /> Resend</button>
                             {ticket.status === "ACTIVE" && <button onClick={() => { const email = window.prompt("Recipient's NexaAfriqa account email"); if (email) ticketAction(ticket.ticketCode, "transfer", { email }); }} className="inline-flex items-center gap-1 text-sm font-medium text-violet-700"><SendIcon size={14} /> Transfer</button>}

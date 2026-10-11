@@ -3,7 +3,6 @@ import prisma from '../lib/prisma'
 import logger from '../lib/logger'
 import { createPurchaseEntitlements } from '../modules/entertainment/index.js'
 import { sendTicketEmail } from '../lib/ticketEmail.js'
-import { ticketPdfRequest } from '../lib/ticketPdfRequest.js'
 import { runStaleMpesaDonationReconciliation } from '../modules/fundraising/index.js'
 import { emailFundraisingDonationReceipt as sendFundraisingReceipt, processDueRecurringDonationPlans, sendRecurringDonationReminders,
   sendFundraisingDonationConfirmationSms, collectFundraisingMilestonesForDonation, sendFundraisingMilestoneEmail,
@@ -106,8 +105,7 @@ export const fulfillPaidOrders = inngest.createFunction(
         });
       });
       if (!tickets.length) continue;
-      // Separate durable steps keep queue/email retries from repeating fulfillment.
-      await step.sendEvent(`queue-ticket-pdfs-${orderId}`, tickets.map((ticket) => ticketPdfRequest(ticket.id)));
+      // Separate durable steps keep email retries from repeating fulfillment.
       await step.run(`email-tickets-${orderId}`, async () => {
         for (const ticket of tickets) {
           const recipient = ticket.attendeeEmail || ticket.user?.email;

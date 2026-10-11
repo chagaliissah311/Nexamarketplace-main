@@ -15,22 +15,22 @@ beforeEach(() => {
   mocks.tickets.mockResolvedValue([{ id: "t1", ticketCode: "CODE", attendeeEmail: "owner@example.com" }]);
 });
 
-it("durably queues paid tickets before email delivery and preserves completed work on retry", async () => {
+it("preserves ticket fulfillment on email retry without queuing PDFs", async () => {
   const completed = new Map();
   const step = {
     run: async (name, fn) => {
       if (!completed.has(name)) completed.set(name, await fn());
       return completed.get(name);
     },
-    sendEvent: vi.fn().mockRejectedValueOnce(new Error("Queue unavailable")).mockResolvedValue({ ids: ["job"] }),
+    sendEvent: vi.fn(),
   };
   const run = () => fulfillPaidOrders.handler({ event: { data: { orderIds: ["o1"] } }, step });
-  await expect(run()).rejects.toThrow("Queue unavailable");
-  expect(mocks.email).not.toHaveBeenCalled();
+  mocks.email.mockRejectedValueOnce(new Error("Email unavailable"));
+  await expect(run()).rejects.toThrow("Email unavailable");
   await run();
   expect(mocks.entitlements).toHaveBeenCalledTimes(1);
-  expect(step.sendEvent).toHaveBeenLastCalledWith("queue-ticket-pdfs-o1", [expect.objectContaining({ name: "ticket/pdf.requested", data: { ticketId: "t1" } })]);
-  expect(mocks.email).toHaveBeenCalledTimes(1);
+  expect(step.sendEvent).not.toHaveBeenCalled();
+  expect(mocks.email).toHaveBeenCalledTimes(2);
 });
 
 it.each([{ isPaid: false, status: "PENDING" }, { isPaid: true, status: "REFUNDED" }])("does not queue ineligible orders: %j", async (order) => {
@@ -50,5 +50,5 @@ it.each(["VIP", "Student", "Early Bird"])("preserves a Pesapal purchase's %s tie
   await fulfillPaidOrders.handler({ event: { data: { orderIds: ["o1"] } }, step });
   expect(mocks.entitlements).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1", orderId: "o1", product, quantity: 2, ticketTierId: "selected-tier", attendeeData }));
   expect(mocks.email).toHaveBeenCalledWith(expect.objectContaining({ ticketTier: name, to: attendeeData.email }));
-  expect(step.sendEvent).toHaveBeenCalledWith("queue-ticket-pdfs-o1", [expect.objectContaining({ data: { ticketId: "t1" } })]);
+  expect(step.sendEvent).not.toHaveBeenCalled();
 });

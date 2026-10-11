@@ -8,7 +8,7 @@ vi.mock('@/lib/cache', () => ({ invalidateCacheTag: vi.fn() }))
 vi.mock('@/modules/entertainment/index.js', () => ({ createEventForProduct: vi.fn() }))
 vi.mock('@/modules/catalog/index.js', () => ({ publishListing: mocks.publish }))
 vi.mock('@/modules/stores/index.js', () => ({ findApprovedStoreForOwner: mocks.store }))
-import { POST } from '@/app/api/store/product/route.js'
+let POST
 
 const request = videoPreviews => new Request('https://example.test/api/store/product', {
   method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -16,7 +16,9 @@ const request = videoPreviews => new Request('https://example.test/api/store/pro
 })
 afterEach(() => vi.unstubAllGlobals())
 
-beforeEach(() => {
+beforeEach(async () => {
+  vi.resetModules()
+  ;({ POST } = await import('@/app/api/store/product/route.js'))
   vi.clearAllMocks()
   mocks.auth.mockResolvedValue({ userId: 'owner' })
   mocks.store.mockResolvedValue({ id: 'store' })
