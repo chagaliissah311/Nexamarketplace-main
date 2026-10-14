@@ -8,6 +8,11 @@ import { randomUUID } from "node:crypto";
 
 const UNIT_PRICE_CENTS = 1000;
 const VOTE_PAYMENT_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const COUNTED_VOTE_ACTIONS = ["PAYMENT_SUCCESS", "PAYMENT_FINALIZED"];
+const UNCOUNTED_VOTE_WHERE = {
+  paymentStatus: "COMPLETED",
+  auditLogs: { none: { action: { in: COUNTED_VOTE_ACTIONS } } },
+};
 function createVotingSlug(name) {
   const base = String(name).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "contestant";
   return `${base}-${randomUUID().slice(0, 8)}`;
@@ -418,7 +423,64 @@ export async function linkVoteTransaction(voteId, gatewayResponse = {}) {
   return transaction;
 }
 
-export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt, gatewayResponse = {}, callbackAmount, callbackPhone }) {
+async function ensureCompletedVoteCounted(voteId, { receipt, gatewayResponse = {}, reason = "Completed vote recovered" } = {}) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Vote" WHERE "id" = ${voteId} FOR UPDATE`;
+    const vote = await tx.vote.findUnique({ where: { id: voteId } });
+    if (!vote || vote.paymentStatus !== "COMPLETED") return { counted: false, reason: "Vote is not completed" };
+
+    const countedAudit = await tx.voteAuditLog.findFirst({
+      where: { voteId, action: { in: COUNTED_VOTE_ACTIONS } },
+      select: { id: true },
+    });
+    if (countedAudit) {
+      const repairData = {};
+      if (!vote.confirmedAt) repairData.confirmedAt = new Date();
+      if (!vote.paymentRef && receipt) repairData.paymentRef = receipt;
+      if (Object.keys(repairData).length) await tx.vote.update({ where: { id: voteId }, data: repairData });
+      return { counted: false, alreadyCounted: true };
+    }
+
+    const now = new Date();
+    await tx.voteOption.update({
+      where: { id: vote.optionId },
+      data: {
+        voteCount: { increment: vote.voteCount },
+        totalRevenue: { increment: vote.totalPrice },
+      },
+    });
+    const transaction = await tx.voteTransaction.upsert({
+      where: { voteId },
+      create: {
+        voteId, gateway: vote.paymentMethod || "PAYHERO", amount: vote.totalPrice,
+        currency: "KES", status: "COMPLETED", gatewayResponse, processedAt: now,
+      },
+      update: {
+        gateway: vote.paymentMethod || "PAYHERO", amount: vote.totalPrice,
+        status: "COMPLETED", gatewayResponse, processedAt: now,
+      },
+    });
+    await tx.vote.update({
+      where: { id: voteId },
+      data: {
+        paymentRef: receipt || vote.paymentRef,
+        confirmedAt: vote.confirmedAt || now,
+        transactionId: transaction.id,
+      },
+    });
+    await tx.voteAuditLog.create({
+      data: {
+        voteId, userId: vote.userId, optionId: vote.optionId, pollId: vote.pollId,
+        action: "PAYMENT_FINALIZED", paymentStatus: "COMPLETED", amount: vote.totalPrice,
+        voteCount: vote.voteCount, phoneNumber: vote.phoneNumber,
+        metadata: { reason, receipt: receipt || null, gatewayResponse },
+      },
+    });
+    return { counted: true, voteCountAdded: vote.voteCount };
+  });
+}
+
+export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt, gatewayResponse = {}, callbackAmount, callbackPhone, expectedMerchantReference }) {
   const now = new Date();
   logger.info({
     checkpoint: "handleVotePaymentSuccess_start",
@@ -462,7 +524,6 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
       },
       include: { option: true, transaction: true },
       orderBy: { createdAt: "desc" },
-      take: 100,
       take: 10,
     });
 
@@ -496,8 +557,11 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
   }
 
   const vote = matchedVotes[0];
-  if (vote.paymentStatus === "COMPLETED") {
-    return { success: true, alreadyProcessed: true };
+  if (expectedMerchantReference) {
+    const referenceMatches = vote.paymentStatus === "COMPLETED"
+      ? expectedMerchantReference.startsWith(`VOTE-${vote.id}-`)
+      : vote.paymentRef === expectedMerchantReference;
+    if (!referenceMatches) return { success: false, reason: "Payment reference did not match the vote" };
   }
 
   if (!Number.isSafeInteger(callbackAmountCents) || callbackAmountCents !== vote.totalPrice || normalizedCallbackPhone !== vote.phoneNumber) {
@@ -508,6 +572,12 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
       metadata: { checkoutRequestId, callbackAmount: callbackAmount ?? null, callbackPhone: normalizedCallbackPhone || null },
     });
     return { success: false, reason: "Payment details did not match the vote" };
+  }
+
+  if (vote.paymentStatus === "COMPLETED") {
+    const result = await ensureCompletedVoteCounted(vote.id, { receipt: mpesaReceipt, gatewayResponse });
+    invalidateLeaderboardCache(vote.pollId);
+    return { success: true, alreadyProcessed: result.alreadyCounted, voteCountAdded: result.voteCountAdded || 0 };
   }
 
   if (!vote.paymentExpiresAt || vote.paymentExpiresAt < now) {
@@ -532,7 +602,7 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
         where: { voteId: vote.id },
         create: {
           voteId: vote.id,
-          gateway: "MPESA",
+          gateway: vote.paymentMethod || "PAYHERO",
           amount: vote.totalPrice,
           currency: "KES",
           status: "COMPLETED",
@@ -893,13 +963,7 @@ export async function getRevenueDashboard() {
  */
 export async function finalizeCompletedVotes(limit = 100) {
   const uncountedVotes = await prisma.vote.findMany({
-    where: {
-      paymentStatus: "COMPLETED",
-      OR: [
-        { paymentRef: null },
-        { confirmedAt: null },
-      ],
-    },
+    where: UNCOUNTED_VOTE_WHERE,
     include: { option: true },
     take: limit,
   });
@@ -909,48 +973,18 @@ export async function finalizeCompletedVotes(limit = 100) {
   const results = [];
   for (const vote of uncountedVotes) {
     try {
-      await prisma.$transaction(async (tx) => {
-        // Increment voteCount for this option
-        await tx.voteOption.update({
-          where: { id: vote.optionId },
-          data: {
-            voteCount: { increment: vote.voteCount },
-            totalRevenue: { increment: vote.totalPrice },
-          },
-        });
-
-        // Mark vote as finalized
-        await tx.vote.update({
-          where: { id: vote.id },
-          data: {
-            confirmedAt: vote.confirmedAt || new Date(),
-            paymentRef: vote.paymentRef || `FINALIZED_${vote.id.slice(0, 8)}`,
-          },
-        });
-
-        // Audit log
-        await tx.voteAuditLog.create({
-          data: {
-            voteId: vote.id,
-            userId: vote.userId,
-            optionId: vote.optionId,
-            pollId: vote.pollId,
-            action: "PAYMENT_FINALIZED",
-            paymentStatus: "COMPLETED",
-            amount: vote.totalPrice,
-            voteCount: vote.voteCount,
-            metadata: { reason: "Completed vote finalized - voteCount incremented" },
-          },
-        });
+      const result = await ensureCompletedVoteCounted(vote.id, {
+        receipt: vote.paymentRef,
+        reason: "Completed vote finalized via admin recovery",
       });
 
       results.push({
         voteId: vote.id,
-        status: "success",
-        voteCount: vote.voteCount,
+        status: result.counted ? "success" : result.alreadyCounted ? "already_counted" : "skipped",
+        voteCount: result.voteCountAdded || 0,
       });
 
-      logger.info({ voteId: vote.id, voteCount: vote.voteCount }, "Vote finalized");
+      logger.info({ voteId: vote.id, result }, "Completed vote recovery checked");
     } catch (error) {
       logger.error({ voteId: vote.id, error: error.message }, "Failed to finalize vote");
       results.push({
@@ -965,10 +999,7 @@ export async function finalizeCompletedVotes(limit = 100) {
 }
 export function getUncountedVotes(limit) {
   return prisma.vote.findMany({
-    where: {
-      paymentStatus: "COMPLETED",
-      OR: [{ paymentRef: null }, { confirmedAt: null }],
-    },
+    where: UNCOUNTED_VOTE_WHERE,
     include: { option: true, user: { select: { name: true } } },
     orderBy: { createdAt: "desc" },
     ...(limit ? { take: limit } : {}),

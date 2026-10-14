@@ -21,6 +21,7 @@ vi.mock("@/lib/prisma", () => ({
       vote: {
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         update: vi.fn().mockResolvedValue({}),
+        findUnique: vi.fn(),
       },
       voteTransaction: {
         upsert: vi.fn().mockResolvedValue({ id: "txn_1" }),
@@ -31,12 +32,14 @@ vi.mock("@/lib/prisma", () => ({
       },
       voteAuditLog: {
         create: vi.fn().mockResolvedValue({}),
+        findFirst: vi.fn(),
       },
+      $queryRaw: vi.fn(),
     })),
   },
 }));
 
-import { calculateVoteTotal, handleVotePaymentSuccess } from "@/services/voting.service";
+import { calculateVoteTotal, finalizeCompletedVotes, handleVotePaymentSuccess } from "@/services/voting.service";
 const prisma = (await import("@/lib/prisma")).default;
 
 describe("voting service payment safeguards", () => {
@@ -93,5 +96,41 @@ describe("voting service payment safeguards", () => {
     expect(result.alreadyProcessed).toBe(false);
     expect(result.voteCountAdded).toBe(1);
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it("reconciles a completed paid vote whose count marker is missing exactly once", async () => {
+    const completedVote = {
+      id: "vote_3", userId: "user_3", optionId: "option_3", pollId: "poll_3",
+      phoneNumber: "254712345678", totalPrice: 1000, voteCount: 1,
+      paymentStatus: "COMPLETED", paymentRef: "receipt_3", paymentMethod: "PAYHERO",
+      confirmedAt: new Date(), checkoutRequestId: "checkout_3",
+    };
+    prisma.vote.findMany.mockResolvedValueOnce([completedVote]).mockResolvedValueOnce([]);
+    const optionUpdate = vi.fn().mockResolvedValue({});
+    const auditCreate = vi.fn().mockResolvedValue({});
+    prisma.$transaction.mockImplementationOnce((fn) => fn({
+      $queryRaw: vi.fn(),
+      vote: {
+        findUnique: vi.fn().mockResolvedValue(completedVote),
+        update: vi.fn().mockResolvedValue({}),
+      },
+      voteAuditLog: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: auditCreate,
+      },
+      voteOption: { update: optionUpdate },
+      voteTransaction: { upsert: vi.fn().mockResolvedValue({ id: "txn_3" }) },
+    }));
+
+    const result = await finalizeCompletedVotes();
+
+    expect(result).toMatchObject([{ voteId: "vote_3", status: "success", voteCount: 1 }]);
+    expect(optionUpdate).toHaveBeenCalledWith({
+      where: { id: "option_3" },
+      data: { voteCount: { increment: 1 }, totalRevenue: { increment: 1000 } },
+    });
+    expect(auditCreate).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ action: "PAYMENT_FINALIZED", voteId: "vote_3" }),
+    }));
   });
 });

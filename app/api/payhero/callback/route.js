@@ -43,6 +43,50 @@ async function handle(request) {
   }
   const contributionResult = await settlePayHeroContribution(callback.references);
   if (contributionResult) return NextResponse.json({ received: true, ...contributionResult });
+  const callbackVoteReference = callback.references.find((reference) => reference.startsWith("VOTE-"));
+  if (callbackVoteReference) {
+    let verified;
+    try {
+      verified = readCallback(await getPayHeroTransactionStatus(callback.providerReference || callbackVoteReference));
+    } catch (error) {
+      if (error?.status === 404) return NextResponse.json({ received: true, settled: false, status: "PENDING" });
+      throw error;
+    }
+
+    const verifiedVoteReference = verified.references.find((reference) => reference.startsWith("VOTE-"));
+    if (verifiedVoteReference && verifiedVoteReference !== callbackVoteReference) {
+      return NextResponse.json({ received: true, settled: false, reason: "PAYMENT_REFERENCE_MISMATCH" }, { status: 400 });
+    }
+    if (callback.providerReference && verified.providerReference && verified.providerReference !== callback.providerReference) {
+      return NextResponse.json({ received: true, settled: false, reason: "PAYMENT_REFERENCE_MISMATCH" }, { status: 400 });
+    }
+    if (!["SUCCESS", "SUCCESSFUL", "COMPLETED"].includes(verified.status)) {
+      return NextResponse.json({ received: true, settled: false, status: verified.status || "PENDING" });
+    }
+
+    // PayHero's status response may omit checkout metadata that it includes in
+    // the callback. Only use callback fields after the provider confirms success.
+    if (verified.checkoutRequestId && callback.checkoutRequestId && verified.checkoutRequestId !== callback.checkoutRequestId) {
+      return NextResponse.json({ received: true, settled: false, reason: "CHECKOUT_REQUEST_MISMATCH" }, { status: 400 });
+    }
+    const checkoutRequestId = verified.checkoutRequestId || callback.checkoutRequestId;
+    const amount = verified.amount ?? callback.amount;
+    const receipt = verified.receipt || callback.receipt;
+    const phone = verified.phone || callback.phone;
+    if (!checkoutRequestId || amount == null || !receipt || !phone) {
+      return NextResponse.json({ error: "Verified PayHero vote transaction is missing payment details" }, { status: 400 });
+    }
+
+    const result = await handleVotePaymentSuccess({
+      checkoutRequestId,
+      mpesaReceipt: receipt,
+      callbackAmount: amount,
+      callbackPhone: phone,
+      expectedMerchantReference: verifiedVoteReference || callbackVoteReference,
+      gatewayResponse: { provider: "PAYHERO", callback: payload, transaction: verified },
+    });
+    return NextResponse.json({ received: true, ...result });
+  }
   if (callback.references.some((reference) => reference.startsWith("NEXA-"))) {
     const result = await settlePayHeroOrders(callback.references);
     if (result.amountMismatch) return NextResponse.json({ error: "PayHero amount does not match the order" }, { status: 400 });
