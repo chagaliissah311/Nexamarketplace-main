@@ -45,12 +45,16 @@ async function handle(request) {
   if (contributionResult) return NextResponse.json({ received: true, ...contributionResult });
   const callbackVoteReference = callback.references.find((reference) => reference.startsWith("VOTE-"));
   if (callbackVoteReference) {
-    let verified;
-    try {
-      verified = readCallback(await getPayHeroTransactionStatus(callback.providerReference || callbackVoteReference));
-    } catch (error) {
-      if (error?.status === 404) return NextResponse.json({ received: true, settled: false, status: "PENDING" });
-      throw error;
+    const callbackHasSuccessDetails = ["SUCCESS", "SUCCESSFUL", "COMPLETED"].includes(callback.status)
+      && callback.checkoutRequestId && callback.amount != null && callback.receipt && callback.phone;
+    let verified = callbackHasSuccessDetails ? callback : null;
+    if (!verified) {
+      try {
+        verified = readCallback(await getPayHeroTransactionStatus(callback.providerReference || callbackVoteReference));
+      } catch (error) {
+        if (error?.status === 404) return NextResponse.json({ received: true, settled: false, status: "PENDING" });
+        throw error;
+      }
     }
 
     const verifiedVoteReference = verified.references.find((reference) => reference.startsWith("VOTE-"));

@@ -24,11 +24,11 @@ vi.mock("@/modules/service-bookings", () => ({ reconcileServiceBookingPaymentCal
 
 const { POST } = await import("@/app/api/payhero/callback/route.js");
 
-function callbackRequest(reference, providerReference = "provider-1") {
+function callbackRequest(reference, providerReference = "provider-1", status = "SUCCESS") {
   return new Request("http://localhost/api/payhero/callback", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ response: { ExternalReference: reference, reference: providerReference, Status: "SUCCESS", Amount: 750, MpesaReceiptNumber: "receipt-1", Phone: "254712345678", CheckoutRequestID: "checkout-1" } }),
+    body: JSON.stringify({ response: { ExternalReference: reference, reference: providerReference, Status: status, Amount: 750, MpesaReceiptNumber: "receipt-1", Phone: "254712345678", CheckoutRequestID: "checkout-1" } }),
   });
 }
 
@@ -81,13 +81,29 @@ describe("PayHero callback compatibility", () => {
     expect(mocks.settlePayHeroOrders).toHaveBeenCalled();
   });
 
-  it("verifies a paid vote with PayHero and uses callback details omitted by status lookup", async () => {
+  it("counts a complete successful PayHero callback without a second status lookup", async () => {
+    mocks.handleVotePaymentSuccess.mockResolvedValue({ success: true, voteCountAdded: 1 });
+
+    const response = await POST(callbackRequest("VOTE-vote_1-123"));
+
+    expect(response.status).toBe(200);
+    expect(mocks.getPayHeroTransactionStatus).not.toHaveBeenCalled();
+    expect(mocks.handleVotePaymentSuccess).toHaveBeenCalledWith(expect.objectContaining({
+      checkoutRequestId: "checkout-1",
+      callbackAmount: 750,
+      callbackPhone: "254712345678",
+      mpesaReceipt: "receipt-1",
+      expectedMerchantReference: "VOTE-vote_1-123",
+    }));
+  });
+
+  it("uses callback details omitted by status lookup after a nonfinal callback", async () => {
     mocks.getPayHeroTransactionStatus.mockResolvedValue({
       response: { ExternalReference: "VOTE-vote_1-123", reference: "provider-1", Status: "SUCCESS" },
     });
     mocks.handleVotePaymentSuccess.mockResolvedValue({ success: true, voteCountAdded: 1 });
 
-    const response = await POST(callbackRequest("VOTE-vote_1-123"));
+    const response = await POST(callbackRequest("VOTE-vote_1-123", "provider-1", "PENDING"));
 
     expect(response.status).toBe(200);
     expect(mocks.getPayHeroTransactionStatus).toHaveBeenCalledWith("provider-1");
@@ -102,7 +118,7 @@ describe("PayHero callback compatibility", () => {
 
   it("does not count a vote while PayHero still reports a pending payment", async () => {
     mocks.getPayHeroTransactionStatus.mockResolvedValue({ response: { Status: "PENDING" } });
-    const response = await POST(callbackRequest("VOTE-vote_1-123"));
+    const response = await POST(callbackRequest("VOTE-vote_1-123", "provider-1", "PENDING"));
 
     expect(response.status).toBe(200);
     expect(mocks.handleVotePaymentSuccess).not.toHaveBeenCalled();
