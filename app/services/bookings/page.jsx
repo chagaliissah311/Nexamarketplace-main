@@ -6,7 +6,7 @@ import Link from "next/link";
 import toast from "react-hot-toast";
 import { ShieldCheck, Flag, Pin, CalendarDays, CheckCircle2, Clock3, MapPin, RefreshCw } from "lucide-react";
 import styles from "./bookings.module.css";
-import { ENABLED_PAYMENT_PROVIDERS } from "@/lib/paymentProviders";
+import { ENABLED_PAYMENT_PROVIDERS, PAYMENT_PROVIDER_LABELS } from "@/lib/paymentProviders";
 
 const NEXT_ACTIONS = {
   INQUIRY: [{ status: "QUOTED", label: "Send quote", seller: true }, { status: "CANCELLED", label: "Cancel" }],
@@ -25,6 +25,7 @@ export default function ServiceBookingsPage() {
   const [busy, setBusy] = useState("");
   const [quote, setQuote] = useState({});
   const [phone, setPhone] = useState({});
+  const [paymentProvider, setPaymentProvider] = useState(ENABLED_PAYMENT_PROVIDERS[0]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -93,12 +94,16 @@ export default function ServiceBookingsPage() {
   }
 
   async function payInstallment(booking, type, refresh = false) {
+    if (!refresh && paymentProvider === "PAYHERO" && !phone[booking.id]?.trim()) {
+      toast.error("Enter the Kenyan phone number for the PayHero prompt.");
+      return;
+    }
     setBusy(booking.id);
     try {
       const response = await fetch(`/api/services/bookings/${booking.id}/payment`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(refresh ? { action: "refresh" } : { type, provider: ENABLED_PAYMENT_PROVIDERS[0], phone: phone[booking.id] || "" }),
+        body: JSON.stringify(refresh ? { action: "refresh" } : { type, provider: paymentProvider, phone: phone[booking.id] || "" }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Unable to start payment");
@@ -111,7 +116,7 @@ export default function ServiceBookingsPage() {
       } else if (data.payment?.provider === "PESAPAL" && data.payment.redirectUrl) {
         window.location.assign(data.payment.redirectUrl);
         return;
-      } else toast.success(`${type === "DEPOSIT" ? "Deposit" : "Balance"} M-Pesa prompt sent`);
+      } else toast.success(`${type === "DEPOSIT" ? "Deposit" : "Balance"} ${paymentProvider === "PAYHERO" ? "PayHero" : "M-Pesa"} prompt sent`);
       load();
     } catch (error) {
       toast.error(error.message || "Unable to start payment");
@@ -195,11 +200,11 @@ export default function ServiceBookingsPage() {
             const processing = payment?.status === "PROCESSING";
             if (booking.payments?.some((entry) => entry.status === "REQUIRES_REVIEW")) return null;
             if (processing) return <div className="mt-5 rounded-2xl border border-[#d8d1bf] bg-white/60 p-4 text-sm"><p>Payment awaiting confirmation. If you have already paid, do not pay again.</p><button disabled={busy === booking.id} onClick={() => payInstallment(booking, type, true)} className="mt-3 min-h-11 rounded-full border border-[#c9c1ac] px-4 py-2 font-medium">Check payment status</button></div>;
-            const selectedProvider = ENABLED_PAYMENT_PROVIDERS[0];
+            const selectedProvider = paymentProvider;
             return <div className="mt-5 flex flex-col gap-2 rounded-2xl border border-[#d8d1bf] bg-white/60 p-4 sm:flex-row sm:flex-wrap sm:items-center">
-              <span className="min-h-11 rounded-full border border-[#c9c1ac] bg-white px-4 py-2 text-sm font-medium text-[#263a34]">{selectedProvider}</span>
-              <input type="tel" inputMode="tel" disabled={processing} aria-label="Phone number for Pesapal" placeholder="Phone number for Pesapal (optional)" value={phone[booking.id] || ""} onChange={(event) => setPhone({ ...phone, [booking.id]: event.target.value })} className="min-h-11 w-full rounded-full border border-[#c9c1ac] bg-white px-4 text-sm text-[#263a34] disabled:bg-slate-100 sm:w-64"/>
-              <PaymentAvailability><button disabled={busy === booking.id || processing} onClick={() => payInstallment(booking, type)} className="min-h-11 w-full rounded-full bg-[#19825f] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#126b4e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">{busy === booking.id ? "Starting…" : `Pay ${type === "DEPOSIT" ? "deposit" : "balance"} with Pesapal`}</button></PaymentAvailability>
+              <select aria-label="Payment provider" value={selectedProvider} onChange={(event) => setPaymentProvider(event.target.value)} className="min-h-11 rounded-full border border-[#c9c1ac] bg-white px-4 py-2 text-sm font-medium text-[#263a34]">{ENABLED_PAYMENT_PROVIDERS.map((provider) => <option key={provider} value={provider}>{PAYMENT_PROVIDER_LABELS[provider] || provider}</option>)}</select>
+              <input type="tel" inputMode="tel" disabled={processing} aria-label={`Phone number for ${PAYMENT_PROVIDER_LABELS[selectedProvider] || selectedProvider}`} placeholder={selectedProvider === "PAYHERO" ? "Phone number for PayHero (required)" : "Phone number for Pesapal (optional)"} required={selectedProvider === "PAYHERO"} value={phone[booking.id] || ""} onChange={(event) => setPhone({ ...phone, [booking.id]: event.target.value })} className="min-h-11 w-full rounded-full border border-[#c9c1ac] bg-white px-4 text-sm text-[#263a34] disabled:bg-slate-100 sm:w-64"/>
+              <PaymentAvailability><button disabled={busy === booking.id || processing} onClick={() => payInstallment(booking, type)} className="min-h-11 w-full rounded-full bg-[#19825f] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#126b4e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">{busy === booking.id ? "Starting…" : `Pay ${type === "DEPOSIT" ? "deposit" : "balance"} with ${PAYMENT_PROVIDER_LABELS[selectedProvider] || selectedProvider}`}</button></PaymentAvailability>
               {selectedProvider === "PESAPAL" && <span className="text-xs text-[#657168]">You will be redirected to Pesapal.</span>}
             </div>;
           })()}

@@ -15,6 +15,7 @@ import {
   updateOrder,
 } from "./orders.repository.js";
 import { v4 as uuidv4 } from "uuid";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
 
 export async function transitionOrder(orderId, nextStatus, extraData = {}) {
   const order = await findOrderById(orderId, { select: { id: true, status: true } });
@@ -57,7 +58,7 @@ export async function prepareOrderPayment(userId, orderId, { requestedMethod, ph
     throw new Error("ORDER_NOT_PAYABLE");
   }
   const paymentMethod = requestedMethod || order.paymentMethod;
-  if (paymentMethod !== "PESAPAL") throw new Error("PAYMENT_METHOD_UNSUPPORTED");
+  if (!isPaymentProviderEnabled(paymentMethod)) throw new Error("PAYMENT_METHOD_UNSUPPORTED");
   const paymentPhone = phone || order.paymentPhone || order.mpesaPhone || "";
   await updateOrder(order.id, {
     paymentMethod,
@@ -67,7 +68,7 @@ export async function prepareOrderPayment(userId, orderId, { requestedMethod, ph
     paymentExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
     ...(order.status === "EXPIRED" ? { status: isRental ? "BOOKING_REQUESTED" : "ORDER_PLACED" } : {}),
   });
-  return { orderId: order.id, paymentPhone };
+  return { orderId: order.id, paymentPhone, paymentMethod };
 }
 
 export async function getInvoiceOrder(userId, orderId) {

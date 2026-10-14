@@ -80,7 +80,7 @@ export default function Orders() {
             const response = await fetch(`/api/orders/${order.id}/pay`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ paymentMethod: ENABLED_PAYMENT_PROVIDERS[0], phone: order.paymentPhone || order.mpesaPhone }),
+                body: JSON.stringify({ paymentMethod: order.paymentMethod === "PAYHERO" ? "PAYHERO" : ENABLED_PAYMENT_PROVIDERS[0], phone: order.paymentPhone || order.mpesaPhone }),
             })
             const data = await response.json()
             if (!response.ok) throw new Error(data.error || 'Payment could not be started')

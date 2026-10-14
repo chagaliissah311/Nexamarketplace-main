@@ -16,6 +16,7 @@ const OrderSummary = ({
     setMpesaPhone,
     isProcessing,
     onPesapalPay,
+    onPayHeroPay,
     onCreateOrder
 }) => {
 
@@ -62,6 +63,11 @@ const OrderSummary = ({
             return;
         }
 
+        if (paymentMethod === 'PAYHERO' && !mpesaPhone.trim()) {
+            toast.error('Enter the phone number for the PayHero payment prompt.');
+            return;
+        }
+
         const orderData = {
             items: items.map(item => ({ productId: item.id, quantity: item.quantity })),
             paymentMethod
@@ -94,6 +100,11 @@ const OrderSummary = ({
             return;
         }
 
+        if (paymentMethod === 'PAYHERO') {
+            onPayHeroPay(orderData);
+            return;
+        }
+
         await onCreateOrder(undefined, orderData);
     };
 
@@ -110,13 +121,14 @@ const OrderSummary = ({
                 </label>
             ))}
 
-            {paymentMethod === 'PESAPAL' && (
+            {['PESAPAL', 'PAYHERO'].includes(paymentMethod) && (
                 <div className='mt-2 animate-fadeIn'>
-                    <label className='text-xs text-slate-400 block mb-1'>Payment Phone Number</label>
+                    <label className='text-xs text-slate-400 block mb-1'>Payment Phone Number {paymentMethod === 'PAYHERO' ? '(required)' : '(optional)'}</label>
                     <input 
                         type="tel" 
                         placeholder="e.g. 0712345678" 
                         value={mpesaPhone}
+                        required={paymentMethod === 'PAYHERO'}
                         onChange={(e) => setMpesaPhone(e.target.value)}
                         className='w-full border border-slate-300 p-2 rounded outline-none focus:border-green-500 text-slate-700 font-mono text-xs'
                     />

@@ -2,8 +2,9 @@ import { z } from "zod";
 import { getPesapalAmount, normalizePesapalStatus, PAYMENT_RESULT } from "@/modules/payments";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
 import { getPesapalTransactionStatus } from "@/lib/pesapal";
+import { getPayHeroTransactionStatus } from "@/lib/payhero";
 import { appendFundraisingAuditLog } from "./fundraising.service.js";
-import { findDonationByProviderReference, findDonationForMpesaReconciliation, findDonationForPesapalReconciliation, findDonationStatus, findPesapalDonationForCallback, touchPendingDonationForMpesaReconciliation, touchPendingDonationForPesapalReconciliation } from "./donation.repository.js";
+import { findDonationByProviderReference, findDonationForMpesaReconciliation, findDonationForPayHeroReconciliation, findDonationForPesapalReconciliation, findDonationStatus, findPayHeroDonationForCallback, findPesapalDonationForCallback, saveDonationPayHeroCheckout, touchPendingDonationForMpesaReconciliation, touchPendingDonationForPesapalReconciliation } from "./donation.repository.js";
 import { transitionDonationStatus } from "./donation.service.js";
 import { queueFundraisingDonationReceipt } from "./donation-events.service.js";
 
@@ -158,6 +159,47 @@ export async function settlePesapalFundraisingDonation(input) {
   return applyVerifiedStatus(donation, "confirmed", receipt ? String(receipt) : undefined, callback.ipAddress, { provider: "pesapal" });
 }
 
+export async function settlePayHeroFundraisingDonation(references) {
+  const values = [...new Set((Array.isArray(references) ? references : [references]).filter((value) => typeof value === "string" && value))];
+  const donation = await findPayHeroDonationForCallback(values);
+  if (!donation) return null;
+  if (donation.status !== "pending") {
+    const duplicate = donation.status === "confirmed";
+    return queueReceiptWhenSettled({ handled: true, settled: duplicate, alreadyProcessed: true, status: donation.status, donationId: donation.id, campaignId: donation.campaignId }, donation.id);
+  }
+
+  const lookupReference = donation.providerReference || values.find((value) => value !== donation.providerMerchantReference) || donation.providerMerchantReference;
+  if (!lookupReference || !donation.providerMerchantReference) {
+    return recordMismatch(donation, "DONATION_CALLBACK_REFERENCE_MISSING", undefined, { provider: "payhero" });
+  }
+  let payload;
+  try { payload = await getPayHeroTransactionStatus(lookupReference); }
+  catch (error) {
+    if (error.status === 404) return { handled: true, settled: false, status: "pending", donationId: donation.id };
+    throw error;
+  }
+  const result = payload?.response || payload?.data || payload || {};
+  const externalReference = result.ExternalReference || result.external_reference;
+  const providerReference = result.reference || result.Reference;
+  if (externalReference !== donation.providerMerchantReference || (donation.providerReference && providerReference && providerReference !== donation.providerReference)) {
+    return recordMismatch(donation, "DONATION_CALLBACK_REFERENCE_MISMATCH", undefined, { provider: "payhero", merchantReferenceMatched: externalReference === donation.providerMerchantReference });
+  }
+  if (!donation.providerReference && providerReference) await saveDonationPayHeroCheckout(donation.id, donation.providerMerchantReference, String(providerReference));
+
+  const status = String(result.Status || result.status || "").toUpperCase();
+  if (["FAILED", "CANCELLED"].includes(status)) return applyVerifiedStatus(donation, "failed", undefined, undefined, { provider: "payhero" });
+  if (!["SUCCESS", "SUCCESSFUL", "COMPLETED"].includes(status)) return { handled: true, settled: false, status: "pending", donationId: donation.id };
+
+  const amountKes = Number(result.Amount ?? result.amount);
+  const receivedCents = amountKes * 100;
+  const expectedChargeCents = donation.chargeAmountCents ?? donation.amountCents;
+  if (!Number.isSafeInteger(receivedCents) || BigInt(receivedCents) !== expectedChargeCents) {
+    return recordMismatch(donation, "DONATION_CALLBACK_AMOUNT_MISMATCH", undefined, { provider: "payhero", expectedAmountCents: expectedChargeCents.toString(), receivedAmountCents: Number.isSafeInteger(receivedCents) ? receivedCents : null });
+  }
+  const receipt = result.MpesaReceiptNumber || result.provider_reference || result.ProviderReference;
+  return applyVerifiedStatus(donation, "confirmed", receipt ? String(receipt) : undefined, undefined, { provider: "payhero" });
+}
+
 export async function reconcileStaleMpesaDonation(donationId) {
   const donation = await findDonationForMpesaReconciliation(donationId);
   if (!donation || donation.status !== "pending" || donation.paymentProvider !== "mpesa") {
@@ -251,4 +293,12 @@ export async function reconcileStalePesapalDonation(donationId) {
     status: donation.status,
     reason: settled?.reason || (settled?.handled ? "HANDLED" : "UNHANDLED"),
   };
+}
+
+export async function reconcileStalePayHeroDonation(donationId) {
+  const donation = await findDonationForPayHeroReconciliation(donationId);
+  if (!donation || donation.status !== "pending" || donation.paymentProvider !== "payhero") {
+    return { reconciled: false, reason: "NOT_PENDING_PAYHERO_DONATION" };
+  }
+  return settlePayHeroFundraisingDonation([donation.providerReference, donation.providerMerchantReference].filter(Boolean));
 }

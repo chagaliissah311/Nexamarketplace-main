@@ -80,6 +80,13 @@ export default function EventCheckoutPage() {
         window.location.assign(payload.redirectUrl);
         return;
       }
+      if (paymentMethod === "PAYHERO") {
+        const response = await fetch("/api/payhero/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderIds, phone: attendee.phone }) });
+        const payload = await response.json();
+        if (!response.ok || !payload.redirectUrl) throw new Error(payload.error || "PayHero could not be started");
+        window.location.assign(payload.redirectUrl);
+        return;
+      }
       const response = await fetch("/api/stkpush", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderIds, phone: attendee.phone, amount: payableTotal }) });
       const payload = await response.json();
       if (!response.ok || !payload.success) throw new Error(payload.error || "M-Pesa could not be started");

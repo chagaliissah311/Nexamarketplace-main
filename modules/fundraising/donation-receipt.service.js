@@ -21,7 +21,7 @@ export function generateFundraisingDonationReceiptPdf(receipt) {
   doc.setTextColor(75, 85, 99);
   doc.text(`Receipt ID: ${receipt.id}`, 18, 49);
   doc.text(`Date: ${receipt.confirmedAt ? new Date(receipt.confirmedAt).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" }) : "Confirmed"}`, 18, 56);
-  doc.text(`Payment method: ${receipt.paymentProvider === "mpesa" ? "M-Pesa" : "Pesapal"}`, 18, 63);
+  doc.text(`Payment method: ${receipt.paymentProvider === "mpesa" ? "M-Pesa" : receipt.paymentProvider === "payhero" ? "PayHero" : "Pesapal"}`, 18, 63);
   if (receipt.providerReceipt) doc.text(`Provider reference: ${String(receipt.providerReceipt).slice(0, 64)}`, 18, 70);
 
   doc.setDrawColor(203, 213, 225);

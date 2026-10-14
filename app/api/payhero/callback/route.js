@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
+import { invalidateCacheTag } from "@/lib/cache";
 import { getPayHeroTransactionStatus } from "@/lib/payhero";
 import { settlePayHeroOrders } from "@/modules/payments";
 import { handleVotePaymentSuccess } from "@/modules/voting";
 import { queueOrderFulfillment } from "@/modules/orders";
 import { reconcileServiceBookingPaymentCallback } from "@/modules/service-bookings";
+import { settlePayHeroFundraisingDonation, FUNDRAISING_CAMPAIGNS_TAG, fundraisingActivityTag } from "@/modules/fundraising";
+import { settlePayHeroContribution } from "@/lib/payheroContributionSettlement";
 
 function readCallback(payload) {
   const response = payload?.response || payload?.data || payload || {};
@@ -28,7 +32,18 @@ async function handle(request) {
   const callback = readCallback(payload);
   if (!callback.reference) return NextResponse.json({ error: "PayHero reference is required" }, { status: 400 });
   const isServiceBookingPayment = callback.references.some((reference) => reference.startsWith("SBP-"));
-  const isKnownOtherPayment = callback.references.some((reference) => /^(NEXA-|VOTE-)/.test(reference));
+  const fundraisingResult = await settlePayHeroFundraisingDonation(callback.references);
+  if (fundraisingResult) {
+    if (fundraisingResult.settled) {
+      revalidateTag(FUNDRAISING_CAMPAIGNS_TAG, { expire: 0 });
+      revalidateTag("fundraising:discover", { expire: 0 });
+      if (fundraisingResult.campaignId) await invalidateCacheTag(fundraisingActivityTag(fundraisingResult.campaignId));
+    }
+    return NextResponse.json({ received: true, ...fundraisingResult });
+  }
+  const contributionResult = await settlePayHeroContribution(callback.references);
+  if (contributionResult) return NextResponse.json({ received: true, ...contributionResult });
+  const isKnownOtherPayment = callback.references.some((reference) => /^(NEXA-|VOTE-|FUND-)/.test(reference));
   if (isServiceBookingPayment || !isKnownOtherPayment) {
     // Booking payments are verified using the stored provider reference.
     // Never trust callback-supplied status, amount or receipt.

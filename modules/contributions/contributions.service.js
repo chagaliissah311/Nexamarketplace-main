@@ -595,6 +595,20 @@ export async function prepareContributionPesapalCheckout(orderId, userId) {
   return { email: user?.email || "", saveTracking: (trackingId, merchantReference) => prisma.contributionOrder.update({ where: { id: orderId }, data: { pesapalTrackingId: trackingId, pesapalMerchantReference: merchantReference } }) };
 }
 
+export function saveContributionPayHeroMerchantReference(orderId, userId, merchantReference) {
+  return prisma.contributionOrder.updateMany({
+    where: { id: orderId, userId, paymentMethod: "PAYHERO", isPaid: false, payheroMerchantReference: null },
+    data: { payheroMerchantReference: merchantReference },
+  });
+}
+
+export function saveContributionPayHeroReference(orderId, merchantReference, providerReference) {
+  return prisma.contributionOrder.updateMany({
+    where: { id: orderId, paymentMethod: "PAYHERO", payheroMerchantReference: merchantReference, OR: [{ payheroReference: null }, { payheroReference: providerReference }] },
+    data: { payheroReference: providerReference },
+  });
+}
+
 export async function requestPayout(userId, amount) {
   const result = await prisma.$transaction(async (tx) => {
     const profile = await tx.contributorProfile.findFirst({

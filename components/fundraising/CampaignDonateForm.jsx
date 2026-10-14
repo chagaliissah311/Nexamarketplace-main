@@ -70,7 +70,7 @@ export default function CampaignDonateForm({ campaignId, slug, feeConfig, initia
         if (!response.ok) throw new Error("Status check unavailable");
         const donation = await response.json();
         if (!active) return;
-        if (donation.paymentProvider === "mpesa" || donation.paymentProvider === "pesapal") setPaymentProvider(donation.paymentProvider);
+        if (["mpesa", "pesapal", "payhero"].includes(donation.paymentProvider)) setPaymentProvider(donation.paymentProvider);
         if (donation.status === "confirmed") {
           setPhase("success");
           return;
@@ -103,8 +103,8 @@ export default function CampaignDonateForm({ campaignId, slug, feeConfig, initia
       setError("Enter a whole amount between KES 10 and KES 10,000,000.");
       return;
     }
-    if (paymentProvider === "mpesa" && !phone.trim()) {
-      setError("Enter the M-Pesa number to receive the payment prompt.");
+    if (["mpesa", "payhero"].includes(paymentProvider) && !phone.trim()) {
+      setError(`Enter the ${paymentProvider === "payhero" ? "PayHero" : "M-Pesa"} number to receive the payment prompt.`);
       return;
     }
     if (paymentProvider === "pesapal" && !email.trim() && !phone.trim()) {
@@ -124,7 +124,7 @@ export default function CampaignDonateForm({ campaignId, slug, feeConfig, initia
     try {
       idempotencyKey.current ||= window.crypto.randomUUID();
       const isRecurring = paymentProvider === "mpesa" && isMonthly;
-      const endpoint = isRecurring ? "/api/fundraising/recurring" : paymentProvider === "mpesa" ? "/api/fundraising/donations" : "/api/fundraising/donations/pesapal";
+      const endpoint = isRecurring ? "/api/fundraising/recurring" : paymentProvider === "mpesa" ? "/api/fundraising/donations" : paymentProvider === "payhero" ? "/api/payhero/fundraising/checkout" : "/api/fundraising/donations/pesapal";
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey.current },
@@ -160,7 +160,7 @@ export default function CampaignDonateForm({ campaignId, slug, feeConfig, initia
       if (!result.donationId) throw new Error("Payment started but a status reference was not returned. Please contact support before trying again.");
       setDonationId(result.donationId);
       setPhase("waiting");
-      setStatusMessage("A payment prompt has been sent to your phone. Approve it to complete your donation.");
+      setStatusMessage(paymentProvider === "pesapal" ? "Waiting for Pesapal to verify your payment." : `A ${paymentProvider === "payhero" ? "PayHero" : "M-Pesa"} payment prompt has been sent to your phone. Approve it to complete your donation.`);
     } catch (caughtError) {
       setError(caughtError.message || "Donation checkout could not be started.");
     } finally {
@@ -183,7 +183,7 @@ export default function CampaignDonateForm({ campaignId, slug, feeConfig, initia
           <div className="animate-[bounce_1s_ease-in-out_1]"><ConfettiMark /></div>
           <h2 className="mt-5 text-2xl font-bold text-slate-900">{t("donationConfirmed")}</h2>
           <p className="mt-2 text-sm leading-6 text-slate-600">{t("thankYou")}</p>
-          <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-900"><Check size={16} aria-hidden="true" /> Payment verified by {paymentProvider === "mpesa" ? "M-Pesa" : "Pesapal"}</p>
+          <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-900"><Check size={16} aria-hidden="true" /> Payment verified by {paymentProvider === "mpesa" ? "M-Pesa" : paymentProvider === "payhero" ? "PayHero" : "Pesapal"}</p>
         </div>
       ) : phase === "failure" ? (
         <div className="py-3 text-center" role="alert">
@@ -196,7 +196,7 @@ export default function CampaignDonateForm({ campaignId, slug, feeConfig, initia
         <div className="py-4 text-center" role="status" aria-live="polite">
           <span className="mx-auto grid size-14 place-items-center rounded-full bg-emerald-50 text-emerald-800"><Smartphone size={25} aria-hidden="true" /></span>
           <h2 className="mt-4 text-xl font-bold text-slate-900">{t("checkPhone")}</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-600">{paymentProvider === "mpesa" ? "Approve the M-Pesa prompt to finish your donation." : "Waiting for Pesapal to verify your payment."}</p>
+          <p className="mt-2 text-sm leading-6 text-slate-600">{paymentProvider === "pesapal" ? "Waiting for Pesapal to verify your payment." : `Approve the ${paymentProvider === "payhero" ? "PayHero" : "M-Pesa"} prompt to finish your donation.`}</p>
           <div className="mx-auto mt-5 flex max-w-xs items-center justify-center gap-2 text-sm font-medium text-emerald-800"><span className="size-2 animate-pulse rounded-full bg-emerald-600" /> {t("waitingPayment")}</div>
           <p className="mt-3 text-xs leading-5 text-slate-500">{statusMessage || "Checking the server for your verified payment status…"}</p>
           <p className="mt-3 text-xs text-slate-400">This may take a minute. Do not send another payment while this request is pending.</p>
@@ -213,7 +213,7 @@ export default function CampaignDonateForm({ campaignId, slug, feeConfig, initia
 
           {!isLoaded ? <p className="mt-5 text-sm text-slate-500">Loading secure checkout…</p> : !isSignedIn ? (
             <div className="mt-5">
-              <p className="text-sm leading-6 text-slate-600">Sign in to make a secure donation through M-Pesa or card checkout.</p>
+              <p className="text-sm leading-6 text-slate-600">Sign in to make a secure donation through M-Pesa, PayHero, or card checkout.</p>
               <Link href={`/sign-in?redirect_url=${encodeURIComponent(`/fundraising/${slug}#donate`)}`} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-700">
                 Sign in to donate <ArrowRight size={16} aria-hidden="true" />
               </Link>
@@ -242,15 +242,16 @@ export default function CampaignDonateForm({ campaignId, slug, feeConfig, initia
 
               <fieldset>
                 <legend className="mb-2 text-sm font-medium text-slate-700">{t("paymentMethod")}</legend>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   <button type="button" onClick={() => setPaymentProvider("mpesa")} aria-pressed={paymentProvider === "mpesa"} className={`min-h-10 rounded-lg border text-sm font-semibold ${paymentProvider === "mpesa" ? "border-emerald-700 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>M-Pesa</button>
                   <button type="button" onClick={() => setPaymentProvider("pesapal")} aria-pressed={paymentProvider === "pesapal"} className={`min-h-10 rounded-lg border text-sm font-semibold ${paymentProvider === "pesapal" ? "border-emerald-700 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>Card / Pesapal</button>
+                  <button type="button" onClick={() => setPaymentProvider("payhero")} aria-pressed={paymentProvider === "payhero"} className={`min-h-10 rounded-lg border text-sm font-semibold ${paymentProvider === "payhero" ? "border-emerald-700 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>PayHero</button>
                 </div>
               </fieldset>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700" htmlFor="donation-phone">{t("phoneNumber")} {paymentProvider === "mpesa" ? `(${t("required")})` : `(${t("optional")})`}</label>
-                <input id="donation-phone" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(formatKenyanPhone(event.target.value))} required={paymentProvider === "mpesa"} placeholder="0712 345 678" className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100" />
+                <label className="block text-sm font-medium text-slate-700" htmlFor="donation-phone">{t("phoneNumber")} {paymentProvider === "mpesa" || paymentProvider === "payhero" ? `(${t("required")})` : `(${t("optional")})`}</label>
+                <input id="donation-phone" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(formatKenyanPhone(event.target.value))} required={paymentProvider === "mpesa" || paymentProvider === "payhero"} placeholder="0712 345 678" className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100" />
               </div>
               {!isMonthly && <label className="flex items-start gap-3 text-sm text-slate-700">
                 <input type="checkbox" checked={smsConsent} onChange={(event) => setSmsConsent(event.target.checked)} className="mt-0.5 size-4 shrink-0 rounded border-slate-300 accent-emerald-700" />
@@ -286,7 +287,7 @@ export default function CampaignDonateForm({ campaignId, slug, feeConfig, initia
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between gap-3"><span className="text-slate-600">{t("yourDonation")}</span><span>KES {formatKes(amount ? Number(amount) * 100 : 0, locale)}</span></div>
                   <div className="flex justify-between gap-3"><span className="text-slate-600">{t("platformFee")}</span><span>KES {formatKes(quote.platformFeeCents, locale)}</span></div>
-                  <div className="flex justify-between gap-3"><span className="text-slate-600">{paymentProvider === "mpesa" ? "M-Pesa" : "Pesapal"} {t("providerFee")}</span><span>KES {formatKes(quote.providerFeeCents, locale)}</span></div>
+                  <div className="flex justify-between gap-3"><span className="text-slate-600">{paymentProvider === "mpesa" ? "M-Pesa" : paymentProvider === "payhero" ? "PayHero" : "Pesapal"} {t("providerFee")}</span><span>KES {formatKes(quote.providerFeeCents, locale)}</span></div>
                   <label className="flex items-start gap-2 border-t border-slate-200 pt-2 text-slate-700">
                     <input type="checkbox" checked={coverFees} onChange={(event) => setCoverFees(event.target.checked)} className="mt-0.5 size-4 shrink-0 rounded border-slate-300 accent-emerald-700" />
                     <span>{t("coverFees")}</span>
@@ -298,7 +299,7 @@ export default function CampaignDonateForm({ campaignId, slug, feeConfig, initia
 
               {error ? <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
               <PaymentAvailability><button type="submit" disabled={isSubmitting} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:cursor-wait disabled:opacity-60">
-                {isSubmitting ? t("startSecureCheckout") : paymentProvider === "mpesa" ? t("sendMpesaPrompt") : t("continueToPay", { amount: formatKes(quote.chargeAmountCents, locale) })}
+                {isSubmitting ? t("startSecureCheckout") : paymentProvider === "mpesa" || paymentProvider === "payhero" ? t("sendMpesaPrompt") : t("continueToPay", { amount: formatKes(quote.chargeAmountCents, locale) })}
                 {!isSubmitting ? <ArrowRight size={17} aria-hidden="true" /> : null}
               </button></PaymentAvailability>
               <p className="text-center text-xs leading-5 text-slate-500">Fee rates use the configured fundraising policy; provider fees may vary by account tariff.</p>

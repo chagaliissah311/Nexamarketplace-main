@@ -22,6 +22,10 @@ export function getFundraisingFeeConfig() {
       providerFeeBps: readFeeBps("FUNDRAISING_PESAPAL_FEE_BPS"),
       providerFixedFeeCents: readNonnegativeInteger("FUNDRAISING_PESAPAL_FIXED_FEE_CENTS"),
     },
+    payhero: {
+      providerFeeBps: readFeeBps("FUNDRAISING_PAYHERO_FEE_BPS"),
+      providerFixedFeeCents: readNonnegativeInteger("FUNDRAISING_PAYHERO_FIXED_FEE_CENTS"),
+    },
   };
 }
 

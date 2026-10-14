@@ -805,6 +805,8 @@ model ContributionOrder {
   mpesaPhone               String?
   pesapalTrackingId        String?
   pesapalMerchantReference String?
+  payheroReference         String?      @unique
+  payheroMerchantReference String?      @unique
   mpesaReceipt             String?
   isPaid                   Boolean      @default(false)
   createdAt                DateTime     @default(now())
@@ -1576,6 +1578,7 @@ enum RecurringDonationStatus {
 enum FundraisingPaymentProvider {
   mpesa
   pesapal
+  payhero
 }
 
 enum PayoutRequestStatus {

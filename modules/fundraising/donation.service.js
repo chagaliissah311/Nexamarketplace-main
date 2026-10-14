@@ -2,11 +2,12 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { initiateMpesaStkPush, normalizeKenyanMpesaPhone } from "@/lib/mpesaStkPush";
 import { getPesapalConfig, normalizePesapalBillingAddress, submitPesapalOrder } from "@/lib/pesapal";
+import { initiatePayHeroPayment, validatePayHeroPayment } from "@/lib/payhero";
 import { calculateFundraisingDonationFees } from "./donation-fees.shared.js";
 import { getFundraisingFeeConfig } from "./donation-fees.service.js";
 import { attachDonationToRecurringPlan, findFundraisingRecurringPlanForCharge, findRecurringPlanWithPendingDonation } from "./recurring-donation.repository.js";
 import { updateRecurringDonationAfterAttempt } from "./recurring-donation-lifecycle.service.js";
-import { createDonationOrGetExisting, findCampaignStatus, findDonationByIdempotencyKey, findDonationStatus, findPendingMpesaDonationsBefore, findPendingPesapalDonationsBefore, saveDonationPesapalCheckout, saveDonationPesapalMerchantReference, saveDonationProviderReference, updateDonationStatusIfCurrent } from "./donation.repository.js";
+import { createDonationOrGetExisting, findCampaignStatus, findDonationByIdempotencyKey, findDonationStatus, findPendingMpesaDonationsBefore, findPendingPesapalDonationsBefore, findPendingPayHeroDonationsBefore, saveDonationPayHeroCheckout, saveDonationPayHeroMerchantReference, saveDonationPesapalCheckout, saveDonationPesapalMerchantReference, saveDonationProviderReference, updateDonationStatusIfCurrent } from "./donation.repository.js";
 import { assertDonationStatusTransition, donationStatusSchema } from "./donation-state.js";
 import { encryptRecurringPhone } from "./recurring-donation-crypto.js";
 
@@ -20,6 +21,11 @@ export async function listStaleMpesaDonationIds(cutoff, take = 100) {
 
 export async function listStalePesapalDonationIds(cutoff, take = 100) {
   const donations = await findPendingPesapalDonationsBefore(cutoff, take);
+  return donations.map(({ id }) => id);
+}
+
+export async function listStalePayHeroDonationIds(cutoff, take = 100) {
+  const donations = await findPendingPayHeroDonationsBefore(cutoff, take);
   return donations.map(({ id }) => id);
 }
 
@@ -62,6 +68,7 @@ function existingDonationResult(donation) {
     donation,
     checkoutRequestId: donation.paymentProvider === "mpesa" ? donation.providerReference : undefined,
     trackingId: donation.paymentProvider === "pesapal" ? donation.providerReference : undefined,
+    providerReference: donation.paymentProvider === "payhero" ? donation.providerReference : undefined,
     redirectUrl: donation.providerCheckoutUrl || undefined,
     reused: true,
   };
@@ -238,5 +245,44 @@ export async function startPesapalDonation(input, origin) {
     redirectUrl: String(result.redirect_url),
     reused: false,
   };
+}
+
+export async function startPayHeroDonation(input, origin) {
+  const parsed = startMpesaDonationInput.parse(input);
+  if (parsed.recurringDonationId) throw new Error("RECURRING_DONATIONS_REQUIRE_MPESA_APPROVAL");
+  const { normalizedPhone } = validatePayHeroPayment({ amount: parsed.amountCents / 100, phone: parsed.phone });
+  let donation = await findOrCreateDonation(parsed, "payhero", normalizedPhone);
+  if (donation.status !== "initiated") return existingDonationResult(donation);
+
+  const campaign = await findCampaignStatus(parsed.campaignId);
+  if (!campaign || campaign.status !== "active") throw new Error("CAMPAIGN_NOT_AVAILABLE");
+  try {
+    donation = await transitionDonationStatus({ donationId: donation.id, nextStatus: "pending" });
+  } catch (error) {
+    if (!["DONATION_STATUS_CHANGED", "INVALID_DONATION_STATUS_TRANSITION"].includes(error.message)) throw error;
+    const currentDonation = await findDonationByIdempotencyKey(parsed.idempotencyKey);
+    if (currentDonation && currentDonation.status !== "initiated") return existingDonationResult(currentDonation);
+    throw error;
+  }
+
+  const merchantReference = `FUND-${donation.id}-${randomUUID()}`;
+  if (!await saveDonationPayHeroMerchantReference(donation.id, merchantReference)) throw new Error("DONATION_PAYMENT_REFERENCE_NOT_SAVED");
+  try {
+    const callbackUrl = process.env.PAYHERO_CALLBACK_URL?.trim() || `${new URL(origin).origin}/api/payhero/callback`;
+    const provider = await initiatePayHeroPayment({
+      amount: Number(donation.chargeAmountCents ?? donation.amountCents) / 100,
+      phone: normalizedPhone,
+      reference: merchantReference,
+      callbackUrl,
+      customerName: parsed.donorName || undefined,
+    });
+    const savedDonation = await saveDonationPayHeroCheckout(donation.id, merchantReference, provider.reference);
+    if (!savedDonation) throw new Error("DONATION_PAYMENT_REFERENCE_NOT_SAVED");
+    return { donation: savedDonation, providerReference: provider.reference, reused: false };
+  } catch (error) {
+    if (error.paymentRejected) await transitionDonationStatus({ donationId: donation.id, nextStatus: "failed" });
+    error.donationId = donation.id;
+    throw error;
+  }
 }
 

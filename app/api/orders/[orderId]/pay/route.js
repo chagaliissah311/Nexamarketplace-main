@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { prepareOrderPayment } from "@/modules/orders";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { createPesapalCheckout } from "@/modules/payments";
+import { createPayHeroCheckout, createPesapalCheckout } from "@/modules/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -27,12 +27,13 @@ export async function POST(request, { params }) {
       }
       throw error;
     }
-    const result = await createPesapalCheckout({
+    const checkout = {
       userId,
       orderIds: [prepared.orderId],
       paymentPhone: prepared.paymentPhone,
       origin: new URL(request.url).origin,
-    });
+    };
+    const result = prepared.paymentMethod === "PAYHERO" ? await createPayHeroCheckout(checkout) : await createPesapalCheckout(checkout);
     return NextResponse.json(result);
   } catch (error) {
     return NextResponse.json({ error: error.message || "Payment could not be started" }, { status: 500 });
