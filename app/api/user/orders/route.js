@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { findOrdersForUser } from "@/modules/orders/index.js";
-import { reconcilePendingMpesaOrdersForUser, reconcilePendingPesapalOrdersForUser } from "@/modules/payments/index.js";
+import { reconcilePendingMpesaOrdersForUser, reconcilePendingPayHeroOrdersForUser, reconcilePendingPesapalOrdersForUser } from "@/modules/payments/index.js";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/user/orders" });
@@ -31,6 +31,8 @@ export async function GET(request) {
     await reconcilePendingPesapalOrdersForUser(userId);
     // Recover M-Pesa payments when Safaricom completed the STK request but the callback was delayed.
     await reconcilePendingMpesaOrdersForUser(userId);
+    // PayHero's callback can be delayed or missed; verify active payments before returning order status.
+    await reconcilePendingPayHeroOrdersForUser(userId);
     const result = await findOrdersForUser(userId, { cursor, take });
 
     log.info({ userId, count: result.orders.length, hasMore: result.hasMore });

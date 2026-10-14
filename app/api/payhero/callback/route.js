@@ -43,6 +43,12 @@ async function handle(request) {
   }
   const contributionResult = await settlePayHeroContribution(callback.references);
   if (contributionResult) return NextResponse.json({ received: true, ...contributionResult });
+  if (callback.references.some((reference) => reference.startsWith("NEXA-"))) {
+    const result = await settlePayHeroOrders(callback.references);
+    if (result.amountMismatch) return NextResponse.json({ error: "PayHero amount does not match the order" }, { status: 400 });
+    if ((result.settled || result.alreadyPaid) && result.orderIds?.length && !result.capacityExceeded) await queueOrderFulfillment(result.orderIds);
+    return NextResponse.json({ received: true, ...result });
+  }
   const isKnownOtherPayment = callback.references.some((reference) => /^(NEXA-|VOTE-|FUND-)/.test(reference));
   if (isServiceBookingPayment || !isKnownOtherPayment) {
     // Booking payments are verified using the stored provider reference.
@@ -77,7 +83,7 @@ async function handle(request) {
   }
   const result = await settlePayHeroOrders([...new Set([...callback.references, ...status.references])], status.amount, status.receipt, status.phone);
   if (result.amountMismatch) return NextResponse.json({ error: "PayHero amount does not match the order" }, { status: 400 });
-  if (result.settled && !result.capacityExceeded && result.orderIds?.length) await queueOrderFulfillment(result.orderIds);
+  if ((result.settled || result.alreadyPaid) && result.orderIds?.length && !result.capacityExceeded) await queueOrderFulfillment(result.orderIds);
   return NextResponse.json({ received: true, ...result });
 }
 

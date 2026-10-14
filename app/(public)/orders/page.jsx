@@ -62,7 +62,7 @@ export default function Orders() {
             return new Date(order.paymentExpiresAt) > new Date()
         })
 
-        if (paymentStatus === "pending" && hasPaidEventOrder) {
+        if (["pending", "processing"].includes(paymentStatus) && hasPaidEventOrder) {
             router.replace("/access?payment=success");
             return;
         }

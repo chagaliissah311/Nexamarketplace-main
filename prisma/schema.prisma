@@ -173,7 +173,8 @@ model Order {
   checkoutRequestId        String?
   mpesaReceipt             String?
   mpesaPhone               String?
-  payheroReference          String?       @unique
+  payheroReference          String?
+  payheroMerchantReference  String?
   payheroCallbackProcessedAt DateTime?
   paymentPhone             String?
   pesapalTrackingId        String?       @unique
@@ -210,6 +211,8 @@ model Order {
   @@index([isPaid])
   @@index([paymentExpiresAt]) // Index for TTL cleanup queries
   @@index([marketingCampaign])
+  @@index([payheroReference])
+  @@index([payheroMerchantReference])
 }
 
 model OrderItem {

@@ -1,4 +1,4 @@
-export { settlePayHeroOrders } from './payments.repository.js';
+export { settlePayHeroOrders, reconcilePendingPayHeroOrdersForUser } from './payhero-settlement.service.js';
 export { amountsMatch, getPesapalAmount, normalizePesapalStatus, PAYMENT_RESULT } from "./payment-state.js";
 export { reconcilePendingPesapalOrdersForUser, settlePesapalPayment } from "./pesapal-settlement.service.js";
 export { attachStkCheckout, claimVotePayment, findPaymentOrders, findPaymentVotes, findProcessingVotes, releaseVotePayment, runPaymentTransaction } from "./payments.repository.js";

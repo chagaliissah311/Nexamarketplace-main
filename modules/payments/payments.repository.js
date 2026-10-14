@@ -6,26 +6,65 @@ export function findPesapalCheckoutUser(userId) { return prisma.user.findUnique(
 export function savePesapalCheckout(userId, orderIds, data) { return prisma.order.updateMany({ where: { id: { in: orderIds }, userId, isPaid: false }, data }); }
 export function findPayHeroCheckoutOrders(userId, orderIds) { return prisma.order.findMany({ where: { id: { in: orderIds }, userId, paymentMethod: "PAYHERO", isPaid: false }, select: { id: true, total: true } }); }
 export function savePayHeroCheckout(userId, orderIds, data) { return prisma.order.updateMany({ where: { id: { in: orderIds }, userId, isPaid: false }, data }); }
-export function findPayHeroOrders(reference) { return prisma.order.findMany({ where: { payheroReference: reference }, include: { orderItems: true }, orderBy: { createdAt: "asc" } }); }
-export async function settlePayHeroOrders(references, amount, receipt, phone) {
+export function findPayHeroOrdersByReferences(references) {
   const referenceList = [...new Set((Array.isArray(references) ? references : [references]).filter(Boolean))];
+  if (!referenceList.length) return Promise.resolve([]);
+  return prisma.order.findMany({
+    where: { OR: [{ payheroReference: { in: referenceList } }, { payheroMerchantReference: { in: referenceList } }] },
+    include: { orderItems: { include: { product: true } }, store: { select: { userId: true } } },
+    orderBy: { createdAt: "asc" },
+  });
+}
+
+export function findPendingPayHeroOrders(userId, limit = 5, now = new Date()) {
+  const recentPaymentsCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  return prisma.order.findMany({
+    where: {
+      userId,
+      paymentMethod: "PAYHERO",
+      isPaid: false,
+      payheroReference: { not: null },
+      paymentInitiatedAt: { gte: recentPaymentsCutoff },
+      status: { notIn: ["CANCELLED", "REFUNDED", "REQUIRES_REVIEW"] },
+    },
+    orderBy: { paymentInitiatedAt: "desc" },
+    take: Math.min(Math.max(Number(limit) || 5, 1), 10),
+    distinct: ["payheroReference"],
+    select: { payheroReference: true, payheroMerchantReference: true },
+  });
+}
+
+export async function settleVerifiedPayHeroOrders(references, amount, receipt, phone) {
+  const referenceList = [...new Set((Array.isArray(references) ? references : [references]).filter(Boolean))];
+  if (!referenceList.length) return { settled: false, alreadyPaid: true, orderIds: [] };
   return prisma.$transaction(async (tx) => {
-    const orders = await tx.order.findMany({ where: { payheroReference: { in: referenceList }, isPaid: false }, include: { orderItems: { include: { product: true } }, store: { select: { userId: true } } }, orderBy: { createdAt: "asc" } });
+    const orders = await tx.order.findMany({
+      where: { OR: [{ payheroReference: { in: referenceList } }, { payheroMerchantReference: { in: referenceList } }] },
+      include: { orderItems: { include: { product: true } }, store: { select: { userId: true } } },
+      orderBy: { createdAt: "asc" },
+    });
     if (!orders.length) return { settled: false, alreadyPaid: true };
     const expectedAmount = orders.reduce((sum, order) => sum + Number(order.total), 0);
     if (amount != null && (!Number.isFinite(Number(amount)) || Math.abs(Number(amount) - expectedAmount) > 0.01)) return { settled: false, amountMismatch: true };
+    const orderIds = orders.map((order) => order.id);
+    const pendingOrders = orders.filter((order) => !order.isPaid);
+    if (!pendingOrders.length) {
+      return { settled: false, alreadyPaid: true, capacityExceeded: orders.some((order) => order.status === "REQUIRES_REVIEW"), orderIds };
+    }
     const now = new Date();
-    const claimed = await tx.order.updateMany({ where: { id: { in: orders.map((order) => order.id) }, isPaid: false, payheroCallbackProcessedAt: null }, data: { isPaid: true, paymentMethod: "PAYHERO", status: "CONFIRMED", payheroCallbackProcessedAt: now, paymentExpiresAt: null, generatedAt: now, mpesaReceipt: receipt || undefined, paymentPhone: phone || undefined } });
-    if (!claimed.count) return { settled: false, alreadyPaid: true };
+    const claimed = await tx.order.updateMany({ where: { id: { in: pendingOrders.map((order) => order.id) }, isPaid: false, payheroCallbackProcessedAt: null }, data: { isPaid: true, paymentMethod: "PAYHERO", status: "CONFIRMED", payheroCallbackProcessedAt: now, paymentExpiresAt: null, generatedAt: now, mpesaReceipt: receipt || undefined, paymentPhone: phone || undefined } });
+    if (!claimed.count) {
+      return { settled: false, alreadyPaid: true, capacityExceeded: orders.some((order) => order.status === "REQUIRES_REVIEW"), orderIds };
+    }
     const quantities = new Map();
-    for (const order of orders) for (const item of order.orderItems) quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
+    for (const order of pendingOrders) for (const item of order.orderItems) quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
     let capacityExceeded = false;
     for (const productId of [...quantities.keys()].sort()) {
       const rows = await tx.$queryRaw`SELECT "ticketsSold", "maxCapacity" FROM "Product" WHERE "id" = ${productId} FOR UPDATE`;
       const product = rows[0];
       if (Number(product?.maxCapacity) > 0 && Number(product.ticketsSold || 0) + quantities.get(productId) > Number(product.maxCapacity)) capacityExceeded = true;
     }
-    for (const order of orders) {
+    for (const order of pendingOrders) {
       if (capacityExceeded) await tx.order.update({ where: { id: order.id }, data: { status: "REQUIRES_REVIEW" } });
       if (order.store?.userId) {
         await tx.vendorBalance.upsert({ where: { userId: order.store.userId }, create: { userId: order.store.userId, balance: getSellerNetAmount(order), heldAmount: 0 }, update: { balance: { increment: getSellerNetAmount(order) } } });
@@ -33,7 +72,7 @@ export async function settlePayHeroOrders(references, amount, receipt, phone) {
       }
       if (!capacityExceeded) for (const item of order.orderItems) await tx.product.update({ where: { id: item.productId }, data: { ticketsSold: { increment: item.quantity } } });
     }
-    return { settled: true, capacityExceeded, orderIds: orders.map((order) => order.id) };
+    return { settled: true, capacityExceeded, orderIds };
   });
 }
 

@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   getPayHeroTransactionStatus: vi.fn(),
+  settlePayHeroFundraisingDonation: vi.fn(),
+  settlePayHeroContribution: vi.fn(),
   settlePayHeroOrders: vi.fn(),
   handleVotePaymentSuccess: vi.fn(),
   queueOrderFulfillment: vi.fn(),
@@ -10,6 +12,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/payhero", () => ({ getPayHeroTransactionStatus: mocks.getPayHeroTransactionStatus }));
 vi.mock("@/modules/payments", () => ({ settlePayHeroOrders: mocks.settlePayHeroOrders }));
+vi.mock("@/modules/fundraising", () => ({
+  settlePayHeroFundraisingDonation: mocks.settlePayHeroFundraisingDonation,
+  FUNDRAISING_CAMPAIGNS_TAG: "fundraising",
+  fundraisingActivityTag: vi.fn(),
+}));
+vi.mock("@/modules/contributions", () => ({ settlePayHeroContribution: mocks.settlePayHeroContribution }));
 vi.mock("@/modules/voting", () => ({ handleVotePaymentSuccess: mocks.handleVotePaymentSuccess }));
 vi.mock("@/modules/orders/order-fulfillment.js", () => ({ queueOrderFulfillment: mocks.queueOrderFulfillment }));
 vi.mock("@/modules/service-bookings", () => ({ reconcileServiceBookingPaymentCallback: mocks.reconcileServiceBookingPaymentCallback }));
@@ -27,6 +35,8 @@ function callbackRequest(reference, providerReference = "provider-1") {
 describe("PayHero callback compatibility", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mocks.settlePayHeroFundraisingDonation.mockResolvedValue(null);
+    mocks.settlePayHeroContribution.mockResolvedValue(null);
     mocks.settlePayHeroOrders.mockResolvedValue({ settled: true, capacityExceeded: false, orderIds: ["order-1"] });
   });
 
@@ -35,7 +45,7 @@ describe("PayHero callback compatibility", () => {
 
     expect(response.status).toBe(200);
     expect(mocks.reconcileServiceBookingPaymentCallback).not.toHaveBeenCalled();
-    expect(mocks.settlePayHeroOrders).toHaveBeenCalledWith(["NEXA-order-1-123", "provider-1"], 750, "receipt-1", "254712345678");
+    expect(mocks.settlePayHeroOrders).toHaveBeenCalledWith(["NEXA-order-1-123", "provider-1"]);
     expect(mocks.queueOrderFulfillment).toHaveBeenCalledWith(["order-1"]);
   });
 

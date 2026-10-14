@@ -15,6 +15,6 @@ export async function createPayHeroCheckout({ userId, orderIds, paymentPhone = "
   const query = new URLSearchParams({ payment: "processing", reference: provider.reference });
   ids.forEach((id) => query.append("orderId", id));
   const redirectUrl = `${origin}/orders?${query}`;
-  await savePayHeroCheckout(userId, ids, { payheroReference: provider.reference, paymentRedirectUrl: redirectUrl, paymentInitiatedAt: new Date(), paymentExpiresAt: new Date(Date.now() + 15 * 60 * 1000) });
+  await savePayHeroCheckout(userId, ids, { payheroReference: provider.reference, payheroMerchantReference: reference, paymentRedirectUrl: redirectUrl, paymentInitiatedAt: new Date(), paymentExpiresAt: new Date(Date.now() + 15 * 60 * 1000) });
   return { redirectUrl, reference: provider.reference, method: "STK" };
 }
