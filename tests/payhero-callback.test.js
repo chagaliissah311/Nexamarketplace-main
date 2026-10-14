@@ -32,6 +32,14 @@ function callbackRequest(reference, providerReference = "provider-1") {
   });
 }
 
+function voteCallbackRequest(reference) {
+  return new Request("http://localhost/api/payhero/callback", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ response: { ExternalReference: reference, reference: "provider-vote-1", Status: "SUCCESS", Amount: 20, MpesaReceiptNumber: "receipt-vote-1", Phone: "254712345678", CheckoutRequestID: "checkout-vote-1" } }),
+  });
+}
+
 describe("PayHero callback compatibility", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -79,5 +87,58 @@ describe("PayHero callback compatibility", () => {
     mocks.reconcileServiceBookingPaymentCallback.mockResolvedValue(null);
     await POST(callbackRequest(undefined));
     expect(mocks.settlePayHeroOrders).toHaveBeenCalled();
+  });
+
+  it("verifies successful vote callbacks with PayHero before settling", async () => {
+    const merchantReference = "VOTE-vote-1-123";
+    mocks.getPayHeroTransactionStatus.mockResolvedValue({
+      response: {
+        ExternalReference: merchantReference,
+        reference: "provider-vote-1",
+        Status: "SUCCESS",
+        Amount: 20,
+        MpesaReceiptNumber: "receipt-vote-1",
+        Phone: "254712345678",
+        CheckoutRequestID: "checkout-vote-1",
+      },
+    });
+    mocks.handleVotePaymentSuccess.mockResolvedValue({ success: true });
+
+    const response = await POST(voteCallbackRequest(merchantReference));
+
+    expect(response.status).toBe(200);
+    expect(mocks.getPayHeroTransactionStatus).toHaveBeenCalledWith("provider-vote-1");
+    expect(mocks.handleVotePaymentSuccess).toHaveBeenCalledWith(expect.objectContaining({
+      checkoutRequestId: "checkout-vote-1",
+      mpesaReceipt: "receipt-vote-1",
+      expectedMerchantReference: merchantReference,
+      callbackAmount: 20,
+      callbackPhone: "254712345678",
+    }));
+  });
+
+  it("does not settle a vote when PayHero reports that its transaction is pending", async () => {
+    const merchantReference = "VOTE-vote-1-123";
+    mocks.getPayHeroTransactionStatus.mockResolvedValue({
+      response: { ExternalReference: merchantReference, reference: "provider-vote-1", Status: "PENDING" },
+    });
+
+    const response = await POST(voteCallbackRequest(merchantReference));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ received: true, settled: false, status: "PENDING" });
+    expect(mocks.handleVotePaymentSuccess).not.toHaveBeenCalled();
+  });
+
+  it("rejects a vote callback when PayHero returns a different merchant reference", async () => {
+    mocks.getPayHeroTransactionStatus.mockResolvedValue({
+      response: { ExternalReference: "VOTE-other-1", reference: "provider-vote-1", Status: "SUCCESS" },
+    });
+
+    const response = await POST(voteCallbackRequest("VOTE-vote-1-123"));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ reason: "PAYMENT_REFERENCE_MISMATCH" });
+    expect(mocks.handleVotePaymentSuccess).not.toHaveBeenCalled();
   });
 });

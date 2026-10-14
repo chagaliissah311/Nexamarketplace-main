@@ -418,7 +418,7 @@ export async function linkVoteTransaction(voteId, gatewayResponse = {}) {
   return transaction;
 }
 
-export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt, gatewayResponse = {}, callbackAmount, callbackPhone }) {
+export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt, gatewayResponse = {}, callbackAmount, callbackPhone, expectedMerchantReference }) {
   const now = new Date();
   logger.info({
     checkpoint: "handleVotePaymentSuccess_start",
@@ -452,7 +452,7 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
     foundByExactMatch: matchedVotes.length,
   });
 
-  if (matchedVotes.length === 0) {
+  if (matchedVotes.length === 0 && !expectedMerchantReference) {
     const recentPendingVotes = await prisma.vote.findMany({
       where: {
         paymentStatus: { in: ["PENDING", "PROCESSING"] },
@@ -496,6 +496,14 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
   }
 
   const vote = matchedVotes[0];
+  if (expectedMerchantReference) {
+    const referenceMatches = vote.paymentStatus === "COMPLETED"
+      ? vote.paymentRef === mpesaReceipt
+      : vote.paymentRef === expectedMerchantReference;
+    if (!referenceMatches) {
+      return { success: false, reason: "Payment reference did not match the vote" };
+    }
+  }
   if (vote.paymentStatus === "COMPLETED") {
     return { success: true, alreadyProcessed: true };
   }
@@ -532,7 +540,7 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
         where: { voteId: vote.id },
         create: {
           voteId: vote.id,
-          gateway: "MPESA",
+          gateway: vote.paymentMethod || "MPESA",
           amount: vote.totalPrice,
           currency: "KES",
           status: "COMPLETED",
