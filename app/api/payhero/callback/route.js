@@ -43,40 +43,6 @@ async function handle(request) {
   }
   const contributionResult = await settlePayHeroContribution(callback.references);
   if (contributionResult) return NextResponse.json({ received: true, ...contributionResult });
-  const callbackVoteReference = callback.references.find((reference) => reference.startsWith("VOTE-"));
-  if (callbackVoteReference) {
-    let status;
-    try {
-      status = readCallback(await getPayHeroTransactionStatus(callback.providerReference || callbackVoteReference));
-    } catch (error) {
-      if (error?.status === 404) return NextResponse.json({ received: true, settled: false, status: "PENDING" });
-      throw error;
-    }
-
-    const verifiedVoteReference = status.references.find((reference) => reference.startsWith("VOTE-"));
-    if (!verifiedVoteReference || verifiedVoteReference !== callbackVoteReference) {
-      return NextResponse.json({ received: true, settled: false, reason: "PAYMENT_REFERENCE_MISMATCH" }, { status: 400 });
-    }
-    if (callback.providerReference && status.providerReference && status.providerReference !== callback.providerReference) {
-      return NextResponse.json({ received: true, settled: false, reason: "PAYMENT_REFERENCE_MISMATCH" }, { status: 400 });
-    }
-    if (!["SUCCESS", "SUCCESSFUL", "COMPLETED"].includes(status.status)) {
-      return NextResponse.json({ received: true, settled: false, status: status.status || "PENDING" });
-    }
-    if (!status.checkoutRequestId || !status.receipt || !status.phone || status.amount == null) {
-      return NextResponse.json({ error: "Verified PayHero vote transaction is missing payment details" }, { status: 400 });
-    }
-
-    const result = await handleVotePaymentSuccess({
-      checkoutRequestId: status.checkoutRequestId,
-      mpesaReceipt: status.receipt,
-      callbackAmount: status.amount,
-      callbackPhone: status.phone,
-      expectedMerchantReference: verifiedVoteReference,
-      gatewayResponse: { provider: "PAYHERO", transaction: status },
-    });
-    return NextResponse.json({ received: true, ...result });
-  }
   if (callback.references.some((reference) => reference.startsWith("NEXA-"))) {
     const result = await settlePayHeroOrders(callback.references);
     if (result.amountMismatch) return NextResponse.json({ error: "PayHero amount does not match the order" }, { status: 400 });
@@ -110,6 +76,11 @@ async function handle(request) {
     return NextResponse.json({ received: true, settled: false });
   }
   if (status.status !== "SUCCESS" && status.status !== "SUCCESSFUL" && status.status !== "COMPLETED") return NextResponse.json({ received: true, settled: false, status: status.status });
+  if (callback.references.some((reference) => reference.startsWith("VOTE-")) || status.references.some((reference) => reference.startsWith("VOTE-"))) {
+    if (!status.checkoutRequestId || !status.receipt || !status.phone) return NextResponse.json({ error: "PayHero vote callback is missing payment details" }, { status: 400 });
+    const result = await handleVotePaymentSuccess({ checkoutRequestId: status.checkoutRequestId, mpesaReceipt: status.receipt, callbackAmount: status.amount, callbackPhone: status.phone, gatewayResponse: payload });
+    return NextResponse.json({ received: true, ...result });
+  }
   const result = await settlePayHeroOrders([...new Set([...callback.references, ...status.references])], status.amount, status.receipt, status.phone);
   if (result.amountMismatch) return NextResponse.json({ error: "PayHero amount does not match the order" }, { status: 400 });
   if ((result.settled || result.alreadyPaid) && result.orderIds?.length && !result.capacityExceeded) await queueOrderFulfillment(result.orderIds);
