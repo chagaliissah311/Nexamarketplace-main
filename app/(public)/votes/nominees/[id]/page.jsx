@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
@@ -41,6 +42,7 @@ export default function NomineeProfilePage() {
   if (!data) return <div className="max-w-3xl mx-auto px-4 py-20 text-center text-slate-400">Nominee not found.</div>;
 
   const { option, totalVotes, totalRevenue, categoryRank, categoryTotal, votes } = data;
+  const votingUrl = typeof window !== "undefined" ? `${window.location.origin}/votes?nominee=${encodeURIComponent(option.votingSlug)}` : "";
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
@@ -50,6 +52,10 @@ export default function NomineeProfilePage() {
           <h1 className="text-3xl font-bold">{option.name}</h1>
           <div className="text-slate-500 mt-1">{option.category.replace(/_/g, " ")}</div>
           {option.bio && <p className="text-slate-600 mt-3">{option.bio}</p>}
+          <div className="flex flex-wrap gap-3 mt-4">
+            <Link href={`/votes?nominee=${encodeURIComponent(option.votingSlug)}`} className="rounded-lg bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700">Vote for {option.name}</Link>
+            <button onClick={() => navigator.share ? navigator.share({ title: `Vote for ${option.name}`, url: votingUrl }) : navigator.clipboard.writeText(votingUrl)} className="rounded-lg border border-slate-300 px-4 py-2 font-semibold text-slate-700">Share voting link</button>
+          </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6">
             <div className="bg-gray-50 rounded-lg p-3 text-center">
               <div className="text-2xl font-bold">{totalVotes.toLocaleString()}</div>

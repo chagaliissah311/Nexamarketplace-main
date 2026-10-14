@@ -60,6 +60,7 @@ export default function VotePage() {
   const [userPhone, setUserPhone] = useState("");
   const [activePolls, setActivePolls] = useState([]);
   const [selectedPollId, setSelectedPollId] = useState("");
+  const [nomineeSlug, setNomineeSlug] = useState("");
   const activePoll = activePolls.find((poll) => poll.id === selectedPollId) || activePolls[0] || null;
   const [pollState, setPollState] = useState({ isLive: false, isUpcoming: false, isEnded: false });
   const historyRequestRef = useRef(null);
@@ -90,6 +91,29 @@ export default function VotePage() {
     fetcher,
     { refreshInterval: 30000, revalidateOnFocus: false }
   );
+
+  useEffect(() => {
+    const slug = new URLSearchParams(window.location.search).get("nominee");
+    if (slug) setNomineeSlug(slug);
+  }, []);
+
+  useEffect(() => {
+    if (!nomineeSlug) return;
+    fetch(`/api/votes/nominees/${encodeURIComponent(nomineeSlug)}/analytics`)
+      .then((response) => response.json())
+      .then((result) => {
+        if (result.success && result.data.option.pollId) setSelectedPollId(result.data.option.pollId);
+      })
+      .catch(() => {});
+  }, [nomineeSlug]);
+
+  useEffect(() => {
+    if (!nomineeSlug || !catalog.length) return;
+    const nominee = catalog.flatMap((group) => group.options).find((option) => option.votingSlug === nomineeSlug);
+    if (!nominee) return;
+    setSelectedCategory(nominee.category);
+    setSelectedOption(nominee.id);
+  }, [catalog, nomineeSlug]);
 
   useEffect(() => {
     fetch("/api/votes/polls?active=all")
@@ -225,10 +249,11 @@ export default function VotePage() {
 
   const handleShare = async (option) => {
     const text = `Vote for ${option.name} in the Entertainment Awards!`;
+    const votingUrl = `${window.location.origin}/votes?nominee=${encodeURIComponent(option.votingSlug)}`;
     if (navigator.share) {
-      try { await navigator.share({ title: option.name, text, url: window.location.href }); } catch {}
+      try { await navigator.share({ title: option.name, text, url: votingUrl }); } catch {}
     } else {
-      await navigator.clipboard.writeText(`${text}\n${window.location.href}`);
+      await navigator.clipboard.writeText(`${text}\n${votingUrl}`);
       alert("Link copied to clipboard!");
     }
   };
@@ -358,7 +383,10 @@ export default function VotePage() {
                           {item.bio && <div className="text-xs text-gray-500 line-clamp-2">{item.bio}</div>}
                           <div className="flex items-center justify-between mt-2">
                             <span className="text-xs text-gray-400">{item.voteCount.toLocaleString()} votes</span>
-                            <button onClick={(e) => { e.stopPropagation(); handleShare(item); }} className="text-xs text-red-600 hover:text-red-700">Share</button>
+                            <div className="flex items-center gap-3">
+                              <a href={`/votes/nominees/${encodeURIComponent(item.votingSlug)}`} onClick={(e) => e.stopPropagation()} className="text-xs text-gray-600 hover:text-gray-800">Profile</a>
+                              <button onClick={(e) => { e.stopPropagation(); handleShare(item); }} className="text-xs text-red-600 hover:text-red-700">Share voting link</button>
+                            </div>
                           </div>
                         </div>
                       </div>

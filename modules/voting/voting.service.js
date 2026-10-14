@@ -4,11 +4,17 @@ import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
 import logger from "@/lib/logger";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
 import cache from "@/lib/cache";
+import { randomUUID } from "node:crypto";
 
 const UNIT_PRICE_CENTS = 1000;
 const VOTE_PAYMENT_TTL_MS = 15 * 60 * 1000; // 15 minutes
+function createVotingSlug(name) {
+  const base = String(name).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "contestant";
+  return `${base}-${randomUUID().slice(0, 8)}`;
+}
+
 const VOTE_OPTION_SELECT = {
-  id: true, name: true, category: true, bio: true, imageUrl: true,
+  id: true, votingSlug: true, name: true, category: true, bio: true, imageUrl: true,
   voteCount: true, totalRevenue: true, isActive: true, isArchived: true,
   createdAt: true, updatedAt: true,
 };
@@ -55,6 +61,7 @@ export async function getActiveOptions(category, pollId) {
     where,
     select: {
       id: true,
+      votingSlug: true,
       pollId: true,
       name: true,
       category: true,
@@ -84,6 +91,7 @@ export async function getVoteCatalog(pollId) {
     where,
     select: {
       id: true,
+      votingSlug: true,
       pollId: true,
       name: true,
       category: true,
@@ -147,7 +155,7 @@ export async function createPoll({
       startsAt: start,
       endsAt: end,
       options: {
-        create: optionNames.map((name, idx) => ({ name, category, imageUrl: optionImages[idx] || null })),
+        create: optionNames.map((name, idx) => ({ name, votingSlug: createVotingSlug(name), category, imageUrl: optionImages[idx] || null })),
       },
     },
     include: { options: true },
@@ -755,9 +763,9 @@ export function formatKes(cents) {
 }
 
 export async function getNomineeAnalytics(optionId) {
-  const option = await prisma.voteOption.findUnique({
-    where: { id: optionId },
-    select: { id: true, name: true, category: true, voteCount: true, totalRevenue: true, createdAt: true },
+  const option = await prisma.voteOption.findFirst({
+    where: { OR: [{ votingSlug: optionId }, { id: optionId }] },
+    select: { id: true, votingSlug: true, pollId: true, name: true, category: true, bio: true, imageUrl: true, voteCount: true, totalRevenue: true, createdAt: true },
   });
   if (!option) return null;
 
@@ -1060,9 +1068,10 @@ export function listVoteOptions({ category, includeArchived = false } = {}) {
 export function createVoteOption(data, { useNameAsId = false, compact = false } = {}) {
   const name = String(data.name).trim();
   const id = useNameAsId ? name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60) : undefined;
+  const votingSlug = createVotingSlug(name);
   return prisma.voteOption.create({
     data: {
-      ...(id ? { id } : {}), name, category: data.category,
+      ...(id ? { id } : {}), votingSlug, name, category: data.category,
       bio: data.bio ? String(data.bio).trim() : null,
       imageUrl: data.imageUrl ? String(data.imageUrl).trim() : null,
       isActive: data.isActive === undefined ? true : Boolean(data.isActive),

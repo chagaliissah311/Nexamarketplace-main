@@ -1000,6 +1000,7 @@ model Poll {
 
 model VoteOption {
   id           String       @id @default(cuid())
+  votingSlug   String       @unique
   pollId       String?
   name         String
   category     VoteCategory
