@@ -2,8 +2,8 @@ import { findRentalById } from "@/modules/rentals/index.js";
 import { getPublicStore } from "@/modules/stores/index.js";
 import { createRentalSlot, createViewing, findActiveViewing, findOwnedProductAvailability, findProductBookingSlots, findUpcomingRentalSlots, setOwnedProductAvailability } from "./bookings.repository.js";
 
-export async function requestRentalViewing(userId, { rentalId, phone, preferredDate, notes, paymentMethod = "PESAPAL" }) {
-  if (paymentMethod !== "PESAPAL") throw new Error("Unsupported payment method");
+export async function requestRentalViewing(userId, { rentalId, phone, preferredDate, notes, paymentMethod = "PAYHERO" }) {
+  if (paymentMethod !== "PAYHERO") throw new Error("Unsupported payment method");
   const rental = await findRentalById(rentalId, { select: { id: true, name: true, storeId: true, viewingFee: true, isAvailable: true } });
   if (!rental) throw new Error("Rental not found");
   if (!rental.isAvailable) throw new Error("This rental is not available for viewing");

@@ -366,7 +366,7 @@ export default function Orders() {
                                                     {badge.text}
                                                 </span>
                                                 {(isAwaitingPayment(order) || isViewingPaymentDue(order)) && (
-                                                    <p className="mt-2 text-[11px] text-indigo-600/80 max-w-[180px]">Please complete Pesapal payment to finalize this booking.</p>
+                                                    <p className="mt-2 text-[11px] text-indigo-600/80 max-w-[180px]">Please complete PayHero payment to finalize this booking.</p>
                                                 )}
                                                 {isExpiredOrder(order) && (
                                                     <p className="mt-2 text-[11px] text-red-600/80 max-w-[180px]">This booking payment has expired.</p>

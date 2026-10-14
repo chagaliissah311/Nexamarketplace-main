@@ -10,7 +10,7 @@ import clientLogger from '@/lib/clientLogger'
 export default function RentalsPage() {
   const [rentals, setRentals] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [booking, setBooking] = useState({ loading: false, error: "", phone: "", preferredDate: "", notes: "", paymentMethod: "PESAPAL" });
+  const [booking, setBooking] = useState({ loading: false, error: "", phone: "", preferredDate: "", notes: "", paymentMethod: "PAYHERO" });
   const [bookingHouseId, setBookingHouseId] = useState(null);
 
   const openBooking = (house) => setBookingHouseId(house.id);
@@ -30,7 +30,7 @@ export default function RentalsPage() {
       if (res.ok) {
         alert("Booking request sent! Awaiting landlord confirmation.");
         closeBooking();
-        setBooking({ loading: false, error: "", phone: "", preferredDate: "", notes: "", paymentMethod: "PESAPAL" });
+        setBooking({ loading: false, error: "", phone: "", preferredDate: "", notes: "", paymentMethod: "PAYHERO" });
       } else {
         setBooking((p) => ({ ...p, loading: false, error: data.error || "Booking failed" }));
       }
@@ -122,9 +122,7 @@ export default function RentalsPage() {
               <button onClick={closeBooking} className="text-slate-400 hover:text-slate-600"><X size={20} /></button>
             </div>
             <div>
-              <div className="flex gap-4 mb-3 text-sm font-semibold text-slate-700">
-                <label><input type="radio" checked={booking.paymentMethod === 'PESAPAL'} onChange={() => setBooking((p) => ({ ...p, paymentMethod: 'PESAPAL' }))} /> Pesapal</label>
-              </div>
+              <p className="mb-3 text-sm font-semibold text-slate-700">Payment method: PayHero</p>
               <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Payment phone number <span className="text-red-500">*</span></label>
               <input type="tel" value={booking.phone} onChange={(e) => setBooking((p) => ({ ...p, phone: e.target.value }))} placeholder="2547..." className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400" />
             </div>

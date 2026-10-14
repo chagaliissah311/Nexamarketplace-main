@@ -103,7 +103,7 @@ export async function updateServiceBooking(userId, input) {
   });
 }
 
-export async function initiateServiceBookingPayment(userId, bookingId, type, paymentPhone, origin, requestedProvider = "PESAPAL") {
+export async function initiateServiceBookingPayment(userId, bookingId, type, paymentPhone, origin, requestedProvider = "PAYHERO") {
   const booking = await findServiceBookingForPayment(bookingId);
   if (!booking) throw new Error("BOOKING_NOT_FOUND");
   if (booking.buyerId !== userId) throw new Error("FORBIDDEN");
@@ -113,7 +113,7 @@ export async function initiateServiceBookingPayment(userId, bookingId, type, pay
   if (booking.status !== expectedStatus) throw new Error("PAYMENT_NOT_DUE");
   const amount = installment === "DEPOSIT" ? Number(booking.depositAmount) : Number(booking.quotedAmount) - Number(booking.depositAmount);
   if (!Number.isInteger(amount) || amount < 10) throw new Error("INVALID_PAYMENT_AMOUNT");
-  const provider = String(requestedProvider || "PESAPAL").trim().toUpperCase();
+  const provider = String(requestedProvider || "PAYHERO").trim().toUpperCase();
   if (!isPaymentProviderEnabled(provider)) throw new Error("INVALID_PAYMENT_PROVIDER");
   let normalizedPhone = "";
   let pesapalBillingAddress;

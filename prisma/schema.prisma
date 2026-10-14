@@ -173,6 +173,8 @@ model Order {
   checkoutRequestId        String?
   mpesaReceipt             String?
   mpesaPhone               String?
+  payheroReference          String?       @unique
+  payheroCallbackProcessedAt DateTime?
   paymentPhone             String?
   pesapalTrackingId        String?       @unique
   pesapalMerchantReference String?

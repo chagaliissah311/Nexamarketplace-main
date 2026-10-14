@@ -23,7 +23,7 @@ export default function TermsOfServicePage() {
           </p>
           <h2 className="text-xl font-semibold text-slate-800 mb-3">2. Payments</h2>
           <p className="text-slate-600 leading-relaxed">
-            Payments are processed via Pesapal. Fees, refunds, and disputes are governed by platform rules and applicable payment provider terms.
+            Payments are currently processed through PayHero. Fees, refunds, and disputes are governed by platform rules and the payment provider terms.
           </p>
           <h2 className="text-xl font-semibold text-slate-800 mb-3">3. Prohibited Use</h2>
           <p className="text-slate-600 leading-relaxed">

@@ -49,7 +49,7 @@ export default function VotePage() {
   const [selectedOption, setSelectedOption] = useState(null);
   const [voteCount, setVoteCount] = useState(1);
   const [phoneNumber, setPhoneNumber] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState("PESAPAL");
+  const [paymentMethod, setPaymentMethod] = useState(ENABLED_PAYMENT_PROVIDERS[0]);
   const [voting, setVoting] = useState(false);
   const [userVotes, setUserVotes] = useState([]);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
@@ -195,30 +195,6 @@ export default function VotePage() {
       await savePhoneToProfile(phone);
       localStorage.setItem("votePhone", phone);
 
-      if (paymentMethod === "PESAPAL") {
-        const pesapalRes = await fetch("/api/pesapal/vote/checkout", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ voteId: voteData.vote.id }),
-        });
-        const pesapalData = await pesapalRes.json();
-        if (!pesapalRes.ok || !pesapalData.redirectUrl) throw new Error(pesapalData.error || "Pesapal checkout failed");
-        window.location.assign(pesapalData.redirectUrl);
-        return;
-      }
-
-      if (paymentMethod === "MPESA") {
-        const mpesaRes = await fetch("/api/stkpush", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ amount: pendingVote.voteCount * UNIT_PRICE, phone, orderIds: [voteData.vote.id] }),
-        });
-        const mpesaData = await mpesaRes.json();
-        if (!mpesaRes.ok || !mpesaData.success) throw new Error(mpesaData.error || "M-Pesa checkout failed");
-        alert("M-Pesa payment prompt sent. Complete the payment on your phone.");
-        return;
-      }
-
       if (paymentMethod === "PAYHERO") {
         const payHeroRes = await fetch("/api/payhero/vote/checkout", {
           method: "POST",
@@ -231,7 +207,7 @@ export default function VotePage() {
         return;
       }
 
-      throw new Error("Pesapal checkout did not return a payment redirect.");
+      throw new Error("PayHero checkout did not return a payment prompt.");
     } catch (e) {
       alert(e.message);
     } finally {

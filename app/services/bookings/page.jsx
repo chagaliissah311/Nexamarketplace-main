@@ -25,7 +25,7 @@ export default function ServiceBookingsPage() {
   const [busy, setBusy] = useState("");
   const [quote, setQuote] = useState({});
   const [phone, setPhone] = useState({});
-  const [paymentProvider, setPaymentProvider] = useState(ENABLED_PAYMENT_PROVIDERS[0]);
+  const paymentProvider = ENABLED_PAYMENT_PROVIDERS[0];
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -113,10 +113,7 @@ export default function ServiceBookingsPage() {
         else if (data.results?.some((result) => result?.providerVerified)) toast("M-Pesa confirmed payment; the receipt is still awaiting confirmation. Do not pay again.");
         else if (data.results?.some((result) => result?.status === "PENDING")) toast("Payment confirmation is still pending. Do not pay again.");
         else toast.success("Payment status checked");
-      } else if (data.payment?.provider === "PESAPAL" && data.payment.redirectUrl) {
-        window.location.assign(data.payment.redirectUrl);
-        return;
-      } else toast.success(`${type === "DEPOSIT" ? "Deposit" : "Balance"} ${paymentProvider === "PAYHERO" ? "PayHero" : "M-Pesa"} prompt sent`);
+      } else toast.success(`${type === "DEPOSIT" ? "Deposit" : "Balance"} PayHero prompt sent`);
       load();
     } catch (error) {
       toast.error(error.message || "Unable to start payment");
@@ -202,10 +199,9 @@ export default function ServiceBookingsPage() {
             if (processing) return <div className="mt-5 rounded-2xl border border-[#d8d1bf] bg-white/60 p-4 text-sm"><p>Payment awaiting confirmation. If you have already paid, do not pay again.</p><button disabled={busy === booking.id} onClick={() => payInstallment(booking, type, true)} className="mt-3 min-h-11 rounded-full border border-[#c9c1ac] px-4 py-2 font-medium">Check payment status</button></div>;
             const selectedProvider = paymentProvider;
             return <div className="mt-5 flex flex-col gap-2 rounded-2xl border border-[#d8d1bf] bg-white/60 p-4 sm:flex-row sm:flex-wrap sm:items-center">
-              <select aria-label="Payment provider" value={selectedProvider} onChange={(event) => setPaymentProvider(event.target.value)} className="min-h-11 rounded-full border border-[#c9c1ac] bg-white px-4 py-2 text-sm font-medium text-[#263a34]">{ENABLED_PAYMENT_PROVIDERS.map((provider) => <option key={provider} value={provider}>{PAYMENT_PROVIDER_LABELS[provider] || provider}</option>)}</select>
-              <input type="tel" inputMode="tel" disabled={processing} aria-label={`Phone number for ${PAYMENT_PROVIDER_LABELS[selectedProvider] || selectedProvider}`} placeholder={selectedProvider === "PAYHERO" ? "Phone number for PayHero (required)" : "Phone number for Pesapal (optional)"} required={selectedProvider === "PAYHERO"} value={phone[booking.id] || ""} onChange={(event) => setPhone({ ...phone, [booking.id]: event.target.value })} className="min-h-11 w-full rounded-full border border-[#c9c1ac] bg-white px-4 text-sm text-[#263a34] disabled:bg-slate-100 sm:w-64"/>
+              <span className="rounded-full border border-[#c9c1ac] bg-white px-4 py-3 text-sm font-medium text-[#263a34]">PayHero STK</span>
+              <input type="tel" inputMode="tel" disabled={processing} aria-label="Phone number for PayHero" placeholder="Phone number for PayHero (required)" required value={phone[booking.id] || ""} onChange={(event) => setPhone({ ...phone, [booking.id]: event.target.value })} className="min-h-11 w-full rounded-full border border-[#c9c1ac] bg-white px-4 text-sm text-[#263a34] disabled:bg-slate-100 sm:w-64"/>
               <PaymentAvailability><button disabled={busy === booking.id || processing} onClick={() => payInstallment(booking, type)} className="min-h-11 w-full rounded-full bg-[#19825f] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#126b4e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">{busy === booking.id ? "Starting…" : `Pay ${type === "DEPOSIT" ? "deposit" : "balance"} with ${PAYMENT_PROVIDER_LABELS[selectedProvider] || selectedProvider}`}</button></PaymentAvailability>
-              {selectedProvider === "PESAPAL" && <span className="text-xs text-[#657168]">You will be redirected to Pesapal.</span>}
             </div>;
           })()}
         </article>;

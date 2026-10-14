@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request) {
   if (!isPaymentProviderEnabled("MPESA")) {
-    return NextResponse.json({ success: false, error: "M-Pesa is temporarily unavailable. Please use Pesapal." }, { status: 503 });
+    return NextResponse.json({ success: false, error: "M-Pesa checkout is disabled. Please use PayHero." }, { status: 503 });
   }
   let claimedVoteId = null;
   try {

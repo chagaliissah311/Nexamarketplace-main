@@ -20,7 +20,7 @@ export async function POST(request) {
     if (!limit.allowed) return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429 });
 
     const body = await request.json();
-    const { rentalId, phone, preferredDate, notes, paymentMethod = "PESAPAL" } = body;
+    const { rentalId, phone, preferredDate, notes, paymentMethod = "PAYHERO" } = body;
 
     if (!rentalId || !phone) return NextResponse.json({ error: "rentalId and phone are required" }, { status: 400 });
 

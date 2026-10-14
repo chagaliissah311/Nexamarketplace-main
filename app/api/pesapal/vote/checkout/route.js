@@ -3,10 +3,12 @@ import { auth } from "@clerk/nextjs/server";
 import { attachVotePesapalTracking, findPendingPesapalVote } from "@/modules/voting";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { getPesapalConfig, normalizePesapalBillingAddress, submitPesapalOrder } from "@/lib/pesapal";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request) {
+  if (!isPaymentProviderEnabled("PESAPAL")) return NextResponse.json({ error: "Pesapal checkout is disabled. Use PayHero." }, { status: 410 });
   try {
     const { userId } = await auth();
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

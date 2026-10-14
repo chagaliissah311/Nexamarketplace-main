@@ -3,11 +3,13 @@ import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { startMpesaDonation } from "@/modules/fundraising";
 import logger from "@/lib/logger";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
 
 export const dynamic = "force-dynamic";
 const log = logger.child({ route: "/api/fundraising/donations" });
 
 export async function POST(request) {
+  if (!isPaymentProviderEnabled("MPESA")) return NextResponse.json({ error: "M-Pesa checkout is disabled. Use PayHero." }, { status: 410 });
   try {
     const { userId } = await auth();
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

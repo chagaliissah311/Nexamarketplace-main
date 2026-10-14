@@ -25,7 +25,7 @@ export default function EventCheckoutPage() {
   const [tierId, setTierId] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [attendee, setAttendee] = useState({ name: "", email: "", phone: "", location: "" });
-  const [paymentMethod, setPaymentMethod] = useState("PESAPAL");
+  const [paymentMethod, setPaymentMethod] = useState(ENABLED_PAYMENT_PROVIDERS[0]);
   const [couponCode, setCouponCode] = useState("");
   const [discount, setDiscount] = useState(0);
   const [processing, setProcessing] = useState(false);
@@ -73,13 +73,6 @@ export default function EventCheckoutPage() {
       if (!orderResponse.ok) throw new Error(orderPayload.error || "Checkout could not be created");
       const orderIds = orderPayload.orders.map((order) => order.id);
       const payableTotal = orderPayload.orders.reduce((sum, order) => sum + Number(order.total), 0);
-      if (paymentMethod === "PESAPAL") {
-        const response = await fetch("/api/pesapal/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderIds, phone: attendee.phone }) });
-        const payload = await response.json();
-        if (!response.ok || !payload.redirectUrl) throw new Error(payload.error || "Pesapal could not be started");
-        window.location.assign(payload.redirectUrl);
-        return;
-      }
       if (paymentMethod === "PAYHERO") {
         const response = await fetch("/api/payhero/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderIds, phone: attendee.phone }) });
         const payload = await response.json();

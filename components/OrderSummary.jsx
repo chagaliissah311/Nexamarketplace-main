@@ -15,7 +15,6 @@ const OrderSummary = ({
     mpesaPhone,
     setMpesaPhone,
     isProcessing,
-    onPesapalPay,
     onPayHeroPay,
     onCreateOrder
 }) => {
@@ -95,11 +94,6 @@ const OrderSummary = ({
             orderData.couponCode = coupon.code;
         }
 
-        if (paymentMethod === 'PESAPAL') {
-            onPesapalPay(orderData);
-            return;
-        }
-
         if (paymentMethod === 'PAYHERO') {
             onPayHeroPay(orderData);
             return;
@@ -121,14 +115,14 @@ const OrderSummary = ({
                 </label>
             ))}
 
-            {['PESAPAL', 'PAYHERO'].includes(paymentMethod) && (
+            {paymentMethod === 'PAYHERO' && (
                 <div className='mt-2 animate-fadeIn'>
-                    <label className='text-xs text-slate-400 block mb-1'>Payment Phone Number {paymentMethod === 'PAYHERO' ? '(required)' : '(optional)'}</label>
+                    <label className='text-xs text-slate-400 block mb-1'>PayHero Phone Number (required)</label>
                     <input 
                         type="tel" 
                         placeholder="e.g. 0712345678" 
                         value={mpesaPhone}
-                        required={paymentMethod === 'PAYHERO'}
+                        required
                         onChange={(e) => setMpesaPhone(e.target.value)}
                         className='w-full border border-slate-300 p-2 rounded outline-none focus:border-green-500 text-slate-700 font-mono text-xs'
                     />
@@ -267,7 +261,7 @@ const OrderSummary = ({
                 disabled={isProcessing || hasUnavailableItems}
                 className={`w-full text-white py-2.5 rounded active:scale-95 transition-all ${isProcessing || hasUnavailableItems ? 'bg-slate-400 cursor-not-allowed' : 'bg-slate-700 hover:bg-slate-900'}`}
             >
-                {isProcessing ? 'Opening Pesapal...' : hasUnavailableItems ? 'Remove unavailable items' : 'Place Order'}
+                {isProcessing ? 'Starting PayHero...' : hasUnavailableItems ? 'Remove unavailable items' : 'Place Order'}
             </button></PaymentAvailability>
 
             {showAddressModal && <AddressModal setShowAddressModal={setShowAddressModal} onAddressAdded={setSelectedAddress} />}
