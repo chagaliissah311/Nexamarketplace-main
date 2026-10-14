@@ -7,7 +7,7 @@ import { handleVotePaymentSuccess } from "@/modules/voting";
 import { queueOrderFulfillment } from "@/modules/orders";
 import { reconcileServiceBookingPaymentCallback } from "@/modules/service-bookings";
 import { settlePayHeroFundraisingDonation, FUNDRAISING_CAMPAIGNS_TAG, fundraisingActivityTag } from "@/modules/fundraising";
-import { settlePayHeroContribution } from "@/lib/payheroContributionSettlement";
+import { settlePayHeroContribution } from "@/modules/contributions";
 
 function readCallback(payload) {
   const response = payload?.response || payload?.data || payload || {};
