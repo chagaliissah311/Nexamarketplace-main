@@ -30,6 +30,7 @@ function cleanFilters(value) {
 
   return {
     search: typeof filters.search === "string" ? filters.search.trim().slice(0, 120) : "",
+    location: typeof filters.location === "string" ? filters.location.trim().slice(0, 80) : "",
     category: categories.includes(normalizedCategory) ? normalizedCategory : "",
     type: types.includes(normalizedType) ? normalizedType : typeAliases[normalizedType] || "",
     priceMin: numeric(filters.priceMin),
@@ -86,7 +87,7 @@ export async function POST(request) {
         body: JSON.stringify({
           contents: [{
             parts: [{
-              text: `Convert the marketplace request into JSON search filters. Return JSON only with exactly these keys: search, category, type, priceMin, priceMax, onlyAvailable. Use empty strings when unknown. category must be one of: ${categories.join(", ")}. type must be one of: ${types.join(", ")}. Prices are numeric Kenyan shilling amounts. Request: ${prompt}`,
+              text: `Convert the request into JSON search filters. Return JSON only with exactly these keys: search, location, category, type, priceMin, priceMax, onlyAvailable. Put service or item words in search and a requested town or area in location. Use empty strings when unknown. category must be one of: ${categories.join(", ")}. type must be one of: ${types.join(", ")}. Prices are numeric Kenyan shilling amounts. Request: ${prompt}`,
             }],
           }],
           generationConfig: {

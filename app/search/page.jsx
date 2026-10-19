@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 import React, { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { 
   Search, 
   SlidersHorizontal, 
@@ -19,17 +20,25 @@ import {
 } from "lucide-react";
 
 const CURRENCY_SYMBOL = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || "kshs";
-const API_BASE = process.env.NEXT_PUBLIC_BASE_URL || "";
-
 export default function SearchPage() {
+  const searchParams = useSearchParams();
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [products, setProducts] = useState([]);
+  const [rentals, setRentals] = useState([]);
+  const [stores, setStores] = useState([]);
+  const [events, setEvents] = useState([]);
+  const [fundraisers, setFundraisers] = useState([]);
+  const [learning, setLearning] = useState([]);
   const [loading, setLoading] = useState(false);
   const [totalHits, setTotalHits] = useState(0);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState("");
+
+  useEffect(() => {
+    setQuery(searchParams.get("q") || "");
+  }, [searchParams]);
 
   const [category, setCategory] = useState(null);
   const [type, setType] = useState(null);
@@ -40,7 +49,7 @@ export default function SearchPage() {
 
   const buildQuery = useCallback(() => {
     const params = new URLSearchParams();
-    if (debouncedQuery) params.set("search", debouncedQuery);
+    if (debouncedQuery) params.set("q", debouncedQuery);
     if (category) params.set("category", category);
     if (type) params.set("type", type);
     if (onlyAvailable) params.set("available", "true");
@@ -63,18 +72,31 @@ export default function SearchPage() {
       setLoading(true);
       try {
         const qs = buildQuery();
-        const res = await fetch(`${API_BASE}/api/products${qs ? `?${qs}` : ""}`, {
+        const res = await fetch(`/api/search${qs ? `?${qs}` : ""}`, {
           signal: controller.signal,
         });
         if (!res.ok) throw new Error("Failed to fetch");
         const data = await res.json();
         if (!cancelled) {
-          const results = data.products || [];
-          setProducts(results);
-          setTotalHits(data.total ?? results.length);
+          const results = data.results || {};
+          setProducts(results.products || []);
+          setRentals(results.rentals || []);
+          setStores(results.stores || []);
+          setEvents(results.events || []);
+          setFundraisers(results.fundraisers || []);
+          setLearning(results.learning || []);
+          setTotalHits(data.total ?? 0);
         }
       } catch (e) {
-        if (!cancelled) setProducts([]);
+        if (!cancelled) {
+          setProducts([]);
+          setRentals([]);
+          setStores([]);
+          setEvents([]);
+          setFundraisers([]);
+          setLearning([]);
+          setTotalHits(0);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -119,7 +141,7 @@ export default function SearchPage() {
       if (!data.filters) throw new Error("AI search returned an invalid response.");
 
       const filters = data.filters || {};
-      setQuery(filters.category ? "" : filters.search || "");
+      setQuery([filters.search, filters.location && `in ${filters.location}`].filter(Boolean).join(" "));
       setCategory(filters.category || null);
       setType(filters.type || null);
       setPriceMin(filters.priceMin || "");
@@ -149,7 +171,7 @@ export default function SearchPage() {
             
             <div>
               <h1 className="text-xl font-black text-slate-800 tracking-tight">Nexa Search</h1>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Browse the Marketplace</p>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Products · services · stores · events · study</p>
             </div>
 
             <div className="relative w-full md:max-w-2xl flex-1 group">
@@ -158,7 +180,7 @@ export default function SearchPage() {
                 value={query}
                 onChange={e => setQuery(e.target.value)}
                 onKeyDown={e => { if (e.key === "Enter" && e.altKey) interpretWithAi(); }}
-                placeholder="Search products or describe what you need..."
+              placeholder="Search anything: DJs around Eldoret, rentals, events, stores..."
                 className="w-full bg-slate-100 rounded-2xl border-2 border-transparent focus-within:border-indigo-600 focus-within:bg-white transition-all duration-200 px-4 py-3.5 pl-12 pr-28 outline-none text-sm text-slate-800"
               />
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-indigo-600" size={18} />
@@ -270,8 +292,8 @@ export default function SearchPage() {
                 <div className="w-12 h-12 bg-slate-50 text-slate-400 flex items-center justify-center rounded-xl mx-auto mb-3">
                   <RotateCcw size={22} />
                 </div>
-                <h3 className="text-base font-extrabold text-slate-800 mb-0.5">No Matches Located</h3>
-                <p className="text-xs text-slate-400 leading-relaxed mb-4">Try clearing active refinement criteria to view inventory options.</p>
+                <h3 className="text-base font-extrabold text-slate-800 mb-0.5">No matches yet</h3>
+                <p className="text-xs text-slate-400 leading-relaxed mb-4">Try a different phrase, service, place, store, event, or course.</p>
               </div>
             )}
 
@@ -280,11 +302,13 @@ export default function SearchPage() {
                 <div className="mb-4 flex items-center gap-1.5">
                   <Sparkles size={14} className="text-indigo-500" />
                   <p className="text-[10px] font-black text-slate-400 tracking-wider uppercase">
-                    Located {totalHits} Available Marketplace Assets
+                    Showing {totalHits} top matches across NexaAfriqa
                   </p>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {products.map(product => (
+                {(products.length > 0 || rentals.length > 0) && <>
+                  <h2 className="mb-3 text-sm font-black uppercase tracking-wider text-slate-500">Services and listings</h2>
+                  <div className="mb-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {[...products, ...rentals].map(product => (
                     <div key={product.id} className="bg-white border border-slate-200/70 rounded-3xl overflow-hidden shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col group h-full">
                       
                       <div className="relative h-44 bg-slate-50 flex items-center justify-center p-4 overflow-hidden">
@@ -305,7 +329,7 @@ export default function SearchPage() {
                       <div className="p-5 flex-1 flex flex-col">
                         <div className="flex gap-1.5 items-center mb-1.5 flex-wrap">
                           <span className="text-[9px] font-black uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded">
-                            {product.type?.replace(/_/g, " ")}
+                            {product.kind === "rental" ? "RENTAL" : product.type?.replace(/_/g, " ")}
                           </span>
                           <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
                             {product.category?.replace(/_/g, " ")}
@@ -319,6 +343,8 @@ export default function SearchPage() {
                         <p className="text-[11px] text-slate-400 font-bold mb-2">
                           by <span className="text-slate-600">{product.store?.name || "Nexa Vendor"}</span>
                         </p>
+
+                        {(product.store?.town || product.store?.city || product.location) && <p className="-mt-2 mb-2 text-[11px] text-slate-500">{[product.store?.town, product.store?.city].filter(Boolean).join(", ") || product.location}</p>}
 
                         <p className="text-xs text-slate-500 leading-relaxed line-clamp-2 mb-4">
                           {product.description}
@@ -344,7 +370,32 @@ export default function SearchPage() {
 
                     </div>
                   ))}
-                </div>
+                  </div>
+                </>}
+                <SearchSection title="Stores and vendors" items={stores} render={(store) => (
+                  <Link key={store.id} href={`/stores/${store.id}`} className="flex min-w-64 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-indigo-300 hover:shadow-md">
+                    <span className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-indigo-50 text-sm font-black text-indigo-700">{store.logo ? <Image src={store.logo} alt="" fill sizes="48px" className="object-cover"/> : store.name?.slice(0, 1)}</span>
+                    <span className="min-w-0"><span className="block truncate text-sm font-bold text-slate-800">{store.name}</span><span className="block truncate text-xs text-slate-500">{[store.town, store.city, store.subCounty].filter(Boolean).join(", ") || "Vendor store"}</span></span>
+                  </Link>
+                )} />
+                <SearchSection title="Events and auditions" items={events} render={(event) => (
+                  <Link key={event.id} href={`/events/${event.slug}`} className="flex min-w-64 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-indigo-300 hover:shadow-md">
+                    {event.heroImage ? <span className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-slate-100"><Image src={event.heroImage} alt="" fill sizes="56px" className="object-cover"/></span> : null}
+                    <span className="min-w-0"><span className="block truncate text-sm font-bold text-slate-800">{event.title}</span><span className="block truncate text-xs text-slate-500">{[event.audition && "Audition", event.category, event.venue].filter(Boolean).join(" · ")}</span></span>
+                  </Link>
+                )} />
+                <SearchSection title="Fundraisers" items={fundraisers} render={(campaign) => (
+                  <Link key={campaign.id} href={`/fundraising/${campaign.slug}`} className="flex min-w-64 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-indigo-300 hover:shadow-md">
+                    {campaign.coverImageUrl ? <span className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-slate-100"><Image src={campaign.coverImageUrl} alt="" fill sizes="56px" className="object-cover"/></span> : null}
+                    <span className="min-w-0"><span className="block truncate text-sm font-bold text-slate-800">{campaign.title}</span><span className="block truncate text-xs text-slate-500">{campaign.category?.name || campaign.summary}</span></span>
+                  </Link>
+                )} />
+                <SearchSection title="Study materials and course units" items={learning} render={(item) => (
+                  <Link key={`${item.source}-${item.id}`} href={`/study?q=${encodeURIComponent(item.title)}`} className="flex min-w-64 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-indigo-300 hover:shadow-md">
+                    <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-amber-50 text-xs font-black text-amber-700">PDF</span>
+                    <span className="min-w-0"><span className="block truncate text-sm font-bold text-slate-800">{item.title}</span><span className="block truncate text-xs text-slate-500">{[item.course, item.institution, item.source].filter(Boolean).join(" · ")}</span></span>
+                  </Link>
+                )} />
               </>
             )}
           </div>
@@ -380,6 +431,16 @@ export default function SearchPage() {
         </div>
       )}
     </div>
+  );
+}
+
+function SearchSection({ title, items, render }) {
+  if (!items.length) return null;
+  return (
+    <section className="mb-8">
+      <h2 className="mb-3 text-sm font-black uppercase tracking-wider text-slate-500">{title}</h2>
+      <div className="flex flex-wrap gap-3">{items.map(render)}</div>
+    </section>
   );
 }
 

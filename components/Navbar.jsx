@@ -68,6 +68,19 @@ const Navbar = () => {
             <span className="hidden rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-700 sm:inline-flex">Marketplace</span>
           </Link>
 
+          <form onSubmit={handleSearch} className="mx-6 hidden min-w-0 max-w-xl flex-1 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 py-2.5 transition focus-within:border-emerald-500 focus-within:bg-white xl:flex">
+            <Search size={17} className="shrink-0 text-slate-400" />
+            <input
+              type="search"
+              aria-label="Search everything on NexaAfriqa"
+              className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
+              placeholder="Search anything: DJs around Eldoret"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <button type="submit" className="shrink-0 rounded-full bg-emerald-700 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-800">Search</button>
+          </form>
+
           <div className="flex items-center gap-3">
             <div className="hidden sm:flex items-center gap-4">
               <button
@@ -176,7 +189,7 @@ const Navbar = () => {
                   <input
                     className="w-full bg-transparent outline-none placeholder-slate-400 py-0.5 text-sm"
                     type="text"
-                    placeholder="Search products"
+                    placeholder="Search anything: DJs around Eldoret"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                   />
