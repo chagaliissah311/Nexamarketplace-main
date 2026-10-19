@@ -1,16 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { auth, currentUser, checkRateLimit, ensureMessagingUser, sendConversationMessage } = vi.hoisted(() => ({
+const { auth, currentUser, checkRateLimit, ensureMessagingUser, sendConversationMessage, sendNotification } = vi.hoisted(() => ({
   auth: vi.fn(),
   currentUser: vi.fn(),
   checkRateLimit: vi.fn(),
   ensureMessagingUser: vi.fn(),
   sendConversationMessage: vi.fn(),
+  sendNotification: vi.fn(),
 }));
 
 vi.mock("@clerk/nextjs/server", () => ({ auth, currentUser }));
 vi.mock("@/lib/redisRateLimiter", () => ({ checkRateLimit }));
 vi.mock("@/modules/messaging/index.js", () => ({ ensureMessagingUser, sendConversationMessage }));
+vi.mock("@/modules/notifications/index.js", () => ({ sendNotification }));
 vi.mock("@/lib/logger", () => ({ default: { child: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }) } }));
 
 import { POST } from "@/app/api/messages/route.js";
@@ -28,6 +30,7 @@ describe("POST /api/messages", () => {
     currentUser.mockResolvedValue(null);
     checkRateLimit.mockResolvedValue({ allowed: true });
     ensureMessagingUser.mockResolvedValue({ id: "buyer_1" });
+    sendNotification.mockResolvedValue({ id: "notification_1" });
   });
 
   it("returns 404 when the vendor user does not exist", async () => {
@@ -40,5 +43,21 @@ describe("POST /api/messages", () => {
 
     expect(response.status).toBe(404);
     await expect(response.json()).resolves.toEqual({ error: "Vendor user not found" });
+  });
+
+  it("notifies the vendor after the buyer sends a message", async () => {
+    const conversation = { id: "conversation_1", buyerId: "buyer_1", vendorId: "vendor_1" };
+    const message = { id: "message_1", body: "Hello vendor" };
+    sendConversationMessage.mockResolvedValue({ conversation, message });
+
+    const response = await POST(request({ vendorId: "vendor_1", body: "Hello vendor" }));
+
+    expect(response.status).toBe(201);
+    expect(sendNotification).toHaveBeenCalledWith({
+      userId: "vendor_1",
+      type: "MESSAGE_RECEIVED",
+      title: "New message",
+      body: "Hello vendor",
+    });
   });
 });

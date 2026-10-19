@@ -107,7 +107,7 @@ export async function sendConversationMessage(userId, input) {
    * A store owner can also buy from another vendor. Use the requested
    * participants, rather than the account role, to determine direction.
    */
-  if (input.buyerId && input.buyerId !== userId && (!input.vendorId || input.vendorId === userId)) {
+  if (input.buyerId && input.buyerId !== userId && input.vendorId === userId) {
     if (currentUser.role !== "VENDOR") throw new Error("Forbidden");
     if (!input.buyerId) {
       throw new Error("Buyer ID is required");

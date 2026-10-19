@@ -1,5 +1,5 @@
 // Public storefront queries. Consumers import through modules/stores/index.js.
-import prisma from "@/lib/prisma";
+import prisma, { withDbRetry } from "@/lib/prisma";
 import { getCached } from "@/lib/cache";
 import { publicProductWhere } from "@/lib/publicProductVisibility";
 
@@ -31,7 +31,7 @@ async function timeoutQuery(promise, timeoutMs) {
 async function safelyQuery(fn, fallbackValue) {
   try {
     const timeoutMs = Number(process.env.DB_QUERY_TIMEOUT_MS || 5000);
-    return await timeoutQuery(fn(), timeoutMs);
+    return await timeoutQuery(withDbRetry(fn), timeoutMs);
   } catch (error) {
     const allowBuildFallback = process.env.NEXT_PHASE === "phase-production-build";
 

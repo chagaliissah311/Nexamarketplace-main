@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { ensureMessagingUser, findConversationsForUser, sendConversationMessage } from "@/modules/messaging/index.js";
+import { sendNotification } from "@/modules/notifications/index.js";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/messages" });
@@ -94,6 +95,18 @@ export async function POST(request) {
     if (!vendorId && !buyerId) return NextResponse.json({ error: "vendorId or buyerId is required" }, { status: 400 });
 
     const { conversation, message } = await sendConversationMessage(userId, { vendorId, buyerId, productId, subject, body: messageBody, storeId });
+
+    const recipientId = conversation.buyerId === userId ? conversation.vendorId : conversation.buyerId;
+    try {
+      await sendNotification({
+        userId: recipientId,
+        type: "MESSAGE_RECEIVED",
+        title: "New message",
+        body: messageBody.trim().slice(0, 160),
+      });
+    } catch (notificationError) {
+      log.warn({ conversationId: conversation.id, recipientId, err: notificationError }, "Message sent but notification delivery failed");
+    }
 
     log.info({ userId, conversationId: conversation.id }, "Message sent");
     return NextResponse.json({ conversation, message }, { status: 201 });

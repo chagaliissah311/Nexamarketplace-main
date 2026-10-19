@@ -16,7 +16,7 @@ export async function GET(request) {
 
     return NextResponse.json({ notifications })
   } catch (error) {
-    log.error({ error: { message: error.message, stack: error.stack } }, 'Notifications list GET error')
+    log.error({ error: { message: error.message, code: error.code, meta: error.meta, stack: error.stack } }, 'Notifications list GET error')
     return NextResponse.json({ notifications: [], error: 'Internal Server Error' }, { status: 500 })
   }
 }

@@ -1,7 +1,9 @@
-import prisma from "@/lib/prisma";
+import prisma, { withDbRetry } from "@/lib/prisma";
 
 export function insertNotification(data) { return prisma.notification.create({ data }); }
-export function findNotifications(userId, take = 50) { return prisma.notification.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take }); }
+export function findNotifications(userId, take = 50) {
+  return withDbRetry(() => prisma.notification.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take }));
+}
 export function findRentalBookingContext(orderId) {
   return prisma.order.findUnique({
     where: { id: orderId },

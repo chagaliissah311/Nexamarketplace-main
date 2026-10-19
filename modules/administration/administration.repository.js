@@ -1,4 +1,4 @@
-import prisma from "@/lib/prisma";
+import prisma, { withDbRetry } from "@/lib/prisma";
 
 export async function checkAdministrationDatabase() {
   await prisma.$queryRaw`SELECT 1`;
@@ -147,7 +147,9 @@ export function findAdministrationUser(id) {
 }
 
 export function setAdministrationUserRole(id, role) { return prisma.user.update({ where: { id }, data: { role }, select: { id: true, name: true, email: true, role: true } }); }
-export function findAdministrationRole(id) { return prisma.user.findUnique({ where: { id }, select: { role: true } }); }
+export function findAdministrationRole(id) {
+  return withDbRetry(() => prisma.user.findUnique({ where: { id }, select: { role: true } }));
+}
 export function upsertAdministrationUser(id, { email, name, image }) {
   return prisma.user.upsert({ where: { id }, update: { role: "ADMIN" }, create: { id, email: email.toLowerCase(), name, image, role: "ADMIN" } });
 }
