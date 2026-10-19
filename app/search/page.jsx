@@ -5,7 +5,6 @@ export const dynamic = "force-dynamic";
 import React, { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { 
   Search, 
   SlidersHorizontal, 
@@ -21,7 +20,6 @@ import {
 
 const CURRENCY_SYMBOL = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || "kshs";
 export default function SearchPage() {
-  const searchParams = useSearchParams();
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -37,8 +35,8 @@ export default function SearchPage() {
   const [aiError, setAiError] = useState("");
 
   useEffect(() => {
-    setQuery(searchParams.get("q") || "");
-  }, [searchParams]);
+    setQuery(new URLSearchParams(window.location.search).get("q") || "");
+  }, []);
 
   const [category, setCategory] = useState(null);
   const [type, setType] = useState(null);
