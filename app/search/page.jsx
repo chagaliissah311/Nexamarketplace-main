@@ -58,11 +58,23 @@ export default function SearchPage() {
   }, [debouncedQuery, category, type, onlyAvailable, priceMin, priceMax, storeName]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQuery(query), 300);
+    const timer = setTimeout(() => setDebouncedQuery(query), 500);
     return () => clearTimeout(timer);
   }, [query]);
 
   useEffect(() => {
+    if (debouncedQuery.trim().length < 2) {
+      setProducts([]);
+      setRentals([]);
+      setStores([]);
+      setEvents([]);
+      setFundraisers([]);
+      setLearning([]);
+      setTotalHits(0);
+      setLoading(false);
+      return undefined;
+    }
+
     let cancelled = false;
     const controller = new AbortController();
 
@@ -377,10 +389,10 @@ export default function SearchPage() {
                   </Link>
                 )} />
                 <SearchSection title="Events and auditions" items={events} render={(event) => (
-                  <Link key={event.id} href={`/events/${event.slug}`} className="flex min-w-64 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-indigo-300 hover:shadow-md">
+                  <article key={event.id} className="flex min-w-64 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
                     {event.heroImage ? <span className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-slate-100"><Image src={event.heroImage} alt="" fill sizes="56px" className="object-cover"/></span> : null}
-                    <span className="min-w-0"><span className="block truncate text-sm font-bold text-slate-800">{event.title}</span><span className="block truncate text-xs text-slate-500">{[event.audition && "Audition", event.category, event.venue].filter(Boolean).join(" · ")}</span></span>
-                  </Link>
+                    <span className="min-w-0"><Link href={`/events/${event.slug}`} className="block truncate text-sm font-bold text-slate-800 hover:text-indigo-700">{event.title}</Link><span className="block truncate text-xs text-slate-500">{[event.audition && "Audition", event.category, event.venue].filter(Boolean).join(" · ")}</span>{event.store && <Link href={`/stores/${event.store.id}`} className="mt-1 block truncate text-xs font-semibold text-indigo-700 hover:underline">Vendor: {event.store.name}</Link>}</span>
+                  </article>
                 )} />
                 <SearchSection title="Fundraisers" items={fundraisers} render={(campaign) => (
                   <Link key={campaign.id} href={`/fundraising/${campaign.slug}`} className="flex min-w-64 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-indigo-300 hover:shadow-md">

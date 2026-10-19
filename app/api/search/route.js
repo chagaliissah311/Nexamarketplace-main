@@ -40,7 +40,17 @@ export async function GET(request) {
   const parsed = parseSearch(query);
   const location = /^eldore$/i.test(parsed.location) ? "Eldoret" : parsed.location;
   const { terms } = parsed;
+  const eventSearch = /\b(?:events?|auditions?)\b/i.test(query);
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "global";
+
+  if (query.length < 2) {
+    return NextResponse.json({
+      query,
+      location,
+      results: { products: [], rentals: [], stores: [], events: [], fundraisers: [], learning: [] },
+      total: 0,
+    }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
+  }
 
   try {
     const limit = await checkRateLimit(`global-search:${ip}`, 90, 60000);
@@ -131,24 +141,29 @@ export async function GET(request) {
       store: { select: { id: true, name: true, username: true, town: true, city: true } },
     };
     const [products, rentals, stores, events, campaigns, contributions, courseUnits] = await Promise.all([
-      category === "KENYAN_RENTAL_HOUSES" ? [] : prisma.product.findMany({ where: generalProductsWhere, select: productSelect, orderBy: { createdAt: "desc" }, take: 12 }),
-      category && category !== "KENYAN_RENTAL_HOUSES" ? [] : prisma.product.findMany({ where: rentalWhere, select: productSelect, orderBy: { createdAt: "desc" }, take: 8 }),
-      shouldSearchOthers ? prisma.store.findMany({
+      category === "KENYAN_RENTAL_HOUSES" || eventSearch ? [] : prisma.product.findMany({ where: generalProductsWhere, select: productSelect, orderBy: { createdAt: "desc" }, take: 12 }),
+      (category && category !== "KENYAN_RENTAL_HOUSES") || eventSearch ? [] : prisma.product.findMany({ where: rentalWhere, select: productSelect, orderBy: { createdAt: "desc" }, take: 8 }),
+      shouldSearchOthers && !eventSearch ? prisma.store.findMany({
         where: storeWhere,
         select: { id: true, name: true, username: true, description: true, logo: true, town: true, city: true, subCounty: true },
         orderBy: { name: "asc" }, take: 8,
       }) : [],
-      shouldSearchOthers && (terms.length || location) ? prisma.event.findMany({
+      shouldSearchOthers && (terms.length || location || eventSearch) ? prisma.event.findMany({
         where: {
           status: "PUBLISHED", ticketingEnabled: true, storeId: { not: null }, organizerName: { not: null }, startsAt: { gte: new Date() },
+          store: { is: { isActive: true, status: "approved" } },
           ...( /\bauditions?\b/i.test(query) ? { audition: { is: { status: "OPEN" } } } : {}),
           ...(terms.length ? { AND: termGroups(terms, ["title", "description", "venue", "category", "organizerName"]) } : {}),
           ...(location ? { venue: { contains: location, mode: "insensitive" } } : {}),
         },
-        select: { id: true, title: true, slug: true, description: true, venue: true, category: true, heroImage: true, startsAt: true, audition: { select: { status: true, auditionVenue: true } } },
+        select: {
+          id: true, title: true, slug: true, description: true, venue: true, category: true, heroImage: true, startsAt: true,
+          store: { select: { id: true, name: true, username: true, logo: true, town: true, city: true, subCounty: true } },
+          audition: { select: { status: true, auditionVenue: true } },
+        },
         orderBy: { startsAt: "asc" }, take: 8,
       }) : [],
-      shouldSearchOthers && terms.length ? prisma.campaign.findMany({
+      shouldSearchOthers && !eventSearch && terms.length ? prisma.campaign.findMany({
         where: {
           status: "active",
           OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
@@ -157,7 +172,7 @@ export async function GET(request) {
         select: { id: true, title: true, slug: true, summary: true, coverImageUrl: true, goalAmountCents: true, category: { select: { name: true } } },
         orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }], take: 6,
       }) : [],
-      shouldSearchOthers && terms.length ? prisma.contribution.findMany({
+      shouldSearchOthers && !eventSearch && terms.length ? prisma.contribution.findMany({
         where: {
           status: "APPROVED", isArchived: false,
           AND: termGroups(terms, ["title", "description", "courseCode", "courseName", "institution"]),
@@ -165,7 +180,7 @@ export async function GET(request) {
         select: { id: true, title: true, description: true, courseCode: true, courseName: true, institution: true, isFree: true },
         orderBy: { createdAt: "desc" }, take: 5,
       }) : [],
-      shouldSearchOthers && terms.length ? prisma.courseUnit.findMany({
+      shouldSearchOthers && !eventSearch && terms.length ? prisma.courseUnit.findMany({
         where: {
           AND: terms.map((term) => ({
             OR: [
@@ -181,10 +196,12 @@ export async function GET(request) {
       }) : [],
     ]);
 
+    const eventStores = events.map((event) => event.store).filter(Boolean);
+    const allStores = [...new Map([...stores, ...eventStores].map((store) => [store.id, store])).values()];
     const results = {
       products: products.map((item) => ({ ...item, kind: "listing" })),
       rentals: rentals.map((item) => ({ ...item, kind: "rental" })),
-      stores,
+      stores: allStores,
       events: events.map((event) => ({ ...event, audition: Boolean(event.audition && event.audition.status === "OPEN") })),
       fundraisers: campaigns.map((campaign) => ({ ...campaign, goalAmountCents: campaign.goalAmountCents.toString() })),
       learning: [
