@@ -6,12 +6,15 @@ import { useEffect, useState } from "react";
 import Loading from "@/components/Loading";
 import { MapPin, X } from "lucide-react";
 import clientLogger from '@/lib/clientLogger'
+import RentalAvailabilityWatchButton from "@/components/RentalAvailabilityWatchButton";
+import StaysSearch from "@/components/StaysSearch";
 
 export default function RentalsPage() {
   const [rentals, setRentals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [booking, setBooking] = useState({ loading: false, error: "", phone: "", preferredDate: "", notes: "", paymentMethod: "PAYHERO" });
   const [bookingHouseId, setBookingHouseId] = useState(null);
+  const [activeTab, setActiveTab] = useState("homes");
 
   const openBooking = (house) => setBookingHouseId(house.id);
   const closeBooking = () => setBookingHouseId(null);
@@ -39,7 +42,10 @@ export default function RentalsPage() {
     }
   };
 
+  const viewingDisabled = (house) => booking.loading || house.availabilityPaused || house.isAvailable === false || house.availableUnits === 0;
+
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "stays") setActiveTab("stays");
     fetch("/api/rentals")
     .then(res => res.json())
     .then(data => {
@@ -52,14 +58,22 @@ export default function RentalsPage() {
     });
   }, []);
 
-  if (loading) return <Loading />;
-  if (!rentals.length) return <div className="text-center py-20 text-slate-400">No rental listings yet</div>;
+  if (loading && activeTab !== "stays") return <Loading />;
+  if (activeTab === "stays") return (
+    <div className="min-h-screen bg-slate-50 px-4 py-10"><div className="mx-auto max-w-7xl">
+      <div className="mb-7 flex flex-wrap items-center justify-between gap-4"><div><h1 className="text-3xl font-black text-slate-800">Find a stay</h1><p className="mt-2 text-slate-500">Search short stays, hotels and lodgings by location and dates.</p></div><Link href="/rentals/bookings" className="rounded-xl border bg-white px-4 py-2 text-sm font-bold">My bookings / Host reservations</Link></div>
+      <div className="mb-6 flex gap-2"><button onClick={() => setActiveTab("homes")} className="rounded-full border bg-white px-4 py-2 text-sm">Long-term homes</button><button className="rounded-full bg-slate-900 px-4 py-2 text-sm font-bold text-white">Stays</button></div>
+      <StaysSearch />
+    </div></div>
+  );
+  if (!rentals.length) return <div className="min-h-screen bg-slate-50 p-8 text-center text-slate-400"><div className="mb-5 flex justify-center gap-2"><button onClick={() => setActiveTab("homes")} className="rounded-full border bg-white px-4 py-2 text-sm">Long-term homes</button><button onClick={() => setActiveTab("stays")} className="rounded-full bg-slate-900 px-4 py-2 text-sm text-white">Stays</button></div>No rental listings yet</div>;
 
   return (
     <div className="min-h-screen bg-slate-50 py-10 px-4">
       <div className="max-w-7xl mx-auto">
         <h1 className="text-3xl font-black text-slate-800 tracking-tight mb-2">Rental Homes</h1>
         <p className="text-slate-500 mb-8">Browse verified houses, bedsitters, and shop spaces</p>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div className="flex gap-2"><button className="rounded-full bg-slate-900 px-4 py-2 text-sm font-bold text-white">Long-term homes</button><button onClick={() => setActiveTab("stays")} className="rounded-full border bg-white px-4 py-2 text-sm font-bold">Stays</button></div><Link href="/rentals/bookings" className="text-sm font-semibold underline">My bookings / Host reservations</Link></div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {rentals.map(house => (
@@ -84,6 +98,20 @@ export default function RentalsPage() {
                     : "A well-maintained rental unit available in a secure, accessible neighborhood."}
                 </p>
 
+                {Number.isInteger(house.availableUnits) && Number.isInteger(house.totalUnits) && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {house.availableUnits === 0 ? (
+                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">Fully booked</span>
+                    ) : house.availableUnits < house.totalUnits ? (
+                      <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">Only {house.availableUnits} left</span>
+                    ) : (
+                      <span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-bold text-green-800">Available</span>
+                    )}
+                    {(house.availabilityPaused || house.isAvailable === false) && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">Paused</span>}
+                    {house.availabilityUnconfirmed && <span className="rounded-full bg-orange-50 px-2.5 py-1 text-xs font-bold text-orange-800">Availability unconfirmed</span>}
+                  </div>
+                )}
+
                 <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
                   <div>
                     <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
@@ -96,15 +124,16 @@ export default function RentalsPage() {
                   <div className="flex items-center gap-2">
                   <button
                     onClick={() => openBooking(house)}
-                    disabled={booking.loading}
+                    disabled={viewingDisabled(house)}
                     className="px-4 py-2 bg-green-600 text-white text-xs font-bold rounded-xl hover:bg-green-700 transition disabled:opacity-50"
                   >
-                    {booking.loading ? "Processing..." : "Book Viewing"}
+                    {booking.loading ? "Processing..." : house.availabilityPaused || house.availableUnits === 0 || house.isAvailable === false ? "Viewing unavailable" : "Book Viewing"}
                   </button>
                     <Link href={`/rentals/${house.id}`} className="px-4 py-2 bg-slate-900 text-white text-xs font-bold rounded-xl hover:bg-slate-800 transition">
                       View House
                     </Link>
                   </div>
+                  {(house.availabilityPaused || house.availableUnits === 0 || house.isAvailable === false) && <RentalAvailabilityWatchButton rentalId={house.id} />}
                   {booking.error && (
                     <p className="text-red-600 text-xs mt-1">{booking.error}</p>
                   )}

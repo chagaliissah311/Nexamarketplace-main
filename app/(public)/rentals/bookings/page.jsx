@@ -1,0 +1,13 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+
+export default function StayBookingsPage() {
+  const [bookings, setBookings] = useState([]);
+  const [error, setError] = useState("");
+  async function load() { const response = await fetch("/api/stays/bookings"); const data = await response.json(); if (!response.ok) setError(data.error || "Sign in to see bookings"); else { setBookings(data.bookings); setError(""); } }
+  useEffect(() => { load().catch(() => setError("Could not load bookings")); }, []);
+  async function cancel(id) { const response = await fetch(`/api/stays/bookings/${id}`, { method: "POST" }); const data = await response.json(); if (!response.ok) setError(data.error); else await load(); }
+  return <main className="mx-auto max-w-5xl px-4 py-10"><Link href="/rentals?tab=stays" className="text-sm text-slate-500">← Stays</Link><h1 className="mt-3 text-3xl font-black">My bookings & host reservations</h1><p className="mt-2 text-sm text-slate-500">Your guest bookings and reservations for properties you host.</p>{error && <p role="alert" className="mt-4 text-sm text-rose-700">{error}</p>}<div className="mt-6 space-y-4">{bookings.map((booking) => <article key={booking.id} className="rounded-2xl border bg-white p-5"><div className="flex flex-wrap items-start justify-between gap-4"><div><p className="font-bold">{booking.unit.accommodation.product.name} · {booking.isHost ? "Host reservation" : "Guest booking"}</p><p className="mt-1 text-sm text-slate-600">{booking.checkIn.slice(0, 10)} → {booking.checkOut.slice(0, 10)} · {booking.guests} guests · KES {booking.totalPriceSnapshot}</p><p className="mt-2 text-xs text-slate-500">{booking.isHost ? `Guest: ${booking.guest.name} · ${booking.guest.email}` : ""} {booking.isHost && "· "}{booking.status}{booking.status === "PENDING" && booking.holdExpiresAt ? ` · hold until ${new Date(booking.holdExpiresAt).toLocaleString()}` : ""}</p>{booking.refundRecord && <p className="mt-2 text-xs text-amber-800">Refund: {booking.refundRecord.status} · KES {booking.refundRecord.amount}{booking.refundRecord.processedAt ? ` · processed ${new Date(booking.refundRecord.processedAt).toLocaleString()}` : " · manual processing pending"}</p>}{booking.status === "CONFIRMED" && <p className="mt-2 text-xs text-slate-600">Eligible refunds are reviewed and processed manually by an administrator.</p>}</div>{["PENDING", "CONFIRMED"].includes(booking.status) && <button onClick={() => cancel(booking.id)} className="rounded-lg border px-3 py-2 text-sm">Cancel booking</button>}</div></article>)}{!bookings.length && !error && <p className="text-slate-500">No bookings yet.</p>}</div></main>;
+}

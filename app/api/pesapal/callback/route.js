@@ -6,6 +6,9 @@ import { reconcileServiceBookingPaymentCallback } from "@/modules/service-bookin
 import { settlePesapalFundraisingDonation } from "@/modules/fundraising";
 import { extractClientIp } from "@/lib/mpesaSecurity";
 import logger from "@/lib/logger";
+import { settlePesapalStayPayment } from "@/modules/stays/index.js";
+import { recordUnmatchedPesapalPayment, reconcileUnmatchedPesapalPayment } from "@/modules/stays/index.js";
+import { getPesapalTransactionStatus } from "@/lib/pesapal";
 
 const log = logger.child({ route: "/api/pesapal/callback" });
 export const dynamic = "force-dynamic";
@@ -43,13 +46,21 @@ async function handleCallback(request, { redirect }) {
   try {
     const fundraisingMerchantReference = typeof merchantReference === "string" && merchantReference.startsWith("FUND-");
     let fundraisingPayment = false;
-    let result = fundraisingMerchantReference
+    let stayResult = trackingId ? await settlePesapalStayPayment(trackingId, { getStatus: getPesapalTransactionStatus }) : null;
+    if (!stayResult && trackingId && typeof merchantReference === "string" && merchantReference.startsWith("STAY-")) {
+      await recordUnmatchedPesapalPayment({ trackingId, merchantReference });
+      const recovered = await reconcileUnmatchedPesapalPayment(trackingId, { getStatus: getPesapalTransactionStatus });
+      if (recovered.matched) stayResult = recovered.result;
+    }
+    let result = stayResult
+      ? { settled: stayResult.settled, alreadyPaid: stayResult.alreadyProcessed, stayBooking: true }
+      : fundraisingMerchantReference
       ? await settlePesapalFundraisingDonation({ trackingId, merchantReference, ipAddress })
       : await settlePesapalPayment(trackingId, merchantReference);
     if (fundraisingMerchantReference) fundraisingPayment = Boolean(result.handled);
     let serviceBookingPayment = false;
     let votePayment = false;
-    if (!fundraisingPayment && !result.settled && ["Order not found", "Tracking ID is required"].includes(result.reason)) {
+    if (!stayResult && !fundraisingPayment && !result.settled && ["Order not found", "Tracking ID is required"].includes(result.reason)) {
       const serviceResult = await reconcileServiceBookingPaymentCallback([trackingId, merchantReference].filter(Boolean));
       if (serviceResult) {
         result = serviceResult;
@@ -71,6 +82,8 @@ async function handleCallback(request, { redirect }) {
           ? `/?fundraising=payment-${paymentState}`
         : serviceBookingPayment
           ? `/services/bookings?payment=${paymentState}`
+          : result.stayBooking
+            ? `/rentals/bookings?payment=${paymentState}`
           : votePayment
             ? `/votes?payment=${paymentState}`
             : result.ticketPurchase

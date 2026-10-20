@@ -1,0 +1,44 @@
+"use client";
+
+import { useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+
+export default function StaysSearch() {
+  const [filters, setFilters] = useState({ location: "", checkIn: "", checkOut: "", guests: "1", type: "", minPrice: "", maxPrice: "", amenities: [] });
+  const [stays, setStays] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [searched, setSearched] = useState(false);
+  async function search(event) {
+    event.preventDefault();
+    setLoading(true);
+    setSearched(true);
+    const query = new URLSearchParams(Object.entries(filters).filter(([key, value]) => key !== "amenities" && value));
+    filters.amenities.forEach((amenity) => query.append("amenities", amenity));
+    try {
+      const response = await fetch(`/api/stays?${query}`);
+      const data = await response.json();
+      setStays(response.ok ? data.stays || [] : []);
+    } finally { setLoading(false); }
+  }
+  return <section>
+    <form onSubmit={search} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <input aria-label="Location" placeholder="Location" value={filters.location} onChange={(e) => setFilters({ ...filters, location: e.target.value })} className="rounded-xl border px-3 py-2 text-sm" />
+      <select aria-label="Stay type" value={filters.type} onChange={(e) => setFilters({ ...filters, type: e.target.value })} className="rounded-xl border px-3 py-2 text-sm"><option value="">All stays</option><option value="SHORT_STAY">Short stays</option><option value="HOTEL">Hotels & lodgings</option></select>
+      <input aria-label="Check-in" type="date" required value={filters.checkIn} onChange={(e) => setFilters({ ...filters, checkIn: e.target.value })} className="rounded-xl border px-3 py-2 text-sm" />
+      <input aria-label="Check-out" type="date" required min={filters.checkIn || undefined} value={filters.checkOut} onChange={(e) => setFilters({ ...filters, checkOut: e.target.value })} className="rounded-xl border px-3 py-2 text-sm" />
+      <input aria-label="Guests" type="number" min="1" max="20" value={filters.guests} onChange={(e) => setFilters({ ...filters, guests: e.target.value })} className="rounded-xl border px-3 py-2 text-sm" />
+      <input aria-label="Minimum nightly price" type="number" min="0" step="0.01" placeholder="Min price / night" value={filters.minPrice} onChange={(e) => setFilters({ ...filters, minPrice: e.target.value })} className="rounded-xl border px-3 py-2 text-sm" />
+      <input aria-label="Maximum nightly price" type="number" min="0" step="0.01" placeholder="Max price / night" value={filters.maxPrice} onChange={(e) => setFilters({ ...filters, maxPrice: e.target.value })} className="rounded-xl border px-3 py-2 text-sm" />
+      <button disabled={loading} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white disabled:opacity-60">{loading ? "Searching…" : "Search stays"}</button>
+      <fieldset className="sm:col-span-2 lg:col-span-4"><legend className="mb-2 text-xs font-bold text-slate-600">Amenities</legend><div className="flex flex-wrap gap-2">{["Wi-Fi", "Kitchen", "Washer", "Parking", "Pool", "Air conditioning", "Heating", "Workspace", "TV", "Breakfast", "Pets allowed", "Hot water"].map((amenity) => <label key={amenity} className="flex min-h-10 items-center gap-2 rounded-lg border px-3 text-xs"><input type="checkbox" checked={filters.amenities.includes(amenity)} onChange={(event) => setFilters({ ...filters, amenities: event.target.checked ? [...filters.amenities, amenity] : filters.amenities.filter((item) => item !== amenity) })} />{amenity}</label>)}</div></fieldset>
+    </form>
+    {searched && <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{stays.map((stay) => {
+      const unit = stay.unit;
+      return <Link key={stay.id} href={`/rentals/stays/${stay.id}`} className="overflow-hidden rounded-2xl border bg-white">
+        <div className="relative h-48 bg-slate-100">{stay.images?.[0] ? <Image src={stay.images[0]} alt={stay.name} fill sizes="(max-width: 640px) 100vw, 33vw" className="object-cover" /> : <div className="flex h-full items-center justify-center text-sm text-slate-400">No image available</div>}</div>
+        <div className="p-4"><h2 className="font-bold">{stay.name}</h2><p className="text-sm text-slate-500">{stay.location || "Location not listed"} · {stay.accommodation.type === "HOTEL" ? "Hotel / lodging" : "Short stay"}</p><p className="mt-2 font-black">KES {unit.ratePlan.nightlyPrice} <span className="text-xs font-normal text-slate-500">per night</span></p>{unit.roomsLeft != null && <p className="mt-1 text-xs font-semibold text-emerald-700">{unit.roomsLeft} room{unit.roomsLeft === 1 ? "" : "s"} available for those dates</p>}<p className="mt-2 text-xs text-slate-600">{stay.accommodation.amenities?.slice(0, 4).join(" · ")}</p></div>
+      </Link>;
+    })}{!stays.length && <p className="text-sm text-slate-500">No stays match those dates and guests.</p>}</div>}
+  </section>;
+}

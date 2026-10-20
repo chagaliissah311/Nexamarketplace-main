@@ -3,7 +3,7 @@ import prisma from "@/lib/prisma";
 export const rentalWhere = Object.freeze({ category: "KENYAN_RENTAL_HOUSES" });
 
 export function findRentalById(id, options = {}) {
-  return prisma.product.findFirst({ where: { id, ...rentalWhere }, ...options });
+  return prisma.product.findFirst({ where: { id, ...rentalWhere, accommodation: null }, ...options });
 }
 
 export function findRentals({ where = {}, skip = 0, take = 25, include, select }) {

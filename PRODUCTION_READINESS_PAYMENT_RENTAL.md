@@ -25,7 +25,7 @@ The Nexamarketplace application has functional rental and payment logic, but **s
 
 [services/rental-booking.service.js](services/rental-booking.service.js):
 ```javascript
-export async function createViewingBooking(userId, rentalId, phone) {
+export async function createRentalViewingOrder(userId, rentalId, phone) {
   // 1. Validate rental exists and is available
   const rental = await findRental(rentalId);
   if (!rental || rental.category !== "KENYAN_RENTAL_HOUSES") 
@@ -232,7 +232,7 @@ model ViewingSlot {
 **Required Fix Option B: First-Come-First-Serve with Hold**
 
 ```javascript
-export async function createViewingBooking(userId, rentalId, phone) {
+export async function createRentalViewingOrder(userId, rentalId, phone) {
   const rental = await findRental(rentalId);
   
   return prisma.$transaction(async (tx) => {

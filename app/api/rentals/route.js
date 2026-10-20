@@ -22,7 +22,9 @@ export async function GET(request) {
 
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get("page") || "1", 10);
-    const cacheKey = `${CACHE_PREFIX}${page}`;
+    const versionValue = await redis.get(`${CACHE_PREFIX}version`);
+    const version = Number.isSafeInteger(Number(versionValue)) && Number(versionValue) >= 0 ? Number(versionValue) : 0;
+    const cacheKey = `${CACHE_PREFIX}v${version}:${page}`;
 
     try {
       const cached = await redis.get(cacheKey);

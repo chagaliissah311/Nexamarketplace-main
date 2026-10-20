@@ -7,8 +7,63 @@ import { runStaleMpesaDonationReconciliation } from '../modules/fundraising/inde
 import { emailFundraisingDonationReceipt as sendFundraisingReceipt, processDueRecurringDonationPlans, sendRecurringDonationReminders,
   sendFundraisingDonationConfirmationSms, collectFundraisingMilestonesForDonation, sendFundraisingMilestoneEmail,
   listFundraisingCampaignUpdateRecipients, sendFundraisingCampaignUpdateEmail } from '../modules/fundraising/index.js'
+import { indexRentalAvailability, notifyAvailabilityWatchBatch, processRentalAvailabilityReminderBatch } from '../modules/rentals/rental-events.service.js'
+import { expireStayHolds, reconcileStaleMpesaStayAttempts, sendStayBookingConfirmation } from '../modules/stays/index.js'
+import { verifyStkPayment } from '../lib/mpesaStkQuery.js'
 
 const log = logger.child({ area: 'inngest' });
+
+export const expireStayPaymentHolds = inngest.createFunction(
+  { id: "expire-stay-payment-holds", retries: 3, triggers: [{ cron: "* * * * *" }, { event: "stay/holds.expire" }] },
+  async ({ step }) => {
+    const result = await step.run("expire-stay-holds-batch", () => expireStayHolds({ take: 50 }));
+    if (result.hasMore) await step.sendEvent("queue-next-stay-expiry-batch", { name: "stay/holds.expire" });
+    return result;
+  },
+);
+
+export const confirmStayBookingEmail = inngest.createFunction(
+  { id: "send-stay-booking-confirmation", retries: 5, triggers: [{ event: "stay/booking.confirmed" }] },
+  async ({ event, step }) => {
+    const bookingId = event.data?.bookingId;
+    if (!bookingId) throw new Error("Missing stay booking ID");
+    return step.run(`send-stay-confirmation-${bookingId}`, () => sendStayBookingConfirmation(bookingId));
+  },
+);
+
+export const reconcileStaleStayPayments = inngest.createFunction(
+  { id: "reconcile-stale-mpesa-stay-payments", retries: 2, triggers: [{ cron: "*/3 * * * *" }, { event: "stay/payments.reconcile" }] },
+  async ({ step }) => {
+    const result = await step.run("reconcile-stale-mpesa-stay-attempts", () => reconcileStaleMpesaStayAttempts({ verifyPayment: verifyStkPayment, take: 10 }));
+    if (result.hasMore) await step.sendEvent("queue-next-stay-payment-reconciliation-batch", { name: "stay/payments.reconcile" });
+    return result;
+  },
+);
+
+export const reindexRentalAvailability = inngest.createFunction(
+  { id: "reindex-rental-availability", retries: 5, triggers: [{ event: "rental/availability.reindex" }] },
+  async ({ event, step }) => {
+    const productId = event.data?.productId;
+    if (!productId) throw new Error("Missing rental product ID for Algolia reindex");
+    return step.run(`reindex-rental-availability-${productId}`, () => indexRentalAvailability(productId));
+  },
+);
+
+export const notifyRentalAvailabilityWatches = inngest.createFunction(
+  { id: "notify-rental-availability-watches", retries: 5, triggers: [{ event: "rental/availability.notify" }] },
+  async ({ event, step }) => {
+    const productId = event.data?.productId;
+    if (!productId) throw new Error("Missing rental product ID for availability notification");
+    const result = await step.run(`notify-rental-availability-batch-${productId}`, () => notifyAvailabilityWatchBatch(productId));
+    if (result.hasMore) await step.sendEvent(`queue-next-rental-availability-batch-${productId}`, { name: "rental/availability.notify", data: { productId } });
+    return result;
+  },
+);
+
+export const remindStaleRentalAvailability = inngest.createFunction(
+  { id: "remind-stale-rental-availability", retries: 3, triggers: [{ cron: "0 7 * * *" }] },
+  async ({ step }) => step.run("process-rental-availability-reminders", () => processRentalAvailabilityReminderBatch()),
+);
 
 export const emailFundraisingDonationReceipt = inngest.createFunction(
   { id: "email-fundraising-donation-receipt", retries: 5, triggers: [{ event: "fundraising/donation.confirmed" }] },

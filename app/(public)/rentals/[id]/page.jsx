@@ -7,6 +7,7 @@ import Loading from "@/components/Loading"
 import Image from "next/image"
 import RatingModal from "@/components/RatingModal"
 import clientLogger from '@/lib/clientLogger'
+import RentalAvailabilityWatchButton from "@/components/RentalAvailabilityWatchButton";
 
 export default function RentalBookingPage() {
   const params = useParams()
@@ -22,6 +23,7 @@ export default function RentalBookingPage() {
   const [notes, setNotes] = useState("")
   const [requiresApproval, setRequiresApproval] = useState(false)
   const paymentMethod = "PAYHERO"
+  const viewingUnavailable = rental?.availabilityPaused || rental?.isAvailable === false || rental?.availableUnits === 0
 
   useEffect(() => {
     if (!rentalId) return
@@ -158,6 +160,19 @@ export default function RentalBookingPage() {
                 <p className="text-sm text-slate-500 mt-1 flex items-center gap-1">
                   <MapPinIcon size={14} /> {rental.location || "Eldoret / Location Pending"}
                 </p>
+                {Number.isInteger(rental.availableUnits) && Number.isInteger(rental.totalUnits) && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {rental.availableUnits === 0 ? (
+                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">Fully booked</span>
+                    ) : rental.availableUnits < rental.totalUnits ? (
+                      <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">Only {rental.availableUnits} left</span>
+                    ) : (
+                      <span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-bold text-green-800">Available</span>
+                    )}
+                    {(rental.availabilityPaused || rental.isAvailable === false) && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">Paused</span>}
+                    {rental.availabilityUnconfirmed && <span className="rounded-full bg-orange-50 px-2.5 py-1 text-xs font-bold text-orange-800">Availability unconfirmed</span>}
+                  </div>
+                )}
               </div>
               <div className="text-left sm:text-right">
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
@@ -261,6 +276,8 @@ export default function RentalBookingPage() {
               </button>
 
               <h3 className="text-lg font-bold text-slate-800 mb-4">Book a Viewing</h3>
+              {viewingUnavailable && <p className="mb-4 text-sm font-semibold text-slate-700">{rental.availabilityPaused || rental.isAvailable === false ? "This listing is paused." : "This listing is fully booked."} New viewing requests are unavailable.</p>}
+              {viewingUnavailable && <div className="mb-4"><RentalAvailabilityWatchButton rentalId={rental.id} /></div>}
               <p className="text-sm text-slate-500 mb-4">
                 Pay the viewing fee of <strong className="text-slate-800">Ksh {rental.viewingFee || 200}</strong> to schedule your visit.
               </p>
@@ -324,7 +341,7 @@ export default function RentalBookingPage() {
                 <button
                   type="submit"
                   data-testid="request-viewing"
-                  disabled={bookingStatus === "loading"}
+                  disabled={bookingStatus === "loading" || viewingUnavailable}
                   className="w-full bg-green-600 text-white text-sm font-bold py-3 rounded-xl hover:bg-green-700 disabled:opacity-50 transition flex items-center justify-center gap-2"
                 >
                   {bookingStatus === "loading" ? (
@@ -333,7 +350,7 @@ export default function RentalBookingPage() {
                       Processing...
                     </>
                   ) : (
-                    "Pay Viewing Fee"
+                    viewingUnavailable ? "Viewing unavailable" : "Pay Viewing Fee"
                   )}
                 </button>
 

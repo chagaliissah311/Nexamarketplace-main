@@ -13,12 +13,14 @@ export default function NewRentalPage() {
   const router = useRouter()
   const { getToken } = useAuth() // ⚡ EXTRAPOLATED: Live Session Token Generator Engine
   const [loading, setLoading] = useState(false)
+  const [listingType, setListingType] = useState(null)
   const [images, setImages] = useState([])
   const [formData, setFormData] = useState({
     name: "",
     description: "",
     location: "",
     price: "",
+    totalUnits: "1",
     bedrooms: "",
     bathrooms: "",
     viewingFee: "",
@@ -72,6 +74,12 @@ export default function NewRentalPage() {
         setLoading(false)
         return
       }
+      const totalUnits = Number(formData.totalUnits)
+      if (!Number.isSafeInteger(totalUnits) || totalUnits < 1 || totalUnits > 10000) {
+        toast.error("Total units must be a whole number between 1 and 10000")
+        setLoading(false)
+        return
+      }
 
       for (const file of images) {
         if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
@@ -86,6 +94,7 @@ export default function NewRentalPage() {
       payload.append('description', formData.description.trim())
       payload.append('location', formData.location.trim())
       payload.append('price', String(formData.price))
+      payload.append('totalUnits', String(totalUnits))
       payload.append('bedrooms', formData.bedrooms || '')
       payload.append('bathrooms', formData.bathrooms || '')
       payload.append('viewingFee', formData.viewingFee || '')
@@ -114,6 +123,21 @@ export default function NewRentalPage() {
       setLoading(false)
     }
   }
+
+  if (!listingType) return (
+    <main className="min-h-screen bg-slate-50 px-4 py-10">
+      <div className="mx-auto max-w-3xl">
+        <Link href="/store/rentals" className="text-sm text-slate-500 underline">Back to rentals</Link>
+        <h1 className="mt-5 text-3xl font-black text-slate-800">What are you listing?</h1>
+        <p className="mt-2 text-slate-600">Choose the type of rental to set up.</p>
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <button type="button" onClick={() => setListingType("LONG_TERM")} className="min-h-36 rounded-2xl border bg-white p-6 text-left shadow-xs hover:border-slate-400"><span className="block text-lg font-bold">Long-term rental</span><span className="mt-2 block text-sm text-slate-500">Homes rented by the month, with viewing requests and unit counts.</span></button>
+          <Link href="/store/rentals/stays/new" className="min-h-36 rounded-2xl border bg-white p-6 shadow-xs hover:border-slate-400"><span className="block text-lg font-bold">Whole place (short stay)</span><span className="mt-2 block text-sm text-slate-500">A furnished home guests can book by the night.</span></Link>
+          <Link href="/store/rentals/stays/new?type=HOTEL" className="min-h-28 rounded-2xl border bg-white p-6 text-left shadow-xs hover:border-slate-400"><span className="block font-bold">Hotel or lodging</span><span className="mt-1 block text-sm text-slate-500">Create a room type with a managed room quantity.</span></Link>
+        </div>
+      </div>
+    </main>
+  )
 
   return (
     <div className="min-h-screen bg-slate-50 py-10 px-4">
@@ -184,6 +208,26 @@ export default function NewRentalPage() {
                 className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400"
               />
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="totalUnits" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+              Total comparable units <span className="text-red-500">*</span>
+            </label>
+            <input
+              id="totalUnits"
+              type="number"
+              name="totalUnits"
+              value={formData.totalUnits}
+              onChange={handleChange}
+              min="1"
+              max="10000"
+              step="1"
+              required
+              inputMode="numeric"
+              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400"
+            />
+            <p className="mt-1 text-xs text-slate-500">New listings start with all listed units available.</p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

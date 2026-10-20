@@ -74,12 +74,16 @@ export async function POST(request) {
     const price = parseFloat(formData.get("price") || 0);
     const bedrooms = formData.get("bedrooms") ? Number(formData.get("bedrooms")) : null;
     const bathrooms = formData.get("bathrooms") ? Number(formData.get("bathrooms")) : null;
+    const totalUnits = formData.get("totalUnits") ? Number(formData.get("totalUnits")) : 1;
     const viewingFee = formData.get("viewingFee") ? parseFloat(formData.get("viewingFee")) : undefined;
     const isAvailable = formData.get("isAvailable") !== "false";
 
     if (!name || !description || !price || !location) {
       logger.warn({ userId, requestId, name, price, location }, 'Validation failed for rental creation');
       return NextResponse.json({ error: "Missing required fields: name, description, price, location" }, { status: 400 });
+    }
+    if (!Number.isSafeInteger(totalUnits) || totalUnits < 1 || totalUnits > 10000) {
+      return NextResponse.json({ error: "Total units must be a whole number between 1 and 10000" }, { status: 400 });
     }
 
     const imageFiles = [];
@@ -135,6 +139,7 @@ export async function POST(request) {
       bedrooms,
       bathrooms,
       viewingFee,
+      totalUnits,
       images: uploadedUrls,
       isAvailable,
     });

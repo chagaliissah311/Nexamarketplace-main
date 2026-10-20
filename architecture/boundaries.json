@@ -18,7 +18,6 @@
     "services/store.service.js"
   ],
   "prismaDebt": [
-    "app/actions/rental-flow.ts",
     "lib/mpesaContributionSettlement.js",
     "lib/pesapalContributionSettlement.js",
     "lib/pesapalVoteSettlement.js",

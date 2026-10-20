@@ -50,6 +50,9 @@ export async function POST(request) {
 
     return NextResponse.json({ slot }, { status: 201 });
   } catch (error) {
+    if (error.message === "Rental not found") return NextResponse.json({ error: "Rental not found" }, { status: 404 });
+    if (error.message.includes("not available")) return NextResponse.json({ error: "Rental is not available" }, { status: 400 });
+    if (error.message.includes("your own property")) return NextResponse.json({ error: "Cannot book your own property" }, { status: 403 });
     if (error.message === "INVALID_DATE") return NextResponse.json({ error: "Invalid date format" }, { status: 400 });
     if (error.message === "INVALID_RANGE") return NextResponse.json({ error: "endDate must be after startDate" }, { status: 400 });
     if (error.message === "PAST_START_DATE") return NextResponse.json({ error: "startDate cannot be in the past" }, { status: 400 });

@@ -12,6 +12,7 @@ import {
   extractClientIp,
   validateCallbackTimestamp,
   isMpesaIpAllowed,
+  getMpesaCallbackConfigIssue,
 } from "@/lib/mpesaSecurity";
 import {
   generateIdempotencyKey,
@@ -24,6 +25,7 @@ import { settleMpesaContribution } from "@/lib/mpesaContributionSettlement";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
 import { getSellerNetAmount, recordOrderEarnings } from "@/modules/earnings";
 import { reconcileMpesaServiceBookingCallback } from "@/modules/service-bookings";
+import { recordUnmatchedMpesaPayment, settleMpesaStayPayment } from "@/modules/stays/index.js";
 
 const log = logger.child({ route: "/api/mpesa-callback" });
 
@@ -238,6 +240,14 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
   const phone = items.find((i) => i.Name === "PhoneNumber")?.Value;
   const callbackAmount = items.find((i) => i.Name === "Amount")?.Value;
 
+  const stayResult = await settleMpesaStayPayment(checkoutId, resultCode, {
+    verifyPayment: verifyStkPayment,
+  });
+  if (stayResult) {
+    await markCallbackProcessed(idempotencyKey, { type: "stay-booking", checkoutId, result: stayResult });
+    return { ...stayResult, handled: "stay-booking", alreadyProcessed: stayResult.alreadyProcessed || false, idempotencyKey };
+  }
+
   const serviceBookingResult = await reconcileMpesaServiceBookingCallback(checkoutId, resultCode, { amount: callbackAmount, receipt, phone });
   if (serviceBookingResult) {
     await markCallbackProcessed(idempotencyKey, { type: "service-booking", checkoutId, result: serviceBookingResult });
@@ -295,13 +305,26 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
 
   if (result.handled) {
     await markCallbackProcessed(idempotencyKey, { type: 'order', checkoutId, result });
+    return { ...result, alreadyProcessed: false, idempotencyKey };
   }
-
-  return { ...result, alreadyProcessed: false, idempotencyKey };
+  await recordUnmatchedMpesaPayment({
+    checkoutId,
+    merchantRequestId: MerchantRequestID,
+    resultCode,
+    callbackAmount,
+  });
+  await markCallbackProcessed(idempotencyKey, { type: "unmatched", checkoutId });
+  return { ...result, handled: "unmatched", alreadyProcessed: false, idempotencyKey };
 }
 
 export async function POST(request) {
   try {
+    const configIssue = getMpesaCallbackConfigIssue();
+    if (configIssue) {
+      log.error({ issue: configIssue }, "M-Pesa callback endpoint is not securely configured");
+      return NextResponse.json({ ResultCode: 1, ResultDesc: "Callback endpoint is not configured" }, { status: 503 });
+    }
+
     const clientIp = extractClientIp(request);
     const rl = await checkRateLimit(`mpesa_callback:${clientIp}`, Math.max(100, Number(process.env.MPESA_CALLBACK_RATE_LIMIT || 5000)), 60 * 1000);
     if (!rl.allowed) {
@@ -309,6 +332,9 @@ export async function POST(request) {
     }
 
     const signature = request.headers.get("x-mpesa-signature");
+    if (process.env.NODE_ENV === "production" && !signature) {
+      return NextResponse.json({ ResultCode: 1, ResultDesc: "Missing callback signature" }, { status: 401 });
+    }
     const rawBody = await request.text();
     if (rawBody.length > 64 * 1024) {
       return NextResponse.json({ ResultCode: 1, ResultDesc: "Request body too large" }, { status: 413 });
@@ -338,9 +364,8 @@ export async function POST(request) {
       return NextResponse.json({ ResultCode: 1, ResultDesc: securityCheck.reason }, { status: 403 });
     }
 
-    const callbackSecret = process.env.MPESA_CALLBACK_SECRET || "";
-    const hasConfiguredSecret = Boolean(callbackSecret) && callbackSecret !== 'replace_with_strong_random_32_char_value_using_openssl_rand';
-    if (signature && hasConfiguredSecret && !verifyMpesaToken(rawBody, signature, callbackSecret)) {
+    const callbackSecret = process.env.MPESA_CALLBACK_SECRET?.trim() || "";
+    if (signature && callbackSecret && !verifyMpesaToken(rawBody, signature, callbackSecret)) {
       log.warn({ clientIp }, "M-Pesa callback signature verification failed");
       return NextResponse.json({ ResultCode: 1, ResultDesc: "Invalid signature" }, { status: 401 });
     }
