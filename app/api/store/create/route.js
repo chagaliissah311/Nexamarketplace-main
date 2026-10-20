@@ -4,6 +4,7 @@ import logger from '@/lib/logger'
 import { getStoreRegistrationStatus, submitStoreApplication } from "@/modules/stores";
 import imagekit from "@/configs/imageKit";
 import { validateStoreIdentityPhotos } from "@/lib/storeIdentityPhotos";
+import { ensureAuthenticatedUser } from "@/lib/ensureAuthenticatedUser";
 
 const log = logger.child({ route: '/api/store/create' })
 
@@ -109,6 +110,9 @@ export async function POST(request) {
 		}
 		let application;
 		try {
+			// Create the local account from its Clerk identity first. The submitted
+			// store contact email is business data and may belong to another user.
+			await ensureAuthenticatedUser(userId);
 			application = await submitStoreApplication(userId, {
 				name, description, username, email, contact, address, town, city, subCounty, logo, storeType,
 				identityPhotos,
