@@ -7,6 +7,8 @@ const { prismaMock, quoteStayMock, getAvailableUnitsMock, inngestSendMock, inval
     stayPaymentAttempt: { create: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn(), findMany: vi.fn() },
     unmatchedPayment: { upsert: vi.fn(), updateMany: vi.fn() },
     stayBooking: { create: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), updateMany: vi.fn(), findUnique: vi.fn() },
+    sellerLedgerEntry: { createMany: vi.fn() },
+    vendorBalance: { upsert: vi.fn() },
     $queryRaw: vi.fn(), $transaction: vi.fn(),
   },
   quoteStayMock: vi.fn(),
@@ -43,6 +45,8 @@ describe("stay booking holds and payment reconciliation", () => {
     prismaMock.$queryRaw.mockResolvedValue([{ id: "unit-1" }]);
     getAvailableUnitsMock.mockResolvedValue(1);
     prismaMock.stayBooking.findFirst.mockResolvedValue(null);
+    prismaMock.sellerLedgerEntry.createMany.mockResolvedValue({ count: 1 });
+    prismaMock.vendorBalance.upsert.mockResolvedValue({});
   });
 
   it("creates a 30-minute PENDING hold from the server quote", async () => {
@@ -64,6 +68,7 @@ describe("stay booking holds and payment reconciliation", () => {
         paymentReviewRequired: false,
         holdExpiresAt: new Date("2026-10-20T10:30:00Z"),
         totalPriceSnapshot: "210.00",
+        unit: { accommodation: { product: { store: { userId: "host-1" } } } },
       },
     });
     prismaMock.stayBooking.updateMany.mockResolvedValue({ count: 1 });
@@ -77,6 +82,13 @@ describe("stay booking holds and payment reconciliation", () => {
     expect(prismaMock.stayBooking.updateMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ holdExpiresAt: { gt: paidAt } }),
       data: { status: "CONFIRMED", holdExpiresAt: null },
+    }));
+    expect(prismaMock.sellerLedgerEntry.createMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: [expect.objectContaining({ userId: "host-1", amount: "210.00", referenceType: "STAY_BOOKING", referenceId: "b-1" })],
+      skipDuplicates: true,
+    }));
+    expect(prismaMock.vendorBalance.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { userId: "host-1" }, update: { balance: { increment: "210.00" } },
     }));
   });
 
@@ -223,6 +235,7 @@ describe("stay booking holds and payment reconciliation", () => {
         paymentReviewRequired: false,
         holdExpiresAt: new Date("2026-10-20T10:30:00Z"),
         totalPriceSnapshot: "210.00",
+        unit: { accommodation: { product: { store: { userId: "host-1" } } } },
       },
     });
     prismaMock.stayBooking.updateMany.mockResolvedValue({ count: 1 });
@@ -239,6 +252,9 @@ describe("stay booking holds and payment reconciliation", () => {
     }));
     expect(prismaMock.stayPaymentAttempt.updateMany).toHaveBeenCalledWith(expect.objectContaining({
       data: { providerReference: "provider-ref", status: "SUCCEEDED", verifiedAmount: 210, lastCheckedAt: new Date("2026-10-20T10:12:00Z") },
+    }));
+    expect(prismaMock.sellerLedgerEntry.createMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: [expect.objectContaining({ userId: "host-1", referenceType: "STAY_BOOKING", referenceId: "booking-1", metadata: { paymentMethod: "PAYHERO" } })],
     }));
   });
 
@@ -274,7 +290,7 @@ describe("stay booking holds and payment reconciliation", () => {
   });
 
   it("confirms Pesapal only for the verified matching amount and ignores repeated confirmation", async () => {
-    prismaMock.stayBooking.findFirst.mockResolvedValue({ id: "b-1", status: "PENDING", holdExpiresAt: new Date(Date.now() + 60_000), totalPriceSnapshot: "210.00" });
+    prismaMock.stayBooking.findFirst.mockResolvedValue({ id: "b-1", status: "PENDING", holdExpiresAt: new Date(Date.now() + 60_000), totalPriceSnapshot: "210.00", unit: { accommodation: { product: { store: { userId: "host-1" } } } } });
     prismaMock.stayBooking.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
     const getStatus = vi.fn().mockResolvedValue({ status_code: 1, amount: 210 });
     const first = await settlePesapalStayPayment("track-1", { getStatus });
@@ -282,6 +298,10 @@ describe("stay booking holds and payment reconciliation", () => {
     expect(first.settled).toBe(true);
     expect(repeated.alreadyProcessed).toBe(true);
     expect(inngestSendMock).toHaveBeenCalledTimes(1);
+    expect(prismaMock.sellerLedgerEntry.createMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: [expect.objectContaining({ userId: "host-1", referenceType: "STAY_BOOKING", referenceId: "b-1", metadata: { paymentMethod: "PESAPAL" } })],
+    }));
+    expect(prismaMock.sellerLedgerEntry.createMany).toHaveBeenCalledTimes(1);
   });
 
   it("rejects Pesapal success when the provider omits its amount", async () => {

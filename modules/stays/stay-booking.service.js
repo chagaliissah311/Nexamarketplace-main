@@ -11,6 +11,40 @@ import { validateStayDateRange } from "./stay-limits.js";
 const HOLD_MS = 30 * 60 * 1000;
 const ACTIVE = ["PENDING", "CONFIRMED"];
 const log = logger.child({ module: "stay-booking" });
+const stayBookingOwnerInclude = {
+  unit: {
+    include: {
+      accommodation: {
+        include: {
+          product: { select: { store: { select: { userId: true } } } },
+        },
+      },
+    },
+  },
+};
+
+async function recordStayBookingEarnings(tx, booking, paymentMethod) {
+  const userId = booking.unit?.accommodation?.product?.store?.userId;
+  if (!userId) return;
+  const earning = await tx.sellerLedgerEntry.createMany({
+    data: [{
+      userId,
+      entryType: "EARNING",
+      amount: booking.totalPriceSnapshot,
+      referenceType: "STAY_BOOKING",
+      referenceId: booking.id,
+      metadata: { paymentMethod },
+    }],
+    skipDuplicates: true,
+  });
+  if (earning.count) {
+    await tx.vendorBalance.upsert({
+      where: { userId },
+      create: { userId, balance: booking.totalPriceSnapshot, heldAmount: 0 },
+      update: { balance: { increment: booking.totalPriceSnapshot } },
+    });
+  }
+}
 
 export async function createStayHold({ guestId, unitId, checkIn, checkOut, guests, rooms = 1, db = prisma, now = new Date() }) {
   if (!guestId) throw new Error("AUTH_REQUIRED");
@@ -124,7 +158,7 @@ export async function markStayPaymentAttemptForReview(bookingId, attemptId, reas
 
 export async function settleMpesaStayPayment(checkoutId, _callbackResultCode, { verifyPayment, db = prisma, now = new Date() }) {
   const attempt = await db.stayPaymentAttempt.findUnique({
-    where: { providerReference: String(checkoutId) }, include: { booking: true },
+    where: { providerReference: String(checkoutId) }, include: { booking: { include: stayBookingOwnerInclude } },
   });
   if (!attempt) return null;
   const booking = attempt.booking;
@@ -154,7 +188,10 @@ export async function settleMpesaStayPayment(checkoutId, _callbackResultCode, { 
       where: { id: booking.id, status: "PENDING", paymentReviewRequired: false, holdExpiresAt: { gt: now } },
       data: { status: "CONFIRMED", holdExpiresAt: null },
     });
-    if (settled.count) await tx.stayPaymentAttempt.updateMany({ where: { id: attempt.id }, data: { status: "SUCCEEDED", lastCheckedAt: now } });
+    if (settled.count) {
+      await tx.stayPaymentAttempt.updateMany({ where: { id: attempt.id }, data: { status: "SUCCEEDED", lastCheckedAt: now } });
+      await recordStayBookingEarnings(tx, booking, attempt.provider);
+    }
     return settled;
   });
   if (result.count) await invalidateStaySearchCache();
@@ -169,8 +206,8 @@ export async function settleMpesaStayPayment(checkoutId, _callbackResultCode, { 
 }
 
 export async function settlePesapalStayPayment(trackingId, { getStatus, db = prisma, now = new Date() }) {
-  const attempt = await db.stayPaymentAttempt.findUnique({ where: { providerReference: String(trackingId) }, include: { booking: true } });
-  const booking = attempt?.booking || await db.stayBooking.findFirst({ where: { paymentReference: `PESAPAL:${trackingId}` } });
+  const attempt = await db.stayPaymentAttempt.findUnique({ where: { providerReference: String(trackingId) }, include: { booking: { include: stayBookingOwnerInclude } } });
+  const booking = attempt?.booking || await db.stayBooking.findFirst({ where: { paymentReference: `PESAPAL:${trackingId}` }, include: stayBookingOwnerInclude });
   if (!booking) return null;
   if (["CONFIRMED", "COMPLETED"].includes(booking.status) || booking.paymentReviewRequired) return { handled: true, alreadyProcessed: true, settled: booking.status === "CONFIRMED" };
   const providerResult = await getStatus(trackingId);
@@ -194,6 +231,7 @@ export async function settlePesapalStayPayment(trackingId, { getStatus, db = pri
       data: { status: paid ? "CONFIRMED" : "EXPIRED", holdExpiresAt: null },
     });
     if (attempt && updated.count) await tx.stayPaymentAttempt.updateMany({ where: { id: attempt.id }, data: { status: paid ? "SUCCEEDED" : "FAILED", lastCheckedAt: now } });
+    if (paid && updated.count) await recordStayBookingEarnings(tx, booking, "PESAPAL");
     return updated;
   });
   if (result.count) await invalidateStaySearchCache();
@@ -212,7 +250,7 @@ export async function reconcilePayHeroStayPayment(references, { getStatus, db = 
       provider: "PAYHERO",
       OR: [{ reference: { in: attemptReferences } }, { providerReference: { in: values } }],
     },
-    include: { booking: true },
+    include: { booking: { include: stayBookingOwnerInclude } },
   });
   if (!attempt) return null;
   const booking = attempt.booking;
@@ -288,6 +326,7 @@ export async function reconcilePayHeroStayPayment(references, { getStatus, db = 
         where: { id: booking.id, status: "CONFIRMED" },
         data: { paymentReference: `PAYHERO:${providerReference}` },
       });
+      await recordStayBookingEarnings(tx, booking, "PAYHERO");
     }
     return confirmed;
   });

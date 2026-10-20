@@ -31,7 +31,7 @@ function datePlusDays(value, days) {
 
 const listing = {
   name: "Garden stay", description: "A comfortable home", location: "Nairobi", images: [],
-  maxGuests: 4, bedrooms: 2, beds: 3, bathrooms: 2, checkInTime: "15:00", checkOutTime: "11:00",
+  maxGuests: 4, bedrooms: 2, beds: 3, bathrooms: 2, quantity: 4, checkInTime: "15:00", checkOutTime: "11:00",
   cancellationPolicy: "FLEXIBLE", amenities: ["Wi-Fi", "Kitchen"], houseRules: "No smoking",
   nightlyPrice: "5000", cleaningFee: "500", minNights: 1, maxNights: 14, timezone: "Africa/Nairobi",
 };
@@ -51,7 +51,7 @@ describe("host stay listings and calendar", () => {
     expect(() => validateStayListing({ ...listing, minNights: 91 })).toThrow(/Minimum nights/);
   });
 
-  it("derives the host store from the authenticated Clerk user and creates a single whole-place unit", async () => {
+  it("derives the host store from the authenticated Clerk user and stores whole-place unit quantity", async () => {
     db.store.findUnique.mockResolvedValue({ id: "host-store" });
     db.product.create.mockResolvedValue({ id: "stay-product" });
     db.accommodation.create.mockResolvedValue({ id: "accommodation" });
@@ -61,7 +61,7 @@ describe("host stay listings and calendar", () => {
     expect(db.store.findUnique).toHaveBeenCalledWith({ where: { userId: "clerk-host-id" }, select: { id: true } });
     expect(db.product.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ storeId: "host-store", price: "5000.00" }) }));
     expect(db.accommodation.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ type: "SHORT_STAY", beds: 3, amenities: ["Wi-Fi", "Kitchen"], houseRules: "No smoking" }) }));
-    expect(db.accommodationUnit.create).toHaveBeenCalledOnce();
+    expect(db.accommodationUnit.create).toHaveBeenCalledWith({ data: { accommodationId: "accommodation", name: "Entire place", quantity: 4 } });
     expect(db.ratePlan.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ nightlyPrice: "5000.00", cleaningFee: "500.00", currency: "KES" }) }));
     expect(invalidateStaySearchCacheMock).toHaveBeenCalledOnce();
   });
@@ -152,6 +152,9 @@ describe("host stay listings and calendar", () => {
       where: { unitId: "unit-1" },
       data: expect.objectContaining({ nightlyPrice: "5000.00" }),
     }));
+    expect(db.accommodationUnit.update).toHaveBeenCalledWith({
+      where: { id: "unit-1" }, data: { name: "Entire place", quantity: 4 },
+    });
     expect(invalidateStaySearchCacheMock).toHaveBeenCalledOnce();
   });
 });
