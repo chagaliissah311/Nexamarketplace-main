@@ -15,7 +15,10 @@ export default function CampaignLiveTracking({ slug, goalAmountCents, initialAct
   const [isRefreshing, setIsRefreshing] = useState(false);
   const goal = Number(goalAmountCents || 0);
   const raised = Number(activity?.raisedAmountCents || 0);
-  const progress = goal > 0 ? Math.min(100, Math.round((raised / goal) * 100)) : 0;
+  const progress = goal > 0 ? Math.min(100, (raised / goal) * 100) : 0;
+  const progressLabel = new Intl.NumberFormat(locale, {
+    maximumFractionDigits: progress > 0 && progress < 1 ? 2 : 1,
+  }).format(progress);
 
   useEffect(() => {
     let active = true;
@@ -69,9 +72,9 @@ export default function CampaignLiveTracking({ slug, goalAmountCents, initialAct
         </span>
       </div>
       <div className="mt-5 h-3 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Live campaign funding progress" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-        <div className="h-full rounded-full bg-emerald-700 transition-[width] duration-700 ease-out" style={{ width: `${progress}%` }} />
+        <div className="h-full min-w-0.5 rounded-full bg-emerald-700 transition-[width] duration-700 ease-out" style={{ width: `${progress}%` }} />
       </div>
-      <div className="mt-2 flex justify-between text-sm"><span className="font-semibold text-emerald-900">{t("percentFunded", { percent: progress })}</span><span className="text-slate-500"><UsersRound className="mr-1 inline size-4" aria-hidden="true" />{activity?.donorCount || 0} {t("donors")}</span></div>
+      <div className="mt-2 flex justify-between text-sm"><span className="font-semibold text-emerald-900">{t("percentFunded", { percent: progressLabel })}</span><span className="text-slate-500"><UsersRound className="mr-1 inline size-4" aria-hidden="true" />{activity?.donorCount || 0} {t("donors")}</span></div>
 
       <div className="mt-6 border-t border-slate-100 pt-5">
         <div className="flex items-center justify-between gap-2">

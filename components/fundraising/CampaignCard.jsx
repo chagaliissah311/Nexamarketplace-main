@@ -12,7 +12,10 @@ export default function CampaignCard({ campaign, locale = "en" }) {
   const messages = getFundraisingMessages(locale);
   const raised = Number(campaign.raisedAmountCents || 0);
   const goal = Number(campaign.goalAmountCents || 0);
-  const progress = goal > 0 ? Math.min(100, Math.round((raised / goal) * 100)) : 0;
+  const progress = goal > 0 ? Math.min(100, (raised / goal) * 100) : 0;
+  const progressLabel = new Intl.NumberFormat(locale === "sw" ? "sw-KE" : "en-KE", {
+    maximumFractionDigits: progress > 0 && progress < 1 ? 2 : 1,
+  }).format(progress);
   const days = daysRemaining(campaign.expiresAt);
   const hasCover = canOptimizeFundraisingImage(campaign.coverImageUrl);
   const numberLocale = locale === "sw" ? "sw-KE" : "en-KE";
@@ -37,10 +40,10 @@ export default function CampaignCard({ campaign, locale = "en" }) {
         <div className="mt-auto pt-5">
           <div className="mb-2 flex items-baseline justify-between gap-3 text-sm">
             <span className="font-semibold text-slate-900">KES {new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 0 }).format(raised / 100)} <span className="font-normal text-slate-500">{messages.raised}</span></span>
-            <span className="shrink-0 text-slate-500">{progress}%</span>
+            <span className="shrink-0 text-slate-500">{progressLabel}%</span>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Funding progress" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-            <div className="h-full rounded-full bg-emerald-600 transition-[width]" style={{ width: `${progress}%` }} />
+            <div className="h-full min-w-0.5 rounded-full bg-emerald-600 transition-[width]" style={{ width: `${progress}%` }} />
           </div>
           <div className="mt-3 flex justify-between gap-3 text-xs text-slate-500">
             <span>{messages.goal} KES {new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 0 }).format(goal / 100)}</span>
