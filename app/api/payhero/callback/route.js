@@ -8,6 +8,7 @@ import { queueOrderFulfillment } from "@/modules/orders";
 import { reconcileServiceBookingPaymentCallback } from "@/modules/service-bookings";
 import { settlePayHeroFundraisingDonation, FUNDRAISING_CAMPAIGNS_TAG, fundraisingActivityTag } from "@/modules/fundraising";
 import { settlePayHeroContribution } from "@/modules/contributions";
+import { reconcilePayHeroStayPayment } from "@/modules/stays/index.js";
 
 function readCallback(payload) {
   const response = payload?.response || payload?.data || payload || {};
@@ -31,6 +32,8 @@ async function handle(request) {
   else payload = await request.json().catch(() => ({}));
   const callback = readCallback(payload);
   if (!callback.reference) return NextResponse.json({ error: "PayHero reference is required" }, { status: 400 });
+  const stayResult = await reconcilePayHeroStayPayment(callback.references, { getStatus: getPayHeroTransactionStatus });
+  if (stayResult) return NextResponse.json({ received: true, ...stayResult });
   const isServiceBookingPayment = callback.references.some((reference) => reference.startsWith("SBP-"));
   const fundraisingResult = await settlePayHeroFundraisingDonation(callback.references);
   if (fundraisingResult) {

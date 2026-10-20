@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import prisma from "@/lib/prisma.js";
 import { getPesapalConfig, normalizePesapalBillingAddress, submitPesapalOrder } from "@/lib/pesapal";
+import { getPayHeroTransactionStatus, initiatePayHeroPayment } from "@/lib/payhero";
 import { initiateMpesaStkPush } from "@/lib/mpesaStkPush";
-import { attachStayPaymentReference, createStayHold, createStayPaymentAttempt, expireStayBooking, expireUnstartedStayPaymentAttempt, markStayPaymentAttemptForReview, reconcileUnmatchedMpesaPayment, reconcileUnmatchedPesapalPayment, settleMpesaStayPayment, settlePesapalStayPayment } from "@/modules/stays/index.js";
+import { attachStayPaymentReference, createStayHold, createStayPaymentAttempt, expireStayBooking, expireUnstartedStayPaymentAttempt, markStayPaymentAttemptForReview, reconcilePayHeroStayPayment, reconcileUnmatchedMpesaPayment, reconcileUnmatchedPesapalPayment, settleMpesaStayPayment, settlePesapalStayPayment } from "@/modules/stays/index.js";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
 import { normalizeKenyanMpesaPhone } from "@/lib/mpesaStkPush";
@@ -52,7 +53,7 @@ export async function POST(request) {
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid request" }, { status: 400 }); }
   const { unitId, checkIn, checkOut, guests, paymentMethod, phone } = body || {};
   const rooms = Number(body?.rooms ?? 1);
-  if (!unitId || !["MPESA", "PESAPAL", ...(mockPaymentMode ? ["MOCK"] : [])].includes(paymentMethod)) return NextResponse.json({ error: "Select a stay and payment method" }, { status: 400 });
+  if (!unitId || !["MPESA", "PESAPAL", "PAYHERO", ...(mockPaymentMode ? ["MOCK"] : [])].includes(paymentMethod)) return NextResponse.json({ error: "Select a stay and payment method" }, { status: 400 });
   if (mockPaymentMode && paymentMethod !== "MOCK") return NextResponse.json({ error: "Only mocked payments are enabled in this test server" }, { status: 400 });
   let booking;
   let attempt;
@@ -90,6 +91,23 @@ export async function POST(request) {
       const recovered = await reconcileUnmatchedMpesaPayment(providerReference, { verifyPayment: verifyStkPayment });
       return NextResponse.json({ bookingId: booking.id, status: recovered?.result?.settled ? "CONFIRMED" : "PENDING", holdExpiresAt: booking.holdExpiresAt, payment: "STK_PUSH_SENT" });
     }
+    if (paymentMethod === "PAYHERO") {
+      if (!Number.isInteger(amount)) throw new Error("PayHero supports whole KES amounts; adjust the stay dates or choose another payment method");
+      attempt = await createStayPaymentAttempt(booking.id, "PAYHERO", { paymentDestination: phone || null });
+      const merchantReference = `STAY-${attempt.reference}`;
+      providerRequestStarted = true;
+      const result = await initiatePayHeroPayment({
+        amount, phone, reference: merchantReference,
+        callbackUrl: process.env.PAYHERO_CALLBACK_URL?.trim() || `${new URL(request.url).origin}/api/payhero/callback`,
+      });
+      providerReference = result.reference;
+      await attachStayPaymentReference({ bookingId: booking.id, attemptId: attempt.id, provider: "PAYHERO", providerReference });
+      const recovered = await reconcilePayHeroStayPayment([merchantReference, providerReference], { getStatus: getPayHeroTransactionStatus });
+      if (recovered?.settled) {
+        return NextResponse.json({ bookingId: booking.id, status: "CONFIRMED", payment: "VERIFIED" });
+      }
+      return NextResponse.json({ bookingId: booking.id, status: "PENDING", holdExpiresAt: booking.holdExpiresAt, payment: "STK_PUSH_SENT" });
+    }
     attempt = await createStayPaymentAttempt(booking.id, "PESAPAL");
     const { ipnId } = getPesapalConfig();
     const guest = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
@@ -111,6 +129,7 @@ export async function POST(request) {
           ? await settleMpesaStayPayment(providerReference, null, { verifyPayment: verifyStkPayment })
           : null;
         if (provider === "PESAPAL") recoveredPayment = await settlePesapalStayPayment(providerReference, { getStatus: getPesapalTransactionStatus });
+        if (provider === "PAYHERO") recoveredPayment = await reconcilePayHeroStayPayment([`STAY-${attempt.reference}`, providerReference], { getStatus: getPayHeroTransactionStatus });
       } catch { /* The reconciliation job will query this attempt later. */ }
     } else if (booking && attempt && !providerRequestStarted) {
       await expireUnstartedStayPaymentAttempt(booking.id, attempt.id).catch(() => {});

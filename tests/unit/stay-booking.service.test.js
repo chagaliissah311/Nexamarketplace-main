@@ -4,7 +4,7 @@ const { prismaMock, quoteStayMock, getAvailableUnitsMock, inngestSendMock, inval
   prismaMock: {
     accommodationUnit: { findUnique: vi.fn() },
     availabilityBlock: { findFirst: vi.fn() },
-    stayPaymentAttempt: { create: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn(), findMany: vi.fn() },
+    stayPaymentAttempt: { create: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn(), findMany: vi.fn() },
     unmatchedPayment: { upsert: vi.fn(), updateMany: vi.fn() },
     stayBooking: { create: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), updateMany: vi.fn(), findUnique: vi.fn() },
     $queryRaw: vi.fn(), $transaction: vi.fn(),
@@ -21,7 +21,7 @@ vi.mock("@/inngest/client", () => ({ inngest: { send: inngestSendMock } }));
 vi.mock("@/lib/fundraisingEmail", () => ({ sendFundraisingEmail: vi.fn() }));
 vi.mock("@/modules/stays/stay-search-cache.service.js", () => ({ invalidateStaySearchCache: invalidateStaySearchCacheMock }));
 
-import { attachStayPaymentReference, createStayHold, createStayPaymentAttempt, expireStayHolds, recordUnmatchedMpesaPayment, reconcileStaleMpesaStayAttempts, reconcileUnmatchedMpesaPayment, settleMpesaStayPayment, settlePesapalStayPayment } from "@/modules/stays/stay-booking.service.js";
+import { attachStayPaymentReference, createStayHold, createStayPaymentAttempt, expireStayHolds, recordUnmatchedMpesaPayment, reconcilePayHeroStayPayment, reconcileStaleMpesaStayAttempts, reconcileUnmatchedMpesaPayment, settleMpesaStayPayment, settlePesapalStayPayment } from "@/modules/stays/stay-booking.service.js";
 
 function dateAfterToday(days) {
   const date = new Date();
@@ -45,13 +45,39 @@ describe("stay booking holds and payment reconciliation", () => {
     prismaMock.stayBooking.findFirst.mockResolvedValue(null);
   });
 
-  it("creates a 10-minute PENDING hold from the server quote", async () => {
+  it("creates a 30-minute PENDING hold from the server quote", async () => {
     quoteStayMock.mockResolvedValue({ hostUserId: "other-host", checkIn: new Date("2026-11-01T00:00:00Z"), checkOut: new Date("2026-11-03T00:00:00Z"), guests: 2, nights: 2, nightlyPriceSnapshot: "100.00", cleaningFeeSnapshot: "10.00", totalPriceSnapshot: "210.00", currency: "KES" });
     prismaMock.stayBooking.create.mockResolvedValue({ id: "b-1" });
     const now = new Date("2026-10-20T10:00:00Z");
     await createStayHold({ guestId: "user-1", unitId: "unit-1", checkIn: "2026-11-01", checkOut: "2026-11-03", guests: 2, now });
-    expect(prismaMock.stayBooking.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ holdExpiresAt: new Date("2026-10-20T10:10:00Z"), totalPriceSnapshot: "210.00" }) }));
+    expect(prismaMock.stayBooking.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ holdExpiresAt: new Date("2026-10-20T10:30:00Z"), totalPriceSnapshot: "210.00" }) }));
     expect(invalidateStaySearchCacheMock).toHaveBeenCalledOnce();
+  });
+
+  it("confirms a verified M-Pesa payment received after ten minutes while the extended hold remains active", async () => {
+    const paidAt = new Date("2026-10-20T10:12:00Z");
+    prismaMock.stayPaymentAttempt.findUnique.mockResolvedValue({
+      id: "a-1",
+      booking: {
+        id: "b-1",
+        status: "PENDING",
+        paymentReviewRequired: false,
+        holdExpiresAt: new Date("2026-10-20T10:30:00Z"),
+        totalPriceSnapshot: "210.00",
+      },
+    });
+    prismaMock.stayBooking.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await settleMpesaStayPayment("checkout-1", "0", {
+      now: paidAt,
+      verifyPayment: vi.fn().mockResolvedValue({ verified: true, status: "PAID", amount: 210 }),
+    });
+
+    expect(result).toMatchObject({ settled: true });
+    expect(prismaMock.stayBooking.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ holdExpiresAt: { gt: paidAt } }),
+      data: { status: "CONFIRMED", holdExpiresAt: null },
+    }));
   });
 
   it("rejects a ten-year hold before opening a database transaction", async () => {
@@ -180,10 +206,53 @@ describe("stay booking holds and payment reconciliation", () => {
   });
 
   it("attaches the provider reference to the pre-created attempt", async () => {
-    prismaMock.stayPaymentAttempt.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.stayPaymentAttempt.updateMany.mockResolvedValueOnce({ count: 1 });
     prismaMock.stayBooking.updateMany.mockResolvedValue({ count: 1 });
     await attachStayPaymentReference({ bookingId: "booking-1", attemptId: "attempt-1", provider: "MPESA", providerReference: "checkout-1" });
     expect(prismaMock.stayPaymentAttempt.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { providerReference: "checkout-1", status: "PENDING" } }));
+  });
+
+  it("verifies PayHero status and matching amount before confirming the stay", async () => {
+    prismaMock.stayPaymentAttempt.findFirst.mockResolvedValue({
+      id: "attempt-1",
+      reference: "attempt-ref",
+      providerReference: "provider-ref",
+      booking: {
+        id: "booking-1",
+        status: "PENDING",
+        paymentReviewRequired: false,
+        holdExpiresAt: new Date("2026-10-20T10:30:00Z"),
+        totalPriceSnapshot: "210.00",
+      },
+    });
+    prismaMock.stayBooking.updateMany.mockResolvedValue({ count: 1 });
+    const getStatus = vi.fn().mockResolvedValue({
+      response: { ExternalReference: "STAY-attempt-ref", reference: "provider-ref", Status: "SUCCESS", Amount: 210 },
+    });
+
+    await expect(reconcilePayHeroStayPayment(["STAY-attempt-ref", "provider-ref"], {
+      getStatus, now: new Date("2026-10-20T10:12:00Z"),
+    })).resolves.toMatchObject({ settled: true });
+    expect(getStatus).toHaveBeenCalledWith("provider-ref");
+    expect(prismaMock.stayBooking.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: { status: "CONFIRMED", holdExpiresAt: null },
+    }));
+    expect(prismaMock.stayPaymentAttempt.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: { providerReference: "provider-ref", status: "SUCCEEDED", verifiedAmount: 210, lastCheckedAt: new Date("2026-10-20T10:12:00Z") },
+    }));
+  });
+
+  it("refuses to confirm PayHero status with a mismatched merchant reference", async () => {
+    prismaMock.stayPaymentAttempt.findFirst.mockResolvedValue({
+      id: "attempt-1",
+      reference: "attempt-ref",
+      providerReference: "provider-ref",
+      booking: { id: "booking-1", status: "PENDING", paymentReviewRequired: false, holdExpiresAt: new Date(Date.now() + 60_000), totalPriceSnapshot: "210.00" },
+    });
+    await expect(reconcilePayHeroStayPayment(["STAY-attempt-ref", "provider-ref"], {
+      getStatus: vi.fn().mockResolvedValue({ response: { ExternalReference: "STAY-other", Status: "SUCCESS", Amount: 210 } }),
+    })).rejects.toThrow("PAYHERO_STAY_REFERENCE_MISMATCH");
+    expect(prismaMock.stayBooking.updateMany).not.toHaveBeenCalled();
   });
 
   it("reconciles only a bounded batch of stale pending M-Pesa attempts", async () => {

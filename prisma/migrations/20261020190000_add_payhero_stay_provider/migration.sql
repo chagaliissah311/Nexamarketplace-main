@@ -1,0 +1,1 @@
+ALTER TYPE "StayPaymentProvider" ADD VALUE IF NOT EXISTS 'PAYHERO';

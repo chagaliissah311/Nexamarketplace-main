@@ -8,7 +8,7 @@ import { isDateWithinStay, isStayCancellationWithinPolicy, stayRefundAmountFromS
 import { invalidateStaySearchCache } from "./stay-search-cache.service.js";
 import { validateStayDateRange } from "./stay-limits.js";
 
-const HOLD_MS = 10 * 60 * 1000;
+const HOLD_MS = 30 * 60 * 1000;
 const ACTIVE = ["PENDING", "CONFIRMED"];
 const log = logger.child({ module: "stay-booking" });
 
@@ -57,10 +57,16 @@ export async function createStayPaymentAttempt(bookingId, provider, { paymentDes
 export async function attachStayPaymentReference({ bookingId, attemptId, provider, providerReference, db = prisma }) {
   await db.$transaction(async (tx) => {
     const attempt = await tx.stayPaymentAttempt.updateMany({
-      where: { id: attemptId, bookingId, provider },
+      where: { id: attemptId, bookingId, provider, status: "INITIATED" },
       data: { providerReference, status: "PENDING" },
     });
-    if (!attempt.count) throw new Error("PAYMENT_ATTEMPT_NOT_FOUND");
+    if (!attempt.count) {
+      const settledAttempt = await tx.stayPaymentAttempt.updateMany({
+        where: { id: attemptId, bookingId, provider, status: { in: ["SUCCEEDED", "FAILED", "REVIEW"] } },
+        data: { providerReference },
+      });
+      if (!settledAttempt.count) throw new Error("PAYMENT_ATTEMPT_NOT_FOUND");
+    }
     await tx.stayBooking.updateMany({ where: { id: bookingId, status: "PENDING" }, data: { paymentReference: `${provider}:${providerReference}` } });
   });
 }
@@ -195,6 +201,101 @@ export async function settlePesapalStayPayment(trackingId, { getStatus, db = pri
     try { await inngest.send({ name: "stay/booking.confirmed", data: { bookingId: booking.id } }); } catch {}
   }
   return { handled: true, settled: Boolean(paid && result.count), alreadyProcessed: result.count === 0 };
+}
+
+export async function reconcilePayHeroStayPayment(references, { getStatus, db = prisma, now = new Date() }) {
+  const values = [...new Set((Array.isArray(references) ? references : [references]).filter((value) => typeof value === "string" && value))];
+  if (!values.length) return null;
+  const attemptReferences = values.map((value) => value.startsWith("STAY-") ? value.slice(5) : value);
+  const attempt = await db.stayPaymentAttempt.findFirst({
+    where: {
+      provider: "PAYHERO",
+      OR: [{ reference: { in: attemptReferences } }, { providerReference: { in: values } }],
+    },
+    include: { booking: true },
+  });
+  if (!attempt) return null;
+  const booking = attempt.booking;
+  if (["CONFIRMED", "COMPLETED"].includes(booking.status)) return { handled: true, alreadyProcessed: true, settled: true };
+  if (booking.paymentReviewRequired) return { handled: true, alreadyProcessed: true, settled: false, reviewRequired: true };
+
+  const providerReference = attempt.providerReference || values.find((value) => value !== `STAY-${attempt.reference}`);
+  if (!providerReference) return { handled: true, pending: true };
+  const payload = await getStatus(providerReference);
+  const result = payload?.response || payload?.data || payload || {};
+  const externalReference = result.ExternalReference || result.external_reference;
+  const returnedReference = result.reference || result.Reference;
+  if (externalReference !== `STAY-${attempt.reference}`) {
+    throw new Error("PAYHERO_STAY_REFERENCE_MISMATCH");
+  }
+  if (returnedReference && returnedReference !== providerReference) {
+    throw new Error("PAYHERO_STAY_REFERENCE_MISMATCH");
+  }
+  await db.stayPaymentAttempt.updateMany({
+    where: { id: attempt.id, status: { in: ["INITIATED", "PENDING"] } },
+    data: { providerReference, lastCheckedAt: now },
+  });
+  await db.stayBooking.updateMany({
+    where: { id: booking.id, status: "PENDING" },
+    data: { paymentReference: `PAYHERO:${providerReference}` },
+  });
+
+  const status = String(result.Status || result.status || "").toUpperCase();
+  if (["FAILED", "CANCELLED"].includes(status)) {
+    const failed = await db.$transaction(async (tx) => {
+      const expired = await tx.stayBooking.updateMany({
+        where: { id: booking.id, status: "PENDING", paymentReviewRequired: false },
+        data: { status: "EXPIRED", holdExpiresAt: null },
+      });
+      if (expired.count) await tx.stayPaymentAttempt.updateMany({ where: { id: attempt.id }, data: { status: "FAILED", lastCheckedAt: now } });
+      return expired;
+    });
+    if (failed.count) await invalidateStaySearchCache();
+    return { handled: true, settled: false, failed: Boolean(failed.count) };
+  }
+  if (!["SUCCESS", "SUCCESSFUL", "COMPLETED"].includes(status)) {
+    await db.stayPaymentAttempt.updateMany({ where: { id: attempt.id }, data: { lastCheckedAt: now } });
+    return { handled: true, settled: false, pending: true };
+  }
+
+  const amount = Number(result.Amount ?? result.amount);
+  if (!Number.isFinite(amount) || Math.abs(amount - Number(booking.totalPriceSnapshot)) > 0.01) {
+    await db.stayPaymentAttempt.updateMany({
+      where: { id: attempt.id },
+      data: { providerReference, verifiedAmount: Number.isFinite(amount) ? amount : null, lastCheckedAt: now },
+    });
+    return setPaymentReview(booking, attempt.id, "PAYHERO_PAYMENT_AMOUNT_MISMATCH", db, now);
+  }
+  if (booking.status !== "PENDING" || !booking.holdExpiresAt || booking.holdExpiresAt <= now) {
+    await db.stayPaymentAttempt.updateMany({
+      where: { id: attempt.id },
+      data: { providerReference, verifiedAmount: amount, lastCheckedAt: now },
+    });
+    return setPaymentReview(booking, attempt.id, "PAYHERO_PAYMENT_AFTER_HOLD_EXPIRY", db, now);
+  }
+
+  const settled = await db.$transaction(async (tx) => {
+    const confirmed = await tx.stayBooking.updateMany({
+      where: { id: booking.id, status: "PENDING", paymentReviewRequired: false, holdExpiresAt: { gt: now } },
+      data: { status: "CONFIRMED", holdExpiresAt: null },
+    });
+    if (confirmed.count) {
+      await tx.stayPaymentAttempt.updateMany({
+        where: { id: attempt.id },
+        data: { providerReference, status: "SUCCEEDED", verifiedAmount: amount, lastCheckedAt: now },
+      });
+      await tx.stayBooking.updateMany({
+        where: { id: booking.id, status: "CONFIRMED" },
+        data: { paymentReference: `PAYHERO:${providerReference}` },
+      });
+    }
+    return confirmed;
+  });
+  if (settled.count) {
+    await invalidateStaySearchCache();
+    try { await inngest.send({ name: "stay/booking.confirmed", data: { bookingId: booking.id } }); } catch {}
+  }
+  return { handled: true, settled: Boolean(settled.count), alreadyProcessed: settled.count === 0 };
 }
 
 export async function reconcileUnmatchedPesapalPayment(trackingId, { getStatus, db = prisma, now = new Date() }) {

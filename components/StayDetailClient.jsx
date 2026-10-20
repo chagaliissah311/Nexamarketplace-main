@@ -11,9 +11,10 @@ export default function StayDetailClient({ productId, mockPaymentMode = false })
   const [dates, setDates] = useState({ checkIn: "", checkOut: "", guests: "1", rooms: "1" });
   const [unitId, setUnitId] = useState("");
   const [quote, setQuote] = useState(null);
-  const [method, setMethod] = useState(mockPaymentMode ? "MOCK" : "MPESA");
+  const [method, setMethod] = useState(mockPaymentMode ? "MOCK" : "PAYHERO");
   const [phone, setPhone] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => { fetch(`/api/stays/${encodeURIComponent(productId)}`).then((r) => r.json()).then((d) => { if (d.product) { setStay(d); setUnitId(d.units[0]?.id || ""); } else setError(d.error || "Stay not found"); }).catch(() => setError("Could not load stay")); }, [productId]);
   useEffect(() => {
@@ -34,14 +35,16 @@ export default function StayDetailClient({ productId, mockPaymentMode = false })
     return Math.max(0, (selectedUnit?.quantity || 0) - booked - blocked);
   };
   async function checkout(event) {
-    event.preventDefault(); setBusy(true); setError("");
+    event.preventDefault(); setBusy(true); setError(""); setNotice("");
     try {
       const response = await fetch("/api/stays/bookings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ unitId, ...dates, guests: Number(dates.guests), rooms: Number(dates.rooms), paymentMethod: method, phone }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not start booking");
       if (data.redirectUrl) window.location.assign(data.redirectUrl);
-      else if (data.payment === "MOCK_VERIFIED") setError("Mock payment verified; booking confirmed.");
-      else setError("A 10-minute date hold is active. Approve the M-Pesa prompt, then check My bookings for confirmation.");
+      else if (data.status === "CONFIRMED") setNotice("Payment successful — your booking is confirmed.");
+      else if (data.payment === "MOCK_VERIFIED") setNotice("Mock payment verified; booking confirmed.");
+      else if (data.payment === "STK_PUSH_SENT") setNotice(`${method === "PAYHERO" ? "PayHero" : "M-Pesa"} request sent. Approve the prompt within 30 minutes, then check My bookings for payment confirmation.`);
+      else setNotice("Payment started. Check My bookings for confirmation.");
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
   if (!stay) return <main className="mx-auto max-w-5xl p-8">{error || "Loading stay…"}</main>;
@@ -63,10 +66,11 @@ export default function StayDetailClient({ productId, mockPaymentMode = false })
           <label className="block text-xs font-bold">Rooms<input required type="number" min="1" max={selectedUnit?.quantity || 1} value={dates.rooms} onChange={(e) => setDates({ ...dates, rooms: e.target.value })} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label>
           <label className="block text-xs font-bold">Guests<input required type="number" min="1" max={stay.product.accommodation.maxGuests * Number(dates.rooms)} value={dates.guests} onChange={(e) => setDates({ ...dates, guests: e.target.value })} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label>
           {quote && <div className="space-y-1 border-t pt-3 text-sm"><p>{quote.nights} nights × {quote.rooms} rooms × KES {quote.nightlyPriceSnapshot}: <span className="float-right">KES {quote.subtotal}</span></p><p>Cleaning fee: <span className="float-right">KES {quote.cleaningFeeSnapshot}</span></p><p>{quote.availableRooms} rooms available</p><p className="border-t pt-2 font-bold">Total: <span className="float-right">KES {quote.totalPriceSnapshot}</span></p></div>}
-          <label className="block text-xs font-bold">Payment method<select value={method} onChange={(e) => setMethod(e.target.value)} className="mt-1 w-full rounded-lg border p-2 text-sm">{mockPaymentMode ? <option value="MOCK">Mock verified payment (test only)</option> : <><option value="MPESA">M-Pesa STK push</option><option value="PESAPAL">Card / Pesapal</option></>}</select></label>
-          {!mockPaymentMode && method === "MPESA" && <label className="block text-xs font-bold">M-Pesa phone<input required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="2547…" className="mt-1 w-full rounded-lg border p-2 text-sm" /></label>}
+          <label className="block text-xs font-bold">Payment method<select value={method} onChange={(e) => setMethod(e.target.value)} className="mt-1 w-full rounded-lg border p-2 text-sm">{mockPaymentMode ? <option value="MOCK">Mock verified payment (test only)</option> : <><option value="PAYHERO">PayHero STK</option><option value="MPESA">M-Pesa STK</option><option value="PESAPAL">Card / Pesapal</option></>}</select></label>
+          {!mockPaymentMode && ["MPESA", "PAYHERO"].includes(method) && <label className="block text-xs font-bold">{method === "PAYHERO" ? "PayHero M-Pesa phone" : "M-Pesa phone"}<input required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="2547…" className="mt-1 w-full rounded-lg border p-2 text-sm" /></label>}
           {error && <p role="status" className="text-sm text-rose-700">{error}</p>}
-          <button disabled={busy || !quote} className="w-full rounded-xl bg-slate-900 px-4 py-3 font-bold text-white disabled:opacity-50">{busy ? "Starting payment…" : "Hold dates and pay"}</button><p className="text-xs text-slate-500">Dates are held for 10 minutes. The booking is confirmed only after the provider verifies payment.</p><Link href="/rentals/bookings" className="block text-center text-sm underline">My bookings</Link>
+          {notice && <p role="status" className="text-sm font-semibold text-emerald-700">{notice}</p>}
+          <button disabled={busy || !quote} className="w-full rounded-xl bg-slate-900 px-4 py-3 font-bold text-white disabled:opacity-50">{busy ? "Starting payment…" : "Hold dates and pay"}</button><p className="text-xs text-slate-500">Dates are held for 30 minutes. The booking is confirmed only after the provider verifies payment.</p><Link href="/rentals/bookings" className="block text-center text-sm underline">My bookings</Link>
         </form>
       </div>
     </div>

@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   handleVotePaymentSuccess: vi.fn(),
   queueOrderFulfillment: vi.fn(),
   reconcileServiceBookingPaymentCallback: vi.fn(),
+  reconcilePayHeroStayPayment: vi.fn(),
 }));
 
 vi.mock("@/lib/payhero", () => ({ getPayHeroTransactionStatus: mocks.getPayHeroTransactionStatus }));
@@ -21,6 +22,7 @@ vi.mock("@/modules/contributions", () => ({ settlePayHeroContribution: mocks.set
 vi.mock("@/modules/voting", () => ({ handleVotePaymentSuccess: mocks.handleVotePaymentSuccess }));
 vi.mock("@/modules/orders/order-fulfillment.js", () => ({ queueOrderFulfillment: mocks.queueOrderFulfillment }));
 vi.mock("@/modules/service-bookings", () => ({ reconcileServiceBookingPaymentCallback: mocks.reconcileServiceBookingPaymentCallback }));
+vi.mock("@/modules/stays/index.js", () => ({ reconcilePayHeroStayPayment: mocks.reconcilePayHeroStayPayment }));
 
 const { POST } = await import("@/app/api/payhero/callback/route.js");
 
@@ -38,6 +40,20 @@ describe("PayHero callback compatibility", () => {
     mocks.settlePayHeroFundraisingDonation.mockResolvedValue(null);
     mocks.settlePayHeroContribution.mockResolvedValue(null);
     mocks.settlePayHeroOrders.mockResolvedValue({ settled: true, capacityExceeded: false, orderIds: ["order-1"] });
+    mocks.reconcilePayHeroStayPayment.mockResolvedValue(null);
+  });
+
+  it("routes stay references through provider-verified stay settlement", async () => {
+    mocks.reconcilePayHeroStayPayment.mockResolvedValue({ handled: true, settled: true });
+    const response = await POST(callbackRequest("STAY-attempt-1", "provider-1"));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ received: true, settled: true });
+    expect(mocks.reconcilePayHeroStayPayment).toHaveBeenCalledWith(
+      ["STAY-attempt-1", "provider-1"],
+      { getStatus: mocks.getPayHeroTransactionStatus },
+    );
+    expect(mocks.settlePayHeroOrders).not.toHaveBeenCalled();
   });
 
   it("settles existing order callbacks without querying booking-payment storage", async () => {
