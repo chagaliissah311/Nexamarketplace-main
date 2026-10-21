@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
   checkRateLimit: vi.fn(),
   userFindUnique: vi.fn(),
+  stayBookingFindMany: vi.fn(),
   createStayHold: vi.fn(),
   createStayPaymentAttempt: vi.fn(),
   attachStayPaymentReference: vi.fn(),
@@ -15,7 +16,12 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@clerk/nextjs/server", () => ({ auth: mocks.auth }));
-vi.mock("@/lib/prisma.js", () => ({ default: { user: { findUnique: mocks.userFindUnique } } }));
+vi.mock("@/lib/prisma.js", () => ({
+  default: {
+    user: { findUnique: mocks.userFindUnique },
+    stayBooking: { findMany: mocks.stayBookingFindMany },
+  },
+}));
 vi.mock("@/lib/redisRateLimiter", () => ({ checkRateLimit: mocks.checkRateLimit }));
 vi.mock("@/lib/pesapal", () => ({
   getPesapalConfig: vi.fn(),
@@ -45,7 +51,7 @@ vi.mock("@/modules/stays/index.js", () => ({
 vi.mock("@/modules/stays/stay-payment-mode.js", () => ({ isStayMockPaymentEnabled: mocks.isStayMockPaymentEnabled }));
 vi.mock("@/lib/logger", () => ({ default: mocks.logger }));
 
-import { POST } from "@/app/api/stays/bookings/route.js";
+import { GET, POST } from "@/app/api/stays/bookings/route.js";
 
 function request() {
   return new Request("https://example.test/api/stays/bookings", {
@@ -74,6 +80,7 @@ describe("stay PayHero checkout", () => {
       totalPriceSnapshot: "210.00",
       holdExpiresAt: new Date("2026-10-20T20:00:00Z"),
     });
+
     mocks.createStayPaymentAttempt.mockResolvedValue({ id: "attempt-1", reference: "attempt-ref" });
     mocks.initiatePayHeroPayment.mockResolvedValue({ reference: "provider-ref" });
     mocks.reconcilePayHeroStayPayment.mockResolvedValue({ handled: true, pending: true });
@@ -119,5 +126,48 @@ describe("stay PayHero checkout", () => {
       status: "CONFIRMED",
       payment: "VERIFIED",
     });
+  });
+});
+
+describe("stay booking WhatsApp contacts", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns the host number to confirmed guests and the guest number to confirmed hosts only", async () => {
+    mocks.auth.mockResolvedValue({ userId: "guest-1" });
+    mocks.stayBookingFindMany.mockResolvedValue([
+      {
+        id: "guest-booking",
+        status: "CONFIRMED",
+        guest: { phoneNumber: "+254700000001" },
+        unit: { accommodation: { product: { store: { userId: "host-1", contact: "254700000002", user: { phoneNumber: null } } } } },
+      },
+      {
+        id: "pending-booking",
+        status: "PENDING",
+        guest: { phoneNumber: "+254700000001" },
+        unit: { accommodation: { product: { store: { userId: "host-1", contact: "254700000002", user: { phoneNumber: null } } } } },
+      },
+    ]);
+
+    const guestResponse = await GET();
+    const guestData = await guestResponse.json();
+    expect(guestData.bookings.map(({ isHost, whatsappContact }) => [isHost, whatsappContact])).toEqual([
+      [false, "254700000002"],
+      [false, null],
+    ]);
+    expect(guestData.bookings[0].guest.phoneNumber).toBeUndefined();
+    expect(guestData.bookings[0].unit.accommodation.product.store.contact).toBeUndefined();
+    expect(guestData.bookings[0].unit.accommodation.product.store.user).toBeUndefined();
+
+    mocks.auth.mockResolvedValue({ userId: "host-1" });
+    const hostResponse = await GET();
+    const hostData = await hostResponse.json();
+    expect(hostData.bookings.map(({ isHost, whatsappContact }) => [isHost, whatsappContact])).toEqual([
+      [true, "+254700000001"],
+      [true, null],
+    ]);
+    expect(hostData.bookings[0].guest.phoneNumber).toBeUndefined();
   });
 });

@@ -22,12 +22,20 @@ export async function GET() {
     where: { OR: [{ guestId: userId }, { unit: { accommodation: { product: { store: { userId } } } } }] },
     include: {
       refundRecord: true,
-      guest: { select: { id: true, name: true, email: true } },
+      guest: { select: { id: true, name: true, email: true, phoneNumber: true } },
       unit: {
         include: {
           accommodation: {
             include: {
-              product: { select: { id: true, name: true, location: true, store: { select: { userId: true } } } },
+              product: {
+                select: {
+                  id: true,
+                  name: true,
+                  location: true,
+                  images: true,
+                  store: { select: { userId: true, contact: true, user: { select: { phoneNumber: true } } } },
+                },
+              },
             },
           },
         },
@@ -35,7 +43,32 @@ export async function GET() {
     },
     orderBy: { createdAt: "desc" }, take: 100,
   });
-  return NextResponse.json({ bookings: bookings.map((booking) => ({ ...booking, isHost: booking.unit.accommodation.product.store?.userId === userId })) });
+  return NextResponse.json({
+    bookings: bookings.map((booking) => {
+      const store = booking.unit.accommodation.product.store;
+      const isHost = store?.userId === userId;
+      const { phoneNumber: guestPhoneNumber, ...guest } = booking.guest;
+      const { contact: hostContact, user: storeUser, ...publicStore } = store || {};
+      return {
+        ...booking,
+        guest,
+        unit: {
+          ...booking.unit,
+          accommodation: {
+            ...booking.unit.accommodation,
+            product: {
+              ...booking.unit.accommodation.product,
+              store: store ? publicStore : null,
+            },
+          },
+        },
+        isHost,
+        whatsappContact: booking.status === "CONFIRMED"
+          ? isHost ? guestPhoneNumber : storeUser?.phoneNumber || hostContact
+          : null,
+      };
+    }),
+  });
 }
 
 export async function POST(request) {
