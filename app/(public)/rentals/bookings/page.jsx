@@ -40,11 +40,11 @@ function StayBookingCard({ booking, onCancel, cancelling }) {
     ? sanitizeWhatsAppNumber(booking.whatsappContact)
     : "";
   const contactName = booking.isHost ? booking.guest.name : "the host";
+  const message = booking.isHost
+    ? `Hi ${contactName}, I am contacting you about your booking at ${property.name} from ${booking.checkIn.slice(0, 10)} to ${booking.checkOut.slice(0, 10)}.`
+    : `Hi ${contactName}, I am contacting you about my stay at ${property.name} from ${booking.checkIn.slice(0, 10)} to ${booking.checkOut.slice(0, 10)}.`;
   const whatsappLink = phone
-    ? buildWhatsAppLink(
-      phone,
-      `Hi ${contactName}, I am contacting you about my stay at ${property.name} from ${booking.checkIn.slice(0, 10)} to ${booking.checkOut.slice(0, 10)}.`,
-    )
+    ? buildWhatsAppLink(phone, message)
     : null;
 
   return (
