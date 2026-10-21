@@ -9,9 +9,9 @@ export function sanitizeWhatsAppNumber(input?: string | null): string {
 
   if (!digits) return '';
 
-  if (/^\d{9,15}$/.test(digits)) {
-    return digits.startsWith('0') ? digits.replace(/^0+/, '') : digits;
-  }
+  if (/^0[17]\d{8}$/.test(digits)) return `254${digits.slice(1)}`;
+  if (/^\+?254[17]\d{8}$/.test(digits)) return digits.replace(/^\+/, '');
+  if (/^\d{9,15}$/.test(digits)) return digits;
 
   return '';
 }

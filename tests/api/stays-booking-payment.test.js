@@ -140,12 +140,14 @@ describe("stay booking WhatsApp contacts", () => {
       {
         id: "guest-booking",
         status: "CONFIRMED",
+        paymentAttempts: [{ paymentDestination: "0719802774" }],
         guest: { phoneNumber: "+254700000001" },
         unit: { accommodation: { product: { store: { userId: "host-1", contact: "254700000002", user: { phoneNumber: null } } } } },
       },
       {
         id: "pending-booking",
         status: "PENDING",
+        paymentAttempts: [],
         guest: { phoneNumber: "+254700000001" },
         unit: { accommodation: { product: { store: { userId: "host-1", contact: "254700000002", user: { phoneNumber: null } } } } },
       },
@@ -157,6 +159,7 @@ describe("stay booking WhatsApp contacts", () => {
       [false, "254700000002"],
       [false, null],
     ]);
+    expect(guestData.bookings[0].paymentAttempts).toBeUndefined();
     expect(guestData.bookings[0].guest.phoneNumber).toBeUndefined();
     expect(guestData.bookings[0].unit.accommodation.product.store.contact).toBeUndefined();
     expect(guestData.bookings[0].unit.accommodation.product.store.user).toBeUndefined();
@@ -165,9 +168,10 @@ describe("stay booking WhatsApp contacts", () => {
     const hostResponse = await GET();
     const hostData = await hostResponse.json();
     expect(hostData.bookings.map(({ isHost, whatsappContact }) => [isHost, whatsappContact])).toEqual([
-      [true, "+254700000001"],
+      [true, "0719802774"],
       [true, null],
     ]);
     expect(hostData.bookings[0].guest.phoneNumber).toBeUndefined();
+    expect(hostData.bookings[0].paymentAttempts).toBeUndefined();
   });
 });

@@ -5,6 +5,8 @@ describe('whatsapp-link helpers', () => {
   it('sanitizes phone numbers and preserves E.164 format', () => {
     expect(sanitizeWhatsAppNumber('+254 712 345 678')).toBe('254712345678');
     expect(sanitizeWhatsAppNumber('(254) 712-345-678')).toBe('254712345678');
+    expect(sanitizeWhatsAppNumber('0719802774')).toBe('254719802774');
+    expect(sanitizeWhatsAppNumber('0112345678')).toBe('254112345678');
     expect(sanitizeWhatsAppNumber('abc')).toBe('');
   });
 

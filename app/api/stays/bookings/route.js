@@ -22,6 +22,12 @@ export async function GET() {
     where: { OR: [{ guestId: userId }, { unit: { accommodation: { product: { store: { userId } } } } }] },
     include: {
       refundRecord: true,
+      paymentAttempts: {
+        where: { status: "SUCCEEDED" },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { paymentDestination: true },
+      },
       guest: { select: { id: true, name: true, email: true, phoneNumber: true } },
       unit: {
         include: {
@@ -45,12 +51,13 @@ export async function GET() {
   });
   return NextResponse.json({
     bookings: bookings.map((booking) => {
+      const { paymentAttempts, ...bookingDetails } = booking;
       const store = booking.unit.accommodation.product.store;
       const isHost = store?.userId === userId;
       const { phoneNumber: guestPhoneNumber, ...guest } = booking.guest;
       const { contact: hostContact, user: storeUser, ...publicStore } = store || {};
       return {
-        ...booking,
+        ...bookingDetails,
         guest,
         unit: {
           ...booking.unit,
@@ -64,7 +71,9 @@ export async function GET() {
         },
         isHost,
         whatsappContact: booking.status === "CONFIRMED"
-          ? isHost ? guestPhoneNumber : storeUser?.phoneNumber || hostContact
+          ? isHost
+            ? paymentAttempts?.[0]?.paymentDestination || guestPhoneNumber
+            : storeUser?.phoneNumber || hostContact
           : null,
       };
     }),
@@ -141,7 +150,7 @@ export async function POST(request) {
       }
       return NextResponse.json({ bookingId: booking.id, status: "PENDING", holdExpiresAt: booking.holdExpiresAt, payment: "STK_PUSH_SENT" });
     }
-    attempt = await createStayPaymentAttempt(booking.id, "PESAPAL");
+    attempt = await createStayPaymentAttempt(booking.id, "PESAPAL", { paymentDestination: phone || null });
     const { ipnId } = getPesapalConfig();
     const guest = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
     const merchantReference = `STAY-${attempt.reference}`;
