@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import Loading from "@/components/Loading";
-import { MapPin, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, MapPin, X } from "lucide-react";
 import clientLogger from '@/lib/clientLogger'
 import RentalAvailabilityWatchButton from "@/components/RentalAvailabilityWatchButton";
 import StaysSearch from "@/components/StaysSearch";
@@ -14,10 +14,17 @@ export default function RentalsPage() {
   const [loading, setLoading] = useState(true);
   const [booking, setBooking] = useState({ loading: false, error: "", phone: "", preferredDate: "", notes: "", paymentMethod: "PAYHERO" });
   const [bookingHouseId, setBookingHouseId] = useState(null);
+  const [bookingConfirmation, setBookingConfirmation] = useState(null);
   const [activeTab, setActiveTab] = useState("homes");
 
-  const openBooking = (house) => setBookingHouseId(house.id);
-  const closeBooking = () => setBookingHouseId(null);
+  const openBooking = (house) => {
+    setBookingConfirmation(null);
+    setBookingHouseId(house.id);
+  };
+  const closeBooking = () => {
+    setBookingHouseId(null);
+    setBookingConfirmation(null);
+  };
 
   const startBooking = async () => {
     if (!booking.phone) return setBooking((p) => ({ ...p, error: "Phone number required" }));
@@ -31,8 +38,7 @@ export default function RentalsPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        alert("Booking request sent! Awaiting landlord confirmation.");
-        closeBooking();
+        setBookingConfirmation({ orderId: data.order?.id, houseName: house.name });
         setBooking({ loading: false, error: "", phone: "", preferredDate: "", notes: "", paymentMethod: "PAYHERO" });
       } else {
         setBooking((p) => ({ ...p, loading: false, error: data.error || "Booking failed" }));
@@ -147,9 +153,34 @@ export default function RentalsPage() {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={closeBooking}>
           <div className="bg-white rounded-2xl p-6 max-w-md w-full space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-800">Book a Viewing</h3>
+              <h3 className="text-lg font-bold text-slate-800">{bookingConfirmation ? "Request submitted" : "Book a Viewing"}</h3>
               <button onClick={closeBooking} className="text-slate-400 hover:text-slate-600"><X size={20} /></button>
             </div>
+            {bookingConfirmation ? (
+              <div className="py-2 text-center">
+                <CheckCircle2 size={48} className="mx-auto text-emerald-600" aria-hidden="true" />
+                <h4 className="mt-3 text-lg font-bold text-slate-900">Awaiting landlord approval</h4>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                  Your viewing request for {bookingConfirmation.houseName} has been sent. Track the landlord&apos;s decision and any next steps in My Orders.
+                </p>
+                <div className="mt-5 space-y-3">
+                  <Link
+                    href={bookingConfirmation.orderId ? `/orders?tab=viewings&orderId=${encodeURIComponent(bookingConfirmation.orderId)}` : "/orders?tab=viewings"}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white transition hover:bg-slate-800"
+                  >
+                    Track landlord approval <ArrowRight size={16} aria-hidden="true" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={closeBooking}
+                    className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                  >
+                    Back to rental homes
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
             <div>
               <p className="mb-3 text-sm font-semibold text-slate-700">Payment method: PayHero</p>
               <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Payment phone number <span className="text-red-500">*</span></label>
@@ -168,6 +199,8 @@ export default function RentalsPage() {
               <button onClick={startBooking} disabled={booking.loading} className="flex-1 bg-green-600 text-white text-sm font-bold py-2.5 rounded-xl hover:bg-green-700 disabled:opacity-50 transition">{booking.loading ? "Submitting..." : "Submit Booking Request"}</button>
               <button onClick={closeBooking} disabled={booking.loading} className="px-4 py-2.5 border border-slate-200 text-slate-600 text-sm font-bold rounded-xl hover:bg-slate-50 transition">Cancel</button>
             </div>
+              </>
+            )}
           </div>
         </div>
       )}

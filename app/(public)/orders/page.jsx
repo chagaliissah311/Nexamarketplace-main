@@ -19,8 +19,9 @@ export default function Orders() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [actionError, setActionError] = useState('');
-    const [activeTab, setActiveTab] = useState("all"); // Options: "all", "products", "viewings"
+    const [activeTab, setActiveTab] = useState(() => searchParams.get("tab") === "viewings" ? "viewings" : "all");
     const [processingOrderId, setProcessingOrderId] = useState(null);
+    const trackedOrderId = searchParams.get("orderId");
 
     const fetchOrders = useCallback(async (background = false) => {
         if (!background) setLoading(true)
@@ -53,6 +54,15 @@ export default function Orders() {
     useEffect(() => {
         fetchOrders()
     }, [fetchOrders]);
+
+    useEffect(() => {
+        if (!trackedOrderId) return undefined;
+        const trackedOrder = orders.find((order) => order.id === trackedOrderId);
+        if (trackedOrder?.status !== "BOOKING_REQUESTED") return undefined;
+
+        const interval = setInterval(() => fetchOrders(true), 15_000);
+        return () => clearInterval(interval);
+    }, [fetchOrders, orders, trackedOrderId]);
 
     useEffect(() => {
         const paymentStatus = searchParams.get("payment");
@@ -127,17 +137,6 @@ export default function Orders() {
         </div>
     )
 
-    const getPrimaryAccessHint = (order) => {
-        const orderItems = Array.isArray(order?.orderItems) ? order.orderItems : [];
-        const eventItem = orderItems.find((item) => item?.product?.type === 'IN_PERSON_SESSION' || item?.product?.type === 'LIVE_STREAM_EVENT');
-        if (eventItem) return 'Event ticket and QR access ready';
-        const subscriptionItem = orderItems.find((item) => item?.product?.type === 'SUBSCRIPTION');
-        if (subscriptionItem) return 'Subscription access active';
-        const digitalItem = orderItems.find((item) => item?.product?.downloadUrl || item?.product?.type === 'DIGITAL_DOWNLOAD');
-        if (digitalItem) return 'Digital content unlocked';
-        return 'Purchase access available';
-    };
-
     const isAwaitingPayment = (order) => {
         if (!order) return false
         if (order.isPaid) return false
@@ -157,18 +156,20 @@ export default function Orders() {
         return order.status === 'EXPIRED' || (!order.isPaid && expiresAt && expiresAt < new Date())
     }
 
-    const canCancelOrder = (order) => ['BOOKING_REQUESTED', 'VIEWING_SCHEDULED', 'VIEWING_COMPLETED', 'ORDER_PLACED'].includes(order?.status)
+    const trackedOrder = trackedOrderId ? orders.find((order) => order.id === trackedOrderId) : null;
+    const approvalTrackingMessage = !trackedOrder
+        ? "Loading your request status..."
+        : trackedOrder.status === "BOOKING_REQUESTED"
+            ? "Your request is waiting for the landlord to approve it. This status refreshes automatically."
+            : trackedOrder.status === "VIEWING_SCHEDULED"
+                ? "The landlord approved your request and scheduled the viewing."
+                : trackedOrder.status === "VIEWING_COMPLETED"
+                    ? "The viewing is complete. Check the payment section below for the next step."
+                    : trackedOrder.status === "CANCELLED"
+                        ? "This viewing request was cancelled."
+                        : `Your request status is ${trackedOrder.status.toLowerCase().replaceAll("_", " ")}.`;
 
-    const getOrderStatusBadge = (order) => {
-        if (isAwaitingPayment(order)) return { text: 'Awaiting payment', className: 'bg-indigo-100 text-indigo-700 border border-indigo-200' }
-        if (isExpiredOrder(order)) return { text: 'Expired', className: 'bg-red-100 text-red-700 border border-red-200' }
-        if (order.status === 'CONFIRMED') return { text: 'Confirmed', className: 'bg-yellow-100 text-yellow-700' }
-        if (order.status === 'COMPLETED') return { text: 'Completed', className: 'bg-green-100 text-green-700' }
-        if (order.status === 'VIEWING_SCHEDULED') return { text: 'Scheduled', className: 'bg-amber-100 text-amber-800 border border-amber-200' }
-        if (order.status === 'VIEWING_COMPLETED') return { text: 'Viewing done', className: 'bg-indigo-100 text-indigo-700' }
-        if (order.status === 'CANCELLED') return { text: 'Cancelled', className: 'bg-red-100 text-red-700' }
-        return { text: order.status ? order.status.split('_').join(' ').toLowerCase() : 'pending', className: 'bg-slate-100 text-slate-700' }
-    }
+    const canCancelOrder = (order) => ['BOOKING_REQUESTED', 'VIEWING_SCHEDULED', 'VIEWING_COMPLETED', 'ORDER_PLACED'].includes(order?.status)
 
     // Helper to identify if an entire order contains a rental viewing item
     const isViewingOrder = (order) => {
@@ -205,6 +206,12 @@ export default function Orders() {
 
     return (
         <div className="min-h-[70vh] px-4 sm:px-6">
+            {trackedOrderId && (
+                <div role="status" aria-live="polite" className="mx-auto mt-6 max-w-5xl rounded-2xl border border-amber-200 bg-amber-50 p-5">
+                    <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-800">Landlord approval tracking</p>
+                    <p className="mt-2 text-sm text-amber-950">{approvalTrackingMessage}</p>
+                </div>
+            )}
             {showPaymentSuccessBanner && (
                 <div className="mx-auto mt-6 max-w-5xl rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -268,7 +275,7 @@ export default function Orders() {
                         <div className="bg-white p-4 border border-slate-200 rounded-xl shadow-xs flex items-center gap-3">
                             <div className="p-2 bg-amber-50 rounded-lg text-amber-600"><CalendarDaysIcon size={18} /></div>
                             <div>
-                                <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">Scheduled Viewings</p>
+                                <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">Active Viewings</p>
                                 <p className="text-xl font-bold text-slate-800">{activeViewingsCount}</p>
                             </div>
                         </div>
@@ -294,7 +301,7 @@ export default function Orders() {
                         <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                             <p className="text-xs font-medium uppercase tracking-[0.2em] text-slate-400">Payment required</p>
                             <h3 className="mt-2 text-lg font-semibold text-slate-800">Complete your booking fee payment</h3>
-                            <p className="mt-1 text-sm text-slate-500">Your viewing was marked successful. Pay the fee below to finalize moving into the house.</p>
+                            <p className="mt-1 text-sm text-slate-500">Your viewing request is ready for payment. Pay the fee below to confirm the appointment.</p>
                             <div className="mt-4 space-y-3">
                                 {paymentOrders.map((order) => (
                                     <div key={`payment-${order.id}`} className="flex flex-col gap-3 rounded-lg border border-indigo-100 bg-indigo-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -342,78 +349,26 @@ export default function Orders() {
                         </button>
                     </div>
 
-                    {/* --- INTEGRATED ORDERS OVERVIEW GRID --- */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {filteredOrders.map((order) => (
-                            <div key={`summary-${order.id}`} className="flex items-center justify-between p-4 border border-slate-200 rounded-xl bg-white shadow-xs hover:border-slate-300 transition-all">
-                                <div>
-                                    <div className="flex items-center gap-2">
-                                        <p className="text-sm font-semibold text-slate-800">Order #{order.id ? order.id.slice(-8).toUpperCase() : 'N/A'}</p>
-                                        {isViewingOrder(order) && (
-                                            <span className="text-[9px] bg-indigo-50 text-indigo-600 px-1.5 py-0.5 rounded font-bold tracking-wide uppercase">Rental</span>
-                                        )}
-                                    </div>
-                                    <p className="text-xs font-medium text-gray-500 mt-0.5">Total: Ksh {order.total || 0}</p>
-                                    <p className="text-[11px] text-slate-500 mt-1">{getPrimaryAccessHint(order)}</p>
-                                </div>
-                                
-                                <div>
-                                    {(() => {
-                                        const badge = getOrderStatusBadge(order)
-                                        return (
-                                            <>
-                                                <span data-testid="payment-status" className={`px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase ${badge.className}`}>
-                                                    {badge.text}
-                                                </span>
-                                                {(isAwaitingPayment(order) || isViewingPaymentDue(order)) && (
-                                                    <p className="mt-2 text-[11px] text-indigo-600/80 max-w-[180px]">Please complete PayHero payment to finalize this booking.</p>
-                                                )}
-                                                {isExpiredOrder(order) && (
-                                                    <p className="mt-2 text-[11px] text-red-600/80 max-w-[180px]">This booking payment has expired.</p>
-                                                )}
-                                            </>
-                                        )
-                                    })()}
-                                </div>
-                                {(isAwaitingPayment(order) || isExpiredOrder(order) || isViewingPaymentDue(order)) && (
-                                    <div className="mt-3 flex flex-wrap justify-end gap-2">
-                                        <PaymentAvailability><button
-                                            type="button"
-                                            data-testid="pay-booking-fee"
-                                            disabled={processingOrderId === order.id}
-                                            onClick={() => startPayment(order)}
-                                            className="rounded-md bg-slate-900 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
-                                        >
-                                            {processingOrderId === order.id ? 'Working...' : isExpiredOrder(order) ? 'Retry payment' : isViewingPaymentDue(order) ? 'Pay booking fee' : 'Pay now'}
-                                        </button></PaymentAvailability>
-                                        {canCancelOrder(order) && <button
-                                            type="button"
-                                            disabled={processingOrderId === order.id}
-                                            onClick={() => cancelOrder(order)}
-                                            className="rounded-md border border-red-200 px-3 py-1.5 text-[11px] font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
-                                        >
-                                            Cancel
-                                        </button>}
-                                    </div>
-                                )}
-                            </div>
-                        ))}
-                    </div>
-
-                    {/* Detailed Layout Breakdown Table Container */}
-                    <div className="mt-8 overflow-x-auto border border-slate-200 rounded-xl shadow-xs bg-white">
-                        <table className="w-full text-sm text-left text-slate-500 min-w-[600px]">
+                    <div className="mt-8 overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+                        <table className="w-full min-w-[800px] text-left text-sm text-slate-600">
                             <thead className="bg-slate-50 text-slate-700 text-xs uppercase tracking-wider border-b border-slate-200">
                                 <tr>
-                                    <th className="px-6 py-4">Purchased Item(s)</th>
-                                    <th className="px-6 py-4 text-center max-md:hidden">Fulfillment Status</th>
-                                    <th className="px-6 py-4 text-center max-md:hidden">Total Price</th>
-                                    <th className="px-6 py-4 text-right max-md:hidden">Date Ordered</th>
+                                    <th className="px-5 py-4">Purchased item(s)</th>
+                                    <th className="px-5 py-4 text-center max-md:hidden">Total price</th>
+                                    <th className="px-5 py-4 max-md:hidden">Fulfillment</th>
+                                    <th className="px-5 py-4 max-md:hidden">Status &amp; actions</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
                                 {filteredOrders.map((order) => (
-                                    <OrderItem order={order} key={order.id} />
+                                    <OrderItem
+                                        order={order}
+                                        key={order.id}
+                                        highlighted={order.id === trackedOrderId}
+                                        onCancel={cancelOrder}
+                                        cancelling={processingOrderId === order.id}
+                                        canCancel={canCancelOrder(order)}
+                                    />
                                 ))}
                             </tbody>
                         </table>

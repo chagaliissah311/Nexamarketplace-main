@@ -7,10 +7,11 @@ import { useState } from "react";
 import RatingModal from "./RatingModal";
 import { getLocalFallback } from "@/lib/imageOptimizer";
 
-const OrderItem = ({ order }) => {
+const OrderItem = ({ order, highlighted = false, onCancel, cancelling = false, canCancel = false }) => {
     const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'Ksh ';
     const [ratingModal, setRatingModal] = useState(null);
     const { ratings } = useSelector(state => state.rating);
+    const isRentalOrder = order?.orderItems?.some((item) => item.product?.category === 'KENYAN_RENTAL_HOUSES');
 
     // Dynamic clean helper to display status text symmetrically for the buyer
     const getStatusDisplay = (status) => {
@@ -50,9 +51,9 @@ const OrderItem = ({ order }) => {
 
     return (
         <>
-            <tr className="text-sm align-top border-b border-slate-100 last:border-0">
+            <tr className={`text-sm align-top border-b border-slate-100 last:border-0 ${highlighted ? "bg-emerald-50/60" : ""}`}>
                 {/* 1. Product Details & Ratings Column */}
-                <td className="py-5 text-left">
+                <td className="px-5 py-5 text-left">
                     <div className="flex flex-col gap-6">
                         {order?.orderItems?.map((item, index) => (
                             <div key={index} className="flex items-start gap-4">
@@ -126,13 +127,19 @@ const OrderItem = ({ order }) => {
                 </td>
 
                 {/* 2. Desktop Total Column */}
-                <td className="py-5 text-center font-semibold text-slate-900 max-md:hidden">
+                <td className="px-5 py-5 text-center font-semibold text-slate-900 max-md:hidden">
                     {currency}{order.total || 0}
                 </td>
 
                 {/* 3. Desktop Fulfillment Type Column */}
-                <td className="py-5 text-left space-y-1 text-sm max-md:hidden px-4">
-                    {order.deliveryType === 'in_person' ? (
+                <td className="px-5 py-5 text-left text-sm max-md:hidden">
+                    <div className="space-y-1">
+                    {isRentalOrder ? (
+                        <>
+                            <p className="font-semibold text-emerald-700">Rental viewing</p>
+                            <p className="text-xs text-gray-500">Landlord approval and viewing schedule</p>
+                        </>
+                    ) : order.deliveryType === 'in_person' ? (
                         <>
                             <p className="font-semibold text-purple-700">In-Person Pickup</p>
                             <p className="text-xs text-gray-500">{order.pickupLocation || 'Location pending'}</p>
@@ -154,11 +161,12 @@ const OrderItem = ({ order }) => {
                             <p className="text-xs text-gray-500">Instant Download / Stream Link</p>
                         </>
                     )}
+                    </div>
                 </td>
 
                 {/* 4. Desktop Real-time Status Badge Column */}
-                <td className="py-5 text-left max-md:hidden">
-                    <div className="flex items-center gap-2 flex-wrap">
+                <td className="px-5 py-5 text-left max-md:hidden">
+                    <div className="flex flex-col items-start gap-2">
                         <div className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider ${
                             isAwaitingPayment(order) ? 'text-indigo-700 bg-indigo-100 border border-indigo-200' :
                             isExpiredOrder(order) ? 'text-red-700 bg-red-100 border border-red-200' : getStatusStyle(order.status)
@@ -166,20 +174,32 @@ const OrderItem = ({ order }) => {
                             <DotIcon size={12} className="scale-250" />
                             {isAwaitingPayment(order) ? 'Awaiting payment' : isExpiredOrder(order) ? 'Expired' : getStatusDisplay(order.status)}
                         </div>
-                        <button
-                            onClick={() => window.open(`/api/order/${order.id}/invoice`, "_blank")}
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded transition-colors"
-                            title="Download Invoice"
-                        >
-                            <DownloadIcon size={12} />
-                            Invoice
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <button
+                                onClick={() => window.open(`/api/order/${order.id}/invoice`, "_blank")}
+                                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200"
+                                title="Download Invoice"
+                            >
+                                <DownloadIcon size={13} />
+                                Invoice
+                            </button>
+                            {canCancel && (
+                                <button
+                                    type="button"
+                                    disabled={cancelling}
+                                    onClick={() => onCancel?.(order)}
+                                    className="inline-flex items-center rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-50"
+                                >
+                                    {cancelling ? "Cancelling…" : "Cancel"}
+                                </button>
+                            )}
+                        </div>
                     </div>
                 </td>
             </tr>
 
             {/* --- MOBILE RESPONSIVE ADAPTATION OVERLAY VIEW --- */}
-            <tr className="md:hidden border-b border-slate-200">
+            <tr className={`md:hidden border-b border-slate-200 ${highlighted ? "bg-emerald-50/60" : ""}`}>
                 <td colSpan={2} className="px-4 pb-5 pt-1 bg-slate-50/50 rounded-b-lg space-y-3">
                     {/* Price and Status shown directly on mobile */}
                     <div className="flex items-center justify-between border-b pb-2 border-slate-200/60">
@@ -196,7 +216,12 @@ const OrderItem = ({ order }) => {
 
                     {/* Delivery Context Matrix on mobile */}
                     <div>
-                        {order.deliveryType === 'in_person' ? (
+                        {isRentalOrder ? (
+                            <>
+                                <p className="font-medium text-xs text-emerald-700">Rental viewing</p>
+                                <p className="text-[11px] text-gray-500">Landlord approval and viewing schedule</p>
+                            </>
+                        ) : order.deliveryType === 'in_person' ? (
                             <>
                                 <p className="font-medium text-xs text-purple-700">In-Person Pickup</p>
                                 <p className="text-[11px] text-gray-500">{order.pickupLocation || 'Location details pending'}</p>
@@ -217,6 +242,26 @@ const OrderItem = ({ order }) => {
                                 <p className="font-medium text-xs text-purple-700">Digital Access Only</p>
                                 <p className="text-[11px] text-gray-500">Instant Download / Stream Link Available</p>
                             </>
+                        )}
+                    </div>
+                    <div className="flex flex-wrap justify-end gap-2">
+                        <button
+                            type="button"
+                            onClick={() => window.open(`/api/order/${order.id}/invoice`, "_blank")}
+                            className="inline-flex items-center gap-1 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"
+                        >
+                            <DownloadIcon size={13} />
+                            Invoice
+                        </button>
+                        {canCancel && (
+                            <button
+                                type="button"
+                                disabled={cancelling}
+                                onClick={() => onCancel?.(order)}
+                                className="inline-flex items-center rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                            >
+                                {cancelling ? "Cancelling…" : "Cancel order"}
+                            </button>
                         )}
                     </div>
                 </td>

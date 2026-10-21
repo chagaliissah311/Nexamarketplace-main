@@ -25,6 +25,31 @@ describe('rental buyer and landlord displays', () => {
     expect((await screen.findByRole('img', { name: 'Garden Apartment' })).getAttribute('src')).toBe('https://ik.imagekit.io/test/rental.jpg');
   });
 
+  it('shows a landlord approval tracker after a long-term viewing request is submitted', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((url) => {
+      if (url === '/api/rentals') {
+        return Promise.resolve({
+          json: async () => ({
+            rentals: [{ id: 'rental-1', name: 'Garden Apartment', isAvailable: true, availableUnits: 1 }],
+          }),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ order: { id: 'approval-order-1' }, requiresApproval: true }),
+      });
+    }));
+    render(<RentalsPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Book Viewing' }));
+    fireEvent.change(screen.getByPlaceholderText('2547...'), { target: { value: '0719802774' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Booking Request' }));
+
+    const trackLink = await screen.findByRole('link', { name: /Track landlord approval/ });
+    expect(trackLink.getAttribute('href')).toBe('/orders?tab=viewings&orderId=approval-order-1');
+    expect(screen.getByRole('heading', { name: 'Awaiting landlord approval' })).toBeTruthy();
+  });
+
   it('shows dates, full notes and contact phone when bookings load after the dashboard mounts', () => {
     const { rerender } = render(<RentalFlowDashboard bookings={[]} currentUserRole="LANDLORD" />);
     rerender(<RentalFlowDashboard bookings={[booking]} currentUserRole="LANDLORD" />);
