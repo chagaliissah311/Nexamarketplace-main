@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
 import Hero from '@/components/Hero'
+import HomepageShowcase from '@/components/HomepageShowcase'
 import { listCatalog } from '@/modules/catalog/index.js'
 import BestSelling from '@/components/BestSelling'
 import HomepageTrust from '@/components/HomepageTrust'
@@ -26,6 +27,7 @@ async function FeaturedProducts() {
 export default function Home() {
   return (
     <main>
+      <HomepageShowcase />
       <Hero />
       <HomepageTrust />
       <PlatformHubs />

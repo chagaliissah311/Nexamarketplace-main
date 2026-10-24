@@ -4,7 +4,7 @@ import { ArrowRight } from "lucide-react";
 import marketVendorImage from "@/assets/market_vendor.jpg";
 import rentalsImage from "@/assets/nairobi_rentals.jpg";
 import creatorsImage from "@/assets/IMG_1115_JPG.jpeg";
-import learningImage from "@/assets/community1.jpeg";
+import learningImage from "@/assets/homepage-graduate.png";
 import StoreActionLink from "@/components/StoreActionLink";
 
 const hubs = [
@@ -24,7 +24,7 @@ const hubs = [
   },
   {
     image: learningImage,
-    imageAlt: "Students building a learning community together",
+    imageAlt: "Graduate celebrating their achievement",
     title: "Learning & community",
     text: "Explore trusted resources, academic materials, and contributor opportunities that support growth.",
     href: "/study",
