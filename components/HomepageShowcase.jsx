@@ -109,7 +109,7 @@ export default function HomepageShowcase() {
               More than a marketplace. It&apos;s your next step.
             </h1>
             <p className="mt-3 max-w-[38ch] text-xs leading-5 text-slate-700 sm:text-sm">
-              Buy, sell, book, learn, and grow — all in one trusted platform, built for Africa.
+              Buy, sell, book, learn, and grow, all in one trusted platform built for Africa.
             </p>
             <span className="mt-3 block h-1 w-12 rounded-full bg-emerald-600" aria-hidden="true" />
           </div>
