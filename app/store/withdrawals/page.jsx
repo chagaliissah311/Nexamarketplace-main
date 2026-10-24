@@ -17,15 +17,23 @@ export default function VendorWithdrawals() {
     setLoading(true)
     try {
       const [balanceRes, withdrawalsRes] = await Promise.all([
-        fetch("/api/store/profile").then(r => r.json()),
-        fetch("/api/withdrawals").then(r => r.json()),
+        fetch("/api/store/profile").then(async response => {
+          const data = await response.json()
+          if (!response.ok) throw new Error(data.error || "Failed to load store profile")
+          return data
+        }),
+        fetch("/api/withdrawals").then(async response => {
+          const data = await response.json()
+          if (!response.ok) throw new Error(data.error || "Failed to load withdrawal requests")
+          return data
+        }),
       ])
       if (balanceRes.store) {
         setBalance(balanceRes.store.vendorBalance || { balance: 0, heldAmount: 0 })
       }
       setWithdrawals(withdrawalsRes.withdrawals || [])
-    } catch {
-      toast.error("Failed to load payout data")
+    } catch (error) {
+      toast.error(error.message || "Failed to load payout data")
     } finally {
       setLoading(false)
     }
@@ -56,7 +64,7 @@ export default function VendorWithdrawals() {
           note: form.note,
         }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (res.ok) {
         toast.success("Withdrawal request submitted")
         setForm({ amount: "", phoneNumber: "", note: "" })

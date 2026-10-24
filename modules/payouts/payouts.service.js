@@ -22,8 +22,10 @@ export async function findUserWithdrawals(userId) {
 
 export async function createWithdrawal(userId, amount, phoneNumber, note) {
   const parsedAmount = Number(amount);
-  if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) throw new Error("Valid amount is required");
+  if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > 99999999.99) {
+    throw new Error("Valid amount is required");
+  }
   const normalizedPhone = normalizePayoutPhone(phoneNumber);
-  if (!/^254\d{9,12}$/.test(normalizedPhone)) throw new Error("Valid Kenyan phone number is required");
+  if (!/^254\d{9}$/.test(normalizedPhone)) throw new Error("Valid Kenyan phone number is required");
   return reserveWithdrawal(userId, parsedAmount, normalizedPhone, note);
 }

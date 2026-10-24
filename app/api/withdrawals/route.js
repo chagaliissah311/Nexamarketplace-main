@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { findUserWithdrawals, createWithdrawal } from "@/modules/payouts/index.js";
+import { findUserWithdrawals, createWithdrawal, normalizePayoutPhone } from "@/modules/payouts/index.js";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 
@@ -25,8 +25,10 @@ export async function POST(request) {
     const { amount, phoneNumber, note } = await request.json();
 
     const parsedAmount = Number(amount);
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) return NextResponse.json({ error: "Valid amount is required" }, { status: 400 });
-    if (!phoneNumber || !/^254\d{4,14}$/.test(String(phoneNumber).replace(/[\s-]/g, ""))) {
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > 99999999.99) {
+      return NextResponse.json({ error: "Valid amount is required" }, { status: 400 });
+    }
+    if (!/^254\d{9}$/.test(normalizePayoutPhone(phoneNumber))) {
       return NextResponse.json({ error: "Valid Safaricom phone number is required" }, { status: 400 });
     }
 
@@ -34,9 +36,13 @@ export async function POST(request) {
     log.info({ userId, withdrawalId: withdrawal.id, amount }, "Withdrawal created");
     return NextResponse.json({ withdrawal }, { status: 201 });
   } catch (error) {
-    if (error.message === "Insufficient balance") return NextResponse.json({ error: "Insufficient balance", available: null }, { status: 400 });
+    if (error.message === "INSUFFICIENT_BALANCE") return NextResponse.json({ error: "Insufficient balance" }, { status: 400 });
+    if (error.message === "VENDOR_REQUIRED") return NextResponse.json({ error: "Only vendors can request withdrawals" }, { status: 403 });
+    if (["Valid amount is required", "Valid Kenyan phone number is required"].includes(error.message)) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     log.error({ error: { message: error.message, stack: error.stack } }, "Withdrawal POST error");
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: sanitizeErrorMessage(error) || "Internal Server Error" }, { status: 500 });
   }
 }
 
