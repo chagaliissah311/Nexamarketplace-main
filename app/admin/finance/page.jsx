@@ -95,14 +95,13 @@ export default function FinancePage() {
   }
 
   const platformRevenue = Number(analytics.marketplaceRevenue || 0)
-    + Number(analytics.ticketRevenue || 0)
     + Number(analytics.voteRevenue || 0) / 100
     + Number(analytics.serviceBookingRevenue || 0)
   const combinedIncome = platformRevenue + ledger.income
   const netRecorded = combinedIncome - ledger.expenses
   const cards = [
     ['Marketplace revenue', money(analytics.marketplaceRevenue), CircleDollarSign],
-    ['Ticket revenue', money(analytics.ticketRevenue), Receipt],
+    ['Ticket revenue (included in marketplace)', money(analytics.ticketRevenue), Receipt],
     ['Voting revenue', money(Number(analytics.voteRevenue) / 100), CreditCard],
     ['Refund cases', analytics.refunds, RotateCcw],
     ['Total money received', money(combinedIncome), CircleDollarSign],

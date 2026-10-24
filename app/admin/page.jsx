@@ -13,7 +13,7 @@ export default function AdminDashboard() {
   const router = useRouter(); const [loading, setLoading] = useState(true); const [data, setData] = useState(null)
   useEffect(() => { const controller = new AbortController(); fetch('/api/admin', { cache: 'no-store', signal: controller.signal }).then(async response => { const payload = await response.json().catch(() => ({})); if (!response.ok) throw new Error(payload.error || 'Unable to load dashboard'); setData(payload) }).catch(error => { if (error.name !== 'AbortError') router.replace('/') }).finally(() => setLoading(false)); return () => controller.abort() }, [router])
   const kpis = useMemo(() => [
-    ['Paid Revenue', currency(data?.kpis?.totalRevenue?.value), data?.kpis?.totalRevenue?.change || 0, CircleDollarSign],
+    ['Paid Revenue (30 days)', currency(data?.kpis?.totalRevenue?.value), data?.kpis?.totalRevenue?.change || 0, CircleDollarSign],
     ['Active Users', Number(data?.kpis?.activeUsers?.value || 0).toLocaleString(), data?.kpis?.activeUsers?.change || 0, Users],
     ['New Orders', Number(data?.kpis?.newOrders?.value || 0).toLocaleString(), data?.kpis?.newOrders?.change || 0, ShoppingBag],
     ['New Bookings', Number(data?.kpis?.serviceBookings?.value || 0).toLocaleString(), data?.kpis?.serviceBookings?.change || 0, CalendarDays],
@@ -39,6 +39,21 @@ export default function AdminDashboard() {
   ]
   return <div className="space-y-6">
     <div><p className="text-xs font-semibold uppercase tracking-[.18em] text-[#6C63FF]">Overview</p><h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Welcome back</h2><p className="mt-1 text-slate-500">Here is what is happening across NexaAfriqa today.</p></div>
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-label="All-time money received">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">All-time money received</p><p className="mt-2 text-3xl font-bold tracking-tight text-slate-950">{currency(data.totalMoneyReceived)}</p><p className="mt-1 text-xs text-slate-500">Paid marketplace orders (including ticket orders), completed service bookings and votes, plus recorded external income.</p></div>
+        <div className="rounded-xl bg-amber-50 px-4 py-3"><p className="text-xs font-medium text-amber-800">External money paid out</p><p className="mt-1 text-lg font-bold text-amber-950">{currency(data.externalExpenses)}</p></div>
+      </div>
+      <div className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-3 lg:grid-cols-5">
+        {[
+          ['Marketplace orders', data.revenueBreakdown?.marketplaceOrders],
+          ['Ticket sales (included above)', data.revenueBreakdown?.ticketSalesIncludedInMarketplaceOrders],
+          ['Service bookings', data.revenueBreakdown?.serviceBookings],
+          ['Voting', data.revenueBreakdown?.voting],
+          ['External income', data.revenueBreakdown?.externalIncome],
+        ].map(([label, amount]) => <div key={label}><p className="text-[11px] text-slate-500">{label}</p><p className="mt-1 text-sm font-semibold text-slate-800">{currency(amount)}</p></div>)}
+      </div>
+    </section>
     <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">{kpis.map(([title, value, change, Icon]) => { const positive = change >= 0; return <article key={title} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-start justify-between"><div><p className="text-xs font-medium text-slate-500">{title}</p><p className="mt-2 text-2xl font-bold tracking-tight text-slate-950">{value}</p></div><span className="grid h-11 w-11 place-items-center rounded-xl bg-violet-50 text-[#6C63FF]"><Icon size={21}/></span></div><div className={`mt-4 flex items-center gap-1 text-xs font-semibold ${positive ? 'text-emerald-600' : 'text-red-600'}`}>{positive ? <ArrowUpRight size={14}/> : <ArrowDownRight size={14}/>} {Math.abs(change).toFixed(1)}% <span className="font-normal text-slate-400">vs last period</span></div></article>})}</section>
     <AdminDashboardCharts revenueSeries={data.revenueSeries} ordersByCategory={data.ordersByCategory}/>
     <section className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,.75fr)]">

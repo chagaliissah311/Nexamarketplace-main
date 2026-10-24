@@ -25,7 +25,8 @@ export async function readAdminDashboard() {
   const sixtyDaysAgo = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
   const [products, orders, stores, revenue, recentOrders, totalApplications, pendingApplications,
     verifiedProfiles, approvedContributions, totalDownloads, flaggedContributions, earnings, periodOrders, categoryItems,
-    serviceBookingRevenue, serviceBookings, periodServiceBookings, periodServiceBookingPayments] = await Promise.all([
+    serviceBookingRevenue, serviceBookings, periodServiceBookings, periodServiceBookingPayments, ticketRevenue,
+    voteRevenue, periodVotes, externalTransactionTotals, periodExternalTransactions] = await Promise.all([
     prisma.product.count(),
     prisma.order.count(),
     prisma.store.count(),
@@ -62,11 +63,45 @@ export async function readAdminDashboard() {
       select: { amount: true, paidAt: true },
       orderBy: { paidAt: "asc" },
     }),
+    prisma.ticket.aggregate({
+      where: {
+        status: { not: "CANCELLED" },
+        order: { is: { isPaid: true } },
+      },
+      _sum: { price: true },
+    }),
+    prisma.vote.aggregate({
+      where: { paymentStatus: "COMPLETED" },
+      _sum: { totalPrice: true },
+    }),
+    prisma.vote.findMany({
+      where: { paymentStatus: "COMPLETED", confirmedAt: { gte: sixtyDaysAgo } },
+      select: { totalPrice: true, confirmedAt: true },
+      orderBy: { confirmedAt: "asc" },
+    }),
+    prisma.externalTransaction.groupBy({
+      by: ["type"],
+      _sum: { amount: true },
+    }),
+    prisma.externalTransaction.findMany({
+      where: { transactionAt: { gte: sixtyDaysAgo } },
+      select: { type: true, amount: true, transactionAt: true },
+      orderBy: { transactionAt: "asc" },
+    }),
   ]);
+  const externalTotals = Object.fromEntries(
+    externalTransactionTotals.map((row) => [row.type, Number(row._sum.amount || 0)]),
+  );
   return {
     products, orders, stores, grossRevenue: revenue._sum.total || 0, recentOrders, periodOrders, categoryItems,
     serviceBookingRevenue: serviceBookingRevenue._sum.amount || 0,
     serviceBookings, periodServiceBookings, periodServiceBookingPayments,
+    ticketRevenue: ticketRevenue._sum.price || 0,
+    voteRevenue: voteRevenue._sum.totalPrice || 0,
+    periodVotes,
+    externalIncome: externalTotals.INCOME || 0,
+    externalExpenses: externalTotals.EXPENSE || 0,
+    periodExternalTransactions,
     contributors: {
       totalApplications, pendingApplications, verifiedProfiles, approvedContributions,
       totalDownloads, flaggedContributions, totalEarnings: earnings._sum.totalEarnings || 0,
@@ -86,7 +121,10 @@ export async function readPlatformAnalytics() {
     prisma.refund.count(), prisma.contribution.count(), prisma.contribution.count({ where: { status: "APPROVED" } }),
     prisma.contributionDownload.count(), prisma.vote.count(), prisma.vote.count({ where: { paymentStatus: "COMPLETED" } }),
     prisma.vote.aggregate({ where: { paymentStatus: "COMPLETED" }, _sum: { totalPrice: true, voteCount: true } }),
-    prisma.event.count(), prisma.ticket.count(), prisma.ticket.aggregate({ _sum: { price: true } }),
+    prisma.event.count(), prisma.ticket.count(), prisma.ticket.aggregate({
+      where: { status: { not: "CANCELLED" }, order: { is: { isPaid: true } } },
+      _sum: { price: true },
+    }),
     prisma.eventCheckIn.count(), safeCount(prisma.serviceBooking), safeCount(prisma.userSubscription),
     safeCount(prisma.userSubscription, { where: { status: "ACTIVE" } }),
     prisma.order.findMany({ where: { createdAt: { gte: thirtyDaysAgo } }, select: { createdAt: true, total: true, isPaid: true } }),

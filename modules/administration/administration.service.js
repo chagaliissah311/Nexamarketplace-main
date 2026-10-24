@@ -24,12 +24,29 @@ export async function getAdminDashboard() {
   const previousServiceBookings = dashboard.periodServiceBookings.filter((booking) => new Date(booking.createdAt).getTime() < thirtyDaysAgo);
   const currentServicePayments = dashboard.periodServiceBookingPayments.filter((payment) => new Date(payment.paidAt).getTime() >= thirtyDaysAgo);
   const previousServicePayments = dashboard.periodServiceBookingPayments.filter((payment) => new Date(payment.paidAt).getTime() < thirtyDaysAgo);
+  const periodVotes = dashboard.periodVotes || [];
+  const currentVotes = periodVotes.filter((vote) => new Date(vote.confirmedAt).getTime() >= thirtyDaysAgo);
+  const previousVotes = periodVotes.filter((vote) => new Date(vote.confirmedAt).getTime() < thirtyDaysAgo);
+  const periodExternalTransactions = dashboard.periodExternalTransactions || [];
+  const currentExternalIncome = periodExternalTransactions.filter((transaction) =>
+    transaction.type === "INCOME" && new Date(transaction.transactionAt).getTime() >= thirtyDaysAgo
+  );
+  const previousExternalIncome = periodExternalTransactions.filter((transaction) =>
+    transaction.type === "INCOME" && new Date(transaction.transactionAt).getTime() < thirtyDaysAgo
+  );
   const sumPaid = (orders) => orders.filter((order) => order.isPaid).reduce((sum, order) => sum + Number(order.total || 0), 0);
   const sumPayments = (payments) => payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+  const sumVotes = (votes) => votes.reduce((sum, vote) => sum + Number(vote.totalPrice || 0) / 100, 0);
   const conversion = (orders) => orders.length ? (orders.filter((order) => order.isPaid).length / orders.length) * 100 : 0;
   const change = (next, prior) => prior ? ((next - prior) / prior) * 100 : next ? 100 : 0;
-  const currentRevenue = sumPaid(current) + sumPayments(currentServicePayments);
-  const previousRevenue = sumPaid(previous) + sumPayments(previousServicePayments);
+  const currentRevenue = sumPaid(current) + sumPayments(currentServicePayments) + sumVotes(currentVotes) + sumPayments(currentExternalIncome);
+  const previousRevenue = sumPaid(previous) + sumPayments(previousServicePayments) + sumVotes(previousVotes) + sumPayments(previousExternalIncome);
+  const marketplaceRevenue = Number(dashboard.grossRevenue || 0);
+  const serviceBookingRevenue = Number(dashboard.serviceBookingRevenue || 0);
+  const votingRevenue = Number(dashboard.voteRevenue || 0) / 100;
+  const externalIncome = Number(dashboard.externalIncome || 0);
+  const externalExpenses = Number(dashboard.externalExpenses || 0);
+  const totalMoneyReceived = marketplaceRevenue + serviceBookingRevenue + votingRevenue + externalIncome;
   const currentUsers = new Set(current.map((order) => order.userId)).size;
   const previousUsers = new Set(previous.map((order) => order.userId)).size;
   const revenueByDay = new Map();
@@ -45,6 +62,14 @@ export async function getAdminDashboard() {
     const date = new Date(payment.paidAt).toISOString().slice(0, 10);
     revenueByDay.set(date, (revenueByDay.get(date) || 0) + Number(payment.amount || 0));
   });
+  currentVotes.forEach((vote) => {
+    const date = new Date(vote.confirmedAt).toISOString().slice(0, 10);
+    revenueByDay.set(date, (revenueByDay.get(date) || 0) + Number(vote.totalPrice || 0) / 100);
+  });
+  currentExternalIncome.forEach((transaction) => {
+    const date = new Date(transaction.transactionAt).toISOString().slice(0, 10);
+    revenueByDay.set(date, (revenueByDay.get(date) || 0) + Number(transaction.amount || 0));
+  });
   const categoryMap = new Map();
   dashboard.categoryItems.forEach((item) => {
     const category = String(item.product?.category || "Other").replaceAll("_", " ");
@@ -52,8 +77,18 @@ export async function getAdminDashboard() {
   });
   return {
     products: dashboard.products, orders: dashboard.orders, stores: dashboard.stores, serviceBookings: dashboard.serviceBookings,
-    grossRevenue: dashboard.grossRevenue + dashboard.serviceBookingRevenue, recentOrders: dashboard.recentOrders, contributors: dashboard.contributors,
-    platformRevenue: Math.round((dashboard.grossRevenue + dashboard.serviceBookingRevenue) * 0.1 * 100) / 100,
+    grossRevenue: totalMoneyReceived, totalMoneyReceived, externalIncome, externalExpenses,
+    netAfterExternalExpenses: totalMoneyReceived - externalExpenses,
+    revenueBreakdown: {
+      marketplaceOrders: marketplaceRevenue,
+      ticketSalesIncludedInMarketplaceOrders: Number(dashboard.ticketRevenue || 0),
+      serviceBookings: serviceBookingRevenue,
+      voting: votingRevenue,
+      externalIncome,
+      externalExpenses,
+    },
+    recentOrders: dashboard.recentOrders, contributors: dashboard.contributors,
+    platformRevenue: Math.round((marketplaceRevenue + serviceBookingRevenue) * 0.1 * 100) / 100,
     kpis: {
       totalRevenue: { value: currentRevenue, change: change(currentRevenue, previousRevenue) },
       activeUsers: { value: currentUsers, change: change(currentUsers, previousUsers) },
@@ -84,7 +119,7 @@ export async function getPlatformAnalytics() {
     contributionApprovalRate: data.contributions ? (data.approvedContributions / data.contributions) * 100 : 0,
     voteCompletionRate: data.votes ? (data.completedVotes / data.votes) * 100 : 0,
     checkInRate: data.tickets ? (data.checkIns / data.tickets) * 100 : 0,
-    totalRevenue: data.marketplaceRevenue + data.ticketRevenue + Number(data.voteRevenue || 0) / 100 + data.serviceBookingRevenue,
+    totalRevenue: data.marketplaceRevenue + Number(data.voteRevenue || 0) / 100 + data.serviceBookingRevenue,
   };
 }
 
