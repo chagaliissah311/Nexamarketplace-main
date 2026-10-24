@@ -2174,3 +2174,26 @@ model FundraisingDispute {
   donation Donation @relation(fields: [donationId], references: [id], onDelete: Restrict)
   @@index([status, createdAt])
 }
+
+enum ExternalTransactionType {
+  INCOME
+  EXPENSE
+}
+
+model ExternalTransaction {
+  id             String                  @id @default(cuid())
+  type           ExternalTransactionType
+  amount         Decimal                 @db.Decimal(12, 2)
+  category       String
+  description    String
+  counterparty   String?
+  paymentMethod  String
+  reference      String?
+  transactionAt  DateTime
+  notes          String?
+  createdById    String
+  createdAt      DateTime                @default(now())
+
+  @@index([type, transactionAt])
+  @@index([transactionAt])
+}
