@@ -75,7 +75,9 @@ async function handleCallback(request, { redirect }) {
     }
     if (redirect) {
       const contributionId = url.searchParams.get("contributionId");
-      const paymentState = result.settled || result.alreadyPaid ? "success" : "pending";
+      const paymentState = result.latePaymentNeedsReview
+        ? "review"
+        : result.settled || result.alreadyPaid ? "success" : "pending";
       const destination = contributionId
         ? `/study/contribution-${encodeURIComponent(contributionId)}?payment=${paymentState}`
         : fundraisingPayment

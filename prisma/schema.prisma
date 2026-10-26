@@ -73,6 +73,7 @@ model User {
   fundraisingAuditLogs AuditLog[] @relation("FundraisingAuditActor")
   fundraisingAdminMembership FundraisingAdminMembership? @relation("FundraisingAdminMember")
   fundraisingAdminGrants FundraisingAdminMembership[] @relation("FundraisingAdminGrantor")
+  ambassadorProfile             Ambassador?
 }
 
 model VerificationProfile {
@@ -202,6 +203,10 @@ model Order {
   updatedAt                DateTime      @updatedAt
   isCouponUsed             Boolean       @default(false)
   coupon                   Json          @default("{}")
+  ambassadorId               String?
+  referralCodeUsed           String?
+  attributionSource          AttributionSource?
+  commissionRateSnapshot     Decimal?           @db.Decimal(5, 2)
   deliveryType             String?
   pickupLocation           String?
   eventLocation            String?
@@ -218,6 +223,8 @@ model Order {
   bookingSlots BookingSlot[]
   refunds      Refund[]
   tickets      Ticket[]
+  ambassador   Ambassador?   @relation(fields: [ambassadorId], references: [id], onDelete: SetNull)
+  commissions  Commission[]
 
   @@index([userId])
   @@index([storeId])
@@ -228,6 +235,7 @@ model Order {
   @@index([marketingCampaign])
   @@index([payheroReference])
   @@index([payheroMerchantReference])
+  @@index([ambassadorId])
 }
 
 model OrderItem {
@@ -343,6 +351,7 @@ model LandlordVerification {
   updatedAt            DateTime @updatedAt
 
   store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
   @@index([status])
 }
 
@@ -585,17 +594,23 @@ model DisputeTimeline {
 }
 
 model Refund {
-  id        String       @id @default(cuid())
-  orderId   String
-  userId    String
-  amount    Decimal      @db.Decimal(10, 2)
-  reason    String?
-  status    RefundStatus @default(PENDING)
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
+  id                String       @id @default(cuid())
+  orderId           String
+  userId            String
+  amount            Decimal      @db.Decimal(10, 2)
+  reason            String?
+  status            RefundStatus @default(PENDING)
+  ticketIds         String[]     @default([])
+  providerReference String?
+  processedBy       String?
+  processedAt       DateTime?
+  failureReason     String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  commissionAdjustments CommissionAdjustment[]
 
   @@index([orderId])
   @@index([userId])
@@ -1360,6 +1375,7 @@ model Event {
   startsAt            DateTime
   endsAt              DateTime?
   status              String    @default("DRAFT")
+  ambassadorDiscountRate Decimal   @default(0.00) @db.Decimal(5, 2)
   ticketingEnabled    Boolean   @default(true)
   allowWaitlist       Boolean   @default(false)
   allowCancellation   Boolean   @default(true)
@@ -1384,6 +1400,10 @@ model Event {
   saves           SavedEvent[]
   audition        Audition?
   auditionApplications AuditionApplication[]
+  ambassadorAssignments EventAmbassador[]
+  commissions           Commission[]
+  referralClicks        ReferralClick[]
+  ambassadorAuditLogs   AmbassadorAuditLog[]
 
   @@index([storeId])
   @@index([status])
@@ -1544,6 +1564,124 @@ model EventWaitlistEntry {
   @@index([status])
 }
 
+model Ambassador {
+  id             String           @id @default(cuid())
+  userId         String           @unique
+  displayName    String
+  referralCode   String           @unique
+  promoCode      String?          @unique
+  status         AmbassadorStatus @default(PENDING)
+  commissionRate Decimal          @default(10.00) @db.Decimal(5, 2)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  user             User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  eventAssignments EventAmbassador[]
+  orders           Order[]
+  commissions      Commission[]
+  referralClicks   ReferralClick[]
+  auditLogs        AmbassadorAuditLog[]
+
+  @@index([status, createdAt])
+}
+
+model EventAmbassador {
+  id             String           @id @default(cuid())
+  ambassadorId   String
+  eventId        String
+  status         AmbassadorStatus @default(PENDING)
+  commissionRate Decimal?         @db.Decimal(5, 2)
+  approvedBy     String?
+  approvedAt     DateTime?
+  suspendedAt    DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  ambassador Ambassador @relation(fields: [ambassadorId], references: [id], onDelete: Cascade)
+  event      Event      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([ambassadorId, eventId])
+  @@index([ambassadorId, status])
+  @@index([eventId, status])
+}
+
+model Commission {
+  id               String           @id @default(cuid())
+  ambassadorId     String
+  orderId          String           @unique
+  eventId          String
+  ticketCount      Int
+  grossAmount      BigInt
+  commissionAmount BigInt
+  status           CommissionStatus @default(PENDING)
+  createdAt        DateTime         @default(now())
+  paidAt           DateTime?
+  paidReference    String?
+  updatedAt        DateTime         @updatedAt
+
+  ambassador  Ambassador             @relation(fields: [ambassadorId], references: [id], onDelete: Restrict)
+  order       Order                  @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  event       Event                  @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  adjustments CommissionAdjustment[]
+  auditLogs   AmbassadorAuditLog[]
+
+  @@index([ambassadorId, status])
+  @@index([eventId, status])
+  @@index([status, createdAt])
+}
+
+model CommissionAdjustment {
+  id                    String                   @id @default(cuid())
+  commissionId          String
+  refundId              String?                  @unique
+  type                  CommissionAdjustmentType
+  ticketCountDelta      Int
+  grossAmountDelta      BigInt
+  commissionAmountDelta BigInt
+  reason                String
+  actorId               String?
+  createdAt             DateTime                 @default(now())
+
+  commission Commission @relation(fields: [commissionId], references: [id], onDelete: Restrict)
+  refund     Refund?    @relation(fields: [refundId], references: [id], onDelete: SetNull)
+
+  @@index([commissionId, createdAt])
+}
+
+model ReferralClick {
+  id            String   @id @default(cuid())
+  ambassadorId  String
+  eventId       String
+  clickedAt     DateTime @default(now())
+  ipHash        String
+  userAgentHash String
+
+  ambassador Ambassador @relation(fields: [ambassadorId], references: [id], onDelete: Cascade)
+  event      Event      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([ambassadorId, clickedAt])
+  @@index([eventId, clickedAt])
+}
+
+model AmbassadorAuditLog {
+  id           String   @id @default(cuid())
+  ambassadorId String
+  eventId      String?
+  commissionId String?
+  actorId      String?
+  action       String
+  details      Json?
+  createdAt    DateTime @default(now())
+
+  ambassador Ambassador  @relation(fields: [ambassadorId], references: [id], onDelete: Restrict)
+  event      Event?      @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  commission Commission? @relation(fields: [commissionId], references: [id], onDelete: Restrict)
+
+  @@index([ambassadorId, createdAt])
+  @@index([eventId, createdAt])
+  @@index([commissionId, createdAt])
+}
+
 model Audition {
   id                 String    @id @default(cuid())
   eventId            String    @unique
@@ -1695,6 +1833,31 @@ enum OrderStatus {
   DELIVERED
   REQUIRES_REVIEW // Amount mismatch or fraud detected
   EXPIRED // Payment TTL exceeded
+}
+
+enum AmbassadorStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
+enum AttributionSource {
+  LINK
+  PROMO_CODE
+}
+
+enum CommissionStatus {
+  PENDING
+  APPROVED
+  PAID
+  REVERSED
+}
+
+enum CommissionAdjustmentType {
+  REDUCTION
+  REVERSAL
+  CLAWBACK
+  RESTORATION
 }
 
 enum PaymentMethod {
@@ -2157,6 +2320,7 @@ model FundraisingTransfer {
   completedAt DateTime?
   payout Payout? @relation(fields: [payoutId], references: [id], onDelete: Restrict)
   donation Donation? @relation(fields: [donationId], references: [id], onDelete: Restrict)
+
   @@unique([paymentProvider, providerReceipt])
   @@index([status, createdAt])
 }
@@ -2172,6 +2336,7 @@ model FundraisingDispute {
   createdAt DateTime @default(now())
   resolvedAt DateTime?
   donation Donation @relation(fields: [donationId], references: [id], onDelete: Restrict)
+
   @@index([status, createdAt])
 }
 

@@ -4,10 +4,17 @@ import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { createAuditLog } from "@/modules/administration";
 import logger from "@/lib/logger";
 import { listPaymentReconciliation, reconcilePaymentOrder, RECONCILIATION_ACTIONS } from "@/modules/payments";
+import { z } from "zod";
 
 const log = logger.child({ route: "/api/admin/mpesa-reconcile" });
 
 export const dynamic = "force-dynamic";
+const reconciliationSchema = z.object({
+  orderId: z.string().trim().min(1).max(128),
+  action: z.enum(RECONCILIATION_ACTIONS),
+  receipt: z.string().trim().max(100).optional(),
+  reason: z.string().trim().max(500).optional(),
+});
 
 export async function GET(request) {
   try {
@@ -42,17 +49,11 @@ export async function POST(request) {
     }
 
     const body = await request.json();
-    const { orderId, action, receipt, reason } = body;
+    const parsed = reconciliationSchema.safeParse(body);
+    if (!parsed.success) return NextResponse.json({ error: "Invalid payment reconciliation request" }, { status: 400 });
 
-    if (!orderId || !action) {
-      return NextResponse.json({ error: "orderId and action are required" }, { status: 400 });
-    }
-
-    if (!RECONCILIATION_ACTIONS.includes(action)) {
-      return NextResponse.json({ error: `Invalid action. Allowed: ${RECONCILIATION_ACTIONS.join(", ")}` }, { status: 400 });
-    }
-
-    const result = await reconcilePaymentOrder({ orderId, action, receipt, reason });
+    const { orderId, action, receipt, reason } = parsed.data;
+    const result = await reconcilePaymentOrder({ orderId, action, receipt, reason, actorId: admin.userId });
     if (!result) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }

@@ -15,6 +15,7 @@ const sections = [
     ['Rental Applications', '/admin/manage-rentals', Building2], ['Add Product', '/admin/add-product', PlusCircle],
     ['Coupons', '/admin/coupons', TicketPercent], ['Reviews', '/admin/reviews', Star],
     ['Disputes', '/admin/disputes', AlertTriangle], ['Payouts', '/admin/payouts', Wallet],
+    ['Event Refunds', '/admin/event-refunds', RotateCcw],
     ['Service Payment Reviews', '/admin/service-booking-payments', ClipboardCheck], ['Stay Refunds', '/admin/stay-refunds', RotateCcw],
     ['Finance Center', '/admin/finance', Wallet], ['Trust & Safety', '/admin/trust', ShieldCheck],
     ['Fundraising Console', '/fundraising-admin', ClipboardCheck],
@@ -22,6 +23,7 @@ const sections = [
   { label: 'Programs', links: [
     ['Contributors', '/admin/contributors', Users], ['Creators', '/admin/creators', ShieldCheck], ['Audition Applications', '/admin/auditions', CalendarDays],
     ['Education', '/admin/education', BookOpen], ['About & leadership', '/admin/about', Users], ['Event Staff', '/admin/event-staff', CalendarDays],
+    ['Brand Ambassadors', '/admin/ambassadors', Users],
     ['Newsletter', '/admin/newsletter', Mail],
   ] },
   { label: 'Voting', links: [

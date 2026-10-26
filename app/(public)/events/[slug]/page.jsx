@@ -6,16 +6,19 @@ import EventTicketSelector from "@/components/EventTicketSelector";
 import { ticketAvailability } from "@/lib/ticketAvailability";
 import { useUser } from "@clerk/nextjs";
 import { signInHref } from "@/lib/authReturn";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { format } from "date-fns";
 import { buildEventPurchaseUrl } from "@/lib/eventPurchase";
+import { captureAmbassadorReferral } from "@/lib/ambassadorReferralClient";
 import { getYouTubeEmbedUrl, getYouTubeThumbnailUrl } from "@/lib/youtube";
 import { BadgeCheck, CalendarDays, CheckCircle2, CircleDollarSign, Clock3, Download, Ear, Heart, Map, MapPin, Play, Share2, ShieldCheck, Sparkles, Ticket, UserRoundCheck, Accessibility, CalendarPlus, ChevronRight } from "lucide-react";
 
-export default function EventDetailPage() {
+function EventDetailContent() {
   const { slug } = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const referralCode = searchParams.get("ref");
   const { isLoaded, isSignedIn } = useUser();
   const [event, setEvent] = useState(null);
   const [selectedTierId, setSelectedTierId] = useState("");
@@ -31,12 +34,23 @@ export default function EventDetailPage() {
   const [submittingApplication, setSubmittingApplication] = useState(false);
   const [eventQr, setEventQr] = useState(null);
   const [shareStatus, setShareStatus] = useState("");
+  const referralCapturePromise = useRef(Promise.resolve());
 
   useEffect(() => {
     if (!loading && event && isLoaded && window.location.hash === "#audition-application") {
       document.getElementById("audition-application")?.scrollIntoView();
     }
   }, [loading, event, isLoaded, isSignedIn]);
+
+  useEffect(() => {
+    if (!slug || !referralCode) {
+      referralCapturePromise.current = Promise.resolve();
+      return;
+    }
+    referralCapturePromise.current = captureAmbassadorReferral(String(slug), referralCode).catch((error) => {
+      console.warn("Ambassador referral capture failed", error);
+    });
+  }, [slug, referralCode]);
 
   useEffect(() => {
     async function loadQr() {
@@ -134,7 +148,7 @@ export default function EventDetailPage() {
     { label: "X", href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(`${event?.title || "NexaAfriqa event"} ${eventUrl}`)}` },
   ];
 
-  const handleTicketAction = (requestedTierId) => {
+  const handleTicketAction = async (requestedTierId) => {
     if (!event || !isLoaded) return;
     if (auditionOnly) {
       const destination = `${window.location.pathname}${window.location.search}#audition-application`;
@@ -142,7 +156,9 @@ export default function EventDetailPage() {
       else router.push(signInHref(destination));
       return;
     }
+    await referralCapturePromise.current;
     const query = new URLSearchParams(window.location.search);
+    query.delete("ref");
     const ticketTierId = typeof requestedTierId === "string" ? requestedTierId : selectedTierId;
     if (ticketTierId) query.set("tier", ticketTierId);
     const destination = event.productId ? `/events/${event.slug}/checkout?${query}` : buildEventPurchaseUrl({ title: event.title, slug: event.slug });
@@ -400,5 +416,13 @@ export default function EventDetailPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function EventDetailPage() {
+  return (
+    <Suspense fallback={<main className="mx-auto max-w-6xl px-4 py-10 text-slate-500">Loading event...</main>}>
+      <EventDetailContent />
+    </Suspense>
   );
 }

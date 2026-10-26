@@ -10,6 +10,7 @@ import { emailFundraisingDonationReceipt as sendFundraisingReceipt, processDueRe
 import { indexRentalAvailability, notifyAvailabilityWatchBatch, processRentalAvailabilityReminderBatch } from '../modules/rentals/rental-events.service.js'
 import { expireStayHolds, reconcileStaleMpesaStayAttempts, sendStayBookingConfirmation } from '../modules/stays/index.js'
 import { verifyStkPayment } from '../lib/mpesaStkQuery.js'
+import { isCancelledTicketOrder, lockTicketOrderEvents, releaseDueCommissions } from '../modules/ambassadors/index.js'
 
 const log = logger.child({ area: 'inngest' });
 
@@ -138,31 +139,62 @@ export const fulfillPaidOrders = inngest.createFunction(
       const tickets = await step.run(`fulfill-order-${orderId}`, async () => {
         const order = await prisma.order.findUnique({
           where: { id: orderId },
-          include: { orderItems: { include: { product: true } } },
+          include: {
+            orderItems: {
+              include: {
+                product: { include: { event: { select: { id: true, status: true } } } },
+              },
+            },
+          },
         });
         if (!order || !order.isPaid || ["CANCELLED", "EXPIRED", "REFUNDED", "DISPUTED", "REQUIRES_REVIEW"].includes(order.status)) return [];
 
+        let shouldReturnTickets = false;
         await prisma.$transaction(async (tx) => {
+          const eventStatuses = await lockTicketOrderEvents(tx, [order]);
           await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${orderId} FOR UPDATE`;
-          for (const item of order.orderItems) {
+          const currentOrder = await tx.order.findUnique({
+            where: { id: orderId },
+            include: {
+              orderItems: {
+                include: {
+                  product: { include: { event: { select: { id: true, status: true } } } },
+                },
+              },
+            },
+          });
+          if (
+            !currentOrder ||
+            !currentOrder.isPaid ||
+            ["CANCELLED", "EXPIRED", "REFUNDED", "DISPUTED", "REQUIRES_REVIEW"].includes(currentOrder.status) ||
+            isCancelledTicketOrder(currentOrder, eventStatuses)
+          ) return;
+
+          for (const item of currentOrder.orderItems) {
             if (!item.product) continue;
             await createPurchaseEntitlements({
-              userId: order.userId, orderId, product: item.product, quantity: item.quantity,
+              userId: currentOrder.userId, orderId, product: item.product, quantity: item.quantity,
               ticketTierId: item.ticketTierId, attendeeData: item.attendeeData, db: tx, sendEmail: false,
               capacityReserved: true,
             });
           }
+          shouldReturnTickets = true;
         });
 
+        if (!shouldReturnTickets) return [];
         return prisma.ticket.findMany({
-          where: { orderId },
+          where: { orderId, status: "ACTIVE" },
           include: { event: true, tier: true, user: true },
         });
       });
       if (!tickets.length) continue;
       // Separate durable steps keep email retries from repeating fulfillment.
       await step.run(`email-tickets-${orderId}`, async () => {
-        for (const ticket of tickets) {
+        const activeTickets = await prisma.ticket.findMany({
+          where: { orderId, status: "ACTIVE" },
+          include: { event: true, tier: true, user: true },
+        });
+        for (const ticket of activeTickets) {
           const recipient = ticket.attendeeEmail || ticket.user?.email;
           if (!recipient) continue;
           await sendTicketEmail({
@@ -443,6 +475,16 @@ export const expireUnpaidMpesaOrders = inngest.createFunction(
       expiredOrderIds,
     };
   }
+);
+
+export const releaseDueAmbassadorCommissions = inngest.createFunction(
+  {
+    id: "release-due-ambassador-commissions",
+    name: "Approve commissions after event end",
+    retries: 3,
+    triggers: [{ cron: "*/15 * * * *" }],
+  },
+  async ({ step }) => step.run("approve-due-ambassador-commissions", () => releaseDueCommissions()),
 );
 
 export const expireStaleVotes = inngest.createFunction(

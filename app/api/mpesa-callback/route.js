@@ -26,6 +26,12 @@ import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
 import { getSellerNetAmount, recordOrderEarnings } from "@/modules/earnings";
 import { reconcileMpesaServiceBookingCallback } from "@/modules/service-bookings";
 import { recordUnmatchedMpesaPayment, settleMpesaStayPayment } from "@/modules/stays/index.js";
+import {
+  createLatePaymentRefundRequest,
+  createTicketCommissionsForPaidOrders,
+  isCancelledTicketOrder,
+  lockTicketOrderEvents,
+} from "@/modules/ambassadors/index.js";
 
 const log = logger.child({ route: "/api/mpesa-callback" });
 
@@ -55,7 +61,15 @@ async function generateUniqueInvoiceCode(year, tx) {
 async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, receipt, phone, now) {
   const matchedOrders = await tx.order.findMany({
     where: { checkoutRequestId: checkoutId },
-    include: { orderItems: true, store: { select: { userId: true } } },
+    include: {
+      orderItems: {
+        include: {
+          product: { include: { event: { select: { id: true, status: true } } } },
+        },
+      },
+      store: { select: { userId: true } },
+      refunds: true,
+    },
     orderBy: { createdAt: "asc" },
   });
 
@@ -63,6 +77,7 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
     return { handled: false };
   }
 
+  const eventStatuses = await lockTicketOrderEvents(tx, matchedOrders);
   const orderIds = matchedOrders.map((order) => order.id);
   const claim = await tx.order.updateMany({
     where: { id: { in: orderIds }, mpesaCallbackProcessedAt: null },
@@ -74,7 +89,6 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
   }
 
   if (isSuccess) {
-    const targetOrder = matchedOrders[0];
     const expectedAmount = matchedOrders.reduce((sum, order) => sum + Number(order.total || 0), 0);
     const receivedAmount = callbackAmount == null ? null : Number(callbackAmount);
     const amountMismatch = receivedAmount != null &&
@@ -96,9 +110,29 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
       return { handled: true, flaggedForReview: true };
     }
 
-    if (['CANCELLED', 'EXPIRED', 'REQUIRES_REVIEW'].includes(targetOrder.status)) {
+    const cancelledOrders = matchedOrders.filter((order) => isCancelledTicketOrder(order, eventStatuses));
+    for (const order of cancelledOrders) {
+      await tx.order.update({
+        where: { id: order.id },
+        data: {
+          isPaid: true,
+          status: "REQUIRES_REVIEW",
+          mpesaReceipt: receipt ? String(receipt) : undefined,
+          mpesaPhone: phone ? String(phone) : undefined,
+          mpesaCallbackProcessedAt: now,
+          generatedAt: now,
+          paymentExpiresAt: null,
+        },
+      });
+      await createLatePaymentRefundRequest(tx, order);
+    }
+
+    const payableOrders = matchedOrders.filter((order) => !isCancelledTicketOrder(order, eventStatuses));
+    if (!payableOrders.length) return { handled: true, lateCancelledOrderIds: cancelledOrders.map((order) => order.id) };
+    const targetOrder = payableOrders[0];
+    if (["EXPIRED", "REQUIRES_REVIEW"].includes(targetOrder.status)) {
       await tx.order.updateMany({
-        where: { id: { in: matchedOrders.map((o) => o.id) } },
+        where: { id: { in: payableOrders.map((order) => order.id) } },
         data: {
           mpesaReceipt: receipt ? String(receipt) : undefined,
           mpesaPhone: phone ? String(phone) : undefined,
@@ -106,12 +140,12 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
           generatedAt: now,
         },
       });
-      return { handled: true };
+      return { handled: true, lateCancelledOrderIds: cancelledOrders.map((order) => order.id) };
     }
 
     // Lock inventory in a stable order so simultaneous callbacks cannot oversell.
     const quantities = new Map();
-    for (const order of matchedOrders) {
+    for (const order of payableOrders) {
       for (const item of order.orderItems) {
         quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
       }
@@ -130,7 +164,7 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
     }
     if (capacityExceeded) {
       await tx.order.updateMany({
-        where: { id: { in: orderIds } },
+        where: { id: { in: payableOrders.map((order) => order.id) } },
         data: {
           status: "REQUIRES_REVIEW",
           mpesaReceipt: receipt ? String(receipt) : undefined,
@@ -141,38 +175,39 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
     }
 
     const year = now.getFullYear();
-    const invoiceCode = await generateUniqueInvoiceCode(year, tx);
-    const counter = await tx.$queryRaw`
-      INSERT INTO invoice_counters ("id", "last_number", "updated_at")
-      VALUES (1, 1, NOW())
-      ON CONFLICT ("id") DO UPDATE SET "last_number" = invoice_counters."last_number" + 1, "updated_at" = NOW()
-      RETURNING "last_number" AS "invoiceNumber"
-    `;
-    const row = Array.isArray(counter) ? counter[0] : counter;
-    const invoiceNumber = row?.invoiceNumber ?? row?.last_number ?? matchedOrders.length;
+    for (const order of payableOrders) {
+      const invoiceCode = await generateUniqueInvoiceCode(year, tx);
+      const counter = await tx.$queryRaw`
+        INSERT INTO invoice_counters ("id", "last_number", "updated_at")
+        VALUES (1, 1, NOW())
+        ON CONFLICT ("id") DO UPDATE SET "last_number" = invoice_counters."last_number" + 1, "updated_at" = NOW()
+        RETURNING "last_number" AS "invoiceNumber"
+      `;
+      const row = Array.isArray(counter) ? counter[0] : counter;
+      const invoiceNumber = row?.invoiceNumber ?? row?.last_number ?? matchedOrders.length;
+      let nextStatus = order.status;
+      if (order.status === "ORDER_PLACED") nextStatus = "CONFIRMED";
+      else if (order.status === "BOOKING_REQUESTED") nextStatus = "VIEWING_SCHEDULED";
+      else if (order.status === "VIEWING_SCHEDULED") nextStatus = "CONFIRMED";
 
-    let nextStatus = targetOrder.status;
-    if (targetOrder.status === 'ORDER_PLACED') nextStatus = 'CONFIRMED';
-    else if (targetOrder.status === 'BOOKING_REQUESTED') nextStatus = 'VIEWING_SCHEDULED';
-    else if (targetOrder.status === 'VIEWING_SCHEDULED') nextStatus = 'CONFIRMED';
+      await tx.order.update({
+        where: { id: order.id },
+        data: {
+          status: nextStatus,
+          isPaid: true,
+          paymentMethod: "MPESA",
+          mpesaReceipt: receipt ? String(receipt) : undefined,
+          mpesaPhone: phone ? String(phone) : undefined,
+          invoiceCode,
+          invoiceNumber,
+          generatedAt: now,
+          paymentExpiresAt: null,
+          mpesaCallbackProcessedAt: now,
+        },
+      });
+    }
 
-    await tx.order.updateMany({
-      where: { id: { in: matchedOrders.map((o) => o.id) } },
-      data: {
-        status: nextStatus,
-        isPaid: true,
-        paymentMethod: "MPESA",
-        mpesaReceipt: receipt ? String(receipt) : undefined,
-        mpesaPhone: phone ? String(phone) : undefined,
-        invoiceCode,
-        invoiceNumber,
-        generatedAt: now,
-        paymentExpiresAt: null,
-        mpesaCallbackProcessedAt: now,
-      },
-    });
-
-    for (const order of matchedOrders) {
+    for (const order of payableOrders) {
       if (order.store?.userId) {
         await tx.vendorBalance.upsert({
           where: { userId: order.store.userId },
@@ -189,8 +224,10 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
       }
     }
 
+    await createTicketCommissionsForPaidOrders(tx, payableOrders.map((order) => order.id), now);
+
     const confirmedOrders = await tx.order.findMany({
-      where: { id: { in: matchedOrders.map((order) => order.id) } },
+      where: { id: { in: payableOrders.map((order) => order.id) } },
       include: { orderItems: { include: { product: true } } },
     });
     for (const order of confirmedOrders) {

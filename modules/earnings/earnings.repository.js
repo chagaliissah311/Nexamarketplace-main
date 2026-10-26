@@ -29,9 +29,21 @@ export async function recordOrderEarnings(tx, order) {
   });
 }
 
-export async function recordRefundDebit(tx, refund) {
+export async function recordRefundDebit(tx, refund, { requireEarning = false } = {}) {
   const order = await tx.order.findUnique({ where: { id: refund.orderId }, include: { store: { select: { userId: true } } } });
   if (!order?.store?.userId) return;
+  if (requireEarning) {
+    const earning = await tx.sellerLedgerEntry.findFirst({
+      where: {
+        userId: order.store.userId,
+        entryType: "EARNING",
+        referenceType: "ORDER",
+        referenceId: order.id,
+      },
+      select: { id: true },
+    });
+    if (!earning) return;
+  }
   await tx.sellerLedgerEntry.createMany({
     data: [{
       userId: order.store.userId,

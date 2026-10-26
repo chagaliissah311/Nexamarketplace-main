@@ -1,4 +1,12 @@
 import prisma from "@/lib/prisma";
+import { recordRefundDebit } from "@/modules/earnings";
+import { adjustCommissionForRefund, reverseEventCommissions, toMinorUnits } from "@/modules/ambassadors/index.js";
+
+function formatMinorUnits(amount) {
+  const major = amount / 100n;
+  const minor = String(amount % 100n).padStart(2, "0");
+  return `${major}.${minor}`;
+}
 
 export function findPublishedEvents(status, limit) {
   return prisma.event.findMany({
@@ -46,7 +54,7 @@ export async function findOrganizerWorkspace(userId) {
 
 export function createOrganizerCampaign(data) { return prisma.eventCampaign.create({ data }); }
 export function createOrganizerCoupon(data) { return prisma.coupon.create({ data }); }
-export function findOrganizerEvent(eventId, userId) { return prisma.event.findFirst({ where: { id: eventId, store: { userId } }, select: { id: true, storeId: true, productId: true, slug: true, title: true } }); }
+export function findOrganizerEvent(eventId, userId) { return prisma.event.findFirst({ where: { id: eventId, store: { userId } }, select: { id: true, storeId: true, productId: true, slug: true, title: true, status: true } }); }
 export function findEventPreference(userId, eventId, storeId) { return Promise.all([prisma.savedEvent.findUnique({ where: { userId_eventId: { userId, eventId } }, select: { id: true, reminderAt: true } }), storeId ? prisma.organizerFollow.findUnique({ where: { userId_storeId: { userId, storeId } }, select: { id: true } }) : null]); }
 export function saveEventPreference(userId, eventId, reminderAt) { return prisma.savedEvent.upsert({ where: { userId_eventId: { userId, eventId } }, update: { reminderAt, reminderSentAt: null }, create: { userId, eventId, reminderAt } }); }
 export function removeEventPreference(userId, eventId) { return prisma.savedEvent.deleteMany({ where: { userId, eventId } }); }
@@ -66,6 +74,122 @@ export function deleteOrganizerEventRecord(eventId, storeId, productId) {
     await tx.event.delete({ where: { id: eventId, storeId } });
     if (productId) await tx.product.delete({ where: { id: productId, storeId } });
     return { id: eventId };
+  });
+}
+export async function cancelOrganizerEventRecord(eventId, storeId, actorId, reason) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Event" WHERE "id" = ${eventId} FOR UPDATE`;
+    const event = await tx.event.findFirst({
+      where: { id: eventId, storeId },
+      select: { id: true, productId: true, status: true },
+    });
+    if (!event) throw new Error("EVENT_FORBIDDEN");
+    if (String(event.status).toUpperCase() === "CANCELLED") {
+      return { id: event.id, status: event.status, alreadyCancelled: true, paidOrders: 0, unpaidOrders: 0 };
+    }
+
+    await tx.event.update({
+      where: { id: event.id },
+      data: { status: "CANCELLED", ticketingEnabled: false },
+    });
+    if (event.productId) {
+      await tx.product.update({ where: { id: event.productId }, data: { isAvailable: false } });
+    }
+
+    const orders = event.productId
+      ? await tx.order.findMany({
+        where: { orderItems: { some: { productId: event.productId } } },
+        include: { orderItems: true, tickets: true, refunds: true },
+        orderBy: { id: "asc" },
+      })
+      : [];
+    let paidOrders = 0;
+    let unpaidOrders = 0;
+    let pendingRefunds = 0;
+
+    for (const order of orders) {
+      const alreadyCancelled = ["CANCELLED", "REFUNDED"].includes(order.status);
+      if (order.isPaid) {
+        paidOrders += 1;
+        const refundableStatuses = ["PENDING", "PROCESSING", "PROCESSED"];
+        const cancellationRefunds = order.refunds.filter((refund) => refundableStatuses.includes(refund.status));
+        const refundedAmount = cancellationRefunds.reduce((sum, refund) => sum + toMinorUnits(refund.amount), 0n);
+        const processedRefundAmount = cancellationRefunds
+          .filter((refund) => refund.status === "PROCESSED")
+          .reduce((sum, refund) => sum + toMinorUnits(refund.amount), 0n);
+        const remainingRefund = toMinorUnits(order.total) - refundedAmount;
+        if (remainingRefund > 0n) {
+          cancellationRefunds.push(await tx.refund.create({
+            data: {
+              orderId: order.id,
+              userId: order.userId,
+              amount: formatMinorUnits(remainingRefund),
+              reason,
+              status: "PENDING",
+            },
+          }));
+        }
+        const pendingRefundsForOrder = cancellationRefunds.filter((refund) => ["PENDING", "PROCESSING"].includes(refund.status));
+        if (pendingRefundsForOrder.length) {
+          pendingRefunds += 1;
+        }
+        for (const refund of cancellationRefunds) {
+          await recordRefundDebit(tx, refund, { requireEarning: true });
+          await adjustCommissionForRefund(tx, { order, refund, actorId, reason });
+        }
+        if (!alreadyCancelled) {
+          for (const ticket of order.tickets) {
+            if (ticket.status === "CANCELLED") continue;
+            await tx.ticket.update({ where: { id: ticket.id }, data: { status: "CANCELLED" } });
+            await tx.eventTicketTier.updateMany({
+              where: { id: ticket.tierId, soldCount: { gt: 0 } },
+              data: { soldCount: { decrement: 1 } },
+            });
+          }
+          for (const item of order.orderItems.filter((line) => line.productId === event.productId)) {
+            await tx.product.updateMany({
+              where: { id: item.productId, ticketsSold: { gte: item.quantity } },
+              data: { ticketsSold: { decrement: item.quantity } },
+            });
+          }
+        }
+        await tx.order.update({
+          where: { id: order.id },
+          data: {
+            status: processedRefundAmount >= toMinorUnits(order.total) ? "REFUNDED" : "CANCELLED",
+            paymentExpiresAt: null,
+          },
+        });
+      } else {
+        unpaidOrders += 1;
+        if (!alreadyCancelled) {
+          await tx.order.update({ where: { id: order.id }, data: { status: "CANCELLED", paymentExpiresAt: null } });
+          for (const ticket of order.tickets) {
+            if (ticket.status === "CANCELLED") continue;
+            await tx.ticket.update({ where: { id: ticket.id }, data: { status: "CANCELLED" } });
+            await tx.eventTicketTier.updateMany({
+              where: { id: ticket.tierId, soldCount: { gt: 0 } },
+              data: { soldCount: { decrement: 1 } },
+            });
+          }
+        }
+      }
+    }
+
+    const reversedCommissions = await reverseEventCommissions(tx, {
+      eventId: event.id,
+      actorId,
+      reason,
+    });
+    await tx.eventAuditLog.create({
+      data: {
+        eventId: event.id,
+        actorId,
+        action: "EVENT_CANCELLED",
+        details: { reason, paidOrders, unpaidOrders, pendingRefunds, reversedCommissions },
+      },
+    });
+    return { id: event.id, status: "CANCELLED", paidOrders, unpaidOrders, pendingRefunds, reversedCommissions };
   });
 }
 export async function createOrganizerEventWithProduct(userId, data) {

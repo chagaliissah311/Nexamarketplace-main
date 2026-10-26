@@ -2,6 +2,7 @@
 import prisma from "@/lib/prisma";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
 import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
+import { resolveAmbassadorAttribution } from "@/modules/ambassadors/index.js";
 
 function isValidItem(item) {
   if (!item || typeof item !== "object") return false;
@@ -12,7 +13,7 @@ function isValidItem(item) {
   return true;
 }
 
-export async function placeOrder(userId, { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, shippingAddress, couponCode, checkoutRequestId, marketingSource, marketingMedium, marketingCampaign }) {
+export async function placeOrder(userId, { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, shippingAddress, couponCode, checkoutRequestId, marketingSource, marketingMedium, marketingCampaign, ambassadorPromoCode, referralTokens = [] }) {
   if (!Array.isArray(items) || items.length === 0) {
     throw new Error("Invalid items");
   }
@@ -34,7 +35,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
     throw new Error("No valid items");
   }
 
-  const productIds = sanitizedItems.map((item) => item.productId);
+  const productIds = [...new Set(sanitizedItems.map((item) => item.productId))];
 
   let coupon = null;
   if (couponCode) {
@@ -48,9 +49,27 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
   const [products, checkingUser] = await Promise.all([
     prisma.product.findMany({
       where: { id: { in: productIds }, isAvailable: true },
-      select: { id: true, price: true, type: true, isCustomService: true, maxCapacity: true, name: true, storeId: true, ticketsSold: true, event: { select: { id: true, ticketTiers: true } } },
+      select: {
+        id: true,
+        price: true,
+        type: true,
+        isCustomService: true,
+        maxCapacity: true,
+        name: true,
+        storeId: true,
+        ticketsSold: true,
+        event: {
+          select: {
+            id: true,
+            status: true,
+            ticketingEnabled: true,
+            ambassadorDiscountRate: true,
+            ticketTiers: true,
+          },
+        },
+      },
     }),
-    prisma.user.findUnique({ where: { id: userId }, select: { role: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { role: true, email: true, phoneNumber: true } }),
   ]);
 
   if (products.length !== productIds.length) {
@@ -104,20 +123,78 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
     itemsByStore[product.storeId].push({ item, product, unitPrice });
   }
 
+  const buyer = {
+    userId,
+    email: checkingUser?.email,
+    phoneNumber: checkingUser?.phoneNumber,
+    paymentPhone,
+    attendeeEmails: sanitizedItems.map((item) => item.attendeeData?.email),
+    attendeePhones: sanitizedItems.map((item) => item.attendeeData?.phone),
+  };
+  const eventProducts = new Map();
+  for (const storeGroup of Object.values(itemsByStore)) {
+    for (const entry of storeGroup) {
+      if (entry.product.event) eventProducts.set(entry.product.event.id, entry.product.event);
+    }
+  }
+  const attributionByEvent = new Map();
+  for (const [eventId, event] of eventProducts) {
+    if (event.status !== "PUBLISHED" || !event.ticketingEnabled) continue;
+    const attribution = await resolveAmbassadorAttribution({
+      eventId,
+      promoCode: ambassadorPromoCode,
+      referralTokens,
+      buyer,
+      discountPercent: Number(event.ambassadorDiscountRate),
+    });
+    if (attribution) attributionByEvent.set(eventId, attribution);
+  }
+
+  if (coupon && [...attributionByEvent.values()].some((value) =>
+    value.source === "PROMO_CODE" && value.discountPercent > 0
+  )) {
+    throw new Error("AMBASSADOR_COUPON_STACKING_NOT_ALLOWED");
+  }
+
+  const orderGroups = [];
+  for (const [storeId, storeGroup] of Object.entries(itemsByStore)) {
+    const eventLines = storeGroup.filter(({ product }) => product.event);
+    const otherLines = storeGroup.filter(({ product }) => !product.event);
+    const shouldSplitEventOrders = eventLines.length > 1 || (eventLines.length > 0 && otherLines.length > 0);
+
+    if (!shouldSplitEventOrders) {
+      const eventId = eventLines[0]?.product.event?.id;
+      orderGroups.push({
+        storeId,
+        lines: storeGroup,
+        attribution: eventId ? attributionByEvent.get(eventId) || null : null,
+      });
+      continue;
+    }
+
+    for (const line of eventLines) {
+      orderGroups.push({
+        storeId,
+        lines: [line],
+        attribution: attributionByEvent.get(line.product.event.id) || null,
+      });
+    }
+    if (otherLines.length) orderGroups.push({ storeId, lines: otherLines, attribution: null });
+  }
+
   const transactionActions = [];
   
   // ⏱️ PAYMENT TTL: 15 minutes for pending gateway payments
   const paymentTTL = 15 * 60 * 1000; // 15 minutes in milliseconds
   const now = new Date();
   const paymentExpiresAt = new Date(now.getTime() + paymentTTL);
-  const grandTotal = Object.values(itemsByStore).flat().reduce((sum, { item, unitPrice }) => sum + unitPrice * item.quantity, 0);
+  const grandTotal = orderGroups.flatMap(({ lines }) => lines).reduce((sum, { item, unitPrice }) => sum + unitPrice * item.quantity, 0);
 
-  for (const storeId of Object.keys(itemsByStore)) {
-    const storeGroup = itemsByStore[storeId];
+  for (const { storeId, lines, attribution } of orderGroups) {
     let storeTotal = 0;
     const orderItemsCreate = [];
 
-    for (const { item, product, unitPrice } of storeGroup) {
+    for (const { item, product, unitPrice } of lines) {
       if (product.type === "IN_PERSON_SESSION") {
         const maxCapacity = Number(product.maxCapacity) || 0;
         const ticketsSold = Number(product.ticketsSold) || 0;
@@ -142,7 +219,12 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
     }
 
     const discountRate = coupon ? Number(coupon.discount) / 100 : 0;
-    const discount = coupon && grandTotal > 0 ? storeTotal * discountRate : 0;
+    const couponDiscount = coupon && grandTotal > 0 ? storeTotal * discountRate : 0;
+    const ambassadorDiscountRate = attribution?.source === "PROMO_CODE"
+      ? Number(attribution.discountPercent) / 100
+      : 0;
+    const ambassadorDiscount = ambassadorDiscountRate > 0 ? storeTotal * ambassadorDiscountRate : 0;
+    const discount = couponDiscount + ambassadorDiscount;
     const orderTotal = Math.max(0, Math.round((storeTotal - discount) * 100) / 100);
 
     transactionActions.push(
@@ -165,6 +247,10 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
           shippingAddress: shippingAddress || undefined,
           isCouponUsed: Boolean(coupon),
           coupon: coupon ? { code: coupon.code, description: coupon.description, discount: Number(coupon.discount) } : undefined,
+          ambassadorId: attribution?.ambassadorId,
+          referralCodeUsed: attribution?.referralCode,
+          attributionSource: attribution?.source,
+          commissionRateSnapshot: attribution?.commissionRate,
           paymentInitiatedAt: paymentMethod === "PESAPAL" ? now : undefined,
           paymentExpiresAt: paymentMethod === "PESAPAL" ? paymentExpiresAt : undefined,
           orderItems: { create: orderItemsCreate },

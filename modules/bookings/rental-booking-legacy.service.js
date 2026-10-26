@@ -1,6 +1,7 @@
 // Compatibility booking operations pending consolidation into bookings.service.js.
 import prisma from "@/lib/prisma";
 import { recordRefundDebit } from "@/modules/earnings";
+import { adjustCommissionForRefund, lockTicketOrderEvents } from "@/modules/ambassadors/index.js";
 
 export async function findRental(rentalId) {
   return prisma.product.findUnique({
@@ -100,12 +101,22 @@ export async function cancelOrderWithRefund(orderId, reason = "Buyer cancelled")
   return prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({
       where: { id: orderId },
-      include: { refunds: true, bookingSlots: true, orderItems: { include: { product: true } }, tickets: true },
+      include: {
+        refunds: true,
+        bookingSlots: true,
+        orderItems: { include: { product: { include: { event: { select: { id: true, status: true } } } } } },
+        tickets: true,
+      },
     });
 
     if (!order) throw new Error("Order not found");
     if (["CANCELLED", "REFUNDED", "COMPLETED"].includes(order.status)) {
       throw new Error(`Order cannot be cancelled from status: ${order.status}`);
+    }
+    await lockTicketOrderEvents(tx, [order]);
+    const currentOrder = await tx.order.findUnique({ where: { id: orderId }, select: { status: true } });
+    if (["CANCELLED", "REFUNDED", "COMPLETED"].includes(currentOrder?.status)) {
+      throw new Error(`Order cannot be cancelled from status: ${currentOrder.status}`);
     }
 
     await tx.order.update({
@@ -127,9 +138,9 @@ export async function cancelOrderWithRefund(orderId, reason = "Buyer cancelled")
     for (const item of order.orderItems) if (item.product?.type === "IN_PERSON_SESSION" && Number(item.product.ticketsSold || 0) > 0) await tx.product.update({ where: { id: item.productId }, data: { ticketsSold: { decrement: item.quantity } } });
 
     if (order.isPaid) {
-      const existingPendingRefund = order.refunds.find((r) => r.status === "PENDING" || r.status === "PROCESSING");
-      if (!existingPendingRefund) {
-        const refund = await tx.refund.create({
+      let refund = order.refunds.find((candidate) => ["PENDING", "PROCESSING"].includes(candidate.status));
+      if (!refund) {
+        refund = await tx.refund.create({
           data: {
             orderId,
             userId: order.userId,
@@ -138,8 +149,9 @@ export async function cancelOrderWithRefund(orderId, reason = "Buyer cancelled")
             status: "PENDING",
           },
         });
-        await recordRefundDebit(tx, refund);
       }
+      await recordRefundDebit(tx, refund);
+      await adjustCommissionForRefund(tx, { order, refund, actorId: order.userId, reason });
     }
 
     return order;

@@ -4,8 +4,10 @@ const authMock = vi.hoisted(() => vi.fn());
 const ensureUserMock = vi.hoisted(() => vi.fn());
 const rateLimitMock = vi.hoisted(() => vi.fn());
 const placeOrderMock = vi.hoisted(() => vi.fn());
+const cookiesMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@clerk/nextjs/server", () => ({ auth: authMock }));
+vi.mock("next/headers", () => ({ cookies: cookiesMock }));
 vi.mock("@/lib/ensureAuthenticatedUser", () => ({ ensureAuthenticatedUser: ensureUserMock }));
 vi.mock("@/lib/redisRateLimiter", () => ({ checkRateLimit: rateLimitMock }));
 vi.mock("@/modules/orders/index.js", () => ({ placeOrder: placeOrderMock }));
@@ -20,6 +22,7 @@ describe("order route buyer synchronization", () => {
     authMock.mockResolvedValue({ userId: "buyer-1" });
     ensureUserMock.mockResolvedValue({ id: "buyer-1" });
     rateLimitMock.mockResolvedValue({ allowed: true, resetAt: Date.now() + 60_000 });
+    cookiesMock.mockResolvedValue({ get: vi.fn().mockReturnValue(undefined) });
     placeOrderMock.mockResolvedValue([{ id: "order-1", orderItems: [] }]);
   });
 
@@ -38,6 +41,30 @@ describe("order route buyer synchronization", () => {
     expect(response.status).toBe(201);
     expect(ensureUserMock).toHaveBeenCalledWith("buyer-1");
     expect(ensureUserMock.mock.invocationCallOrder[0]).toBeLessThan(placeOrderMock.mock.invocationCallOrder[0]);
+  });
+
+  it("passes the signed cookie token before the localStorage fallback", async () => {
+    cookiesMock.mockResolvedValue({
+      get: vi.fn().mockReturnValue({ value: "signed-cookie-token" }),
+    });
+    const request = new Request("http://localhost/api/order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: [{ productId: "event-product", quantity: 1, ticketTierId: "tier-1" }],
+        paymentMethod: "MPESA",
+        referralTokenFallback: "signed-fallback-token",
+        ambassadorPromoCode: "SARAH10",
+      }),
+    });
+
+    const response = await POST(request);
+
+    expect(response.status).toBe(201);
+    expect(placeOrderMock).toHaveBeenCalledWith("buyer-1", expect.objectContaining({
+      ambassadorPromoCode: "SARAH10",
+      referralTokens: ["signed-cookie-token", "signed-fallback-token"],
+    }));
   });
 
   it("returns the allowlisted own-store validation message instead of a generic 500", async () => {

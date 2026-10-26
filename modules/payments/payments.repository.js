@@ -1,5 +1,12 @@
 import prisma from "@/lib/prisma";
 import { getSellerNetAmount, recordOrderEarnings, recordRefundDebit } from "@/modules/earnings";
+import {
+  adjustCommissionForRefund,
+  createLatePaymentRefundRequest,
+  createTicketCommissionsForPaidOrders,
+  isCancelledTicketOrder,
+  lockTicketOrderEvents,
+} from "@/modules/ambassadors/index.js";
 
 export function findPesapalCheckoutOrders(userId, orderIds) { return prisma.order.findMany({ where: { id: { in: orderIds }, userId, paymentMethod: "PESAPAL", isPaid: false }, select: { id: true, total: true } }); }
 export function findPesapalCheckoutUser(userId) { return prisma.user.findUnique({ where: { id: userId }, select: { email: true } }); }
@@ -40,31 +47,57 @@ export async function settleVerifiedPayHeroOrders(references, amount, receipt, p
   return prisma.$transaction(async (tx) => {
     const orders = await tx.order.findMany({
       where: { OR: [{ payheroReference: { in: referenceList } }, { payheroMerchantReference: { in: referenceList } }] },
-      include: { orderItems: { include: { product: true } }, store: { select: { userId: true } } },
+      include: {
+        orderItems: { include: { product: { include: { event: { select: { id: true, status: true } } } } } },
+        store: { select: { userId: true } },
+        refunds: true,
+      },
       orderBy: { createdAt: "asc" },
     });
     if (!orders.length) return { settled: false, alreadyPaid: true };
     const expectedAmount = orders.reduce((sum, order) => sum + Number(order.total), 0);
     if (amount != null && (!Number.isFinite(Number(amount)) || Math.abs(Number(amount) - expectedAmount) > 0.01)) return { settled: false, amountMismatch: true };
+    const eventStatuses = await lockTicketOrderEvents(tx, orders);
     const orderIds = orders.map((order) => order.id);
     const pendingOrders = orders.filter((order) => !order.isPaid);
     if (!pendingOrders.length) {
       return { settled: false, alreadyPaid: true, capacityExceeded: orders.some((order) => order.status === "REQUIRES_REVIEW"), orderIds };
     }
     const now = new Date();
-    const claimed = await tx.order.updateMany({ where: { id: { in: pendingOrders.map((order) => order.id) }, isPaid: false, payheroCallbackProcessedAt: null }, data: { isPaid: true, paymentMethod: "PAYHERO", status: "CONFIRMED", payheroCallbackProcessedAt: now, paymentExpiresAt: null, generatedAt: now, mpesaReceipt: receipt || undefined, paymentPhone: phone || undefined } });
-    if (!claimed.count) {
+    const claimedOrders = [];
+    for (const order of pendingOrders) {
+      const lateCancelledPayment = isCancelledTicketOrder(order, eventStatuses);
+      const claim = await tx.order.updateMany({
+        where: { id: order.id, isPaid: false, payheroCallbackProcessedAt: null },
+        data: {
+          isPaid: true,
+          paymentMethod: "PAYHERO",
+          status: lateCancelledPayment ? "REQUIRES_REVIEW" : "CONFIRMED",
+          payheroCallbackProcessedAt: now,
+          paymentExpiresAt: null,
+          generatedAt: now,
+          mpesaReceipt: receipt || undefined,
+          paymentPhone: phone || undefined,
+        },
+      });
+      if (!claim.count) continue;
+      claimedOrders.push({ ...order, lateCancelledPayment });
+      if (lateCancelledPayment) await createLatePaymentRefundRequest(tx, order);
+    }
+    if (!claimedOrders.length) {
       return { settled: false, alreadyPaid: true, capacityExceeded: orders.some((order) => order.status === "REQUIRES_REVIEW"), orderIds };
     }
+    const fulfillableOrders = claimedOrders.filter((order) => !order.lateCancelledPayment);
+    const lateCancelledOrderIds = claimedOrders.filter((order) => order.lateCancelledPayment).map((order) => order.id);
     const quantities = new Map();
-    for (const order of pendingOrders) for (const item of order.orderItems) quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
+    for (const order of fulfillableOrders) for (const item of order.orderItems) quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
     let capacityExceeded = false;
     for (const productId of [...quantities.keys()].sort()) {
       const rows = await tx.$queryRaw`SELECT "ticketsSold", "maxCapacity" FROM "Product" WHERE "id" = ${productId} FOR UPDATE`;
       const product = rows[0];
       if (Number(product?.maxCapacity) > 0 && Number(product.ticketsSold || 0) + quantities.get(productId) > Number(product.maxCapacity)) capacityExceeded = true;
     }
-    for (const order of pendingOrders) {
+    for (const order of fulfillableOrders) {
       if (capacityExceeded) await tx.order.update({ where: { id: order.id }, data: { status: "REQUIRES_REVIEW" } });
       if (order.store?.userId) {
         await tx.vendorBalance.upsert({ where: { userId: order.store.userId }, create: { userId: order.store.userId, balance: getSellerNetAmount(order), heldAmount: 0 }, update: { balance: { increment: getSellerNetAmount(order) } } });
@@ -72,7 +105,8 @@ export async function settleVerifiedPayHeroOrders(references, amount, receipt, p
       }
       if (!capacityExceeded) for (const item of order.orderItems) await tx.product.update({ where: { id: item.productId }, data: { ticketsSold: { increment: item.quantity } } });
     }
-    return { settled: true, capacityExceeded, orderIds };
+    await createTicketCommissionsForPaidOrders(tx, fulfillableOrders.map((order) => order.id), now);
+    return { settled: true, capacityExceeded, orderIds: fulfillableOrders.map((order) => order.id), lateCancelledOrderIds };
   });
 }
 
@@ -132,10 +166,20 @@ export function settleVerifiedMpesaOrder(orderId, data) {
   return prisma.$transaction(async (tx) => {
     const order = await tx.order.findFirst({
       where: { id: orderId, isPaid: false },
-      include: { store: { select: { userId: true } } },
+      include: {
+        store: { select: { userId: true } },
+        orderItems: {
+          include: {
+            product: { include: { event: { select: { id: true, status: true } } } },
+          },
+        },
+        refunds: true,
+      },
     });
     if (!order) return null;
 
+    const eventStatuses = await lockTicketOrderEvents(tx, [order]);
+    const lateCancelledPayment = isCancelledTicketOrder(order, eventStatuses);
     const claimed = await tx.order.updateMany({
       where: { id: orderId, isPaid: false, mpesaCallbackProcessedAt: null },
       data: {
@@ -145,10 +189,17 @@ export function settleVerifiedMpesaOrder(orderId, data) {
         mpesaPhone: data.phone || undefined,
         mpesaCallbackProcessedAt: new Date(),
         paymentExpiresAt: null,
-        status: order.status === "BOOKING_REQUESTED" ? "VIEWING_SCHEDULED" : order.status === "VIEWING_SCHEDULED" ? "CONFIRMED" : order.status,
+        status: lateCancelledPayment
+          ? "REQUIRES_REVIEW"
+          : order.status === "BOOKING_REQUESTED" ? "VIEWING_SCHEDULED" : order.status === "VIEWING_SCHEDULED" ? "CONFIRMED" : order.status,
       },
     });
     if (!claimed.count) return null;
+
+    if (lateCancelledPayment) {
+      await createLatePaymentRefundRequest(tx, order);
+      return { order: await tx.order.findUnique({ where: { id: orderId } }), lateCancelledPayment: true };
+    }
 
     if (order.store?.userId) {
       await tx.vendorBalance.upsert({
@@ -159,7 +210,8 @@ export function settleVerifiedMpesaOrder(orderId, data) {
       await recordOrderEarnings(tx, order);
     }
 
-    return tx.order.findUnique({ where: { id: orderId } });
+    await createTicketCommissionsForPaidOrders(tx, [orderId]);
+    return { order: await tx.order.findUnique({ where: { id: orderId } }), lateCancelledPayment: false };
   });
 }
 
@@ -207,18 +259,91 @@ export function findOrdersForReconciliation(status, limit, now = new Date()) {
 }
 
 export function findOrderForReconciliation(id) {
-  return prisma.order.findUnique({ where: { id }, include: { store: { select: { userId: true, name: true } }, refunds: true } });
+  return prisma.order.findUnique({
+    where: { id },
+    include: {
+      store: { select: { userId: true, name: true } },
+      refunds: true,
+      orderItems: {
+        include: {
+          product: { include: { event: { select: { id: true, status: true } } } },
+        },
+      },
+    },
+  });
 }
 
-export function applyOrderReconciliation(order, updateData, refundReason) {
+export function applyOrderReconciliation(order, updateData, refundReason, actorId) {
   return prisma.$transaction(async (tx) => {
-    if (refundReason) {
-      const refund = await tx.refund.create({ data: { orderId: order.id, userId: order.userId, amount: order.total, reason: refundReason, status: "PENDING" } });
-      await recordRefundDebit(tx, refund);
+    const eventStatuses = await lockTicketOrderEvents(tx, [order]);
+    const lateCancelledPayment = updateData.isPaid && isCancelledTicketOrder(order, eventStatuses);
+    const dataToApply = lateCancelledPayment
+      ? { ...updateData, status: "REQUIRES_REVIEW" }
+      : updateData;
+    const resolvedRefundReason = refundReason || (lateCancelledPayment
+      ? "Payment confirmed after ticket order or event cancellation; manual review required"
+      : null);
+    let newlyPaid = false;
+    if (dataToApply.isPaid && !order.isPaid) {
+      const claim = await tx.order.updateMany({
+        where: { id: order.id, isPaid: false },
+        data: dataToApply,
+      });
+      if (!claim.count) {
+        return tx.order.findUnique({
+          where: { id: order.id },
+          include: { store: { select: { name: true } }, user: { select: { name: true, email: true } } },
+        });
+      }
+      newlyPaid = true;
+    } else {
+      await tx.order.update({ where: { id: order.id }, data: dataToApply });
     }
-    return tx.order.update({
-      where: { id: order.id }, data: updateData,
+
+    if (newlyPaid && dataToApply.status !== "REQUIRES_REVIEW" && order.store?.userId) {
+      const paidOrder = { ...order, ...dataToApply };
+      await tx.vendorBalance.upsert({
+        where: { userId: order.store.userId },
+        create: { userId: order.store.userId, balance: getSellerNetAmount(paidOrder), heldAmount: 0 },
+        update: { balance: { increment: getSellerNetAmount(paidOrder) } },
+      });
+      await recordOrderEarnings(tx, { ...paidOrder, store: order.store });
+    }
+
+    if (lateCancelledPayment) {
+      const refund = await createLatePaymentRefundRequest(tx, order);
+      if (order.isPaid) await recordRefundDebit(tx, refund);
+    } else if (resolvedRefundReason) {
+      await tx.refund.create({
+        data: { orderId: order.id, userId: order.userId, amount: order.total, reason: resolvedRefundReason, status: "PENDING" },
+      });
+    }
+    if (
+      resolvedRefundReason ||
+      ["CANCELLED", "REFUNDED"].includes(dataToApply.status) ||
+      (dataToApply.status === "REQUIRES_REVIEW" && isCancelledTicketOrder(order, eventStatuses))
+    ) {
+      const refunds = await tx.refund.findMany({
+        where: { orderId: order.id, status: { in: ["PENDING", "PROCESSING"] } },
+      });
+      for (const refund of refunds) {
+        if (order.isPaid) await recordRefundDebit(tx, refund);
+        await adjustCommissionForRefund(tx, {
+          order,
+          refund,
+          actorId,
+          reason: refund.reason || refundReason || "Order cancelled or refunded",
+        });
+      }
+    }
+
+    const updatedOrder = await tx.order.findUnique({
+      where: { id: order.id },
       include: { store: { select: { name: true } }, user: { select: { name: true, email: true } } },
     });
+    if (updatedOrder?.isPaid && updatedOrder.status !== "REQUIRES_REVIEW") {
+      await createTicketCommissionsForPaidOrders(tx, [updatedOrder.id]);
+    }
+    return updatedOrder;
   });
 }

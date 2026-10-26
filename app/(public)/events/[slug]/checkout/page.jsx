@@ -1,8 +1,8 @@
 "use client";
 
 import PaymentAvailability from "@/components/PaymentAvailability";
-import { useEffect, useMemo, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { admissionTiers, isAuditionOnly } from "@/lib/eventTicketing";
 import EventTicketSelector from "@/components/EventTicketSelector";
@@ -13,10 +13,13 @@ import { CheckCircle2, ChevronLeft, LockKeyhole, Smartphone, Ticket } from "luci
 import toast from "react-hot-toast";
 import { checkoutDestination } from "@/lib/checkoutDestination";
 import { ENABLED_PAYMENT_PROVIDERS, PAYMENT_PROVIDER_LABELS } from "@/lib/paymentProviders";
+import { captureAmbassadorReferral, getStoredAmbassadorReferral } from "@/lib/ambassadorReferralClient";
 
-export default function EventCheckoutPage() {
+function EventCheckoutContent() {
   const { slug } = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const referralCode = searchParams.get("ref");
   const { isLoaded, isSignedIn } = useUser();
   useEffect(() => {
     if (isLoaded && !isSignedIn) router.replace(signInHref(`${window.location.pathname}${window.location.search}${window.location.hash}`));
@@ -28,9 +31,23 @@ export default function EventCheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState(ENABLED_PAYMENT_PROVIDERS[0]);
   const [couponCode, setCouponCode] = useState("");
   const [discount, setDiscount] = useState(0);
+  const [ambassadorPromoCode, setAmbassadorPromoCode] = useState("");
+  const [ambassadorDiscount, setAmbassadorDiscount] = useState(0);
+  const [ambassadorPromoValid, setAmbassadorPromoValid] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const referralCapturePromise = useRef(Promise.resolve());
 
   const [loadError, setLoadError] = useState("");
+  useEffect(() => {
+    if (!slug || !referralCode) {
+      referralCapturePromise.current = Promise.resolve();
+      return;
+    }
+    referralCapturePromise.current = captureAmbassadorReferral(String(slug), referralCode).catch((error) => {
+      console.warn("Ambassador referral capture failed", error);
+    });
+  }, [slug, referralCode]);
+
   useEffect(() => {
     let cancelled = false;
     async function load() {
@@ -56,9 +73,46 @@ export default function EventCheckoutPage() {
   const availability = tier ? ticketAvailability(tier) : null;
   const remaining = availability?.available ? Math.min(10, availability.remaining ?? 10) : 0;
   const subtotal = useMemo(() => Number(tier?.price || 0) * quantity, [tier, quantity]);
-  const total = Math.max(0, Math.round(subtotal * (1 - discount / 100) * 100) / 100);
+  const total = Math.max(0, Math.round(subtotal * (1 - (discount + ambassadorDiscount) / 100) * 100) / 100);
 
-  async function applyCoupon() { const response = await fetch("/api/coupons/validate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: couponCode }) }); const payload = await response.json(); if (!response.ok) return toast.error(payload.error || "Promo code is invalid"); setDiscount(Number(payload.coupon?.discount || payload.discount || 0)); toast.success("Promo code applied."); }
+  async function applyCoupon() {
+    if (!couponCode.trim()) return toast.error("Enter a coupon code.");
+    if (ambassadorDiscount > 0) return toast.error("Choose either the coupon or ambassador discount; they cannot be combined.");
+    const response = await fetch("/api/coupons/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: couponCode }),
+    });
+    const payload = await response.json();
+    if (!response.ok) return toast.error(payload.error || "Coupon code is invalid");
+    setDiscount(Number(payload.coupon?.discount || payload.discount || 0));
+    toast.success("Coupon applied.");
+  }
+
+  async function applyAmbassadorPromoCode() {
+    if (!ambassadorPromoCode.trim()) return toast.error("Enter an ambassador code.");
+    if (discount > 0) return toast.error("Choose either the coupon or ambassador discount; they cannot be combined.");
+    const response = await fetch("/api/ambassadors/promo/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        eventId: event.id,
+        code: ambassadorPromoCode,
+        phone: attendee.phone,
+        attendeeEmail: attendee.email,
+        attendeePhone: attendee.phone,
+      }),
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload.valid) {
+      setAmbassadorPromoValid(false);
+      setAmbassadorDiscount(0);
+      return toast.error(payload.error || "Ambassador code is invalid for this event");
+    }
+    setAmbassadorPromoValid(true);
+    setAmbassadorDiscount(Number(payload.discountPercent || 0));
+    toast.success(payload.discountPercent ? "Ambassador code applied." : "Ambassador code recognized.");
+  }
 
   async function pay() {
     if (!isLoaded || !isSignedIn) return;
@@ -66,11 +120,28 @@ export default function EventCheckoutPage() {
     if (!tier || !event?.productId || !attendee.name.trim() || !attendee.email.trim() || !attendee.phone.trim()) return toast.error("Complete the attendee and ticket details.");
     setProcessing(true);
     try {
+      await referralCapturePromise.current;
       const reference = crypto.randomUUID();
       const tracking = new URLSearchParams(window.location.search);
-      const orderResponse = await fetch("/api/order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: [{ productId: event.productId, quantity, ticketTierId: tier.id, attendeeData: attendee }], paymentMethod, paymentPhone: attendee.phone, checkoutRequestId: reference, couponCode: couponCode || undefined, marketingSource: tracking.get("utm_source"), marketingMedium: tracking.get("utm_medium"), marketingCampaign: tracking.get("utm_campaign") }) });
+      const orderResponse = await fetch("/api/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: [{ productId: event.productId, quantity, ticketTierId: tier.id, attendeeData: attendee }],
+          paymentMethod,
+          paymentPhone: attendee.phone,
+          checkoutRequestId: reference,
+          couponCode: couponCode || undefined,
+          ambassadorPromoCode: ambassadorPromoCode || undefined,
+          referralTokenFallback: getStoredAmbassadorReferral() || undefined,
+          marketingSource: tracking.get("utm_source"),
+          marketingMedium: tracking.get("utm_medium"),
+          marketingCampaign: tracking.get("utm_campaign"),
+        }),
+      });
       const orderPayload = await orderResponse.json();
       if (!orderResponse.ok) throw new Error(orderPayload.error || "Checkout could not be created");
+      if (orderPayload.ambassadorPromoIgnored) toast.error("The ambassador code could not be applied. Checkout continued.");
       const orderIds = orderPayload.orders.map((order) => order.id);
       const payableTotal = orderPayload.orders.reduce((sum, order) => sum + Number(order.total), 0);
       if (paymentMethod === "PAYHERO") {
@@ -102,7 +173,60 @@ export default function EventCheckoutPage() {
         <div><h2 className="font-semibold text-slate-900">2. Attendee information</h2><div className="mt-3 grid gap-3 sm:grid-cols-2"><input className="ui-input" placeholder="Full name" value={attendee.name} onChange={(e) => setAttendee({ ...attendee, name: e.target.value })} /><input className="ui-input" type="email" placeholder="Email for ticket" value={attendee.email} onChange={(e) => setAttendee({ ...attendee, email: e.target.value })} /><input className="ui-input" placeholder="Payment phone (254...)" value={attendee.phone} onChange={(e) => setAttendee({ ...attendee, phone: e.target.value })} /><input className="ui-input" placeholder="City or county (optional)" value={attendee.location} onChange={(e) => setAttendee({ ...attendee, location: e.target.value })} /></div></div>
         <div><h2 className="font-semibold text-slate-900">3. Pay securely</h2><div className="mt-3 flex flex-wrap gap-3">{ENABLED_PAYMENT_PROVIDERS.map((provider) => <button key={provider} type="button" onClick={() => setPaymentMethod(provider)} className={`rounded-xl border p-3 font-semibold ${paymentMethod === provider ? "border-emerald-500 bg-emerald-50 text-emerald-800" : "border-slate-200"}`}>{PAYMENT_PROVIDER_LABELS[provider] || provider}</button>)}</div></div>
       </section>
-      <aside className="h-fit rounded-2xl border border-slate-200 bg-slate-50 p-5 lg:sticky lg:top-6"><Ticket className="h-5 w-5 text-violet-600" /><h2 className="mt-3 font-bold text-slate-900">Order summary</h2><div className="mt-4 space-y-3 text-sm"><div className="flex justify-between"><span>{tier?.name || "Select a tier"} x {quantity}</span><span>KES {subtotal.toLocaleString()}</span></div>{discount > 0 && <div className="flex justify-between text-emerald-700"><span>Promo ({discount}%)</span><span>- KES {(subtotal - total).toLocaleString()}</span></div>}<div className="flex justify-between"><span>Service fees</span><span>KES 0</span></div><div className="flex justify-between border-t pt-3 text-base font-bold text-slate-900"><span>Total</span><span>KES {total.toLocaleString()}</span></div></div><div className="mt-4 flex gap-2"><input className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="Promo code" value={couponCode} onChange={(e) => { setCouponCode(e.target.value.toUpperCase()); setDiscount(0); }} /><button onClick={applyCoupon} className="rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold">Apply</button></div><p className="mt-4 flex gap-2 text-xs text-slate-500"><LockKeyhole className="h-4 w-4 shrink-0" />Your tickets are issued once payment is confirmed and sent to your email.</p><PaymentAvailability><button disabled={processing || !tier || remaining === 0 || quantity > remaining} onClick={pay} className="mt-5 w-full rounded-xl bg-slate-900 px-4 py-3 font-semibold text-white disabled:opacity-50"><Smartphone className="mr-2 inline h-4 w-4" />{processing ? "Starting payment..." : `Pay KES ${total.toLocaleString()}`}</button></PaymentAvailability><p className="mt-3 flex items-center gap-2 text-xs text-emerald-700"><CheckCircle2 className="h-4 w-4" />Ticket authenticity guaranteed</p></aside>
+      <aside className="h-fit rounded-2xl border border-slate-200 bg-slate-50 p-5 lg:sticky lg:top-6">
+        <Ticket className="h-5 w-5 text-violet-600" />
+        <h2 className="mt-3 font-bold text-slate-900">Order summary</h2>
+        <div className="mt-4 space-y-3 text-sm">
+          <div className="flex justify-between"><span>{tier?.name || "Select a tier"} x {quantity}</span><span>KES {subtotal.toLocaleString()}</span></div>
+          {discount > 0 && <div className="flex justify-between text-emerald-700"><span>Coupon ({discount}%)</span><span>- KES {(subtotal * discount / 100).toLocaleString()}</span></div>}
+          {ambassadorDiscount > 0 && <div className="flex justify-between text-emerald-700"><span>Ambassador discount ({ambassadorDiscount}%)</span><span>- KES {(subtotal * ambassadorDiscount / 100).toLocaleString()}</span></div>}
+          <div className="flex justify-between"><span>Service fees</span><span>KES 0</span></div>
+          <div className="flex justify-between border-t pt-3 text-base font-bold text-slate-900"><span>Total</span><span>KES {total.toLocaleString()}</span></div>
+        </div>
+        <div className="mt-4 space-y-3">
+          <div className="flex gap-2">
+            <input
+              className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              placeholder="Coupon code"
+              value={couponCode}
+              onChange={(e) => { setCouponCode(e.target.value.toUpperCase()); setDiscount(0); }}
+            />
+            <button onClick={applyCoupon} className="rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold">Apply</button>
+          </div>
+          <div>
+            <label htmlFor="ambassador-promo-code" className="mb-1 block text-sm font-semibold">Ambassador / promo code</label>
+            <div className="flex gap-2">
+              <input
+                id="ambassador-promo-code"
+                className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                value={ambassadorPromoCode}
+                onChange={(e) => {
+                  setAmbassadorPromoCode(e.target.value.toUpperCase());
+                  setAmbassadorDiscount(0);
+                  setAmbassadorPromoValid(false);
+                }}
+              />
+              <button onClick={applyAmbassadorPromoCode} className="rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold">Apply</button>
+            </div>
+            {ambassadorPromoValid && <p className="mt-1 text-xs text-emerald-700">{ambassadorDiscount ? "Ambassador discount applied." : "Ambassador attribution code recognized."}</p>}
+          </div>
+        </div>
+        <p className="mt-4 flex gap-2 text-xs text-slate-500"><LockKeyhole className="h-4 w-4 shrink-0" />Your tickets are issued once payment is confirmed and sent to your email.</p>
+        <PaymentAvailability>
+          <button disabled={processing || !tier || remaining === 0 || quantity > remaining} onClick={pay} className="mt-5 w-full rounded-xl bg-slate-900 px-4 py-3 font-semibold text-white disabled:opacity-50">
+            <Smartphone className="mr-2 inline h-4 w-4" />{processing ? "Starting payment..." : `Pay KES ${total.toLocaleString()}`}
+          </button>
+        </PaymentAvailability>
+        <p className="mt-3 flex items-center gap-2 text-xs text-emerald-700"><CheckCircle2 className="h-4 w-4" />Ticket authenticity guaranteed</p>
+      </aside>
     </div>
   </main>;
+}
+
+export default function EventCheckoutPage() {
+  return (
+    <Suspense fallback={<div className="mx-auto max-w-3xl px-4 py-16 text-slate-500">Loading secure checkout...</div>}>
+      <EventCheckoutContent />
+    </Suspense>
+  );
 }
