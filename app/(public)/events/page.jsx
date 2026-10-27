@@ -19,11 +19,16 @@ export default function EventsPage() {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState(initialFilters);
+  const [hasAmbassadorApplication, setHasAmbassadorApplication] = useState(false);
 
   useEffect(() => {
     fetch("/api/events?status=PUBLISHED&limit=50")
       .then((response) => response.json()).then((data) => setEvents(data.events || []))
       .catch(() => setEvents([])).finally(() => setLoading(false));
+    fetch("/api/ambassadors/application-status", { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => setHasAmbassadorApplication(Boolean(data?.hasApplication)))
+      .catch(() => setHasAmbassadorApplication(false));
   }, []);
 
   const locations = useMemo(() => [...new Set(events.map((event) => event.venue).filter(Boolean))].sort(), [events]);
@@ -38,7 +43,7 @@ export default function EventsPage() {
       <header className="overflow-hidden rounded-3xl bg-slate-950 px-6 py-10 text-white md:px-10">
         <p className="text-xs font-semibold uppercase tracking-[0.22em] text-violet-300">NexaAfriqa events</p>
         <h1 className="mt-3 max-w-3xl text-3xl font-bold md:text-5xl">Find your next unforgettable experience</h1>
-        <div className="mt-3 flex flex-wrap items-center gap-4"><p className="max-w-2xl text-sm leading-6 text-slate-300">Discover verified events, see transparent availability, and pay securely with PayHero.</p><Link href="/organizer/dashboard" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-100">Host an event</Link></div>
+        <div className="mt-3 flex flex-wrap items-center gap-4"><p className="max-w-2xl text-sm leading-6 text-slate-300">Discover verified events, see transparent availability, and pay securely with PayHero.</p><Link href="/organizer/dashboard" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-100">Host an event</Link><Link href="/ambassador/dashboard" className="inline-flex items-center gap-2 rounded-xl border border-white/40 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/10">{hasAmbassadorApplication ? "Access your ambassador dashboard" : "Become an ambassador"}</Link></div>
         <label className="mt-7 flex max-w-2xl items-center gap-3 rounded-2xl bg-white px-4 py-3 text-slate-900 shadow-lg">
           <Search className="h-5 w-5 text-slate-400" /><span className="sr-only">Search events or organizers</span>
           <input value={filters.search} onChange={(event) => setFilter("search", event.target.value)} className="w-full bg-transparent text-sm outline-none" placeholder="Search by event, organizer or venue" />

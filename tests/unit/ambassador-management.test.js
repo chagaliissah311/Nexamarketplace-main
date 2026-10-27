@@ -18,9 +18,10 @@ vi.mock("@/lib/prisma", () => ({ default: prisma }));
 import {
   applyForAmbassador,
   getAmbassadorDashboard,
+  hasAmbassadorApplication,
   recordAmbassadorPayout,
   updateOrganizerEventAmbassador,
-} from "@/modules/ambassadors/management.service.js";
+} from "@/modules/ambassadors";
 
 describe("ambassador management", () => {
   beforeEach(() => {
@@ -64,6 +65,16 @@ describe("ambassador management", () => {
       skipDuplicates: true,
     });
     expect(prisma.ambassadorAuditLog.create).toHaveBeenCalledOnce();
+  });
+
+  it("checks ambassador application status using only the signed-in user's profile", async () => {
+    prisma.ambassador.findUnique.mockResolvedValue({ id: "ambassador-1" });
+
+    await expect(hasAmbassadorApplication("user-1")).resolves.toBe(true);
+    expect(prisma.ambassador.findUnique).toHaveBeenCalledWith({
+      where: { userId: "user-1" },
+      select: { id: true },
+    });
   });
 
   it("does not reveal buyer identity in the ambassador dashboard payload", async () => {

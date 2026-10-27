@@ -178,6 +178,14 @@ export async function requestAmbassadorEventAssignments(userId, eventIds = []) {
   });
 }
 
+export async function hasAmbassadorApplication(userId) {
+  const application = await prisma.ambassador.findUnique({
+    where: { userId },
+    select: { id: true },
+  });
+  return Boolean(application);
+}
+
 export async function getAmbassadorDashboard(userId, pageValue = 1) {
   const page = normalizePage(pageValue);
   const [profile, applicantEvents] = await Promise.all([

@@ -21,6 +21,7 @@ export {
   getAdminAmbassadorApplications,
   getAdminCommissionReport,
   getAmbassadorDashboard,
+  hasAmbassadorApplication,
   getOrganizerAmbassadorReport,
   getOrganizerCommissionExport,
   getOrganizerAmbassadorEvents,
