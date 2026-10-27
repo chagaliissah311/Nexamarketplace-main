@@ -1,4 +1,5 @@
 export { getAvailableUnits, getAvailableUnitsForRange, quoteStay } from "./stay-inventory.service.js";
+export { getStayDetailAvailability } from "./stay-detail.service.js";
 export { MAX_STAY_NIGHTS, MAX_STAY_FUTURE_YEARS, validateStayDateRange } from "./stay-limits.js";
 export { isStayMockPaymentEnabled } from "./stay-payment-mode.js";
 export { getStayCancellationDeadline, isDateWithinStay, isStayCancellationWithinPolicy, stayRefundAmountFromSnapshot } from "./stay-refund-policy.js";
