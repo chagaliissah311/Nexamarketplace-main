@@ -20,6 +20,7 @@ import {
   getAmbassadorDashboard,
   hasAmbassadorApplication,
   recordAmbassadorPayout,
+  updateAmbassadorForAdmin,
   updateOrganizerEventAmbassador,
 } from "@/modules/ambassadors";
 
@@ -74,6 +75,32 @@ describe("ambassador management", () => {
     expect(prisma.ambassador.findUnique).toHaveBeenCalledWith({
       where: { userId: "user-1" },
       select: { id: true },
+    });
+  });
+
+  it.each(["ACTIVE", "SUSPENDED"])("updates an ambassador account to %s without unknown Prisma fields", async (status) => {
+    prisma.ambassador.findUnique.mockResolvedValue({
+      id: "ambassador-1",
+      status: "PENDING",
+      commissionRate: "10.00",
+    });
+    prisma.ambassador.update.mockImplementation(async ({ data }) => ({
+      id: "ambassador-1",
+      status: data.status,
+      commissionRate: data.commissionRate,
+    }));
+
+    await updateAmbassadorForAdmin({
+      actorId: "admin-1",
+      ambassadorId: "ambassador-1",
+      status,
+      commissionRate: 10,
+    });
+
+    expect(prisma.ambassador.update).toHaveBeenCalledWith({
+      where: { id: "ambassador-1" },
+      data: { status, commissionRate: 10 },
+      select: { id: true, status: true, commissionRate: true },
     });
   });
 

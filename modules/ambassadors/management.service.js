@@ -447,7 +447,7 @@ export async function updateAmbassadorForAdmin({ actorId, ambassadorId, status, 
     const updated = await tx.ambassador.update({
       where: { id: ambassadorId },
       data: {
-        ...(status ? { status, suspendedAt: status === "SUSPENDED" ? new Date() : null } : {}),
+        ...(status ? { status } : {}),
         ...(commissionRate !== undefined ? { commissionRate } : {}),
       },
       select: { id: true, status: true, commissionRate: true },
