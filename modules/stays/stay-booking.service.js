@@ -425,6 +425,40 @@ export async function listStayProducts({ productId, location, checkIn, checkOut,
   })).filter((product) => product.accommodation.units.length > 0);
 }
 
+export async function listStayBookingsForUser(userId, db = prisma) {
+  return db.stayBooking.findMany({
+    where: { OR: [{ guestId: userId }, { unit: { accommodation: { product: { store: { userId } } } } }] },
+    include: {
+      refundRecord: true,
+      paymentAttempts: {
+        where: { status: "SUCCEEDED" },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { paymentDestination: true },
+      },
+      guest: { select: { id: true, name: true, email: true, phoneNumber: true } },
+      unit: {
+        include: {
+          accommodation: {
+            include: {
+              product: {
+                select: {
+                  id: true,
+                  name: true,
+                  location: true,
+                  images: true,
+                  store: { select: { userId: true, contact: true, user: { select: { phoneNumber: true } } } },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" }, take: 100,
+  });
+}
+
 export async function expireStayBooking(bookingId, db = prisma) {
   const result = await db.stayBooking.updateMany({ where: { id: bookingId, status: "PENDING", paymentReviewRequired: false, holdExpiresAt: { lte: new Date() } }, data: { status: "EXPIRED", holdExpiresAt: null } });
   if (result.count) await invalidateStaySearchCache();

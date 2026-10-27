@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import prisma from "@/lib/prisma.js";
 import { getPesapalConfig, normalizePesapalBillingAddress, submitPesapalOrder } from "@/lib/pesapal";
 import { getPayHeroTransactionStatus, initiatePayHeroPayment } from "@/lib/payhero";
 import { initiateMpesaStkPush } from "@/lib/mpesaStkPush";
-import { attachStayPaymentReference, createStayHold, createStayPaymentAttempt, expireStayBooking, expireUnstartedStayPaymentAttempt, isStayMockPaymentEnabled, markStayPaymentAttemptForReview, reconcilePayHeroStayPayment, reconcileUnmatchedMpesaPayment, reconcileUnmatchedPesapalPayment, settleMpesaStayPayment, settlePesapalStayPayment } from "@/modules/stays/index.js";
+import { findUser } from "@/modules/identity";
+import { attachStayPaymentReference, createStayHold, createStayPaymentAttempt, expireStayBooking, expireUnstartedStayPaymentAttempt, isStayMockPaymentEnabled, listStayBookingsForUser, markStayPaymentAttemptForReview, reconcilePayHeroStayPayment, reconcileUnmatchedMpesaPayment, reconcileUnmatchedPesapalPayment, settleMpesaStayPayment, settlePesapalStayPayment } from "@/modules/stays/index.js";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
 import { normalizeKenyanMpesaPhone } from "@/lib/mpesaStkPush";
@@ -17,37 +17,7 @@ const log = logger.child({ module: "stay-bookings-route" });
 export async function GET() {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const bookings = await prisma.stayBooking.findMany({
-    where: { OR: [{ guestId: userId }, { unit: { accommodation: { product: { store: { userId } } } } }] },
-    include: {
-      refundRecord: true,
-      paymentAttempts: {
-        where: { status: "SUCCEEDED" },
-        orderBy: { createdAt: "desc" },
-        take: 1,
-        select: { paymentDestination: true },
-      },
-      guest: { select: { id: true, name: true, email: true, phoneNumber: true } },
-      unit: {
-        include: {
-          accommodation: {
-            include: {
-              product: {
-                select: {
-                  id: true,
-                  name: true,
-                  location: true,
-                  images: true,
-                  store: { select: { userId: true, contact: true, user: { select: { phoneNumber: true } } } },
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-    orderBy: { createdAt: "desc" }, take: 100,
-  });
+  const bookings = await listStayBookingsForUser(userId);
   return NextResponse.json({
     bookings: bookings.map((booking) => {
       const { paymentAttempts, ...bookingDetails } = booking;
@@ -151,7 +121,7 @@ export async function POST(request) {
     }
     attempt = await createStayPaymentAttempt(booking.id, "PESAPAL", { paymentDestination: phone || null });
     const { ipnId } = getPesapalConfig();
-    const guest = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+    const guest = await findUser(userId, { select: { email: true } });
     const merchantReference = `STAY-${attempt.reference}`;
     providerRequestStarted = true;
     const response = await submitPesapalOrder({ id: merchantReference, currency: "KES", amount: Number(amount.toFixed(2)), description: "NexaAfriqa stay booking", callback_url: `${new URL(request.url).origin}/api/pesapal/callback`, cancellation_url: `${new URL(request.url).origin}/rentals?payment=cancelled`, notification_id: ipnId, billing_address: normalizePesapalBillingAddress({ email: guest?.email, phone }) });

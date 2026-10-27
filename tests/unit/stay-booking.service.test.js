@@ -23,7 +23,7 @@ vi.mock("@/inngest/client", () => ({ inngest: { send: inngestSendMock } }));
 vi.mock("@/lib/fundraisingEmail", () => ({ sendFundraisingEmail: vi.fn() }));
 vi.mock("@/modules/stays/stay-search-cache.service.js", () => ({ invalidateStaySearchCache: invalidateStaySearchCacheMock }));
 
-import { attachStayPaymentReference, createStayHold, createStayPaymentAttempt, expireStayHolds, recordUnmatchedMpesaPayment, reconcilePayHeroStayPayment, reconcileStaleMpesaStayAttempts, reconcileUnmatchedMpesaPayment, settleMpesaStayPayment, settlePesapalStayPayment } from "@/modules/stays/index.js";
+import { attachStayPaymentReference, createStayHold, createStayPaymentAttempt, expireStayHolds, listStayBookingsForUser, recordUnmatchedMpesaPayment, reconcilePayHeroStayPayment, reconcileStaleMpesaStayAttempts, reconcileUnmatchedMpesaPayment, settleMpesaStayPayment, settlePesapalStayPayment } from "@/modules/stays/index.js";
 
 function dateAfterToday(days) {
   const date = new Date();
@@ -47,6 +47,46 @@ describe("stay booking holds and payment reconciliation", () => {
     prismaMock.stayBooking.findFirst.mockResolvedValue(null);
     prismaMock.sellerLedgerEntry.createMany.mockResolvedValue({ count: 1 });
     prismaMock.vendorBalance.upsert.mockResolvedValue({});
+  });
+
+  it("lists the same guest and host bookings with restricted payment attempts", async () => {
+    const bookings = [{ id: "booking-1" }];
+    prismaMock.stayBooking.findMany.mockResolvedValue(bookings);
+
+    await expect(listStayBookingsForUser("user-1")).resolves.toBe(bookings);
+
+    expect(prismaMock.stayBooking.findMany).toHaveBeenCalledWith({
+      where: { OR: [{ guestId: "user-1" }, { unit: { accommodation: { product: { store: { userId: "user-1" } } } } }] },
+      include: {
+        refundRecord: true,
+        paymentAttempts: {
+          where: { status: "SUCCEEDED" },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { paymentDestination: true },
+        },
+        guest: { select: { id: true, name: true, email: true, phoneNumber: true } },
+        unit: {
+          include: {
+            accommodation: {
+              include: {
+                product: {
+                  select: {
+                    id: true,
+                    name: true,
+                    location: true,
+                    images: true,
+                    store: { select: { userId: true, contact: true, user: { select: { phoneNumber: true } } } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
   });
 
   it("creates a 30-minute PENDING hold from the server quote", async () => {

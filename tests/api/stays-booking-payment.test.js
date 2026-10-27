@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
   checkRateLimit: vi.fn(),
   userFindUnique: vi.fn(),
-  stayBookingFindMany: vi.fn(),
+  listStayBookingsForUser: vi.fn(),
   createStayHold: vi.fn(),
   createStayPaymentAttempt: vi.fn(),
   attachStayPaymentReference: vi.fn(),
@@ -16,13 +16,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@clerk/nextjs/server", () => ({ auth: mocks.auth }));
-vi.mock("@/lib/prisma.js", () => ({
-  default: {
-    user: { findUnique: mocks.userFindUnique },
-    stayBooking: { findMany: mocks.stayBookingFindMany },
-  },
-}));
 vi.mock("@/lib/redisRateLimiter", () => ({ checkRateLimit: mocks.checkRateLimit }));
+vi.mock("@/modules/identity", () => ({ findUser: mocks.userFindUnique }));
 vi.mock("@/lib/pesapal", () => ({
   getPesapalConfig: vi.fn(),
   normalizePesapalBillingAddress: vi.fn(),
@@ -42,6 +37,7 @@ vi.mock("@/modules/stays/index.js", () => ({
   expireStayBooking: vi.fn(),
   expireUnstartedStayPaymentAttempt: vi.fn(),
   markStayPaymentAttemptForReview: vi.fn(),
+  listStayBookingsForUser: mocks.listStayBookingsForUser,
   reconcilePayHeroStayPayment: mocks.reconcilePayHeroStayPayment,
   reconcileUnmatchedMpesaPayment: vi.fn(),
   reconcileUnmatchedPesapalPayment: vi.fn(),
@@ -134,9 +130,19 @@ describe("stay booking WhatsApp contacts", () => {
     vi.clearAllMocks();
   });
 
+  it("rejects unauthenticated booking-list requests", async () => {
+    mocks.auth.mockResolvedValue({ userId: null });
+
+    const response = await GET();
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({ error: "Unauthorized" });
+    expect(mocks.listStayBookingsForUser).not.toHaveBeenCalled();
+  });
+
   it("returns the host number to confirmed guests and the guest number to confirmed hosts only", async () => {
     mocks.auth.mockResolvedValue({ userId: "guest-1" });
-    mocks.stayBookingFindMany.mockResolvedValue([
+    const bookings = [
       {
         id: "guest-booking",
         status: "CONFIRMED",
@@ -151,10 +157,12 @@ describe("stay booking WhatsApp contacts", () => {
         guest: { phoneNumber: "+254700000001" },
         unit: { accommodation: { product: { store: { userId: "host-1", contact: "254700000002", user: { phoneNumber: null } } } } },
       },
-    ]);
+    ];
+    mocks.listStayBookingsForUser.mockResolvedValue(bookings);
 
     const guestResponse = await GET();
     const guestData = await guestResponse.json();
+    expect(mocks.listStayBookingsForUser).toHaveBeenNthCalledWith(1, "guest-1");
     expect(guestData.bookings.map(({ isHost, whatsappContact }) => [isHost, whatsappContact])).toEqual([
       [false, "254700000002"],
       [false, null],
@@ -167,6 +175,7 @@ describe("stay booking WhatsApp contacts", () => {
     mocks.auth.mockResolvedValue({ userId: "host-1" });
     const hostResponse = await GET();
     const hostData = await hostResponse.json();
+    expect(mocks.listStayBookingsForUser).toHaveBeenNthCalledWith(2, "host-1");
     expect(hostData.bookings.map(({ isHost, whatsappContact }) => [isHost, whatsappContact])).toEqual([
       [true, "0719802774"],
       [true, null],
