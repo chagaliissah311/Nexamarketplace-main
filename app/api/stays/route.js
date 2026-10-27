@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCachedStaySearch, listStayProducts } from "@/modules/stays";
-import { validateStayDateRange } from "@/modules/stays/stay-limits.js";
+import { getCachedStaySearch, listStayProducts, validateStayDateRange } from "@/modules/stays";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 
 export const dynamic = "force-dynamic";

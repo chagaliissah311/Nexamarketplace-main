@@ -13,7 +13,7 @@ const { prismaMock } = vi.hoisted(() => ({
 
 vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
 
-import { createRental, updateAvailability } from "@/modules/rentals/rental-management.service.js";
+import { createRental, updateAvailability } from "@/modules/rentals/index.js";
 
 describe("long-term rental availability", () => {
   beforeEach(() => {

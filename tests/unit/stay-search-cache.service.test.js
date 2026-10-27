@@ -8,7 +8,7 @@ const { redis, hasRedis } = vi.hoisted(() => ({
 vi.mock("@/lib/redisClient", () => ({ default: redis, hasRedis }));
 vi.mock("@/lib/logger", () => ({ default: { child: () => ({ warn: vi.fn() }) } }));
 
-import { getCachedStaySearch, invalidateStaySearchCache } from "@/modules/stays/stay-search-cache.service.js";
+import { getCachedStaySearch, invalidateStaySearchCache } from "@/modules/stays/index.js";
 
 describe("stay search Redis cache", () => {
   beforeEach(() => vi.clearAllMocks());

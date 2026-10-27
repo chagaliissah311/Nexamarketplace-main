@@ -30,3 +30,4 @@ export {
   updateAmbassadorForAdmin,
   updateOrganizerEventAmbassador,
 } from "./management.service.js";
+export { compensateFailedRefund } from "./refund-compensation.service.js";

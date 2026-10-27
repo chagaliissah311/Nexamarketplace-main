@@ -19,7 +19,7 @@ vi.mock("@/modules/bookings/bookings.repository.js", () => ({
   setOwnedProductAvailability: vi.fn(),
 }));
 
-import { requestRentalSlot, requestRentalViewing } from "@/modules/bookings/bookings.service.js";
+import { requestRentalSlot, requestRentalViewing } from "@/modules/bookings/index.js";
 
 function slotDates() {
   const start = new Date();

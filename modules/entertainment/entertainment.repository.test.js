@@ -19,7 +19,7 @@ vi.mock("@/modules/ambassadors/index.js", () => ({
   toMinorUnits,
 }));
 
-import { cancelOrganizerEventRecord } from "@/modules/entertainment/entertainment.repository.js";
+import { cancelOrganizerEventRecord } from "./entertainment.repository.js";
 
 describe("organizer event cancellation", () => {
   let tx;

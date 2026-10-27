@@ -14,7 +14,7 @@ const { db, invalidateStaySearchCacheMock } = vi.hoisted(() => ({
 vi.mock("@/lib/prisma.js", () => ({ default: db }));
 vi.mock("@/modules/stays/stay-search-cache.service.js", () => ({ invalidateStaySearchCache: invalidateStaySearchCacheMock }));
 
-import { createHostRoomType, createHostStay, mutateHostStayBlock, updateHostStay, validateStayListing } from "@/modules/stays/stay-host.service.js";
+import { createHostRoomType, createHostStay, mutateHostStayBlock, updateHostStay, validateStayListing } from "@/modules/stays/index.js";
 
 function dateAfterToday(days) {
   const date = new Date();

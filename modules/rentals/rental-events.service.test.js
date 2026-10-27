@@ -19,7 +19,7 @@ import {
   notifyAvailabilityWatchBatch,
   processRentalAvailabilityReminderBatch,
   queueRentalAvailabilityChanged,
-} from "@/modules/rentals/rental-events.service.js";
+} from "./rental-events.service.js";
 
 describe("rental availability jobs", () => {
   beforeEach(() => vi.clearAllMocks());

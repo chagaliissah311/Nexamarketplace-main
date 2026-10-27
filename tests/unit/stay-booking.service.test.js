@@ -23,7 +23,7 @@ vi.mock("@/inngest/client", () => ({ inngest: { send: inngestSendMock } }));
 vi.mock("@/lib/fundraisingEmail", () => ({ sendFundraisingEmail: vi.fn() }));
 vi.mock("@/modules/stays/stay-search-cache.service.js", () => ({ invalidateStaySearchCache: invalidateStaySearchCacheMock }));
 
-import { attachStayPaymentReference, createStayHold, createStayPaymentAttempt, expireStayHolds, recordUnmatchedMpesaPayment, reconcilePayHeroStayPayment, reconcileStaleMpesaStayAttempts, reconcileUnmatchedMpesaPayment, settleMpesaStayPayment, settlePesapalStayPayment } from "@/modules/stays/stay-booking.service.js";
+import { attachStayPaymentReference, createStayHold, createStayPaymentAttempt, expireStayHolds, recordUnmatchedMpesaPayment, reconcilePayHeroStayPayment, reconcileStaleMpesaStayAttempts, reconcileUnmatchedMpesaPayment, settleMpesaStayPayment, settlePesapalStayPayment } from "@/modules/stays/index.js";
 
 function dateAfterToday(days) {
   const date = new Date();

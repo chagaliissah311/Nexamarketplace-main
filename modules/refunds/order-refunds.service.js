@@ -1,6 +1,6 @@
 import prisma from "@/lib/prisma";
 import { adjustCommissionForRefund, lockTicketOrderEvents, toMinorUnits } from "@/modules/ambassadors";
-import { compensateFailedRefund } from "@/modules/ambassadors/refund-compensation.service.js";
+import { compensateFailedRefund } from "@/modules/ambassadors/index.js";
 import { recordRefundDebit } from "@/modules/earnings";
 
 function formatMinorUnits(value) {

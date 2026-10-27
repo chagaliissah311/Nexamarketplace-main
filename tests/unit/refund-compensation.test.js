@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { compensateFailedRefund } from "@/modules/ambassadors/refund-compensation.service.js";
+import { compensateFailedRefund } from "@/modules/ambassadors/index.js";
 
 function compensationTransaction({ commissionStatus = "APPROVED", eventStatus = "PUBLISHED" } = {}) {
   return {

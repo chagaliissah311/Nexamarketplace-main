@@ -7,7 +7,11 @@ const { checkRateLimit, getCachedStaySearch, listStayProducts } = vi.hoisted(() 
 }));
 
 vi.mock("@/lib/redisRateLimiter", () => ({ checkRateLimit }));
-vi.mock("@/modules/stays", () => ({ listStayProducts, getCachedStaySearch }));
+vi.mock("@/modules/stays", async (importOriginal) => ({
+  ...await importOriginal(),
+  listStayProducts,
+  getCachedStaySearch,
+}));
 
 import { GET } from "@/app/api/stays/route.js";
 

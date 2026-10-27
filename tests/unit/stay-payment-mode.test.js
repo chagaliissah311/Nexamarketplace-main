@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isStayMockPaymentEnabled } from "@/modules/stays/stay-payment-mode.js";
+import { isStayMockPaymentEnabled } from "@/modules/stays/index.js";
 
 const safeTestEnv = {
   NODE_ENV: "development",

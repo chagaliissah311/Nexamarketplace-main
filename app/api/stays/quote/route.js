@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAvailableUnits, quoteStay } from "@/modules/stays/index.js";
-import { validateStayDateRange } from "@/modules/stays/stay-limits.js";
+import { getAvailableUnits, quoteStay, validateStayDateRange } from "@/modules/stays/index.js";
 
 export const dynamic = "force-dynamic";
 

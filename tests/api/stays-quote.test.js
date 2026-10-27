@@ -5,7 +5,11 @@ const { getAvailableUnits, quoteStay } = vi.hoisted(() => ({
   quoteStay: vi.fn(),
 }));
 
-vi.mock("@/modules/stays/index.js", () => ({ getAvailableUnits, quoteStay }));
+vi.mock("@/modules/stays/index.js", async (importOriginal) => ({
+  ...await importOriginal(),
+  getAvailableUnits,
+  quoteStay,
+}));
 
 import { GET } from "@/app/api/stays/quote/route.js";
 

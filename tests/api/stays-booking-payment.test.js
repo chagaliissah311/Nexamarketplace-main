@@ -47,8 +47,8 @@ vi.mock("@/modules/stays/index.js", () => ({
   reconcileUnmatchedPesapalPayment: vi.fn(),
   settleMpesaStayPayment: vi.fn(),
   settlePesapalStayPayment: vi.fn(),
+  isStayMockPaymentEnabled: mocks.isStayMockPaymentEnabled,
 }));
-vi.mock("@/modules/stays/stay-payment-mode.js", () => ({ isStayMockPaymentEnabled: mocks.isStayMockPaymentEnabled }));
 vi.mock("@/lib/logger", () => ({ default: mocks.logger }));
 
 import { GET, POST } from "@/app/api/stays/bookings/route.js";

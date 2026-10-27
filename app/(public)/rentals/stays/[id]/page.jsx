@@ -1,5 +1,5 @@
 import StayDetailClient from "@/components/StayDetailClient";
-import { isStayMockPaymentEnabled } from "@/modules/stays/stay-payment-mode.js";
+import { isStayMockPaymentEnabled } from "@/modules/stays/index.js";
 
 export default async function StayDetailPage({ params }) {
   const { id } = await params;

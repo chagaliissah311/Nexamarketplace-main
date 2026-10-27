@@ -16,8 +16,7 @@ vi.mock("@/modules/stays/stay-inventory.service.js", () => ({ quoteStay: quoteSt
 vi.mock("@/inngest/client", () => ({ inngest: { send: inngestSendMock } }));
 vi.mock("@/lib/fundraisingEmail", () => ({ sendFundraisingEmail: vi.fn() }));
 
-import { cancelStayBooking, listRequiredStayRefunds, markStayRefundCompleted } from "@/modules/stays/stay-booking.service.js";
-import { getStayCancellationDeadline, isDateWithinStay, isStayCancellationWithinPolicy, stayRefundAmountFromSnapshot } from "@/modules/stays/stay-refund-policy.js";
+import { cancelStayBooking, getStayCancellationDeadline, isDateWithinStay, isStayCancellationWithinPolicy, listRequiredStayRefunds, markStayRefundCompleted, stayRefundAmountFromSnapshot } from "@/modules/stays/index.js";
 
 const bookingFixture = (overrides = {}) => ({
   id: "booking-1",

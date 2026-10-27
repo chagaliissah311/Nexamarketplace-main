@@ -3,8 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 const { product } = vi.hoisted(() => ({ product: { findFirst: vi.fn(), findMany: vi.fn(), count: vi.fn() } }));
 vi.mock("@/lib/prisma", () => ({ default: { product } }));
 
-import { findRentalById } from "@/modules/rentals/rentals.repository.js";
-import { listPublicRentals } from "@/modules/rentals/rentals.service.js";
+import { findRentalById, listPublicRentals } from "@/modules/rentals/index.js";
 
 describe("legacy rentals stay separate from date-based stays", () => {
   it("scopes viewing lookups to products without an accommodation profile", async () => {

@@ -9,18 +9,18 @@ const { prisma, adjustCommissionForRefund, lockTicketOrderEvents, recordRefundDe
 }));
 
 vi.mock("@/lib/prisma", () => ({ default: prisma }));
-vi.mock("@/modules/ambassadors", () => ({
+vi.mock("@/modules/ambassadors/index.js", () => ({
   adjustCommissionForRefund,
   lockTicketOrderEvents,
   toMinorUnits: (value) => {
     const [whole, fraction = ""] = String(value).split(".");
     return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0").slice(0, 2));
   },
+  compensateFailedRefund,
 }));
-vi.mock("@/modules/ambassadors/refund-compensation.service.js", () => ({ compensateFailedRefund }));
 vi.mock("@/modules/earnings", () => ({ recordRefundDebit }));
 
-import { createTicketRefund, transitionOrderRefund } from "@/modules/refunds/order-refunds.service.js";
+import { createTicketRefund, transitionOrderRefund } from "@/modules/refunds/index.js";
 
 function fixtureOrder(overrides = {}) {
   const productEvent = { id: "event-1", status: "PUBLISHED" };

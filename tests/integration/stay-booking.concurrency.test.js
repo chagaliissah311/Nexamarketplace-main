@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
-import { createStayHold } from "@/modules/stays/stay-booking.service.js";
-import { mutateHostStayBlock } from "@/modules/stays/stay-host.service.js";
+import { createStayHold } from "@/modules/stays/index.js";
+import { mutateHostStayBlock } from "@/modules/stays/index.js";
 
 const testDatabaseUrl = process.env.STAY_CONCURRENCY_TEST_DATABASE_URL;
 
