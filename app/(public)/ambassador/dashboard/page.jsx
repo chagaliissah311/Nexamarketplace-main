@@ -13,6 +13,10 @@ function statusLabel(status) {
   return String(status || "").toLowerCase().replaceAll("_", " ");
 }
 
+function eventAssignmentStatusLabel(status) {
+  return status === "PENDING" ? "awaiting event organizer approval" : statusLabel(status);
+}
+
 export default function AmbassadorDashboardPage() {
   const router = useRouter();
   const [data, setData] = useState(null);
@@ -123,11 +127,11 @@ export default function AmbassadorDashboardPage() {
     </section>
     <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5">
       <div className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-violet-600" /><h2 className="text-lg font-bold text-slate-900">Event links</h2></div>
-      <p className="mt-1 text-sm text-slate-500">Only active event approvals can earn commission. Buyer personal details are never shown here.</p>
+      <p className="mt-1 text-sm text-slate-500">Admin approval activates your account; each event organizer must also approve its link before you can share it and earn commission. Buyer personal details are never shown here.</p>
       <div className="mt-4 space-y-3">
         {profile.eventAssignments.map((assignment) => (
           <article key={assignment.id} className="rounded-xl border border-slate-200 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold text-slate-900">{assignment.event.title}</h3><p className="mt-1 text-sm text-slate-500">{statusLabel(assignment.status)} · {assignment.commissionRate ?? profile.commissionRate}% rate · {assignment.clicks} clicks</p></div>
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold text-slate-900">{assignment.event.title}</h3><p className="mt-1 text-sm text-slate-500">{eventAssignmentStatusLabel(assignment.status)} · {assignment.commissionRate ?? profile.commissionRate}% rate · {assignment.clicks} clicks</p></div>
               {assignment.status === "ACTIVE" && profile.status === "ACTIVE" && <div className="flex gap-2"><button onClick={() => copyLink(assignment.referralLink)} className="ui-button ui-button-secondary"><Copy className="h-4 w-4" />Copy link</button><a className="ui-button ui-button-primary" href={`https://wa.me/?text=${encodeURIComponent(`Get your ticket for ${assignment.event.title}: ${assignment.referralLink}`)}`} target="_blank" rel="noreferrer"><Share2 className="h-4 w-4" />Share on WhatsApp</a></div>}
             </div>
             {assignment.status === "ACTIVE" && profile.status === "ACTIVE" && <p className="mt-3 break-all rounded-lg bg-slate-50 p-2 text-xs text-slate-600">{assignment.referralLink}</p>}
