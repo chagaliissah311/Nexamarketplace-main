@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { findVendorStore, updateAvailability } from "@/modules/rentals";
+import { updateAvailability } from "@/modules/rentals";
 import logger from "@/lib/logger";
+import { getCurrentAccessibleStore } from "@/modules/stores";
 
 const log = logger.child({ route: "/api/store/rentals/availability" });
 
@@ -45,8 +46,7 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "Invalid rental availability request" }, { status: 400 });
     }
 
-    // The listing owner is derived from Clerk, never from browser-submitted IDs.
-    const store = await findVendorStore(userId);
+    const store = await getCurrentAccessibleStore(userId, request);
     if (!store) return NextResponse.json({ error: "Store not found" }, { status: 404 });
 
     const result = await updateAvailability({ rentalId, storeId: store.id, action, totalUnits, availableUnits, value });

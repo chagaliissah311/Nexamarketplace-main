@@ -5,6 +5,7 @@ import AsyncState from "@/components/ui/AsyncState"
 import { useEffect, useState } from "react"
 import clientLogger from '@/lib/clientLogger'
 import toast from "react-hot-toast"
+import StoreAccessManager from "@/components/admin/StoreAccessManager"
 
 export default function AdminStores() {
 
@@ -124,6 +125,12 @@ export default function AdminStores() {
                                     <div className="mt-3 flex gap-2">
                                         <button onClick={() => toast.promise(updateVerification(store.id, "approved"), { loading: "Approving documents..." })} disabled={!store.landlordVerification} className="rounded bg-green-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Approve documents</button>
                                         <button onClick={() => toast.promise(updateVerification(store.id, "rejected"), { loading: "Rejecting documents..." })} disabled={!store.landlordVerification} className="rounded bg-red-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Reject documents</button>
+                                    </div>
+                                    <div className="mt-4">
+                                        <StoreAccessManager
+                                            storeId={store.id}
+                                            canGrant={store.status === "approved" && store.isActive && store.landlordVerification?.status === "approved"}
+                                        />
                                     </div>
                                 </div>
                             )}

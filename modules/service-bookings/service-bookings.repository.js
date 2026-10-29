@@ -2,8 +2,9 @@ import prisma from "@/lib/prisma";
 
 const paymentMethodForReference = (reference) => reference?.startsWith("SBP-PP-") ? "PESAPAL" : reference?.startsWith("SBP-MP-") ? "MPESA" : "PAYHERO";
 
-export function listServiceBookings(userId, status) {
-  return prisma.serviceBooking.findMany({ where: { OR: [{ buyerId: userId }, { sellerId: userId }], ...(status ? { status } : {}) }, take: 50, orderBy: { createdAt: "desc" }, include: {
+export function listServiceBookings(userId, status, storeId) {
+  const sellerScope = storeId ? { storeId } : { sellerId: userId };
+  return prisma.serviceBooking.findMany({ where: { OR: [{ buyerId: userId }, sellerScope], ...(status ? { status } : {}) }, take: 50, orderBy: { createdAt: "desc" }, include: {
     product: { select: { id: true, name: true, images: true } }, store: { select: { id: true, name: true } }, milestones: { orderBy: { createdAt: "asc" } }, payments: { orderBy: { createdAt: "desc" } },
   } });
 }

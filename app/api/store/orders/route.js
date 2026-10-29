@@ -4,7 +4,7 @@ import logger from '@/lib/logger'
 import { invalidateCacheTag } from '@/lib/cache';
 import { notifyRentalBookingDecided } from '@/modules/notifications';
 import { sanitizeErrorMessage } from "@/lib/sanitize";
-import { getStoreForOwner } from "@/modules/stores";
+import { getCurrentAccessibleStore } from "@/modules/stores";
 import { listStoreOrders, updateStoreOrder } from "@/modules/orders";
 
 const log = logger.child({ route: '/api/store/orders' })
@@ -21,7 +21,7 @@ export async function GET(request) {
         }
 
         // Check if the vendor's store profile is set up
-        const store = await getStoreForOwner(userId);
+        const store = await getCurrentAccessibleStore(userId, request);
 
         if (!store) {
             return NextResponse.json({ orders: [] }, { status: 200 });
@@ -54,7 +54,7 @@ export async function PATCH(request) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        const store = await getStoreForOwner(userId);
+        const store = await getCurrentAccessibleStore(userId, request);
 
         if (!store) {
             return NextResponse.json({ error: "Store not found" }, { status: 404 });

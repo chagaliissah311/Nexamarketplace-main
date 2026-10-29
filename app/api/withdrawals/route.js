@@ -4,6 +4,7 @@ import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { findUserWithdrawals, createWithdrawal, normalizePayoutPhone } from "@/modules/payouts/index.js";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
+import { getCurrentAccessibleStore } from "@/modules/stores";
 
 const log = logger.child({ route: "/api/withdrawals" });
 const CACHE_TTL = 15;
@@ -14,6 +15,10 @@ export async function POST(request) {
   try {
     const { userId } = await auth();
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const activeStore = await getCurrentAccessibleStore(userId, request);
+    if (activeStore && activeStore.userId !== userId) {
+      return NextResponse.json({ error: "Only the store owner can access wallet and withdrawal controls" }, { status: 403 });
+    }
 
     const ip = request.headers.get("x-forwarded-for") || "global";
     const limit = await checkRateLimit(`withdrawal:${userId}:${ip}`, 5, 60000);
@@ -50,6 +55,10 @@ export async function GET(request) {
   try {
     const { userId } = await auth();
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const activeStore = await getCurrentAccessibleStore(userId, request);
+    if (activeStore && activeStore.userId !== userId) {
+      return NextResponse.json({ error: "Only the store owner can access wallet and withdrawal controls" }, { status: 403 });
+    }
 
     const ip = request.headers.get("x-forwarded-for") || "global";
     const limit = await checkRateLimit(`withdrawals-list:${userId}:${ip}`, 30, 60000);

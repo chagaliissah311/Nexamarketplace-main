@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { createServiceBooking, getServiceBookings, updateServiceBooking } from "@/modules/service-bookings";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
+import { getCurrentAccessibleStore } from "@/modules/stores";
 
 const log = logger.child({ route: "/api/services/bookings" });
 function cleanText(value, max = 2000) {
@@ -13,7 +14,8 @@ export async function GET(request) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const status = new URL(request.url).searchParams.get("status")?.toUpperCase();
-  return NextResponse.json({ bookings: await getServiceBookings(userId, status) });
+  const store = await getCurrentAccessibleStore(userId, request);
+  return NextResponse.json({ bookings: await getServiceBookings(userId, status, store?.id) });
 }
 
 export async function POST(request) {
@@ -45,8 +47,9 @@ export async function PATCH(request) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const body = await request.json();
+  const store = await getCurrentAccessibleStore(userId, request);
   let updated;
-  try { updated = await updateServiceBooking(userId, body); }
+  try { updated = await updateServiceBooking(userId, body, store?.id); }
   catch (error) {
     if (error.message === "BOOKING_NOT_FOUND") return NextResponse.json({ error: "Booking not found" }, { status: 404 });
     if (["FORBIDDEN", "SELLER_REQUIRED", "BUYER_REQUIRED"].includes(error.message)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });

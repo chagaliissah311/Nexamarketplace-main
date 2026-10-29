@@ -9,6 +9,14 @@ import SellerSidebar from "./StoreSidebar"
 import { useAuth } from "@clerk/nextjs"
 import { usePathname, useRouter } from "next/navigation"
 import { Toaster } from "react-hot-toast"
+import useSWR from "swr"
+import StoreSwitcher from "@/components/vendor/StoreSwitcher"
+
+const fetcher = async (url) => {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(`Failed to load active store (${response.status})`)
+    return response.json()
+}
 
 const StoreLayout = ({ children }) => {
 
@@ -19,6 +27,13 @@ const StoreLayout = ({ children }) => {
     const [loading, setLoading] = useState(true)
     const [storeInfo, setStoreInfo] = useState(null)
     const [error, setError] = useState(null)
+    const [switchingStore, setSwitchingStore] = useState(false)
+    const [switchError, setSwitchError] = useState("")
+    const { data: activeStoreData, mutate: mutateActiveStore } = useSWR(
+        isLoaded && userId ? "/api/store/active" : null,
+        fetcher,
+        { revalidateOnFocus: true }
+    )
 
     const fetchIsSeller = useCallback(async () => {
         if (!isLoaded || !userId) {
@@ -71,6 +86,35 @@ const StoreLayout = ({ children }) => {
     }, [fetchIsSeller])
 
     const isRentalStore = storeInfo?.storeType === "RENTALS"
+
+    useEffect(() => {
+        const activeStore = activeStoreData?.activeStore
+        if (!activeStore) return
+        setStoreInfo((current) => ({ ...current, ...activeStore }))
+    }, [activeStoreData?.activeStore])
+
+    const switchStore = async (storeId) => {
+        setSwitchingStore(true)
+        setSwitchError("")
+        try {
+            const response = await fetch("/api/store/active", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ storeId }),
+            })
+            const data = await response.json().catch(() => ({}))
+            if (!response.ok) throw new Error(data.error || "Could not switch stores")
+            await mutateActiveStore(data, { revalidate: false })
+            setStoreInfo((current) => ({
+                ...current,
+                ...data.activeStore,
+            }))
+        } catch (switchError) {
+            setSwitchError(switchError.message || "Could not switch stores")
+        } finally {
+            setSwitchingStore(false)
+        }
+    }
 
     useEffect(() => {
         if (!loading && !isRentalStore && pathname.startsWith('/store/rentals')) {
@@ -127,6 +171,17 @@ const StoreLayout = ({ children }) => {
                         <div className="mb-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                           Kenyan Rental Management Mode
+                        </div>
+                    )}
+                    {(activeStoreData?.stores?.length > 1 || switchError) && (
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                            <StoreSwitcher
+                                stores={activeStoreData?.stores || []}
+                                activeStoreId={activeStoreData?.activeStore?.id}
+                                onSelect={switchStore}
+                                disabled={switchingStore}
+                            />
+                            {switchError && <p role="alert" className="text-sm text-red-700">{switchError}</p>}
                         </div>
                     )}
                     {children}

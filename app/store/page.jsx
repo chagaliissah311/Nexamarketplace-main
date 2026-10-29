@@ -17,8 +17,13 @@ const fetcher = async (url) => {
 export default function Dashboard() {
   const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'Ksh'
   const router = useRouter()
+  const { data: activeStoreData, mutate: refreshActiveStore } = useSWR("/api/store/active", fetcher, { revalidateOnFocus: true })
+  const activeStoreId = activeStoreData?.activeStore?.id
+  const storeScopedUrl = (path) => activeStoreId
+    ? `${path}${path.includes("?") ? "&" : "?"}storeId=${encodeURIComponent(activeStoreId)}`
+    : null
 
-  const { data: productsData, error: productsErr, isValidating: productsLoading } = useSWR("/api/store/products", fetcher, {
+  const { data: productsData, error: productsErr, isValidating: productsLoading } = useSWR(storeScopedUrl("/api/store/products"), fetcher, {
     refreshInterval: 300000,
     refreshWhenHidden: false,
     refreshWhenOffline: false,
@@ -27,7 +32,7 @@ export default function Dashboard() {
     shouldRetryOnError: false,
   })
 
-  const { data: ordersData, error: ordersErr, isValidating: ordersLoading } = useSWR("/api/store/orders", fetcher, {
+  const { data: ordersData, error: ordersErr, isValidating: ordersLoading } = useSWR(storeScopedUrl("/api/store/orders"), fetcher, {
     refreshInterval: 300000,
     refreshWhenHidden: false,
     refreshWhenOffline: false,
@@ -36,7 +41,7 @@ export default function Dashboard() {
     shouldRetryOnError: false,
   })
 
-  const { data: serviceBookingsData, error: serviceBookingsErr, isLoading: serviceBookingsLoading } = useSWR("/api/services/bookings", fetcher, {
+  const { data: serviceBookingsData, error: serviceBookingsErr, isLoading: serviceBookingsLoading } = useSWR(storeScopedUrl("/api/services/bookings"), fetcher, {
     refreshInterval: 300000,
     refreshWhenHidden: false,
     refreshWhenOffline: false,
@@ -45,10 +50,11 @@ export default function Dashboard() {
     shouldRetryOnError: false,
   })
 
-  const { data: storeData } = useSWR("/api/store", fetcher, { revalidateOnFocus: true })
-  const { data: profileData } = useSWR("/api/store/profile", fetcher, { revalidateOnFocus: true })
+  const { data: storeData } = useSWR(storeScopedUrl("/api/store"), fetcher, { revalidateOnFocus: true })
+  const { data: profileData } = useSWR(storeScopedUrl("/api/store/profile"), fetcher, { revalidateOnFocus: true })
   const [shareStatus, setShareStatus] = useState("")
   const isRentalStore = storeData?.store?.storeType === "RENTALS"
+  const isOwner = storeData?.store?.isOwner === true
 
   const shareStore = async () => {
     const storeId = profileData?.store?.id
@@ -118,7 +124,7 @@ export default function Dashboard() {
     { title: 'Average Rating', value: productsErr ? 'N/A' : (!productsData ? 'Loading...' : `${averageRating.toFixed(1)} / 5`), icon: StarIcon },
     { title: 'Total Ratings', value: getProductsCardValue(allRatings.length), icon: StarIcon },
     { title: 'Messages', value: 'Inbox', icon: MessageCircle, href: '/messages' },
-    { title: 'Request Payment', value: 'Withdraw', icon: Wallet, href: '/store/withdrawals' },
+    ...(isOwner ? [{ title: 'Request Payment', value: 'Withdraw', icon: Wallet, href: '/store/withdrawals' }] : []),
   ]
 
   const rentalBookings = currentOrders

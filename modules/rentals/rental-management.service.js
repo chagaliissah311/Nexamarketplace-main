@@ -23,8 +23,8 @@ export async function findVendorStore(userId) {
   return prisma.store.findUnique({ where: { userId }, select: { id: true } });
 }
 
-export async function createRental(userId, { name, description, price, location, bedrooms, bathrooms, viewingFee, images, isAvailable = true, totalUnits = 1 }) {
-  const store = await findVendorStore(userId);
+export async function createRental(storeId, { name, description, price, location, bedrooms, bathrooms, viewingFee, images, isAvailable = true, totalUnits = 1 }) {
+  const store = await prisma.store.findUnique({ where: { id: storeId }, select: { id: true } });
   if (!store) throw new Error("Active store manager profile not found.");
   if (!Number.isSafeInteger(totalUnits) || totalUnits < 1 || totalUnits > 10000) {
     throw new Error("Total units must be a whole number between 1 and 10000.");

@@ -36,16 +36,16 @@ export function createViewing(data) {
     throw error;
   });
 }
-export function findOwnedProductAvailability(productId, userId) {
+export function findOwnedProductAvailability(productId, storeId) {
   return prisma.product.findFirst({
-    where: { id: productId, store: { userId } },
+    where: { id: productId, storeId },
     include: { bookingSlots: { orderBy: { startDate: "asc" } } },
   });
 }
 
-export function setOwnedProductAvailability(productId, userId, date, isBusy) {
+export function setOwnedProductAvailability(productId, storeId, actorId, date, isBusy) {
   return prisma.$transaction(async (tx) => {
-    const product = await tx.product.findFirst({ where: { id: productId, store: { userId } }, select: { id: true } });
+    const product = await tx.product.findFirst({ where: { id: productId, storeId }, select: { id: true } });
     if (!product) return { reason: "NOT_FOUND" };
     const endDate = new Date(date.getTime() + 24 * 60 * 60 * 1000);
     const [marker, booking] = await Promise.all([
@@ -61,7 +61,7 @@ export function setOwnedProductAvailability(productId, userId, date, isBusy) {
       await tx.bookingSlot.update({ where: { id: marker.id }, data: { startDate: date, endDate } });
       return { updated: true };
     }
-    await tx.bookingSlot.create({ data: { productId, buyerId: userId, startDate: date, endDate, note: "availability:busy", status: "PENDING" } });
+    await tx.bookingSlot.create({ data: { productId, buyerId: actorId, startDate: date, endDate, note: "availability:busy", status: "PENDING" } });
     return { created: true };
   });
 }

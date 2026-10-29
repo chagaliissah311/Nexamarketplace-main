@@ -3,6 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 
 const { responses } = vi.hoisted(() => ({
   responses: {
+    "/api/store/active": {
+      data: {
+        activeStore: { id: "store-1", name: "Studio", storeType: "GENERAL" },
+        stores: [{ id: "store-1", name: "Studio", storeType: "GENERAL" }],
+      },
+    },
     "/api/store/products": { data: { products: [] }, isValidating: false },
     "/api/store/orders": { data: { orders: [] }, isValidating: false },
     "/api/store": { data: { store: { storeType: "GENERAL" } } },
@@ -23,7 +29,7 @@ const { responses } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("swr", () => ({ default: (key) => responses[key] || { data: null } }));
+vi.mock("swr", () => ({ default: (key) => responses[key] || Object.entries(responses).find(([base]) => typeof key === "string" && key.startsWith(`${base}?`))?.[1] || { data: null } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("next/image", () => ({ default: () => null }));
 vi.mock("@/components/RentalFlowDashboard", () => ({ default: () => null }));

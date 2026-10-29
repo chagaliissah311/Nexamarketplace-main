@@ -79,10 +79,10 @@ function listingWriteData(data) {
   };
 }
 
-export async function createHostStay(userId, input, db = prisma) {
+export async function createHostStay(storeId, input, db = prisma) {
   const data = validateStayListing(input);
   const stay = await db.$transaction(async (tx) => {
-    const store = await tx.store.findUnique({ where: { userId }, select: { id: true } });
+    const store = await tx.store.findUnique({ where: { id: storeId }, select: { id: true } });
     if (!store) throw new Error("HOST_STORE_NOT_FOUND");
     const product = await tx.product.create({ data: { ...listingWriteData(data), storeId: store.id } });
     const accommodation = await tx.accommodation.create({ data: {
@@ -99,7 +99,7 @@ export async function createHostStay(userId, input, db = prisma) {
   return stay;
 }
 
-export async function createHostRoomType(userId, productId, input, db = prisma) {
+export async function createHostRoomType(storeId, productId, input, db = prisma) {
   const name = text(input?.name, "Room type name", 100);
   const quantity = integer(input?.quantity, "Room quantity", 1, 10000);
   const nightlyPrice = money(input?.nightlyPrice, "Nightly price", false);
@@ -108,7 +108,7 @@ export async function createHostRoomType(userId, productId, input, db = prisma) 
   const maxNights = input?.maxNights == null || input.maxNights === "" ? null : integer(input.maxNights, "Maximum nights", minNights, MAX_STAY_NIGHTS);
   const roomType = await db.$transaction(async (tx) => {
     const owned = await tx.product.findFirst({
-      where: { id: productId, category: "KENYAN_RENTAL_HOUSES", store: { userId }, accommodation: { type: "HOTEL" } },
+      where: { id: productId, storeId, category: "KENYAN_RENTAL_HOUSES", accommodation: { type: "HOTEL" } },
       select: { accommodation: { select: { id: true } } },
     });
     if (!owned?.accommodation) throw new Error("STAY_NOT_FOUND");
@@ -120,15 +120,13 @@ export async function createHostRoomType(userId, productId, input, db = prisma) 
   return roomType;
 }
 
-export async function listHostStays(userId, db = prisma) {
-  const store = await db.store.findUnique({ where: { userId }, select: { id: true } });
-  if (!store) return [];
+export async function listHostStays(storeId, db = prisma) {
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
   const inventoryEnd = new Date(today);
   inventoryEnd.setUTCDate(inventoryEnd.getUTCDate() + 15);
   const stays = await db.product.findMany({
-    where: { storeId: store.id, category: "KENYAN_RENTAL_HOUSES", accommodation: { type: { in: ["SHORT_STAY", "HOTEL"] } } },
+    where: { storeId, category: "KENYAN_RENTAL_HOUSES", accommodation: { type: { in: ["SHORT_STAY", "HOTEL"] } } },
     orderBy: { createdAt: "desc" }, take: 50,
     include: { accommodation: { include: { units: { where: { isActive: true }, take: 20, include: { ratePlan: true, blocks: { where: { checkOut: { gt: today }, checkIn: { lt: inventoryEnd } }, orderBy: { checkIn: "asc" }, take: 100 }, bookings: { where: { status: { in: ["PENDING", "CONFIRMED"] }, checkOut: { gt: today }, checkIn: { lt: inventoryEnd } }, select: { checkIn: true, checkOut: true, rooms: true }, take: 100 } } } } } },
   });
@@ -158,17 +156,17 @@ export async function listHostStays(userId, db = prisma) {
   }));
 }
 
-export async function getHostStay(userId, productId, db = prisma) {
+export async function getHostStay(storeId, productId, db = prisma) {
   return db.product.findFirst({
-    where: { id: productId, store: { userId }, category: "KENYAN_RENTAL_HOUSES", accommodation: { type: { in: ["SHORT_STAY", "HOTEL"] } } },
+    where: { id: productId, storeId, category: "KENYAN_RENTAL_HOUSES", accommodation: { type: { in: ["SHORT_STAY", "HOTEL"] } } },
     include: { accommodation: { include: { units: { where: { isActive: true }, take: 20, include: { ratePlan: true } } } } },
   });
 }
 
-export async function updateHostStay(userId, productId, input, db = prisma) {
+export async function updateHostStay(storeId, productId, input, db = prisma) {
   const data = validateStayListing(input);
   const stay = await db.$transaction(async (tx) => {
-    const owned = await tx.product.findFirst({ where: { id: productId, category: "KENYAN_RENTAL_HOUSES", store: { userId }, accommodation: { type: { in: ["SHORT_STAY", "HOTEL"] } } }, select: { id: true, accommodation: { select: { id: true, units: { where: { isActive: true }, take: 20, select: { id: true } } } } } });
+    const owned = await tx.product.findFirst({ where: { id: productId, storeId, category: "KENYAN_RENTAL_HOUSES", accommodation: { type: { in: ["SHORT_STAY", "HOTEL"] } } }, select: { id: true, accommodation: { select: { id: true, units: { where: { isActive: true }, take: 20, select: { id: true } } } } } });
     if (!owned?.accommodation?.units[0]) throw new Error("STAY_NOT_FOUND");
     const unitId = owned.accommodation.units[0].id;
     await tx.$queryRaw`SELECT "id" FROM "AccommodationUnit" WHERE "id" = ${unitId} FOR UPDATE`;
@@ -186,14 +184,14 @@ export async function updateHostStay(userId, productId, input, db = prisma) {
   return stay;
 }
 
-export async function listHostStayBlocks(userId, productId, db = prisma) {
-  const stays = await db.product.findMany({ where: { id: productId, store: { userId }, accommodation: { type: { in: ["SHORT_STAY", "HOTEL"] } } }, select: { accommodation: { select: { units: { where: { isActive: true }, take: 20, select: { id: true, blocks: { orderBy: { checkIn: "asc" }, take: 100 } } } } } } });
+export async function listHostStayBlocks(storeId, productId, db = prisma) {
+  const stays = await db.product.findMany({ where: { id: productId, storeId, accommodation: { type: { in: ["SHORT_STAY", "HOTEL"] } } }, select: { accommodation: { select: { units: { where: { isActive: true }, take: 20, select: { id: true, blocks: { orderBy: { checkIn: "asc" }, take: 100 } } } } } } });
   const unit = stays[0]?.accommodation?.units[0];
   if (!unit) throw new Error("STAY_NOT_FOUND");
   return { unitId: unit.id, blocks: unit.blocks };
 }
 
-export async function mutateHostStayBlock(userId, productId, { action, checkIn: checkInValue, checkOut: checkOutValue, reason, blockId, quantity = 1, roomTypeUnitId }, db = prisma) {
+export async function mutateHostStayBlock(storeId, productId, { action, checkIn: checkInValue, checkOut: checkOutValue, reason, blockId, quantity = 1, roomTypeUnitId }, db = prisma) {
   if (action !== "BLOCK" && action !== "UNBLOCK") throw new Error("INVALID_ACTION");
   const dates = action === "BLOCK" ? validateStayDateRange(checkInValue, checkOutValue) : null;
   const result = await db.$transaction(async (tx) => {
@@ -204,7 +202,7 @@ export async function mutateHostStayBlock(userId, productId, { action, checkIn: 
       JOIN "Store" s ON s."id" = p."storeId"
       JOIN "Accommodation" a ON a."productId" = p."id"
       JOIN "AccommodationUnit" u ON u."accommodationId" = a."id"
-      WHERE p."id" = ${productId} AND s."userId" = ${userId}
+      WHERE p."id" = ${productId} AND s."id" = ${storeId}
         AND p."category" = 'KENYAN_RENTAL_HOUSES'
         AND a."type" IN ('SHORT_STAY', 'HOTEL') AND u."isActive" = true
         ${unitFilter}

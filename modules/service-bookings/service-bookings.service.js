@@ -70,9 +70,12 @@ async function initiateMpesaServiceStk({ amount, phone, reference, type, origin 
   return { checkoutRequestId: data.CheckoutRequestID, phone: normalizedPhone };
 }
 
-export async function getServiceBookings(userId, status) {
-  const rows = await listServiceBookings(userId, status?.toUpperCase());
-  return rows.map((booking) => ({ ...booking, viewerRole: booking.buyerId === userId ? "BUYER" : "SELLER" }));
+export async function getServiceBookings(userId, status, storeId) {
+  const rows = await listServiceBookings(userId, status?.toUpperCase(), storeId);
+  return rows.map((booking) => ({
+    ...booking,
+    viewerRole: booking.buyerId === userId ? "BUYER" : (storeId ? (booking.storeId === storeId ? "SELLER" : "BUYER") : "SELLER"),
+  }));
 }
 export async function createServiceBooking(userId, input) {
   const productId = clean(input.productId, 100); const idempotencyKey = clean(input.idempotencyKey, 120);
@@ -84,13 +87,14 @@ export async function createServiceBooking(userId, input) {
   if (eventDate && (Number.isNaN(eventDate.getTime()) || eventDate <= new Date())) throw new Error("INVALID_EVENT_DATE");
   return upsertServiceBooking(idempotencyKey, { productId, storeId: product.store.id, buyerId: userId, sellerId: product.store.userId, eventDate, durationMinutes: input.durationMinutes ? Math.min(10080, Math.max(30, Number(input.durationMinutes))) : null, location: clean(input.location, 300) || null, requirements: clean(input.requirements) || null, cancellationPolicy: "Cancellation terms must be accepted before deposit payment.", idempotencyKey });
 }
-export async function updateServiceBooking(userId, input) {
+export async function updateServiceBooking(userId, input, storeId) {
   const booking = await findServiceBooking(clean(input.bookingId, 100));
   if (!booking) throw new Error("BOOKING_NOT_FOUND");
-  if (![booking.buyerId, booking.sellerId].includes(userId)) throw new Error("FORBIDDEN");
+  const isSeller = storeId ? booking.storeId === storeId : booking.sellerId === userId;
+  if (booking.buyerId !== userId && !isSeller) throw new Error("FORBIDDEN");
   const next = clean(input.status, 40).toUpperCase();
   if (!transitions[booking.status]?.includes(next)) throw new Error("INVALID_TRANSITION");
-  if (["QUOTED", "DEPOSIT_PENDING", "IN_PROGRESS", "DELIVERED"].includes(next) && booking.sellerId !== userId) throw new Error("SELLER_REQUIRED");
+  if (["QUOTED", "DEPOSIT_PENDING", "IN_PROGRESS", "DELIVERED"].includes(next) && !isSeller) throw new Error("SELLER_REQUIRED");
   if (["ACCEPTED", "BALANCE_PENDING"].includes(next) && booking.buyerId !== userId) throw new Error("BUYER_REQUIRED");
   const quotedAmount = input.quotedAmount == null ? undefined : Number(input.quotedAmount);
   if (next === "QUOTED" && (!Number.isInteger(quotedAmount) || quotedAmount < 20 || quotedAmount > 99999999)) throw new Error("INVALID_QUOTE");

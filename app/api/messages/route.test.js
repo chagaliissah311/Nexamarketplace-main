@@ -1,18 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { auth, currentUser, checkRateLimit, ensureMessagingUser, sendConversationMessage, sendNotification } = vi.hoisted(() => ({
+const { auth, currentUser, checkRateLimit, ensureMessagingUser, sendConversationMessage, sendNotification, getCurrentAccessibleStore } = vi.hoisted(() => ({
   auth: vi.fn(),
   currentUser: vi.fn(),
   checkRateLimit: vi.fn(),
   ensureMessagingUser: vi.fn(),
   sendConversationMessage: vi.fn(),
   sendNotification: vi.fn(),
+  getCurrentAccessibleStore: vi.fn(),
 }));
 
 vi.mock("@clerk/nextjs/server", () => ({ auth, currentUser }));
 vi.mock("@/lib/redisRateLimiter", () => ({ checkRateLimit }));
 vi.mock("@/modules/messaging/index.js", () => ({ ensureMessagingUser, sendConversationMessage }));
 vi.mock("@/modules/notifications/index.js", () => ({ sendNotification }));
+vi.mock("@/modules/stores", () => ({ getCurrentAccessibleStore }));
 vi.mock("@/lib/logger", () => ({ default: { child: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }) } }));
 
 import { POST } from "@/app/api/messages/route.js";
@@ -31,6 +33,7 @@ describe("POST /api/messages", () => {
     checkRateLimit.mockResolvedValue({ allowed: true });
     ensureMessagingUser.mockResolvedValue({ id: "buyer_1" });
     sendNotification.mockResolvedValue({ id: "notification_1" });
+    getCurrentAccessibleStore.mockResolvedValue(null);
   });
 
   it("returns 404 when the vendor user does not exist", async () => {
@@ -59,5 +62,25 @@ describe("POST /api/messages", () => {
       title: "New message",
       body: "Hello vendor",
     });
+  });
+
+  it("uses the server-validated active store when a manager replies", async () => {
+    getCurrentAccessibleStore.mockResolvedValue({ id: "landlord-store" });
+    sendConversationMessage.mockResolvedValue({
+      conversation: { id: "conversation_1", buyerId: "buyer_1", vendorId: "landlord-owner" },
+      message: { id: "message_1" },
+    });
+
+    const response = await POST(request({
+      buyerId: "buyer_1",
+      vendorId: "landlord-owner",
+      storeId: "forged-store",
+      body: "Hello",
+    }));
+
+    expect(response.status).toBe(201);
+    expect(sendConversationMessage).toHaveBeenCalledWith("buyer_1", expect.objectContaining({
+      storeId: "landlord-store",
+    }));
   });
 });

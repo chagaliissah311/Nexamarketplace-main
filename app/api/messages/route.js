@@ -3,6 +3,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { ensureMessagingUser, findConversationsForUser, sendConversationMessage } from "@/modules/messaging/index.js";
 import { sendNotification } from "@/modules/notifications/index.js";
+import { getCurrentAccessibleStore } from "@/modules/stores";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/messages" });
@@ -40,15 +41,21 @@ export async function GET(request) {
     }
 
     const searchParams = new URL(request.url).searchParams;
+    const activeStore = await getCurrentAccessibleStore(userId, request);
     const page = Math.max(Number(searchParams.get("page")) || 1, 1);
     const pageSize = Math.min(Math.max(Number(searchParams.get("limit")) || 25, 1), 100);
     const { conversations, pagination } = await findConversationsForUser(userId, {
       page,
       limit: pageSize,
       withPagination: true,
+      storeId: activeStore?.id,
     });
     log.info({ userId, count: conversations.length }, "Conversations fetched");
-    return NextResponse.json({ conversations, pagination }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
+    return NextResponse.json({
+      conversations,
+      pagination,
+      activeStore: activeStore ? { id: activeStore.id, name: activeStore.name, storeType: activeStore.storeType } : null,
+    }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {
     log.error({ error: { message: error.message, stack: error.stack } }, "Messages GET error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
@@ -87,14 +94,22 @@ export async function POST(request) {
       log.warn({ err: e }, 'Failed to parse JSON body for message POST')
       return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
     }
-    const { vendorId, buyerId, productId, subject, body: messageBody, storeId } = body;
+    const { vendorId, buyerId, productId, subject, body: messageBody } = body;
 
     if (!messageBody || !messageBody.trim()) {
       return NextResponse.json({ error: "Message body is required" }, { status: 400 });
     }
     if (!vendorId && !buyerId) return NextResponse.json({ error: "vendorId or buyerId is required" }, { status: 400 });
 
-    const { conversation, message } = await sendConversationMessage(userId, { vendorId, buyerId, productId, subject, body: messageBody, storeId });
+    const activeStore = await getCurrentAccessibleStore(userId, request);
+    const { conversation, message } = await sendConversationMessage(userId, {
+      vendorId,
+      buyerId,
+      productId,
+      subject,
+      body: messageBody,
+      storeId: activeStore?.id,
+    });
 
     const recipientId = conversation.buyerId === userId ? conversation.vendorId : conversation.buyerId;
     try {

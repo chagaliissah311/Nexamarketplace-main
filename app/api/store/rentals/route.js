@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { createRental, findRentalsForStore, findVendorStore, updateRentalAvailability } from "@/modules/rentals";
+import { createRental, findRentalsForStore, updateRentalAvailability } from "@/modules/rentals";
 import imagekit from "@/configs/imageKit";
 import logger from "@/lib/logger";
+import { getCurrentAccessibleStore } from "@/modules/stores";
 
 const log = logger.child({ route: "/api/store/rentals" });
 
@@ -16,8 +17,13 @@ export async function GET(request) {
     const limit = await checkRateLimit(`store-rentals:${userId}:${ip}`, 60, 60000);
     if (!limit.allowed) return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429 });
 
-    const store = await findVendorStore(userId);
-    if (!store) return NextResponse.json({ rentals: [], pagination: { page: 1, limit: 25, hasMore: false } }, { status: 200 });
+    const store = await getCurrentAccessibleStore(userId, request);
+    if (!store) {
+      if (new URL(request.url).searchParams.has("storeId")) {
+        return NextResponse.json({ error: "Store not found or access denied" }, { status: 403 });
+      }
+      return NextResponse.json({ rentals: [], pagination: { page: 1, limit: 25, hasMore: false } }, { status: 200 });
+    }
 
     const searchParams = new URL(request.url).searchParams;
     const page = Math.max(Number(searchParams.get("page")) || 1, 1);
@@ -55,6 +61,8 @@ export async function POST(request) {
     const requestId = crypto?.randomUUID?.() || Date.now().toString();
     const { userId } = await auth();
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const store = await getCurrentAccessibleStore(userId, request);
+    if (!store) return NextResponse.json({ error: "Store not found or access denied" }, { status: 403 });
 
     // CSRF protection (defense-in-depth; proxy middleware also validates)
     if (!validateCsrfToken(request)) {
@@ -131,7 +139,7 @@ export async function POST(request) {
       }
     }
 
-    const rental = await createRental(userId, {
+    const rental = await createRental(store.id, {
       name,
       description,
       price,
@@ -159,6 +167,8 @@ export async function PATCH(request) {
     const requestId = crypto?.randomUUID?.() || Date.now().toString();
     const { userId } = await auth();
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const store = await getCurrentAccessibleStore(userId, request);
+    if (!store) return NextResponse.json({ error: "Store not found or access denied" }, { status: 403 });
 
     if (!validateCsrfToken(request)) {
       logger.warn({ route: '/api/store/rentals', requestId, userId }, 'CSRF token validation failed');
@@ -174,12 +184,6 @@ export async function PATCH(request) {
     if (!rentalId || typeof isAvailable === "undefined") {
       logger.warn({ userId, requestId, rentalId }, 'Invalid PATCH payload');
       return NextResponse.json({ error: "rentalId and isAvailable are required" }, { status: 400 });
-    }
-
-    const store = await findVendorStore(userId);
-    if (!store) {
-      logger.warn({ userId, requestId }, 'Store not found for user');
-      return NextResponse.json({ error: "Store not found" }, { status: 404 });
     }
 
     const ok = await updateRentalAvailability(rentalId, store.id, isAvailable);

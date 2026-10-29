@@ -41,6 +41,39 @@ describe("service booking installment terms", () => {
     await expect(updateServiceBooking("seller-1", { bookingId: "booking-1", status: "QUOTED", quotedAmount: 19 })).rejects.toThrow("INVALID_QUOTE");
   });
 
+  it("allows an authorized store manager to quote a service for that store", async () => {
+    mocks.findServiceBooking.mockResolvedValue({
+      id: "booking-1",
+      storeId: "landlord-store",
+      status: "INQUIRY",
+      buyerId: "buyer-1",
+      sellerId: "landlord-owner",
+    });
+    mocks.transitionServiceBooking.mockImplementation(async (_id, _status, update) => update);
+
+    await expect(updateServiceBooking("manager-1", {
+      bookingId: "booking-1",
+      status: "QUOTED",
+      quotedAmount: 100,
+    }, "landlord-store")).resolves.toMatchObject({ status: "QUOTED", quotedAmount: 100 });
+  });
+
+  it("does not allow a manager of a different store to modify a service booking", async () => {
+    mocks.findServiceBooking.mockResolvedValue({
+      id: "booking-1",
+      storeId: "landlord-store",
+      status: "INQUIRY",
+      buyerId: "buyer-1",
+      sellerId: "landlord-owner",
+    });
+
+    await expect(updateServiceBooking("manager-1", {
+      bookingId: "booking-1",
+      status: "QUOTED",
+      quotedAmount: 100,
+    }, "another-store")).rejects.toThrow("FORBIDDEN");
+  });
+
   it("rejects an owner trying to book their own service", async () => {
     mocks.findBookableService.mockResolvedValue({
       id: "product-1",

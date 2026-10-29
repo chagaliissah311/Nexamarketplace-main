@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { findConversationWithMessages } from "@/modules/messaging/index.js";
+import { getCurrentAccessibleStore } from "@/modules/stores";
 import logger from "@/lib/logger";
 
 const log = logger.child({ route: "/api/messages/[conversationId]" });
@@ -13,6 +14,7 @@ export async function GET(request, { params }) {
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { conversationId } = await params;
+    const activeStore = await getCurrentAccessibleStore(userId, request);
     
     // Get pagination parameters
     const { searchParams } = new URL(request.url);
@@ -27,7 +29,7 @@ export async function GET(request, { params }) {
     }
 
     // Fetch conversation with paginated messages
-    const conversation = await findConversationWithMessages(conversationId, userId, { page, limit });
+    const conversation = await findConversationWithMessages(conversationId, userId, { page, limit, storeId: activeStore?.id });
     log.info({ userId, conversationId, messageCount: conversation.messages.length }, "Thread fetched");
     return NextResponse.json({ conversation }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch (error) {

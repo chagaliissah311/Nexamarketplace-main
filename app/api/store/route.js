@@ -1,5 +1,4 @@
-import { getOwnerDashboardSummary, setApprovedStoreActivity } from "@/modules/stores";
-import cache from "@/lib/cache";
+import { getCurrentAccessibleStore, getStoreDashboardSummary, setAccessibleStoreActivity } from "@/modules/stores";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import logger from '@/lib/logger'
@@ -15,13 +14,22 @@ export async function GET(request) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        // Use cache for store dashboard (will be invalidated on updates)
-        const store = await cache.getCachedStoreDashboard(userId, async () => {
-            return getOwnerDashboardSummary(userId);
-        });
+        const selectedStore = await getCurrentAccessibleStore(userId, request);
+        if (!selectedStore) {
+            if (!new URL(request.url).searchParams.has("storeId")) {
+                return NextResponse.json({ store: null }, { status: 200 });
+            }
+            return NextResponse.json({ error: "Store not found or access denied" }, { status: 403 });
+        }
+        const store = selectedStore.status === "approved"
+            ? await getStoreDashboardSummary(selectedStore.id)
+            : null;
 
         return NextResponse.json({ 
-            store: store ?? null
+            store: store ? (() => {
+                const { userId: storeOwnerId, ...safeStore } = store;
+                return { ...safeStore, isOwner: storeOwnerId === userId };
+            })() : null,
         }, { 
             status: 200,
             headers: {
@@ -37,12 +45,14 @@ export async function GET(request) {
 export async function PATCH(request) {
     try {
         const { userId } = await auth();
-        const { isActive } = await request.json();
         
         if (!userId) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
+        const store = await getCurrentAccessibleStore(userId, request);
+        if (!store) return NextResponse.json({ error: "Store not found or access denied" }, { status: 403 });
+        const { isActive } = await request.json();
         if (typeof isActive !== 'boolean') {
             return NextResponse.json(
                 { error: "isActive must be a boolean" }, 
@@ -50,7 +60,7 @@ export async function PATCH(request) {
             );
         }
 
-        const result = await setApprovedStoreActivity(userId, isActive);
+        const result = await setAccessibleStoreActivity(store.id, isActive);
 
         if (result.count === 0) {
             return NextResponse.json(

@@ -1,4 +1,4 @@
-import { getOwnerStoreProfile, saveOwnerStoreProfile } from "@/modules/stores";
+import { getCurrentAccessibleStore, getStoreProfileForViewer, saveOwnerStoreProfile } from "@/modules/stores";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import logger from '@/lib/logger'
@@ -14,14 +14,19 @@ function trustedImageUrl(value) {
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request) {
   try {
     const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const store = await getOwnerStoreProfile(userId);
+    const activeStore = await getCurrentAccessibleStore(userId, request);
+    if (!activeStore) {
+      if (!new URL(request.url).searchParams.has("storeId")) return NextResponse.json({ store: null }, { status: 200 });
+      return NextResponse.json({ error: "Store not found or access denied" }, { status: 403 });
+    }
+    const store = await getStoreProfileForViewer(userId, activeStore.id);
 
     if (!store) {
       return NextResponse.json({ store: null }, { status: 200 });
@@ -41,7 +46,9 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const store = await getOwnerStoreProfile(userId);
+    const activeStore = await getCurrentAccessibleStore(userId, request);
+    if (!activeStore) return NextResponse.json({ error: "Store not found or access denied" }, { status: 403 });
+    const store = await getStoreProfileForViewer(userId, activeStore.id);
 
     if (!store) {
       return NextResponse.json({ error: "Store not found" }, { status: 404 });
@@ -86,4 +93,3 @@ export async function PATCH(request) {
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
-

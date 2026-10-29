@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import logger from "@/lib/logger";
 import { buildAvailabilityCalendar } from "@/lib/availability";
+import { getCurrentAccessibleStore } from "@/modules/stores";
 
 const log = logger.child({ route: "/api/store/availability" });
 
@@ -24,7 +25,9 @@ export async function GET(request) {
       return NextResponse.json({ error: "productId is required" }, { status: 400 });
     }
 
-    const product = await getOwnedAvailability(productId, userId);
+    const store = await getCurrentAccessibleStore(userId, request);
+    if (!store) return NextResponse.json({ error: "Store not found or access denied" }, { status: 403 });
+    const product = await getOwnedAvailability(productId, store.id);
 
     if (!product) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
@@ -64,7 +67,9 @@ export async function POST(request) {
       return NextResponse.json({ error: "productId and date are required" }, { status: 400 });
     }
 
-    const result = await updateOwnedAvailability(productId, userId, date, isBusy);
+    const store = await getCurrentAccessibleStore(userId, request);
+    if (!store) return NextResponse.json({ error: "Store not found or access denied" }, { status: 403 });
+    const result = await updateOwnedAvailability(productId, store.id, userId, date, isBusy);
     if (result.reason === "NOT_FOUND") return NextResponse.json({ error: "Product not found" }, { status: 404 });
     if (result.reason === "BOOKED") {
       return NextResponse.json({ error: "Cannot mark a booked date as busy" }, { status: 409 });

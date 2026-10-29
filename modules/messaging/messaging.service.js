@@ -3,6 +3,7 @@
 
 import prisma from "@/lib/prisma";
 import { decodeStoredText, sanitizeText } from "@/lib/sanitize";
+import { findAccessibleStore } from "@/modules/stores";
 
 /**
  * Normalize a message before returning it to the client.
@@ -100,6 +101,7 @@ export async function sendConversationMessage(userId, input) {
 
   let buyerId;
   let vendorId;
+  let delegatedStore = null;
 
   /*
    * Determine conversation participants.
@@ -107,12 +109,14 @@ export async function sendConversationMessage(userId, input) {
    * A store owner can also buy from another vendor. Use the requested
    * participants, rather than the account role, to determine direction.
    */
-  if (input.buyerId && input.buyerId !== userId && input.vendorId === userId) {
+  if (input.buyerId && input.buyerId !== userId && input.vendorId !== userId) {
     if (currentUser.role !== "VENDOR") throw new Error("Forbidden");
-    if (!input.buyerId) {
-      throw new Error("Buyer ID is required");
-    }
-
+    delegatedStore = input.storeId ? await findAccessibleStore(userId, input.storeId) : null;
+    if (!delegatedStore || delegatedStore.userId !== input.vendorId) throw new Error("Forbidden");
+    buyerId = input.buyerId;
+    vendorId = delegatedStore.userId;
+  } else if (input.buyerId && input.buyerId !== userId && input.vendorId === userId) {
+    if (currentUser.role !== "VENDOR") throw new Error("Forbidden");
     buyerId = input.buyerId;
     vendorId = userId;
   } else {
@@ -179,7 +183,7 @@ export async function sendConversationMessage(userId, input) {
    * Always use the vendor's actual store.
    * This prevents a buyer from supplying an unrelated storeId.
    */
-  const storeId = vendor.store?.id ?? null;
+  const storeId = delegatedStore?.id ?? vendor.store?.id ?? null;
 
   /*
    * Find or create the conversation and message atomically.
@@ -189,11 +193,14 @@ export async function sendConversationMessage(userId, input) {
       where: {
         buyerId,
         vendorId,
+        storeId,
         ...(input.productId
           ? { productId: input.productId }
           : {}),
       },
     });
+
+    if (delegatedStore && !existingConversation) throw new Error("Forbidden");
 
     const conversationInclude = {
       buyer: {
@@ -294,7 +301,7 @@ export async function sendConversationMessage(userId, input) {
  */
 export async function findConversationsForUser(
   userId,
-  { page = 1, limit = 25, withPagination = false } = {}
+  { page = 1, limit = 25, withPagination = false, storeId } = {}
 ) {
   if (!userId) {
     throw new Error("User ID is required");
@@ -306,7 +313,7 @@ export async function findConversationsForUser(
     where: {
       OR: [
         { buyerId: userId },
-        { vendorId: userId },
+        storeId ? { storeId } : { vendorId: userId },
       ],
     },
 
@@ -397,7 +404,7 @@ export async function findConversationsForUser(
 export async function findConversationWithMessages(
   conversationId,
   userId,
-  { page = 1, limit = 50 } = {}
+  { page = 1, limit = 50, storeId } = {}
 ) {
   if (!conversationId) {
     throw new Error("Conversation ID is required");
@@ -479,10 +486,8 @@ export async function findConversationWithMessages(
   /*
    * Only conversation participants can access the conversation.
    */
-  if (
-    conversation.buyerId !== userId &&
-    conversation.vendorId !== userId
-  ) {
+  const isSeller = storeId ? conversation.storeId === storeId : conversation.vendorId === userId;
+  if (conversation.buyerId !== userId && !isSeller) {
     throw new Error("Forbidden");
   }
 

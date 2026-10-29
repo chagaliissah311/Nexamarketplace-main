@@ -5,7 +5,7 @@ import logger from "@/lib/logger";
 import { invalidateCacheTag } from '@/lib/cache';
 import { createEventForProduct } from "@/modules/entertainment/index.js";
 import { publishListing } from "@/modules/catalog/index.js";
-import { findApprovedStoreForOwner } from "@/modules/stores/index.js";
+import { getCurrentAccessibleStore } from "@/modules/stores/index.js";
 import { normalizeStoreVideoInput, STORE_VIDEO_HELP } from '@/lib/storeVideo';
 import { resolveStoreVideo } from '@/lib/resolveStoreVideo';
 
@@ -109,9 +109,9 @@ export async function POST(request) {
       return NextResponse.json({ error: "Invalid entertainment type" }, { status: 400 });
     }
 
-    const store = await findApprovedStoreForOwner(userId);
+    const store = await getCurrentAccessibleStore(userId, request);
 
-    if (!store) {
+    if (!store || store.status !== "approved" || !store.isActive) {
       return NextResponse.json({ error: "Store not found or not approved" }, { status: 403 });
     }
 

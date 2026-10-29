@@ -38,11 +38,11 @@ export async function requestRentalViewing(userId, { rentalId, phone, preferredD
 }
 
 export { findActiveViewing };
-export function getOwnedAvailability(productId, userId) { return findOwnedProductAvailability(productId, userId); }
-export function updateOwnedAvailability(productId, userId, date, isBusy) {
+export function getOwnedAvailability(productId, storeId) { return findOwnedProductAvailability(productId, storeId); }
+export function updateOwnedAvailability(productId, storeId, actorId, date, isBusy) {
   const normalizedDate = new Date(date);
   if (Number.isNaN(normalizedDate.getTime())) throw new Error("Invalid date");
-  return setOwnedProductAvailability(productId, userId, normalizedDate, Boolean(isBusy));
+  return setOwnedProductAvailability(productId, storeId, actorId, normalizedDate, Boolean(isBusy));
 }
 export function getProductBookingSlots(productId) { return findProductBookingSlots(productId); }
 

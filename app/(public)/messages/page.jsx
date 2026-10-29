@@ -11,6 +11,7 @@ export default function Messages() {
   const { user, isLoaded } = useUser()
   const currentUserId = user?.id
   const [conversations, setConversations] = useState([])
+  const [activeStore, setActiveStore] = useState(null)
   const [active, setActive] = useState(null)
   const [messages, setMessages] = useState([])
   const [text, setText] = useState("")
@@ -27,6 +28,7 @@ export default function Messages() {
       const data = await res.json()
       if (!res.ok) throw new Error(data?.error || `Failed to load conversations (${res.status})`)
       setConversations(data.conversations || [])
+      setActiveStore(data.activeStore || null)
     } catch (error) {
       setLoadError(error.message || "Failed to load conversations")
       clientLogger.error("Failed to load conversations")
@@ -69,7 +71,7 @@ export default function Messages() {
         body.vendorId = active.vendorId
       } else {
         body.buyerId = active.buyerId
-        body.vendorId = currentUserId
+        body.vendorId = active.vendorId
       }
 
       const res = await fetch("/api/messages", {
@@ -110,6 +112,7 @@ export default function Messages() {
         if (conversationsResponse.ok) {
           const data = await conversationsResponse.json()
           setConversations(data.conversations || [])
+          setActiveStore(data.activeStore || null)
         }
 
         if (active?.id) {
@@ -159,7 +162,9 @@ export default function Messages() {
             <div className="md:col-span-1 border-r border-slate-200 bg-slate-50/50">
               <div className="p-4 border-b border-slate-200">
                 <h1 className="text-lg font-semibold text-slate-800">Messages</h1>
-                <p className="text-xs text-gray-400">Conversations</p>
+                <p className="text-xs text-gray-400">
+                  {activeStore ? `Workspace: ${activeStore.name}` : "Conversations"}
+                </p>
               </div>
               <div className="divide-y divide-slate-100 max-h-[70vh] overflow-y-auto">
                 {conversations.length === 0 ? (

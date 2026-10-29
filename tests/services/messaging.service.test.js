@@ -11,8 +11,12 @@ const prisma = vi.hoisted(() => ({
     updateMany: vi.fn(),
   },
 }));
+const { findAccessibleStore } = vi.hoisted(() => ({
+  findAccessibleStore: vi.fn(),
+}));
 
 vi.mock("@/lib/prisma", () => ({ default: prisma }));
+vi.mock("@/modules/stores", () => ({ findAccessibleStore }));
 
 import {
   findConversationsForUser,
@@ -49,6 +53,65 @@ describe("messaging inbox", () => {
       skip: 0,
       take: 26,
     }));
+  });
+
+  it("scopes vendor conversations to the selected store", async () => {
+    prisma.conversation.findMany.mockResolvedValue([]);
+
+    await findConversationsForUser("manager_1", { storeId: "landlord_store" });
+
+    expect(prisma.conversation.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { OR: [{ buyerId: "manager_1" }, { storeId: "landlord_store" }] },
+    }));
+  });
+
+  it("allows a store manager to read only conversations for their active store", async () => {
+    prisma.conversation.findUnique.mockResolvedValue({
+      id: "conversation_1",
+      buyerId: "buyer_1",
+      vendorId: "landlord_owner",
+      storeId: "landlord_store",
+      messages: [],
+      _count: { messages: 0 },
+    });
+
+    await expect(findConversationWithMessages("conversation_1", "manager_1", {
+      storeId: "landlord_store",
+    })).resolves.toMatchObject({ storeId: "landlord_store" });
+    await expect(findConversationWithMessages("conversation_1", "manager_1", {
+      storeId: "other_store",
+    })).rejects.toThrow("Forbidden");
+  });
+
+  it("allows an authorized store manager to reply as the store workspace", async () => {
+    findAccessibleStore.mockResolvedValue({ id: "landlord_store", userId: "landlord_owner" });
+    prisma.user.findUnique.mockImplementation(async ({ where }) => ({
+      id: where.id,
+      role: where.id === "buyer_1" ? "BUYER" : "VENDOR",
+      store: { id: `store_${where.id}` },
+    }));
+    const tx = {
+      conversation: {
+        findFirst: vi.fn().mockResolvedValue({ id: "conversation_1", subject: "Existing conversation" }),
+        create: vi.fn().mockResolvedValue({ id: "conversation_1", subject: null }),
+        update: vi.fn().mockResolvedValue({}),
+      },
+      message: { create: vi.fn().mockResolvedValue({ id: "message_1", body: "Hello" }) },
+    };
+    prisma.$transaction.mockImplementation((operation) => operation(tx));
+
+    await sendConversationMessage("manager_1", {
+      buyerId: "buyer_1",
+      vendorId: "landlord_owner",
+      storeId: "landlord_store",
+      body: "Hello",
+    });
+
+    expect(findAccessibleStore).toHaveBeenCalledWith("manager_1", "landlord_store");
+    expect(tx.conversation.findFirst).toHaveBeenCalledWith({
+      where: { buyerId: "buyer_1", vendorId: "landlord_owner", storeId: "landlord_store" },
+    });
+    expect(tx.conversation.create).not.toHaveBeenCalled();
   });
 
   it("returns the latest message page in chronological display order", async () => {

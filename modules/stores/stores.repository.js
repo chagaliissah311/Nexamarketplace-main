@@ -30,6 +30,13 @@ export function findOwnerStoreProfile(userId) {
     storeType: true, status: true, isActive: true,
   } });
 }
+export function findStoreProfileById(id) {
+  return prisma.store.findUnique({ where: { id }, select: {
+    id: true, userId: true, name: true, username: true, description: true, logo: true, bannerImage: true, gallery: true,
+    email: true, contact: true, address: true, town: true, city: true, subCounty: true, websiteUrl: true,
+    storeType: true, status: true, isActive: true,
+  } });
+}
 export function findVendorBalance(userId) { return prisma.vendorBalance.findUnique({ where: { userId }, select: { balance: true, heldAmount: true } }); }
 export function updateOwnerStore(id, data) {
   return prisma.store.update({ where: { id }, data, select: {
@@ -46,6 +53,21 @@ export function findOwnerDashboardSummary(userId) {
       tx.order.aggregate({ where: { storeId: store.id, status: "COMPLETED", isPaid: true }, _sum: { total: true } }),
       tx.order.count({ where: { storeId: store.id, status: { in: ["ORDER_PLACED", "BOOKING_REQUESTED", "CONFIRMED"] } } }),
       tx.product.count({ where: { storeId: store.id, isAvailable: true } }),
+    ]);
+    return { ...store, metrics: { totalRevenue: revenue._sum.total || 0, pendingOrders, activeProducts } };
+  });
+}
+export function findStoreDashboardSummary(storeId) {
+  return prisma.$transaction(async (tx) => {
+    const store = await tx.store.findUnique({
+      where: { id: storeId },
+      include: { _count: { select: { products: true, orders: true, conversationsAsVendor: true } } },
+    });
+    if (!store) return null;
+    const [revenue, pendingOrders, activeProducts] = await Promise.all([
+      tx.order.aggregate({ where: { storeId, status: "COMPLETED", isPaid: true }, _sum: { total: true } }),
+      tx.order.count({ where: { storeId, status: { in: ["ORDER_PLACED", "BOOKING_REQUESTED", "CONFIRMED"] } } }),
+      tx.product.count({ where: { storeId, isAvailable: true } }),
     ]);
     return { ...store, metrics: { totalRevenue: revenue._sum.total || 0, pendingOrders, activeProducts } };
   });

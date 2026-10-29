@@ -11,7 +11,9 @@ import {
   findLandlordVerification,
   findPublicMarketplaceStores,
   findOwnerDashboardSummary,
+  findStoreDashboardSummary,
   findOwnerStoreProfile,
+  findStoreProfileById,
   findVendorBalance,
   updateApprovedStoreActivity,
   updateOwnerStore,
@@ -62,8 +64,26 @@ export async function getOwnerStoreProfile(userId) {
     earnings: summarizeSellerEarnings(ledgerEntries),
   };
 }
+export async function getStoreProfileForViewer(userId, storeId) {
+  const store = await findStoreProfileById(storeId);
+  if (!store) return null;
+  const isOwner = store.userId === userId;
+  const { userId: ownerId, ...profile } = store;
+  if (!isOwner) return { ...profile, isOwner: false };
+  const [balance, ledgerEntries] = await Promise.all([
+    findVendorBalance(ownerId),
+    getSellerEarningsSummary(ownerId),
+  ]);
+  return {
+    ...profile,
+    isOwner: true,
+    vendorBalance: { balance: Number(balance?.balance || 0), heldAmount: Number(balance?.heldAmount || 0) },
+    earnings: summarizeSellerEarnings(ledgerEntries),
+  };
+}
 export function saveOwnerStoreProfile(id, data) { return updateOwnerStore(id, data); }
 export function getOwnerDashboardSummary(userId) { return findOwnerDashboardSummary(userId); }
+export function getStoreDashboardSummary(storeId) { return findStoreDashboardSummary(storeId); }
 export function setApprovedStoreActivity(userId, isActive) { return updateApprovedStoreActivity(userId, isActive); }
 export function getStoreForOwner(userId) { return findStoreForOwner(userId); }
 export function getLandlordVerification(storeId) { return findLandlordVerification(storeId); }

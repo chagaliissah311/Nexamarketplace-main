@@ -1,4 +1,4 @@
-import { findApprovedStoreForOwner } from "@/modules/stores";
+import { getCurrentAccessibleStore } from "@/modules/stores";
 import { listOwnerStoreProducts, removeOwnedProduct, setOwnedProductAvailability } from "@/modules/catalog";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
@@ -20,9 +20,15 @@ export async function GET(request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const store = await findApprovedStoreForOwner(userId);
+    const store = await getCurrentAccessibleStore(userId, request);
     if (!store) {
+      if (new URL(request.url).searchParams.has("storeId")) {
+        return NextResponse.json({ error: "Store not found or access denied" }, { status: 403 });
+      }
       return NextResponse.json({ products: [], nextCursor: null, hasMore: false }, { status: 200 });
+    }
+    if (store.status !== "approved" || !store.isActive) {
+      return NextResponse.json({ error: "Store not found or not approved" }, { status: 403 });
     }
 
     const ip = request.headers.get("x-forwarded-for") || "global";
@@ -77,10 +83,11 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const store = await findApprovedStoreForOwner(userId);
+    const store = await getCurrentAccessibleStore(userId, request);
     if (!store) {
       return NextResponse.json({ error: "Store not found or not approved" }, { status: 403 });
     }
+    if (store.status !== "approved" || !store.isActive) return NextResponse.json({ error: "Store not found or not approved" }, { status: 403 });
 
     const body = await request.json();
     const { productId, isAvailable } = body || {};
@@ -114,10 +121,11 @@ export async function DELETE(request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const store = await findApprovedStoreForOwner(userId);
+    const store = await getCurrentAccessibleStore(userId, request);
     if (!store) {
       return NextResponse.json({ error: "Store not found or not approved" }, { status: 403 });
     }
+    if (store.status !== "approved" || !store.isActive) return NextResponse.json({ error: "Store not found or not approved" }, { status: 403 });
 
     const body = await request.json();
     const { productId } = body || {};

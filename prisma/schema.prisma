@@ -73,6 +73,7 @@ model User {
   fundraisingAuditLogs AuditLog[] @relation("FundraisingAuditActor")
   fundraisingAdminMembership FundraisingAdminMembership? @relation("FundraisingAdminMember")
   fundraisingAdminGrants FundraisingAdminMembership[] @relation("FundraisingAdminGrantor")
+  storeAccesses              StoreAccess[]       @relation("StoreAccessUser")
   ambassadorProfile             Ambassador?
 }
 
@@ -328,8 +329,26 @@ model Store {
   conversationsAsVendor Conversation[] @relation("VendorStore")
   landlordVerification  LandlordVerification?
   serviceBookings       ServiceBooking[]
+  accessGrants          StoreAccess[]   @relation("StoreAccessStore")
 
   @@index([name])
+}
+
+model StoreAccess {
+  id         String    @id @default(cuid())
+  userId     String
+  storeId    String
+  grantedBy  String
+  revokedBy  String?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user    User   @relation("StoreAccessUser", fields: [userId], references: [id], onDelete: Cascade)
+  store   Store  @relation("StoreAccessStore", fields: [storeId], references: [id], onDelete: Cascade)
+  @@unique([userId, storeId])
+  @@index([storeId, revokedAt])
+  @@index([userId, revokedAt])
 }
 
 model LandlordVerification {
