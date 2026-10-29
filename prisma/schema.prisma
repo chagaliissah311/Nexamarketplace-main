@@ -179,7 +179,8 @@ model Order {
   total                    Decimal       @db.Decimal(10, 2)
   platformFee              Decimal       @default(0.00) @db.Decimal(10, 2)
   status                   OrderStatus   @default(ORDER_PLACED)
-  userId                   String
+  userId                     String?
+  guestCheckoutId            String?
   storeId                  String
   isPaid                   Boolean       @default(false)
   invoiceCode              String?       @unique
@@ -219,7 +220,8 @@ model Order {
   dispute                  Dispute?
 
   store        Store         @relation(fields: [storeId], references: [id])
-  user         User          @relation("BuyerRelation", fields: [userId], references: [id])
+  user          User?          @relation("BuyerRelation", fields: [userId], references: [id], onDelete: Restrict)
+  guestCheckout GuestCheckout? @relation(fields: [guestCheckoutId], references: [id], onDelete: SetNull)
   orderItems   OrderItem[]
   bookingSlots BookingSlot[]
   refunds      Refund[]
@@ -228,6 +230,7 @@ model Order {
   commissions  Commission[]
 
   @@index([userId])
+  @@index([guestCheckoutId])
   @@index([storeId])
   @@index([status])
   @@index([checkoutRequestId])
@@ -237,6 +240,21 @@ model Order {
   @@index([payheroReference])
   @@index([payheroMerchantReference])
   @@index([ambassadorId])
+}
+
+model GuestCheckout {
+  id        String   @id @default(cuid())
+  requestId String   @unique
+  tokenHash String   @unique
+  name      String
+  email     String
+  phone     String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orders    Order[]
+
+  @@index([expiresAt])
 }
 
 model OrderItem {
@@ -346,6 +364,7 @@ model StoreAccess {
 
   user    User   @relation("StoreAccessUser", fields: [userId], references: [id], onDelete: Cascade)
   store   Store  @relation("StoreAccessStore", fields: [storeId], references: [id], onDelete: Cascade)
+
   @@unique([userId, storeId])
   @@index([storeId, revokedAt])
   @@index([userId, revokedAt])
@@ -615,7 +634,7 @@ model DisputeTimeline {
 model Refund {
   id                String       @id @default(cuid())
   orderId           String
-  userId            String
+  userId            String?
   amount            Decimal      @db.Decimal(10, 2)
   reason            String?
   status            RefundStatus @default(PENDING)
@@ -628,7 +647,7 @@ model Refund {
   updatedAt         DateTime     @updatedAt
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                  User?                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   commissionAdjustments CommissionAdjustment[]
 
   @@index([orderId])
@@ -1569,14 +1588,14 @@ model EventAuditLog {
 model EventWaitlistEntry {
   id        String   @id @default(cuid())
   eventId   String
-  userId    String
+  userId    String?
   email     String
   status    String   @default("WAITING")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user  User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([eventId])
   @@index([userId])

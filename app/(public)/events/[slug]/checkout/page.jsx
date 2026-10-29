@@ -8,10 +8,10 @@ import { admissionTiers, isAuditionOnly } from "@/lib/eventTicketing";
 import EventTicketSelector from "@/components/EventTicketSelector";
 import { ticketAvailability } from "@/lib/ticketAvailability";
 import { useUser } from "@clerk/nextjs";
-import { signInHref } from "@/lib/authReturn";
 import { CheckCircle2, ChevronLeft, LockKeyhole, Smartphone, Ticket } from "lucide-react";
 import toast from "react-hot-toast";
 import { checkoutDestination } from "@/lib/checkoutDestination";
+import { signInHref } from "@/lib/authReturn";
 import { ENABLED_PAYMENT_PROVIDERS, PAYMENT_PROVIDER_LABELS } from "@/lib/paymentProviders";
 import { captureAmbassadorReferral, getStoredAmbassadorReferral } from "@/lib/ambassadorReferralClient";
 
@@ -20,10 +20,7 @@ function EventCheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const referralCode = searchParams.get("ref");
-  const { isLoaded, isSignedIn } = useUser();
-  useEffect(() => {
-    if (isLoaded && !isSignedIn) router.replace(signInHref(`${window.location.pathname}${window.location.search}${window.location.hash}`));
-  }, [isLoaded, isSignedIn, router]);
+  const { isSignedIn } = useUser();
   const [event, setEvent] = useState(null);
   const [tierId, setTierId] = useState("");
   const [quantity, setQuantity] = useState(1);
@@ -38,6 +35,7 @@ function EventCheckoutContent() {
   const referralCapturePromise = useRef(Promise.resolve());
 
   const [loadError, setLoadError] = useState("");
+  const guestCheckoutRequestId = useRef(null);
   useEffect(() => {
     if (!slug || !referralCode) {
       referralCapturePromise.current = Promise.resolve();
@@ -115,13 +113,14 @@ function EventCheckoutContent() {
   }
 
   async function pay() {
-    if (!isLoaded || !isSignedIn) return;
     if (!tier || !ticketAvailability(tier).available || quantity > remaining) return toast.error("This ticket is no longer available in that quantity. Choose another ticket.");
     if (!tier || !event?.productId || !attendee.name.trim() || !attendee.email.trim() || !attendee.phone.trim()) return toast.error("Complete the attendee and ticket details.");
     setProcessing(true);
     try {
       await referralCapturePromise.current;
-      const reference = crypto.randomUUID();
+      const checkoutRequestId = isSignedIn
+        ? crypto.randomUUID()
+        : guestCheckoutRequestId.current || (guestCheckoutRequestId.current = crypto.randomUUID());
       const tracking = new URLSearchParams(window.location.search);
       const orderResponse = await fetch("/api/order", {
         method: "POST",
@@ -130,7 +129,8 @@ function EventCheckoutContent() {
           items: [{ productId: event.productId, quantity, ticketTierId: tier.id, attendeeData: attendee }],
           paymentMethod,
           paymentPhone: attendee.phone,
-          checkoutRequestId: reference,
+          checkoutRequestId: checkoutRequestId,
+          guestContact: attendee,
           couponCode: couponCode || undefined,
           ambassadorPromoCode: ambassadorPromoCode || undefined,
           referralTokenFallback: getStoredAmbassadorReferral() || undefined,
@@ -141,6 +141,9 @@ function EventCheckoutContent() {
       });
       const orderPayload = await orderResponse.json();
       if (!orderResponse.ok) throw new Error(orderPayload.error || "Checkout could not be created");
+      if (orderPayload.guestAccessEmailSent === false) {
+        toast.error("Checkout is ready, but the private access email could not be sent. Keep this browser open to retrieve your ticket.");
+      }
       if (orderPayload.ambassadorPromoIgnored) toast.error("The ambassador code could not be applied. Checkout continued.");
       const orderIds = orderPayload.orders.map((order) => order.id);
       const payableTotal = orderPayload.orders.reduce((sum, order) => sum + Number(order.total), 0);
@@ -155,18 +158,21 @@ function EventCheckoutContent() {
       const payload = await response.json();
       if (!response.ok || !payload.success) throw new Error(payload.error || "M-Pesa could not be started");
       toast.success("Confirm payment on your phone. Your ticket is issued only after M-Pesa confirms payment.");
-      router.push(checkoutDestination(orderPayload.orders, [{ ticketTierId: tier.id }]));
+      router.push(isSignedIn
+        ? checkoutDestination(orderPayload.orders, [{ ticketTierId: tier.id }])
+        : "/guest/tickets?payment=pending");
     } catch (error) { toast.error(error.message); } finally { setProcessing(false); }
   }
 
   if (loadError) return <div role="alert" className="mx-auto max-w-3xl px-4 py-16">{loadError} <Link href={`/events/${slug}`} className="underline">Back to event</Link></div>;
-  if (!event || !isLoaded || !isSignedIn) return <div className="mx-auto max-w-3xl px-4 py-16 text-slate-500">Loading secure checkout...</div>;
+  if (!event) return <div className="mx-auto max-w-3xl px-4 py-16 text-slate-500">Loading ticket checkout...</div>;
   return <main className="mx-auto max-w-6xl px-4 py-10 text-slate-700">
     <Link href={`/events/${slug}`} className="inline-flex items-center gap-2 text-sm font-semibold"><ChevronLeft className="h-4 w-4" />Back to event</Link>
     <div className="mt-5"><EventTicketSelector event={event} selectedId={tierId} onSelect={(id) => { setTierId(id); setQuantity(1); }} /></div>
     <div className="mt-5 grid gap-6 lg:grid-cols-[1.3fr_.7fr]">
       <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div><p className="text-xs font-semibold uppercase tracking-widest text-violet-600">Secure checkout</p><h1 className="mt-2 text-2xl font-bold text-slate-900">{event.title}</h1><p className="mt-1 text-sm text-slate-500">1. Ticket & quantity -&gt; 2. Attendee -&gt; 3. Payment -&gt; 4. Confirmation</p></div>
+        {!isSignedIn && <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">You can check out as a guest. <Link className="font-semibold underline" href={signInHref(`/events/${encodeURIComponent(slug)}/checkout`)}>Sign in instead</Link></p>}
         <div><h2 className="font-semibold text-slate-900">1. Ticket quantity</h2>
           <label className="mt-3 block text-sm font-semibold">Quantity <select value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} className="ml-3 rounded-lg border border-slate-200 px-3 py-2">{Array.from({ length: Math.min(10, remaining) }, (_, i) => i + 1).map((value) => <option key={value}>{value}</option>)}</select></label>
         </div>

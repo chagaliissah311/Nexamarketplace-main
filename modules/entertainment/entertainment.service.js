@@ -219,7 +219,7 @@ export async function createEventForProduct(product, extra = {}, db = prisma) {
   return event;
 }
 
-export async function createPurchaseEntitlements({ userId, orderId, product, quantity = 1, ticketTierId = null, attendeeData = null, db = prisma }) {
+export async function createPurchaseEntitlements({ userId, orderId, product, quantity = 1, ticketTierId = null, attendeeData = null, db = prisma, capacityReserved = false, sendEmail = true }) {
   if (!product?.id || !orderId) return [];
 
   const metadata = buildAccessMetadata(product, quantity);
@@ -276,7 +276,7 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
           data: {
             eventId: event.id,
             userId,
-            email: "waitlist@local.invalid",
+            email: attendeeData?.email || "waitlist@local.invalid",
             status: "WAITING",
           },
         });
@@ -308,10 +308,10 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
         });
         created.push(ticket);
 
-        if (db.eventTicketTier.update) await db.eventTicketTier.update({ where: { id: tier.id }, data: { soldCount: { increment: 1 } } });
+        if (!capacityReserved && db.eventTicketTier.update) await db.eventTicketTier.update({ where: { id: tier.id }, data: { soldCount: { increment: 1 } } });
         if (db.eventAuditLog?.create) await db.eventAuditLog.create({ data: { eventId: event.id, ticketId: ticket.id, actorId: userId, action: "TICKET_ISSUED", details: { orderId, tier: tier.name } } });
 
-        if (attendeeData?.email || buyer?.email) {
+        if (sendEmail && (attendeeData?.email || buyer?.email)) {
           try {
             await sendTicketEmail({
               to: attendeeData?.email || buyer.email,
@@ -322,7 +322,9 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
               eventDate: event.startsAt ? new Date(event.startsAt).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" }) : product.eventDate ? new Date(product.eventDate).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" }) : "To be confirmed",
               venue: event.venue || product.location || "Venue to be confirmed",
               qrCodeUrl: ticket.qrCode || qrCode,
-              receiptUrl: `https://nexafriqa.com/orders?ticket=${ticket.ticketCode}`,
+              receiptUrl: userId ? `https://nexafriqa.com/orders?ticket=${ticket.ticketCode}` : `${process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com"}/guest/tickets`,
+              ticketAccessUrl: userId ? undefined : `${process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com"}/guest/tickets`,
+              guestCheckout: !userId,
             });
           } catch (error) {
             if (db.eventAuditLog?.create) await db.eventAuditLog.create({ data: { eventId: event.id, ticketId: ticket.id, actorId: userId, action: "TICKET_EMAIL_FAILED", details: { message: String(error?.message || "Delivery failed").slice(0, 300) } } });

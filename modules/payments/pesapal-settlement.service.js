@@ -4,7 +4,7 @@ import { getSellerNetAmount, recordOrderEarnings } from "@/modules/earnings/inde
 import { getPesapalTransactionStatus } from "@/lib/pesapal";
 import logger from "@/lib/logger";
 import { amountsMatch, getPesapalAmount, normalizePesapalStatus, PAYMENT_RESULT } from "./payment-state.js";
-import { findPendingPesapalTrackingIds, findPesapalOrders, findPesapalTrackingIdByMerchantReference, runPaymentTransaction } from "./payments.repository.js";
+import { findPendingPesapalTrackingIds, findPesapalOrders, findPesapalTrackingIdByMerchantReference, reserveTicketTierInventory, runPaymentTransaction } from "./payments.repository.js";
 import { queueOrderFulfillment } from "@/modules/orders";
 import { isTicketPurchase } from "@/lib/checkoutDestination";
 import {
@@ -107,6 +107,7 @@ export async function settlePesapalPayment(trackingId, merchantReference) {
         capacityExceeded = true;
       }
     }
+    if (!capacityExceeded && !await reserveTicketTierInventory(tx, fulfillableOrders)) capacityExceeded = true;
 
     for (const order of fulfillableOrders) {
       if (capacityExceeded) await tx.order.update({ where: { id: order.id }, data: { status: "REQUIRES_REVIEW" } });

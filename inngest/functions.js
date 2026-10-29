@@ -175,7 +175,7 @@ export const fulfillPaidOrders = inngest.createFunction(
             await createPurchaseEntitlements({
               userId: currentOrder.userId, orderId, product: item.product, quantity: item.quantity,
               ticketTierId: item.ticketTierId, attendeeData: item.attendeeData, db: tx, sendEmail: false,
-              capacityReserved: true,
+              capacityReserved: Boolean(item.ticketTierId),
             });
           }
           shouldReturnTickets = true;
@@ -184,7 +184,7 @@ export const fulfillPaidOrders = inngest.createFunction(
         if (!shouldReturnTickets) return [];
         return prisma.ticket.findMany({
           where: { orderId, status: "ACTIVE" },
-          include: { event: true, tier: true, user: true },
+          include: { event: true, tier: true, user: true, order: { select: { guestCheckoutId: true } } },
         });
       });
       if (!tickets.length) continue;
@@ -192,7 +192,7 @@ export const fulfillPaidOrders = inngest.createFunction(
       await step.run(`email-tickets-${orderId}`, async () => {
         const activeTickets = await prisma.ticket.findMany({
           where: { orderId, status: "ACTIVE" },
-          include: { event: true, tier: true, user: true },
+          include: { event: true, tier: true, user: true, order: { select: { guestCheckoutId: true } } },
         });
         for (const ticket of activeTickets) {
           const recipient = ticket.attendeeEmail || ticket.user?.email;
@@ -202,7 +202,13 @@ export const fulfillPaidOrders = inngest.createFunction(
             eventTitle: ticket.event?.title || "Event ticket", ticketCode: ticket.ticketCode,
             ticketTier: ticket.tier?.name || "Standard Admission", eventDate: ticket.event?.startsAt ? new Date(ticket.event.startsAt).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" }) : "To be confirmed",
             venue: ticket.event?.venue || "Venue to be confirmed", qrCodeUrl: ticket.qrCode,
-            receiptUrl: `https://nexaafriqa.com/orders?ticket=${ticket.ticketCode}`,
+            receiptUrl: ticket.order?.guestCheckoutId
+              ? `${process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com"}/guest/tickets`
+              : `https://nexaafriqa.com/orders?ticket=${ticket.ticketCode}`,
+            ticketAccessUrl: ticket.order?.guestCheckoutId
+              ? `${process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com"}/guest/tickets`
+              : undefined,
+            guestCheckout: Boolean(ticket.order?.guestCheckoutId),
           });
         }
       });

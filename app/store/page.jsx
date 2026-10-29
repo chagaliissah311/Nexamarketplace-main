@@ -131,7 +131,7 @@ export default function Dashboard() {
     .filter((order) => order.orderItems?.some((item) => item.product?.category === 'KENYAN_RENTAL_HOUSES'))
     .map((order) => ({
       ...order,
-      client: order.user,
+      client: order.user || order.guestCheckout,
       unit: { property: { name: order.orderItems?.[0]?.product?.name || 'Rental property' } },
     }))
 
@@ -141,7 +141,7 @@ export default function Dashboard() {
       ...order,
       serviceName: order.orderItems?.map((item) => item.product?.name).filter(Boolean).join(', ') || 'Marketplace order',
       notes: order.buyerNotes || 'No customer notes',
-      client: order.user,
+      client: order.user || order.guestCheckout,
       vendor: null,
     }))
 

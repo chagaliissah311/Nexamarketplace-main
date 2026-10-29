@@ -152,6 +152,7 @@ function refundInclude() {
         paymentPhone: true,
         mpesaPhone: true,
         user: { select: { email: true, phoneNumber: true } },
+        guestCheckout: { select: { email: true, phone: true } },
         tickets: {
           select: {
             id: true,
@@ -210,6 +211,7 @@ export async function listTicketRefundEligibleOrders({ page = 1, pageSize = 25 }
       paymentPhone: true,
       mpesaPhone: true,
       user: { select: { email: true, phoneNumber: true } },
+      guestCheckout: { select: { email: true, phone: true } },
       orderItems: { select: { quantity: true } },
       tickets: {
         select: {

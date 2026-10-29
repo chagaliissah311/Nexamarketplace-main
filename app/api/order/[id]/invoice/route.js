@@ -39,7 +39,10 @@ export async function GET(request, { params }) {
     }));
 
     const pdfBuffer = await startSpan("invoice.pdf_generate", async () =>
-      generateInvoicePDF(order, order.user, items, order.store)
+      generateInvoicePDF(order, order.user || {
+        name: order.guestCheckout?.name || "Guest buyer",
+        email: order.guestCheckout?.email || "",
+      }, items, order.store)
     );
 
     const filename = `invoice-${order.invoiceCode}.pdf`;

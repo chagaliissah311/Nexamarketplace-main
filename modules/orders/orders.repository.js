@@ -45,6 +45,7 @@ export function findOrderForInvoice(id) {
     where: { id },
     include: {
       user: true,
+      guestCheckout: { select: { name: true, email: true, phone: true } },
       store: true,
       orderItems: { include: { product: true } },
     },
@@ -70,6 +71,7 @@ export function issueOrderInvoice(id, invoiceCode) {
       where: { id },
       include: {
         user: true,
+        guestCheckout: { select: { name: true, email: true, phone: true } },
         store: true,
         orderItems: { include: { product: true } },
       },
@@ -102,6 +104,7 @@ export function findStoreOrders(storeId, status, page, limit) {
     where: { storeId, ...(status ? { status } : {}) },
     include: {
       user: { select: { id: true, name: true, email: true, phoneNumber: true } },
+      guestCheckout: { select: { name: true, email: true, phone: true } },
       orderItems: { include: { product: { select: { id: true, name: true, images: true, category: true, type: true, downloadUrl: true } } } },
       bookingSlots: true,
       refunds: true,

@@ -47,8 +47,8 @@ export async function getAdminDashboard() {
   const externalIncome = Number(dashboard.externalIncome || 0);
   const externalExpenses = Number(dashboard.externalExpenses || 0);
   const totalMoneyReceived = marketplaceRevenue + serviceBookingRevenue + votingRevenue + externalIncome;
-  const currentUsers = new Set(current.map((order) => order.userId)).size;
-  const previousUsers = new Set(previous.map((order) => order.userId)).size;
+  const currentUsers = new Set(current.map((order) => order.userId).filter(Boolean)).size;
+  const previousUsers = new Set(previous.map((order) => order.userId).filter(Boolean)).size;
   const revenueByDay = new Map();
   for (let day = 29; day >= 0; day -= 1) {
     const date = new Date(now - day * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);

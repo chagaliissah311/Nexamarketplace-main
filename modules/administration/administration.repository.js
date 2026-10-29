@@ -33,7 +33,7 @@ export async function readAdminDashboard() {
     prisma.order.aggregate({ where: { isPaid: true }, _sum: { total: true } }),
     prisma.order.findMany({
       take: 8, orderBy: { createdAt: "desc" },
-      select: { id: true, total: true, status: true, createdAt: true, user: { select: { name: true, email: true } } },
+      select: { id: true, total: true, status: true, createdAt: true, user: { select: { name: true, email: true } }, guestCheckout: { select: { name: true, email: true } } },
     }),
     safeCount(prisma.contributorApplication),
     safeCount(prisma.contributorApplication, { where: { status: "PENDING" } }),

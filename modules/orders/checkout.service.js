@@ -3,6 +3,11 @@ import prisma from "@/lib/prisma";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
 import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
 import { resolveAmbassadorAttribution } from "@/modules/ambassadors/index.js";
+import {
+  findGuestCheckoutByRequestId,
+  getGuestTicketAccessExpiry,
+  isGuestTicketCheckoutEnabled,
+} from "./guest-checkout.service.js";
 
 function isValidItem(item) {
   if (!item || typeof item !== "object") return false;
@@ -13,9 +18,16 @@ function isValidItem(item) {
   return true;
 }
 
-export async function placeOrder(userId, { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, shippingAddress, couponCode, checkoutRequestId, marketingSource, marketingMedium, marketingCampaign, ambassadorPromoCode, referralTokens = [] }) {
+export async function placeOrder(userId, { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, shippingAddress, couponCode, checkoutRequestId, marketingSource, marketingMedium, marketingCampaign, ambassadorPromoCode, referralTokens = [], guestCheckout = null }) {
   if (!Array.isArray(items) || items.length === 0) {
     throw new Error("Invalid items");
+  }
+
+  if (!userId && (!guestCheckout || !isGuestTicketCheckoutEnabled())) {
+    throw new Error("Guest ticket checkout is disabled");
+  }
+  if (!userId && paymentMethod !== "PAYHERO") {
+    throw new Error("Guest ticket checkout only supports PayHero payments");
   }
 
   if (!isPaymentProviderEnabled(paymentMethod)) {
@@ -35,12 +47,29 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
     throw new Error("No valid items");
   }
 
+  if (!userId) {
+    const existing = await findGuestCheckoutByRequestId(guestCheckout.requestId);
+    if (existing) {
+      if (existing.tokenHash !== guestCheckout.tokenHash || existing.expiresAt <= new Date()) {
+        throw new Error("GUEST_CHECKOUT_REPLAY_FORBIDDEN");
+      }
+      const previousOrders = await prisma.order.findMany({
+        where: { guestCheckoutId: existing.id },
+        include: { orderItems: true },
+        orderBy: { createdAt: "asc" },
+      });
+      if (previousOrders.length) return previousOrders;
+      throw new Error("GUEST_CHECKOUT_REPLAY_FORBIDDEN");
+    }
+  }
+
   const productIds = [...new Set(sanitizedItems.map((item) => item.productId))];
 
   let coupon = null;
   if (couponCode) {
     coupon = await prisma.coupon.findUnique({ where: { code: String(couponCode).trim().toUpperCase() } });
     if (!coupon || new Date(coupon.expiresAt) <= new Date()) throw new Error("Coupon is invalid or expired");
+    if (!userId && coupon.forNewUser) throw new Error("This coupon is for new users only");
     if (coupon.forNewUser && await prisma.order.findFirst({ where: { userId }, select: { id: true } })) throw new Error("This coupon is for new users only");
     const discount = Number(coupon.discount);
     if (!Number.isFinite(discount) || discount <= 0 || discount > 100) throw new Error("Coupon discount is invalid");
@@ -64,12 +93,15 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
             status: true,
             ticketingEnabled: true,
             ambassadorDiscountRate: true,
+            startsAt: true,
             ticketTiers: true,
           },
         },
       },
     }),
-    prisma.user.findUnique({ where: { id: userId }, select: { role: true, email: true, phoneNumber: true } }),
+    userId
+      ? prisma.user.findUnique({ where: { id: userId }, select: { role: true, email: true, phoneNumber: true } })
+      : Promise.resolve(null),
   ]);
 
   if (products.length !== productIds.length) {
@@ -85,20 +117,43 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
     throw new Error("Admin accounts cannot place orders. Use a buyer account.");
   }
 
+  if (!userId) {
+    const guestContact = guestCheckout.contact;
+    if (sanitizedItems.reduce((sum, item) => sum + item.quantity, 0) > 10) {
+      throw new Error("Guest ticket quantity cannot exceed 10");
+    }
+    if (
+      products.some((product) => !product.event || !["IN_PERSON_SESSION", "LIVE_STREAM_EVENT"].includes(product.type)) ||
+      sanitizedItems.some((item) => !item.ticketTierId) ||
+      sanitizedItems.some((item) => !item.attendeeData ||
+        !String(item.attendeeData.name || "").trim() ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(item.attendeeData.email || ""))) ||
+      !guestContact ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestContact.email || "") ||
+      !String(guestContact.name || "").trim() ||
+      !String(guestContact.phone || "").trim()
+    ) {
+      throw new Error("Guest checkout is only available for tickets and requires valid contact details");
+    }
+  }
+
   const storeIds = [...new Set(products.map((p) => p.storeId))];
   const storeOwners = await prisma.store.findMany({
     where: { id: { in: storeIds } },
-    select: { id: true, userId: true },
+    select: { id: true, userId: true, user: { select: { email: true, phoneNumber: true } } },
   });
-  const storeOwnerMap = Object.fromEntries(storeOwners.map((s) => [s.id, s.userId]));
+  const storeOwnerMap = Object.fromEntries(storeOwners.map((s) => [s.id, s]));
 
   const itemsByStore = {};
   for (const item of sanitizedItems) {
     const product = products.find((p) => p.id === item.productId);
     if (!product) throw new Error("Product not found");
 
-    const storeOwnerId = storeOwnerMap[product.storeId];
-    if (storeOwnerId === userId) {
+    const storeOwner = storeOwnerMap[product.storeId];
+    if (storeOwner?.userId === userId || (!userId && (
+      storeOwner?.user?.email?.toLowerCase() === guestCheckout.contact.email.toLowerCase() ||
+      storeOwner?.user?.phoneNumber === guestCheckout.contact.phone
+    ))) {
       throw new Error("You cannot order your own products.");
     }
 
@@ -125,8 +180,8 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
 
   const buyer = {
     userId,
-    email: checkingUser?.email,
-    phoneNumber: checkingUser?.phoneNumber,
+    email: checkingUser?.email || guestCheckout?.contact?.email,
+    phoneNumber: checkingUser?.phoneNumber || guestCheckout?.contact?.phone,
     paymentPhone,
     attendeeEmails: sanitizedItems.map((item) => item.attendeeData?.email),
     attendeePhones: sanitizedItems.map((item) => item.attendeeData?.phone),
@@ -190,6 +245,23 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
   const paymentExpiresAt = new Date(now.getTime() + paymentTTL);
   const grandTotal = orderGroups.flatMap(({ lines }) => lines).reduce((sum, { item, unitPrice }) => sum + unitPrice * item.quantity, 0);
 
+  if (!userId) {
+    const latestEventStart = products
+      .map((product) => product.event?.startsAt)
+      .filter(Boolean)
+      .reduce((latest, startsAt) => new Date(startsAt) > latest ? new Date(startsAt) : latest, new Date(0));
+    transactionActions.push(prisma.guestCheckout.create({
+      data: {
+        requestId: guestCheckout.requestId,
+        tokenHash: guestCheckout.tokenHash,
+        name: String(guestCheckout.contact.name).trim().slice(0, 120),
+        email: String(guestCheckout.contact.email).trim().toLowerCase(),
+        phone: String(guestCheckout.contact.phone).trim().slice(0, 40),
+        expiresAt: getGuestTicketAccessExpiry(latestEventStart.getTime() ? latestEventStart : null, now),
+      },
+    }));
+  }
+
   for (const { storeId, lines, attribution } of orderGroups) {
     let storeTotal = 0;
     const orderItemsCreate = [];
@@ -230,7 +302,8 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
     transactionActions.push(
       prisma.order.create({
         data: {
-          userId,
+          ...(userId ? { userId } : {}),
+          ...(!userId ? { guestCheckout: { connect: { requestId: guestCheckout.requestId } } } : {}),
           storeId,
           total: orderTotal,
           paymentMethod,
@@ -260,14 +333,33 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
     );
   }
 
-  transactionActions.push(
-    prisma.user.update({
-      where: { id: userId },
-      data: { cart: {} },
-    })
-  );
+  if (userId) {
+    transactionActions.push(
+      prisma.user.update({
+        where: { id: userId },
+        data: { cart: {} },
+      })
+    );
+  }
 
-  const transactionResults = await prisma.$transaction(transactionActions);
+  let transactionResults;
+  try {
+    transactionResults = await prisma.$transaction(transactionActions);
+  } catch (error) {
+    if (!userId && error?.code === "P2002") {
+      const existing = await findGuestCheckoutByRequestId(guestCheckout.requestId);
+      if (existing?.tokenHash === guestCheckout.tokenHash) {
+        const previousOrders = await prisma.order.findMany({
+          where: { guestCheckoutId: existing.id },
+          include: { orderItems: true },
+          orderBy: { createdAt: "asc" },
+        });
+        if (previousOrders.length) return previousOrders;
+      }
+      throw new Error("GUEST_CHECKOUT_REPLAY_FORBIDDEN");
+    }
+    throw error;
+  }
   const orders = transactionResults.filter((res) => res && res.id && res.orderItems);
 
   return orders;

@@ -11,8 +11,135 @@ import {
 export function findPesapalCheckoutOrders(userId, orderIds) { return prisma.order.findMany({ where: { id: { in: orderIds }, userId, paymentMethod: "PESAPAL", isPaid: false }, select: { id: true, total: true } }); }
 export function findPesapalCheckoutUser(userId) { return prisma.user.findUnique({ where: { id: userId }, select: { email: true } }); }
 export function savePesapalCheckout(userId, orderIds, data) { return prisma.order.updateMany({ where: { id: { in: orderIds }, userId, isPaid: false }, data }); }
-export function findPayHeroCheckoutOrders(userId, orderIds) { return prisma.order.findMany({ where: { id: { in: orderIds }, userId, paymentMethod: "PAYHERO", isPaid: false }, select: { id: true, total: true } }); }
-export function savePayHeroCheckout(userId, orderIds, data) { return prisma.order.updateMany({ where: { id: { in: orderIds }, userId, isPaid: false }, data }); }
+export function findPayHeroCheckoutOrders(owner, orderIds) {
+  const where = owner.userId ? { userId: owner.userId } : { guestCheckoutId: owner.guestCheckoutId };
+  return prisma.order.findMany({
+    where: { id: { in: orderIds }, ...where, paymentMethod: "PAYHERO", isPaid: false },
+    select: {
+      id: true,
+      total: true,
+      payheroReference: true,
+      payheroMerchantReference: true,
+      paymentRedirectUrl: true,
+      paymentExpiresAt: true,
+      orderItems: { include: { product: { select: { type: true } } } },
+      guestCheckout: { select: { name: true, email: true } },
+    },
+  });
+}
+export function savePayHeroCheckout(owner, orderIds, data) {
+  const where = owner.userId
+    ? { userId: owner.userId, isPaid: false }
+    : { guestCheckoutId: owner.guestCheckoutId, payheroMerchantReference: data.payheroMerchantReference };
+  return prisma.order.updateMany({ where: { id: { in: orderIds }, ...where, isPaid: false }, data });
+}
+
+export async function claimGuestPayHeroCheckout(guestCheckoutId, orderIds, merchantReference, now) {
+  const pendingClaim = "GUEST_PAYHERO_CLAIM_RACE";
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const orders = await tx.order.findMany({
+        where: { id: { in: orderIds }, guestCheckoutId, paymentMethod: "PAYHERO", isPaid: false },
+        select: {
+          id: true,
+          payheroReference: true,
+          payheroMerchantReference: true,
+          paymentRedirectUrl: true,
+          paymentExpiresAt: true,
+        },
+      });
+      if (orders.length !== orderIds.length) return { state: "unavailable" };
+
+      const references = new Set(orders.map((order) => order.payheroMerchantReference).filter(Boolean));
+      if (references.size) {
+        if (references.size !== 1 || orders.some((order) => !references.has(order.payheroMerchantReference))) {
+          return { state: "unavailable" };
+        }
+        const [order] = orders;
+        if (orders.every((item) =>
+          item.payheroReference &&
+          item.paymentRedirectUrl &&
+          item.paymentExpiresAt > now &&
+          item.payheroReference === order.payheroReference &&
+          item.paymentRedirectUrl === order.paymentRedirectUrl
+        )) {
+          return { state: "ready", reference: order.payheroReference, redirectUrl: order.paymentRedirectUrl };
+        }
+        return {
+          state: orders.some((item) => item.paymentExpiresAt > now) ? "pending" : "expired",
+        };
+      }
+
+      const claimed = await tx.order.updateMany({
+        where: {
+          id: { in: orderIds },
+          guestCheckoutId,
+          paymentMethod: "PAYHERO",
+          isPaid: false,
+          payheroMerchantReference: null,
+        },
+        data: {
+          payheroMerchantReference: merchantReference,
+          paymentInitiatedAt: now,
+          paymentExpiresAt: new Date(now.getTime() + 15 * 60 * 1000),
+        },
+      });
+      if (claimed.count !== orderIds.length) throw new Error(pendingClaim);
+      return { state: "claimed" };
+    });
+  } catch (error) {
+    if (error?.message === pendingClaim) return { state: "pending" };
+    throw error;
+  }
+}
+
+export function releaseGuestPayHeroCheckout(guestCheckoutId, orderIds, merchantReference) {
+  return prisma.order.updateMany({
+    where: {
+      id: { in: orderIds },
+      guestCheckoutId,
+      isPaid: false,
+      payheroMerchantReference: merchantReference,
+    },
+    data: {
+      payheroMerchantReference: null,
+      paymentInitiatedAt: null,
+      paymentExpiresAt: null,
+    },
+  });
+}
+
+export async function reserveTicketTierInventory(tx, orders) {
+  const quantities = new Map();
+  for (const order of orders) {
+    for (const item of order.orderItems || []) {
+      if (item.ticketTierId) quantities.set(item.ticketTierId, (quantities.get(item.ticketTierId) || 0) + item.quantity);
+    }
+  }
+  if (!quantities.size) return true;
+
+  const tiers = new Map();
+  for (const tierId of [...quantities.keys()].sort()) {
+    const rows = await tx.$queryRaw`
+      SELECT "id", "soldCount", "capacity" FROM "EventTicketTier"
+      WHERE "id" = ${tierId} FOR UPDATE
+    `;
+    const tier = rows[0];
+    if (!tier || (tier.capacity != null && Number(tier.soldCount || 0) + quantities.get(tierId) > Number(tier.capacity))) {
+      return false;
+    }
+    tiers.set(tierId, tier);
+  }
+
+  for (const [tierId, tier] of tiers) {
+    const reserved = await tx.eventTicketTier.updateMany({
+      where: { id: tierId, soldCount: Number(tier.soldCount || 0) },
+      data: { soldCount: { increment: quantities.get(tierId) } },
+    });
+    if (reserved.count !== 1) throw new Error("TICKET_TIER_INVENTORY_CHANGED");
+  }
+  return true;
+}
 export function findPayHeroOrdersByReferences(references) {
   const referenceList = [...new Set((Array.isArray(references) ? references : [references]).filter(Boolean))];
   if (!referenceList.length) return Promise.resolve([]);
@@ -97,6 +224,7 @@ export async function settleVerifiedPayHeroOrders(references, amount, receipt, p
       const product = rows[0];
       if (Number(product?.maxCapacity) > 0 && Number(product.ticketsSold || 0) + quantities.get(productId) > Number(product.maxCapacity)) capacityExceeded = true;
     }
+    if (!capacityExceeded && !await reserveTicketTierInventory(tx, fulfillableOrders)) capacityExceeded = true;
     for (const order of fulfillableOrders) {
       if (capacityExceeded) await tx.order.update({ where: { id: order.id }, data: { status: "REQUIRES_REVIEW" } });
       if (order.store?.userId) {

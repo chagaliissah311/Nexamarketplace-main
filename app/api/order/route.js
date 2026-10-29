@@ -4,12 +4,21 @@ import { createHash } from "node:crypto";
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { placeOrder } from "@/modules/orders/index.js";
+import {
+  createGuestTicketAccessToken,
+  findGuestCheckoutByRequestId,
+  GUEST_TICKET_ACCESS_COOKIE,
+  GUEST_TICKET_ACCESS_TTL_SECONDS,
+  hashGuestTicketAccessToken,
+  isGuestTicketCheckoutEnabled,
+  placeOrder,
+} from "@/modules/orders/index.js";
 import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 import { createAuditLog } from "@/modules/administration";
 import { ensureAuthenticatedUser } from "@/lib/ensureAuthenticatedUser";
 import { AMBASSADOR_REFERRAL_COOKIE } from "@/lib/ambassadorAttribution";
+import { sendGuestTicketAccessEmail } from "@/lib/ticketEmail";
 
 const log = logger.child({ route: "/api/order" });
 const checkoutValidationMessages = new Set([
@@ -19,10 +28,18 @@ const checkoutValidationMessages = new Set([
   "One or more products are unavailable or invalid",
   "Admin accounts cannot place orders. Use a buyer account.",
   "Product not found",
+  "Guest checkout is only available for tickets and requires valid contact details",
+  "Guest ticket quantity cannot exceed 10",
+  "Guest ticket checkout only supports PayHero payments",
 ]);
 const attributionInputSchema = z.object({
   ambassadorPromoCode: z.string().trim().max(32).optional(),
   referralTokenFallback: z.string().max(2048).optional(),
+});
+const guestContactSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  email: z.string().trim().email().max(320),
+  phone: z.string().trim().min(7).max(40),
 });
 
 export const dynamic = "force-dynamic";
@@ -48,25 +65,31 @@ function isCheckoutValidationError(error) {
 export async function POST(request) {
   try {
     const { userId } = await auth();
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    // Clerk can authenticate a buyer before the asynchronous user webhook has
-    // populated our database. Orders reference the local User row, so make the
-    // checkout resilient to that synchronization race.
-    await ensureAuthenticatedUser(userId);
-
-    const ip = request.headers.get("x-forwarded-for") || "global";
-    const limit = await checkRateLimit(`order:${userId}:${ip}`, 10, 60000);
-    if (!limit.allowed) {
-      const retryAfterSeconds = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000));
-      return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } });
-    }
-
     const body = await request.json();
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+    }
+
+    if (!userId && !isGuestTicketCheckoutEnabled()) {
+      return NextResponse.json({ error: "Guest ticket checkout is disabled" }, { status: 403 });
+    }
+
+    if (userId) {
+      // Clerk can authenticate a buyer before the asynchronous user webhook has
+      // populated our database. Orders reference the local User row, so make the
+      // checkout resilient to that synchronization race.
+      await ensureAuthenticatedUser(userId);
+    }
+
+    const ip = (request.headers.get("x-forwarded-for") || "global").split(",")[0].trim();
+    const limit = await checkRateLimit(
+      userId ? `order:${userId}:${ip}` : `guest-ticket-order:${ip}`,
+      10,
+      60000,
+    );
+    if (!limit.allowed) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000));
+      return NextResponse.json({ error: "Too many requests", retryAfter: limit.resetAt }, { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } });
     }
 
     const attributionInput = attributionInputSchema.safeParse({
@@ -80,7 +103,7 @@ export async function POST(request) {
     let ambassadorPromoIgnored = false;
     if (ambassadorPromoCode) {
       const ipHash = createHash("sha256").update(ip).digest("hex");
-      const promoLimit = await checkRateLimit(`ambassador-promo-order:${userId}:${ipHash}`, 8, 60000, { failClosed: true });
+      const promoLimit = await checkRateLimit(`ambassador-promo-order:${userId || "guest"}:${ipHash}`, 8, 60000, { failClosed: true });
       if (!promoLimit.allowed) {
         ambassadorPromoCode = undefined;
         ambassadorPromoIgnored = true;
@@ -98,7 +121,27 @@ export async function POST(request) {
 
     const cookieStore = await cookies();
     const cookieReferralToken = cookieStore.get(AMBASSADOR_REFERRAL_COOKIE)?.value;
-    const orders = await placeOrder(userId, {
+    let guestToken = null;
+    let guestContact = null;
+    if (!userId) {
+      const parsedContact = guestContactSchema.safeParse(body.guestContact);
+      if (!parsedContact.success || typeof checkoutRequestId !== "string" || !z.string().uuid().safeParse(checkoutRequestId).success) {
+        return NextResponse.json({ error: "Provide valid attendee contact details and a checkout reference" }, { status: 400 });
+      }
+      guestContact = parsedContact.data;
+      const existing = await findGuestCheckoutByRequestId(checkoutRequestId);
+      if (existing) {
+        guestToken = cookieStore.get(GUEST_TICKET_ACCESS_COOKIE)?.value || null;
+        if (!guestToken || hashGuestTicketAccessToken(guestToken) !== existing.tokenHash || existing.expiresAt <= new Date()) {
+          return NextResponse.json({ error: "This checkout has already been created. Use the private link sent to your email." }, { status: 409 });
+        }
+        guestContact = { ...guestContact, name: existing.name, email: existing.email };
+      } else {
+        guestToken = createGuestTicketAccessToken();
+      }
+    }
+
+    const orders = await placeOrder(userId || null, {
       items,
       paymentMethod,
       paymentPhone,
@@ -115,23 +158,75 @@ export async function POST(request) {
       marketingCampaign,
       ambassadorPromoCode,
       referralTokens: [cookieReferralToken, attributionInput.data.referralTokenFallback].filter(Boolean),
+      ...(!userId ? {
+        guestCheckout: {
+          requestId: checkoutRequestId,
+          tokenHash: hashGuestTicketAccessToken(guestToken),
+          contact: guestContact,
+        },
+      } : {}),
     });
 
     log.info({ userId, orderCount: orders.length }, "Order placed successfully");
-    await createAuditLog({
-      userId,
-      entityType: "ORDER",
-      entityId: orders.map((o) => o.id).join(","),
-      action: "ORDER_CREATED",
-      details: { orderCount: orders.length, paymentMethod: body.paymentMethod },
-    });
-    return NextResponse.json({ message: "Orders created successfully", orders, ambassadorPromoIgnored }, { status: 201 });
+    if (userId) {
+      await createAuditLog({
+        userId,
+        entityType: "ORDER",
+        entityId: orders.map((o) => o.id).join(","),
+        action: "ORDER_CREATED",
+        details: { orderCount: orders.length, paymentMethod: body.paymentMethod },
+      });
+    }
+
+    let guestAccessEmailSent;
+    if (!userId) {
+      try {
+        const origin = process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXT_PUBLIC_SITE_URL || "https://nexaafriqa.com";
+        const accessUrl = new URL("/guest/tickets", origin);
+        accessUrl.hash = guestToken;
+        const delivery = await sendGuestTicketAccessEmail({
+          to: guestContact.email,
+          attendeeName: guestContact.name,
+          accessUrl: accessUrl.toString(),
+        });
+        guestAccessEmailSent = delivery.queued && delivery.provider !== "stub";
+        if (!guestAccessEmailSent) {
+          log.warn({ reason: delivery.reason || "email-provider-not-configured" }, "Guest ticket access email was not delivered");
+        }
+      } catch (error) {
+        guestAccessEmailSent = false;
+        log.error({ err: error }, "Guest ticket access email delivery failed");
+      }
+    }
+
+    const response = NextResponse.json({
+      message: "Orders created successfully",
+      orders,
+      ambassadorPromoIgnored,
+      ...(guestAccessEmailSent === undefined ? {} : { guestAccessEmailSent }),
+    }, { status: 201 });
+    if (!userId) {
+      response.cookies.set(GUEST_TICKET_ACCESS_COOKIE, guestToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: GUEST_TICKET_ACCESS_TTL_SECONDS,
+      });
+    }
+    return response;
   } catch (error) {
+    if (error.message === "Guest ticket checkout is disabled") {
+      return NextResponse.json({ error: "Guest ticket checkout is disabled" }, { status: 403 });
+    }
     if (error.message === "AMBASSADOR_COUPON_STACKING_NOT_ALLOWED") {
       return NextResponse.json({ error: "Choose either the existing coupon or the ambassador discount; discounts cannot be combined." }, { status: 400 });
     }
     if (error.message === "COUPON_MEMBERSHIP_UNAVAILABLE") {
       return NextResponse.json({ error: "Member-only coupons are temporarily unavailable. Please use another coupon or continue without one." }, { status: 503 });
+    }
+    if (error.message === "GUEST_CHECKOUT_REPLAY_FORBIDDEN") {
+      return NextResponse.json({ error: "This checkout has already been created. Use the private link sent to your email." }, { status: 409 });
     }
     if (isCheckoutValidationError(error)) {
       log.warn({ error: { message: error.message } }, "Order validation failed");
