@@ -1,11 +1,11 @@
 # Guest ticket checkout
 
 Guest checkout is limited to event tickets. It is controlled by the server-side
-environment variable `ENABLE_GUEST_TICKET_CHECKOUT`, which defaults to disabled
-when unset. Set it to the exact string `true` to enable it. Apply the guest
-ticket checkout Prisma migration before enabling the flag.
+environment variable `ENABLE_GUEST_TICKET_CHECKOUT` and is enabled by default.
+Set it to the exact string `false` to disable it. Apply the guest ticket checkout
+Prisma migration before accepting guest purchases.
 
-To disable guest checkout, set the variable to `false` or remove it and redeploy.
+To disable guest checkout, set the variable to `false` and redeploy.
 The server rejects new guest orders and guest payment initialization while
 disabled; authenticated ticket checkout remains available. Complete or resolve
 unpaid guest orders before disabling, because they cannot start payment while

@@ -117,6 +117,14 @@ describe("guest ticket checkout service", () => {
     }));
   });
 
+  it("allows guest ticket checkout by default when no opt-out is configured", async () => {
+    delete process.env.ENABLE_GUEST_TICKET_CHECKOUT;
+
+    const orders = await placeOrder(null, validInput());
+
+    expect(orders).toHaveLength(1);
+  });
+
   it("rejects guest checkout when the server flag is disabled", async () => {
     vi.stubEnv("ENABLE_GUEST_TICKET_CHECKOUT", "false");
 

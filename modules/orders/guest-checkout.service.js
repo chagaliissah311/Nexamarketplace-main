@@ -5,7 +5,7 @@ export const GUEST_TICKET_ACCESS_COOKIE = "nexa_guest_ticket_access";
 export const GUEST_TICKET_ACCESS_TTL_SECONDS = 60 * 60 * 24 * 365;
 
 export function isGuestTicketCheckoutEnabled() {
-  return process.env.ENABLE_GUEST_TICKET_CHECKOUT === "true";
+  return process.env.ENABLE_GUEST_TICKET_CHECKOUT !== "false";
 }
 
 export function createGuestTicketAccessToken() {
