@@ -91,8 +91,57 @@ export async function listGuestTicketAccess(token) {
           tier: { select: { name: true } },
         },
       },
+      orderItems: {
+        select: {
+          ticketTierId: true,
+          quantity: true,
+          attendeeData: true,
+          product: { select: { event: { select: { id: true } } } },
+        },
+      },
     },
   });
+
+  const eventIds = [...new Set(orders.flatMap((order) =>
+    order.orderItems.map((item) => item.product?.event?.id).filter(Boolean)
+  ))];
+  const attendeeEmails = [...new Set([
+    checkout.email,
+    ...orders.flatMap((order) => order.orderItems.map((item) => item.attendeeData?.email)),
+  ].filter((email) => typeof email === "string" && email.trim()).map((email) => email.trim().toLowerCase()))];
+
+  if (eventIds.length && attendeeEmails.length) {
+    const unlinkedTickets = await prisma.ticket.findMany({
+      where: {
+        orderId: null,
+        eventId: { in: eventIds },
+        attendeeEmail: { in: attendeeEmails, mode: "insensitive" },
+        status: { in: ["ACTIVE", "USED"] },
+      },
+      orderBy: { createdAt: "asc" },
+      select: {
+        eventId: true,
+        tierId: true,
+        ticketCode: true,
+        status: true,
+        qrCode: true,
+        attendeeName: true,
+        attendeeEmail: true,
+        price: true,
+        event: { select: { title: true, startsAt: true, venue: true } },
+        tier: { select: { name: true } },
+      },
+    });
+
+    for (const ticket of unlinkedTickets) {
+      const matchingOrder = orders.find((order) => order.orderItems.some((item) =>
+        item.product?.event?.id === ticket.eventId && (!item.ticketTierId || item.ticketTierId === ticket.tierId)
+      ));
+      if (matchingOrder && !matchingOrder.tickets.some((existing) => existing.ticketCode === ticket.ticketCode)) {
+        matchingOrder.tickets.push(ticket);
+      }
+    }
+  }
 
   return {
     buyerName: checkout.name,

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const prismaMock = vi.hoisted(() => ({
   guestCheckout: { findFirst: vi.fn() },
   order: { findMany: vi.fn() },
+  ticket: { findMany: vi.fn() },
 }));
 
 vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
@@ -27,6 +28,7 @@ describe("guest ticket access", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prismaMock.guestCheckout.findFirst.mockResolvedValue(checkout);
+    prismaMock.ticket.findMany.mockResolvedValue([]);
   });
 
   it("generates an unguessable token and stores only its one-way digest", () => {
@@ -93,6 +95,7 @@ describe("guest ticket access", () => {
         event: { title: "Test Event", startsAt: new Date(), venue: "Nairobi" },
         tier: { name: "General" },
       }],
+      orderItems: [{ ticketTierId: "tier-1", quantity: 1, attendeeData: null, product: { event: { id: "event-1" } } }],
     }]);
 
     const result = await listGuestTicketAccess(token);
@@ -119,6 +122,7 @@ describe("guest ticket access", () => {
         event: { title: "Test Event", startsAt: new Date(), venue: "Nairobi" },
         tier: { name: "General" },
       }],
+      orderItems: [],
     }]);
 
     const result = await listGuestTicketAccess(token);
@@ -127,5 +131,50 @@ describe("guest ticket access", () => {
       ticketCode: "TICKET-USED",
       status: "USED",
     })]);
+  });
+
+  it("recovers active credentials that have no order link but match this checkout's email and event tier", async () => {
+    prismaMock.order.findMany.mockResolvedValue([{
+      id: "order-1",
+      status: "CONFIRMED",
+      isPaid: true,
+      total: "25.00",
+      paymentMethod: "PAYHERO",
+      createdAt: new Date(),
+      tickets: [],
+      orderItems: [{
+        ticketTierId: "tier-1",
+        quantity: 1,
+        attendeeData: null,
+        product: { event: { id: "event-1" } },
+      }],
+    }]);
+    prismaMock.ticket.findMany.mockResolvedValue([{
+      eventId: "event-1",
+      tierId: "tier-1",
+      ticketCode: "TICKET-ORPHAN",
+      status: "ACTIVE",
+      qrCode: "data:image/png;base64,abc",
+      attendeeName: "Guest Buyer",
+      attendeeEmail: "guest@example.com",
+      price: "25.00",
+      event: { title: "Test Event", startsAt: new Date(), venue: "Nairobi" },
+      tier: { name: "General" },
+    }]);
+
+    const result = await listGuestTicketAccess(token);
+
+    expect(prismaMock.ticket.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        orderId: null,
+        eventId: { in: ["event-1"] },
+        attendeeEmail: { in: ["guest@example.com"], mode: "insensitive" },
+        status: { in: ["ACTIVE", "USED"] },
+      },
+    }));
+    expect(result.orders[0].tickets[0]).toEqual(expect.objectContaining({
+      ticketCode: "TICKET-ORPHAN",
+      status: "ACTIVE",
+    }));
   });
 });
