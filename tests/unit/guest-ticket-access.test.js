@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prismaMock = vi.hoisted(() => ({
-  guestCheckout: { findFirst: vi.fn() },
+  guestCheckout: { findFirst: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
   order: { findMany: vi.fn() },
   ticket: { findMany: vi.fn() },
 }));
+const emailMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/prisma", () => ({ default: prismaMock }));
+vi.mock("@/lib/ticketEmail", () => ({ sendGuestTicketAccessEmail: emailMock }));
 
 import {
   authorizeGuestTicketOrders,
@@ -14,6 +16,7 @@ import {
   getGuestCheckoutByToken,
   hashGuestTicketAccessToken,
   listGuestTicketAccess,
+  recoverGuestTicketAccess,
 } from "@/modules/orders";
 
 describe("guest ticket access", () => {
@@ -28,7 +31,10 @@ describe("guest ticket access", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prismaMock.guestCheckout.findFirst.mockResolvedValue(checkout);
+    prismaMock.guestCheckout.findMany.mockResolvedValue([]);
+    prismaMock.guestCheckout.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.ticket.findMany.mockResolvedValue([]);
+    emailMock.mockResolvedValue({ queued: true, provider: "resend" });
   });
 
   it("generates an unguessable token and stores only its one-way digest", () => {
@@ -45,6 +51,50 @@ describe("guest ticket access", () => {
     await expect(getGuestCheckoutByToken("bad")).resolves.toBeNull();
     prismaMock.guestCheckout.findFirst.mockResolvedValue(null);
     await expect(getGuestCheckoutByToken(token)).resolves.toBeNull();
+  });
+
+  it("rotates the private token and emails a fresh link for the checkout email", async () => {
+    prismaMock.guestCheckout.findMany.mockResolvedValue([{
+      id: checkout.id,
+      tokenHash: "old-hash",
+      name: checkout.name,
+      email: checkout.email,
+    }]);
+
+    await expect(recoverGuestTicketAccess(" GUEST@example.com ", "https://nexa.example"))
+      .resolves.toEqual({ sentCount: 1 });
+
+    expect(prismaMock.guestCheckout.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { email: "guest@example.com", expiresAt: { gt: expect.any(Date) } },
+    }));
+    expect(prismaMock.guestCheckout.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: checkout.id, tokenHash: "old-hash", expiresAt: { gt: expect.any(Date) } },
+      data: { tokenHash: expect.stringMatching(/^[a-f0-9]{64}$/) },
+    }));
+    expect(emailMock).toHaveBeenCalledWith(expect.objectContaining({
+      to: checkout.email,
+      attendeeName: checkout.name,
+      accessUrl: expect.stringMatching(/^https:\/\/nexa\.example\/guest\/tickets#[-_A-Za-z0-9]{43}$/),
+    }));
+  });
+
+  it("restores the prior token hash if recovery email delivery fails", async () => {
+    prismaMock.guestCheckout.findMany.mockResolvedValue([{
+      id: checkout.id,
+      tokenHash: "old-hash",
+      name: checkout.name,
+      email: checkout.email,
+    }]);
+    emailMock.mockRejectedValue(new Error("Email provider unavailable"));
+
+    await expect(recoverGuestTicketAccess(checkout.email, "https://nexa.example"))
+      .rejects.toThrow("Email provider unavailable");
+
+    expect(prismaMock.guestCheckout.updateMany).toHaveBeenCalledTimes(2);
+    expect(prismaMock.guestCheckout.updateMany.mock.calls[1][0]).toEqual({
+      where: { id: checkout.id, tokenHash: expect.any(String) },
+      data: { tokenHash: "old-hash" },
+    });
   });
 
   it("authorizes only ticket orders owned by the private guest checkout", async () => {

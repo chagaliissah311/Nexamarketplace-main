@@ -22,6 +22,7 @@ export {
   hashGuestTicketAccessToken,
   isGuestTicketCheckoutEnabled,
   listGuestTicketAccess,
+  recoverGuestTicketAccess,
 } from "./guest-checkout.service.js";
 export * from "./order-query.service.js";
 export { findAdminOrders, findAdminServiceBookings, updateOrderStatus } from './admin-orders.service.js'

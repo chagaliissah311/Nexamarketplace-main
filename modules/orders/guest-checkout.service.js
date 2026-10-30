@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import prisma from "@/lib/prisma";
+import { sendGuestTicketAccessEmail } from "@/lib/ticketEmail";
 
 export const GUEST_TICKET_ACCESS_COOKIE = "nexa_guest_ticket_access";
 export const GUEST_TICKET_ACCESS_TTL_SECONDS = 60 * 60 * 24 * 365;
@@ -37,6 +38,48 @@ export async function getGuestCheckoutByToken(token) {
     where: { tokenHash, expiresAt: { gt: new Date() } },
     select: { id: true, name: true, email: true, expiresAt: true },
   });
+}
+
+export async function recoverGuestTicketAccess(email, origin) {
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  const checkouts = await prisma.guestCheckout.findMany({
+    where: { email: normalizedEmail, expiresAt: { gt: new Date() } },
+    select: { id: true, tokenHash: true, name: true, email: true },
+    orderBy: { createdAt: "desc" },
+  });
+  let sentCount = 0;
+
+  for (const checkout of checkouts) {
+    const token = createGuestTicketAccessToken();
+    const tokenHash = hashGuestTicketAccessToken(token);
+    const updated = await prisma.guestCheckout.updateMany({
+      where: { id: checkout.id, tokenHash: checkout.tokenHash, expiresAt: { gt: new Date() } },
+      data: { tokenHash },
+    });
+    if (updated.count !== 1) continue;
+
+    const accessUrl = new URL("/guest/tickets", origin);
+    accessUrl.hash = token;
+    try {
+      const delivery = await sendGuestTicketAccessEmail({
+        to: checkout.email,
+        attendeeName: checkout.name,
+        accessUrl: accessUrl.toString(),
+      });
+      if (!delivery.queued || delivery.provider === "stub") {
+        throw new Error("GUEST_TICKET_ACCESS_EMAIL_UNAVAILABLE");
+      }
+    } catch (error) {
+      await prisma.guestCheckout.updateMany({
+        where: { id: checkout.id, tokenHash },
+        data: { tokenHash: checkout.tokenHash },
+      });
+      throw error;
+    }
+    sentCount += 1;
+  }
+
+  return { sentCount };
 }
 
 function isTicketOrder(order) {

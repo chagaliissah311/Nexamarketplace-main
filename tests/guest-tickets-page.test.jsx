@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 vi.mock("next/image", () => ({ default: ({ alt }) => <span role="img" aria-label={alt} /> }));
@@ -46,4 +46,26 @@ it("refreshes guest tickets after payment confirmation and async fulfillment", a
   expect(screen.getByText("TICKET-123")).toBeTruthy();
   expect(screen.getByText("Already used")).toBeTruthy();
   expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+it("lets buyers request a fresh private link when the browser has no access cookie", async () => {
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce({ ok: false, json: async () => ({ error: "Private guest ticket access is invalid or expired" }) })
+    .mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ message: "If an active ticket checkout matches that email, a fresh private link will be sent." }),
+    });
+  vi.stubGlobal("fetch", fetchMock);
+
+  render(<GuestTicketsPage />);
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+  fireEvent.change(screen.getByPlaceholderText("Email used at checkout"), { target: { value: "guest@example.com" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Email me a link" })); });
+
+  expect(fetchMock).toHaveBeenLastCalledWith("/api/guest/tickets/recover", expect.objectContaining({
+    method: "POST",
+    body: JSON.stringify({ email: "guest@example.com" }),
+  }));
+  expect(screen.getByRole("status").textContent).toContain("a fresh private link will be sent");
 });
