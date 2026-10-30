@@ -162,7 +162,7 @@ function EventDetailContent() {
     const ticketTierId = typeof requestedTierId === "string" ? requestedTierId : selectedTierId;
     if (ticketTierId) query.set("tier", ticketTierId);
     const destination = event.productId ? `/events/${event.slug}/checkout?${query}` : buildEventPurchaseUrl({ title: event.title, slug: event.slug });
-    router.push(isSignedIn ? destination : signInHref(destination));
+    router.push(destination);
   };
 
   async function submitApplication(submitEvent) {
