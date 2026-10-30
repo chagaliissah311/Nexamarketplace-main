@@ -104,6 +104,9 @@ const Navbar = () => {
               <Link href="/about" prefetch={false} className="text-sm font-medium text-slate-600 hover:text-slate-800 transition-colors">
                 About us
               </Link>
+              <Link href="/recover-tickets" prefetch={false} className="text-sm font-medium text-slate-600 hover:text-slate-800 transition-colors">
+                Recover tickets
+              </Link>
 
                {user?.publicMetadata?.role === 'VENDOR' && (
                  <Link href="/store/withdrawals" prefetch={false} className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors">
@@ -197,6 +200,7 @@ const Navbar = () => {
 
                 <MobileLink href="/" close={() => setMobileOpen(false)}>Home</MobileLink>
                 <MobileLink href="/about" close={() => setMobileOpen(false)}>About NexaAfriqa</MobileLink>
+                <MobileLink href="/recover-tickets" close={() => setMobileOpen(false)}>Recover tickets</MobileLink>
                 <MobileLink href="/auditions" close={() => setMobileOpen(false)}>My auditions</MobileLink>
                 {isAdmin && <MobileLink href="/admin" close={() => setMobileOpen(false)}><ShieldCheck size={18}/>Admin panel</MobileLink>}
 

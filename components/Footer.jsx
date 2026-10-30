@@ -76,6 +76,7 @@ export default function Footer() {
   const servicesLinks = [
     { label: "Creative marketplace", href: "/explore" },
     { label: "Events & tickets", href: "/events" },
+    { label: "Recover tickets", href: "/recover-tickets" },
     { label: "Rentals", href: "/rentals" },
     { label: "Education", href: "/education" },
     { label: "Agriculture", href: "/agriculture" },
