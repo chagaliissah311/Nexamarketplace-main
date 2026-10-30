@@ -22,7 +22,7 @@ export async function readAdminTickets({ cursor, take = 50 } = {}) {
           id: true,
           isPaid: true,
           status: true,
-          guestCheckout: { select: { name: true, email: true } },
+          guestCheckout: { select: { name: true, email: true, phone: true } },
         },
       },
     },

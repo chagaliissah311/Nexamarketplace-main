@@ -50,6 +50,8 @@ export default function AdminOrdersManagement() {
     const [recoveryError, setRecoveryError] = useState("")
     const [recoveryLink, setRecoveryLink] = useState("")
     const [whatsAppUrl, setWhatsAppUrl] = useState("")
+    const [ticketRecoveryLoadingId, setTicketRecoveryLoadingId] = useState(null)
+    const [ticketRecoveryErrors, setTicketRecoveryErrors] = useState({})
     const [nextCursor, setNextCursor] = useState(null)
     const [hasMore, setHasMore] = useState(false)
 
@@ -157,6 +159,48 @@ export default function AdminOrdersManagement() {
         }
     }
 
+    const handleTicketWhatsAppRecovery = async (ticket) => {
+        const order = ticket.order
+        if (!order?.id) return
+        const checkoutPhone = normalizeWhatsAppPhone(order.guestCheckout?.phone)
+        if (!checkoutPhone) {
+            setTicketRecoveryErrors((current) => ({ ...current, [ticket.id]: "No valid checkout phone is available." }))
+            return
+        }
+
+        const whatsAppWindow = window.open("about:blank", "_blank")
+        setTicketRecoveryLoadingId(ticket.id)
+        setTicketRecoveryErrors((current) => ({ ...current, [ticket.id]: "" }))
+        try {
+            const response = await fetch("/api/admin/orders/ticket-recovery", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ orderId: order.id }),
+            })
+            const payload = await response.json()
+            if (!response.ok) throw new Error(payload.error || "Unable to generate the ticket recovery link.")
+            const recipientPhone = normalizeWhatsAppPhone(payload.phone)
+            if (!recipientPhone) throw new Error("No valid checkout phone is available.")
+            const body = [
+                `Hello${order.guestCheckout?.name ? ` ${order.guestCheckout.name}` : ""},`,
+                "",
+                `Here is the recovery link for your ${ticket.event?.title || "event"} ticket:`,
+                payload.accessUrl,
+                "",
+                "Please keep this link private.",
+            ].join("\n")
+            const messageUrl = new URL(`https://wa.me/${recipientPhone}`)
+            messageUrl.searchParams.set("text", body)
+            if (whatsAppWindow) whatsAppWindow.location.href = messageUrl.toString()
+            else window.open(messageUrl.toString(), "_blank", "noopener,noreferrer")
+        } catch (error) {
+            if (whatsAppWindow) whatsAppWindow.close()
+            setTicketRecoveryErrors((current) => ({ ...current, [ticket.id]: error.message }))
+        } finally {
+            setTicketRecoveryLoadingId(null)
+        }
+    }
+
     useEffect(() => {
         fetchAllOrders()
     }, [fetchAllOrders])
@@ -236,6 +280,7 @@ export default function AdminOrdersManagement() {
                                         <th className="px-4 py-4">Status</th>
                                         <th className="px-4 py-4">Created</th>
                                         <th className="px-4 py-4">Order</th>
+                                        <th className="px-4 py-4">Recovery</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
@@ -255,6 +300,25 @@ export default function AdminOrdersManagement() {
                                             <td className="px-4 py-4">{ticket.status}</td>
                                             <td className="px-4 py-4 whitespace-nowrap">{ticket.createdAt ? <ClientDate dateString={ticket.createdAt} /> : "N/A"}</td>
                                             <td className="px-4 py-4 font-mono text-xs">{ticket.order?.id ? `#${ticket.order.id.slice(-8)}` : "Not linked"}</td>
+                                            <td className="px-4 py-4">
+                                                {ticket.order?.isPaid && ticket.order?.guestCheckout ? (
+                                                    <div className="min-w-36">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleTicketWhatsAppRecovery(ticket)}
+                                                            disabled={ticketRecoveryLoadingId === ticket.id}
+                                                            className="rounded bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                                                        >
+                                                            {ticketRecoveryLoadingId === ticket.id ? "Preparing..." : "WhatsApp recovery"}
+                                                        </button>
+                                                        {ticketRecoveryErrors[ticket.id] && (
+                                                            <p role="alert" className="mt-1 text-xs text-red-700">{ticketRecoveryErrors[ticket.id]}</p>
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-xs text-gray-500">Unavailable</span>
+                                                )}
+                                            </td>
                                         </tr>
                                     ))}
                                 </tbody>
