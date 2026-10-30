@@ -40,7 +40,7 @@ export async function getGuestCheckoutByToken(token) {
   });
 }
 
-async function rotateGuestTicketAccessAndEmail(checkout, email, origin) {
+async function rotateGuestTicketAccess(checkout, origin) {
   const token = createGuestTicketAccessToken();
   const tokenHash = hashGuestTicketAccessToken(token);
   const updated = await prisma.guestCheckout.updateMany({
@@ -51,11 +51,16 @@ async function rotateGuestTicketAccessAndEmail(checkout, email, origin) {
 
   const accessUrl = new URL("/guest/tickets", origin);
   accessUrl.hash = token;
+  return { accessUrl: accessUrl.toString(), tokenHash };
+}
+
+async function rotateGuestTicketAccessAndEmail(checkout, email, origin) {
+  const { accessUrl, tokenHash } = await rotateGuestTicketAccess(checkout, origin);
   try {
     const delivery = await sendGuestTicketAccessEmail({
       to: email,
       attendeeName: checkout.name,
-      accessUrl: accessUrl.toString(),
+      accessUrl,
     });
     if (!delivery.queued || delivery.provider === "stub") {
       throw new Error("GUEST_TICKET_ACCESS_EMAIL_UNAVAILABLE");
@@ -91,7 +96,7 @@ export async function recoverGuestTicketAccess(email, origin) {
   return { sentCount };
 }
 
-export async function sendGuestTicketRecoveryToEmail({ orderId, email, origin }) {
+export async function createGuestTicketRecoveryLinkForAdmin({ orderId, email, origin }) {
   const normalizedEmail = String(email || "").trim().toLowerCase();
   const order = await prisma.order.findUnique({
     where: { id: orderId },
@@ -116,8 +121,8 @@ export async function sendGuestTicketRecoveryToEmail({ orderId, email, origin })
   }
   if (order.guestCheckout.expiresAt <= new Date()) throw new Error("GUEST_TICKET_ACCESS_EXPIRED");
 
-  await rotateGuestTicketAccessAndEmail(order.guestCheckout, normalizedEmail, origin);
-  return { orderId: order.id, recipient: normalizedEmail };
+  const { accessUrl } = await rotateGuestTicketAccess(order.guestCheckout, origin);
+  return { orderId: order.id, recipient: normalizedEmail, accessUrl };
 }
 
 function isTicketOrder(order) {

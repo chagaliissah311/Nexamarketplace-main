@@ -41,6 +41,8 @@ export default function AdminOrdersManagement() {
     const [sendingRecovery, setSendingRecovery] = useState(false)
     const [recoveryMessage, setRecoveryMessage] = useState("")
     const [recoveryError, setRecoveryError] = useState("")
+    const [recoveryLink, setRecoveryLink] = useState("")
+    const [gmailDraftUrl, setGmailDraftUrl] = useState("")
     const [nextCursor, setNextCursor] = useState(null)
     const [hasMore, setHasMore] = useState(false)
 
@@ -78,6 +80,8 @@ export default function AdminOrdersManagement() {
         setRecoveryEmail(order.guestCheckout?.email || "")
         setRecoveryMessage("")
         setRecoveryError("")
+        setRecoveryLink("")
+        setGmailDraftUrl("")
         setIsModalOpen(true)
     }
 
@@ -106,6 +110,9 @@ export default function AdminOrdersManagement() {
         setSendingRecovery(true)
         setRecoveryMessage("")
         setRecoveryError("")
+        setRecoveryLink("")
+        setGmailDraftUrl("")
+        const gmailWindow = window.open("about:blank", "_blank")
         try {
             const response = await fetch("/api/admin/orders/ticket-recovery", {
                 method: "POST",
@@ -113,9 +120,28 @@ export default function AdminOrdersManagement() {
                 body: JSON.stringify({ orderId: selectedOrder.id, email: recoveryEmail }),
             })
             const payload = await response.json()
-            if (!response.ok) throw new Error(payload.error || "Unable to send ticket recovery email.")
+            if (!response.ok) throw new Error(payload.error || "Unable to generate the ticket recovery link.")
+            const subject = `Your ${selectedOrder.orderItems?.[0]?.product?.name || "event"} ticket recovery link`
+            const body = [
+                `Hello${selectedOrder.guestCheckout?.name ? ` ${selectedOrder.guestCheckout.name}` : ""},`,
+                "",
+                "Use this private link to retrieve your ticket:",
+                payload.accessUrl,
+                "",
+                "Please keep this link private.",
+            ].join("\n")
+            const composeUrl = new URL("https://mail.google.com/mail/")
+            composeUrl.searchParams.set("view", "cm")
+            composeUrl.searchParams.set("fs", "1")
+            composeUrl.searchParams.set("to", recoveryEmail.trim())
+            composeUrl.searchParams.set("su", subject)
+            composeUrl.searchParams.set("body", body)
+            setRecoveryLink(payload.accessUrl)
+            setGmailDraftUrl(composeUrl.toString())
             setRecoveryMessage(payload.message)
+            if (gmailWindow) gmailWindow.location.href = composeUrl.toString()
         } catch (error) {
+            if (gmailWindow) gmailWindow.close()
             setRecoveryError(error.message)
         } finally {
             setSendingRecovery(false)
@@ -280,7 +306,7 @@ export default function AdminOrdersManagement() {
                         {isGuestTicketRecoveryOrder(selectedOrder) && (
                             <form onSubmit={handleSendRecovery} className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4">
                                 <h3 className="font-semibold text-sm text-slate-900">Send guest ticket recovery link</h3>
-                                <p className="mt-1 text-xs text-slate-600">Use the buyer’s requested email. This replaces any previous private link for this checkout.</p>
+                                <p className="mt-1 text-xs text-slate-600">Generate the private link and open a Gmail draft addressed to the buyer. You can review it and press Send yourself. Generating a new link replaces any previous private link for this checkout.</p>
                                 <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                                     <input
                                         type="email"
@@ -296,11 +322,31 @@ export default function AdminOrdersManagement() {
                                         disabled={sendingRecovery}
                                         className="rounded bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
                                     >
-                                        {sendingRecovery ? "Sending..." : "Send recovery link"}
+                                        {sendingRecovery ? "Preparing Gmail..." : "Open Gmail draft"}
                                     </button>
                                 </div>
                                 {recoveryMessage && <p role="status" className="mt-2 text-sm text-emerald-700">{recoveryMessage}</p>}
                                 {recoveryError && <p role="alert" className="mt-2 text-sm text-red-700">{recoveryError}</p>}
+                                {recoveryLink && (
+                                    <div className="mt-3 space-y-2">
+                                        <label className="block text-xs font-medium text-slate-700" htmlFor="generated-recovery-link">Generated recovery link</label>
+                                        <input
+                                            id="generated-recovery-link"
+                                            readOnly
+                                            value={recoveryLink}
+                                            onFocus={(event) => event.target.select()}
+                                            className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700"
+                                        />
+                                        <a
+                                            href={gmailDraftUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="inline-flex rounded bg-blue-700 px-4 py-2 text-sm font-semibold text-white"
+                                        >
+                                            Open Gmail draft
+                                        </a>
+                                    </div>
+                                )}
                             </form>
                         )}
                         {isTicketOrder(selectedOrder) && selectedOrder.isPaid && !selectedOrder.guestCheckout && (

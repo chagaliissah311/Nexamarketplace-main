@@ -12,12 +12,12 @@ vi.mock("@/lib/ticketEmail", () => ({ sendGuestTicketAccessEmail: emailMock }));
 
 import {
   authorizeGuestTicketOrders,
+  createGuestTicketRecoveryLinkForAdmin,
   createGuestTicketAccessToken,
   getGuestCheckoutByToken,
   hashGuestTicketAccessToken,
   listGuestTicketAccess,
   recoverGuestTicketAccess,
-  sendGuestTicketRecoveryToEmail,
 } from "@/modules/orders";
 
 describe("guest ticket access", () => {
@@ -98,7 +98,7 @@ describe("guest ticket access", () => {
     });
   });
 
-  it("sends a fresh private ticket link to an admin-specified email for a paid guest ticket order", async () => {
+  it("creates a fresh private ticket link for an admin-specified email without sending it", async () => {
       prismaMock.order.findUnique.mockResolvedValue({
         id: "order-1",
         isPaid: true,
@@ -113,15 +113,21 @@ describe("guest ticket access", () => {
         orderItems: [{ product: { type: "IN_PERSON_SESSION" } }],
       });
 
-      await expect(sendGuestTicketRecoveryToEmail({
+      const result = await createGuestTicketRecoveryLinkForAdmin({
         orderId: "order-1",
         email: "  requested@example.com ",
         origin: "https://nexa.example",
-      })).resolves.toEqual({ orderId: "order-1", recipient: "requested@example.com" });
+      });
 
-      expect(emailMock).toHaveBeenCalledWith(expect.objectContaining({
-        to: "requested@example.com",
+      expect(result).toMatchObject({
+        orderId: "order-1",
+        recipient: "requested@example.com",
         accessUrl: expect.stringMatching(/^https:\/\/nexa\.example\/guest\/tickets#[-_A-Za-z0-9]{43}$/),
+      });
+      expect(emailMock).not.toHaveBeenCalled();
+      expect(prismaMock.guestCheckout.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: { id: checkout.id, tokenHash: "old-hash", expiresAt: { gt: expect.any(Date) } },
+        data: { tokenHash: expect.stringMatching(/^[a-f0-9]{64}$/) },
       }));
   });
 
@@ -132,7 +138,7 @@ describe("guest ticket access", () => {
   ])("rejects orders that cannot receive a guest ticket recovery link", async (order, message) => {
     prismaMock.order.findUnique.mockResolvedValue(order);
 
-    await expect(sendGuestTicketRecoveryToEmail({
+    await expect(createGuestTicketRecoveryLinkForAdmin({
       orderId: "order-1",
       email: "requested@example.com",
       origin: "https://nexa.example",

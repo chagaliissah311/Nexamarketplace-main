@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/adminAuth";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { createAuditLog } from "@/modules/administration";
-import { sendGuestTicketRecoveryToEmail } from "@/modules/orders";
+import { createGuestTicketRecoveryLinkForAdmin } from "@/modules/orders";
 import logger from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +33,7 @@ export async function POST(request) {
 
   try {
     const configuredOrigin = process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin;
-    const result = await sendGuestTicketRecoveryToEmail({
+    const result = await createGuestTicketRecoveryLinkForAdmin({
       ...parsed.data,
       origin: new URL(configuredOrigin).origin,
     });
@@ -41,11 +41,15 @@ export async function POST(request) {
       userId: admin.userId,
       entityType: "ORDER",
       entityId: result.orderId,
-      action: "GUEST_TICKET_RECOVERY_SENT",
+      action: "GUEST_TICKET_RECOVERY_LINK_GENERATED",
       details: { recipient: result.recipient },
       ipAddress: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim(),
     });
-    return NextResponse.json({ success: true, message: `Recovery link sent to ${result.recipient}.` });
+    return NextResponse.json({
+      success: true,
+      message: `A recovery link is ready for ${result.recipient}. Send it from the Gmail draft.`,
+      accessUrl: result.accessUrl,
+    });
   } catch (error) {
     const knownErrors = {
       ORDER_NOT_FOUND: [404, "Order not found."],
@@ -53,11 +57,10 @@ export async function POST(request) {
       ORDER_NOT_GUEST_TICKET_ORDER: [409, "This order is not a guest ticket purchase."],
       GUEST_TICKET_ACCESS_EXPIRED: [409, "This guest checkout has expired and cannot be recovered."],
       GUEST_TICKET_ACCESS_CHANGED: [409, "The recovery link changed. Refresh the order and try again."],
-      GUEST_TICKET_ACCESS_EMAIL_UNAVAILABLE: [503, "Ticket recovery email could not be sent. Please try again later."],
     };
     const known = knownErrors[error.message];
     if (known) return NextResponse.json({ error: known[1] }, { status: known[0] });
     log.error({ err: error, adminId: admin.userId }, "Admin guest ticket recovery email failed");
-    return NextResponse.json({ error: "Unable to send ticket recovery email." }, { status: 500 });
+    return NextResponse.json({ error: "Unable to generate the ticket recovery link." }, { status: 500 });
   }
 }
