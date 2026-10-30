@@ -1,4 +1,4 @@
-import { consumeTicket, findCheckInActor, findEventOperations, findOwnedTicket, findTicketForCheckIn, findTicketRecipient, markTicketResent, transferTicket } from "./ticketing.repository.js";
+import { consumeTicket, findCheckInActor, findEventOperations, findOwnedTicket, findTicketForCheckIn, findTicketRecipient, markTicketResent, readAdminTickets, transferTicket } from "./ticketing.repository.js";
 import { sendTicketEmail } from "@/lib/ticketEmail";
 import { createTicketQrCode } from "@/lib/ticketQr";
 
@@ -27,6 +27,7 @@ export async function getEventOperations(userId, eventId) {
 }
 
 export function getOwnedTicket(userId, ticketCode) { return findOwnedTicket(userId, ticketCode); }
+export function listAdminTickets(options) { return readAdminTickets(options); }
 export async function resendOwnedTicket(userId, ticketCode, origin) {
   const ticket = await findOwnedTicket(userId, ticketCode);
   if (!ticket) throw new Error("TICKET_NOT_FOUND");

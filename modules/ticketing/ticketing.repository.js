@@ -1,6 +1,41 @@
 import prisma from "@/lib/prisma";
 import { resolveTicketDetails } from "@/lib/ticketDetails.js";
 
+export async function readAdminTickets({ cursor, take = 50 } = {}) {
+  const resolvedTake = Math.min(Math.max(take, 1), 100);
+  const rows = await prisma.ticket.findMany({
+    take: resolvedTake + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: {
+      id: true,
+      ticketCode: true,
+      attendeeName: true,
+      attendeeEmail: true,
+      price: true,
+      status: true,
+      createdAt: true,
+      event: { select: { title: true, startsAt: true } },
+      tier: { select: { name: true } },
+      order: {
+        select: {
+          id: true,
+          isPaid: true,
+          status: true,
+          guestCheckout: { select: { name: true, email: true } },
+        },
+      },
+    },
+  });
+  const hasMore = rows.length > resolvedTake;
+  if (hasMore) rows.pop();
+  return {
+    tickets: rows.map((ticket) => ({ ...ticket, price: Number(ticket.price) })),
+    nextCursor: hasMore ? rows[resolvedTake - 1].id : null,
+    hasMore,
+  };
+}
+
 export function findTicketForCheckIn(ticketCode, userId) {
   return prisma.ticket.findUnique({
     where: { ticketCode },

@@ -33,7 +33,7 @@ export default function AdminOrdersManagement() {
     const [loading, setLoading] = useState(true)
     const [loadingMore, setLoadingMore] = useState(false)
     const [loadError, setLoadError] = useState("")
-    const [ticketOrdersOnly, setTicketOrdersOnly] = useState(false)
+    const [adminView, setAdminView] = useState("all")
     const [selectedOrder, setSelectedOrder] = useState(null)
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [updatingStatus, setUpdatingStatus] = useState(false)
@@ -46,18 +46,19 @@ export default function AdminOrdersManagement() {
     const [nextCursor, setNextCursor] = useState(null)
     const [hasMore, setHasMore] = useState(false)
 
-    const fetchAllOrders = useCallback(async (cursor = null, ticketOnly = false) => {
+    const fetchAllOrders = useCallback(async (cursor = null, view = "all") => {
         if (cursor) setLoadingMore(true)
         else setLoading(true)
         setLoadError("")
         try {
             const params = new URLSearchParams({ limit: "50" })
             if (cursor) params.set("cursor", cursor)
-            if (ticketOnly) params.set("ticketOnly", "true")
-            const res = await fetch(`/api/admin/orders?${params}`, { cache: "no-store" })
+            if (view === "ticket-orders") params.set("ticketOnly", "true")
+            const endpoint = view === "ticket-records" ? "/api/admin/tickets" : "/api/admin/orders"
+            const res = await fetch(`${endpoint}?${params}`, { cache: "no-store" })
             const data = await res.json()
             if (!res.ok) throw new Error(data.error || "Unable to load admin orders.")
-            const newOrders = data.orders || []
+            const newOrders = view === "ticket-records" ? data.tickets || [] : data.orders || []
             setOrders(prev => cursor ? [...prev, ...newOrders] : newOrders)
             setNextCursor(data.nextCursor || null)
             setHasMore(Boolean(data.hasMore && data.nextCursor))
@@ -72,7 +73,7 @@ export default function AdminOrdersManagement() {
 
     const loadMore = async () => {
         if (!nextCursor || loading || loadingMore) return
-        await fetchAllOrders(nextCursor, ticketOrdersOnly)
+        await fetchAllOrders(nextCursor, adminView)
     }
 
     const openOrderDetails = (order) => {
@@ -156,34 +157,49 @@ export default function AdminOrdersManagement() {
 
     return (
         <div className="p-6 max-w-6xl mx-auto">
-            <h1 className="text-2xl font-semibold text-slate-800 mb-6">Global Order Fulfillment</h1>
+            <h1 className="text-2xl font-semibold text-slate-800 mb-6">
+                {adminView === "ticket-records" ? "Ticket Records" : "Global Order Fulfillment"}
+            </h1>
 
             <div className="mb-5 flex flex-wrap items-center gap-2">
                 <button
                     type="button"
-                    aria-pressed={!ticketOrdersOnly}
+                    aria-pressed={adminView === "all"}
                     onClick={() => {
-                        setTicketOrdersOnly(false)
-                        fetchAllOrders(null, false)
+                        setAdminView("all")
+                        fetchAllOrders(null, "all")
                     }}
                     className={`rounded-lg px-4 py-2 text-sm font-semibold ${
-                        !ticketOrdersOnly ? "bg-slate-800 text-white" : "border border-slate-300 bg-white text-slate-700"
+                        adminView === "all" ? "bg-slate-800 text-white" : "border border-slate-300 bg-white text-slate-700"
                     }`}
                 >
                     All records
                 </button>
                 <button
                     type="button"
-                    aria-pressed={ticketOrdersOnly}
+                    aria-pressed={adminView === "ticket-orders"}
                     onClick={() => {
-                        setTicketOrdersOnly(true)
-                        fetchAllOrders(null, true)
+                        setAdminView("ticket-orders")
+                        fetchAllOrders(null, "ticket-orders")
                     }}
                     className={`rounded-lg px-4 py-2 text-sm font-semibold ${
-                        ticketOrdersOnly ? "bg-blue-700 text-white" : "border border-slate-300 bg-white text-slate-700"
+                        adminView === "ticket-orders" ? "bg-blue-700 text-white" : "border border-slate-300 bg-white text-slate-700"
                     }`}
                 >
                     Ticket orders
+                </button>
+                <button
+                    type="button"
+                    aria-pressed={adminView === "ticket-records"}
+                    onClick={() => {
+                        setAdminView("ticket-records")
+                        fetchAllOrders(null, "ticket-records")
+                    }}
+                    className={`rounded-lg px-4 py-2 text-sm font-semibold ${
+                        adminView === "ticket-records" ? "bg-blue-700 text-white" : "border border-slate-300 bg-white text-slate-700"
+                    }`}
+                >
+                    Ticket records
                 </button>
             </div>
 
@@ -193,23 +209,62 @@ export default function AdminOrdersManagement() {
 
             {orders.length === 0 && !loadError ? (
                 <div className="bg-white rounded-lg p-6 text-center border border-dashed">
-                    <p className="text-gray-500">No buyer orders recorded on the platform yet.</p>
+                    <p className="text-gray-500">
+                        {adminView === "ticket-records" ? "No ticket records found." : "No buyer orders recorded on the platform yet."}
+                    </p>
                 </div>
             ) : orders.length > 0 && (
                 <div className="overflow-x-auto bg-white rounded-lg shadow border border-gray-200">
                     <table className="w-full text-sm text-left text-gray-600">
-                        <thead className="bg-gray-50 text-gray-700 text-xs uppercase tracking-wider border-b">
-                            <tr>
-                                <th className="px-6 py-4">Order ID</th>
-                                <th className="px-4 py-4">Type</th>
-                                <th className="px-4 py-4">Buyer Info</th>
-                                <th className="px-4 py-4">Total Price</th>
-                                <th className="px-4 py-4">Fulfillment Status</th>
-                                <th className="px-6 py-4">Date Placed</th>
-                                <th className="px-4 py-4">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-100">
+                        {adminView === "ticket-records" ? (
+                            <>
+                                <thead className="bg-gray-50 text-gray-700 text-xs uppercase tracking-wider border-b">
+                                    <tr>
+                                        <th className="px-4 py-4">Ticket Code</th>
+                                        <th className="px-4 py-4">Event</th>
+                                        <th className="px-4 py-4">Attendee</th>
+                                        <th className="px-4 py-4">Tier</th>
+                                        <th className="px-4 py-4">Price</th>
+                                        <th className="px-4 py-4">Status</th>
+                                        <th className="px-4 py-4">Created</th>
+                                        <th className="px-4 py-4">Order</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-100">
+                                    {orders.map((ticket) => (
+                                        <tr key={ticket.id}>
+                                            <td className="px-4 py-4 font-mono text-xs font-semibold text-purple-700">{ticket.ticketCode}</td>
+                                            <td className="px-4 py-4">
+                                                <div className="font-medium text-slate-800">{ticket.event?.title || "Event unavailable"}</div>
+                                                <div className="text-xs text-gray-500">{ticket.event?.startsAt ? <ClientDate dateString={ticket.event.startsAt} /> : "Date unavailable"}</div>
+                                            </td>
+                                            <td className="px-4 py-4">
+                                                <div className="font-medium text-slate-800">{ticket.attendeeName || ticket.order?.guestCheckout?.name || "N/A"}</div>
+                                                <div className="text-xs text-gray-500">{ticket.attendeeEmail || ticket.order?.guestCheckout?.email || "No email recorded"}</div>
+                                            </td>
+                                            <td className="px-4 py-4">{ticket.tier?.name || "Standard"}</td>
+                                            <td className="px-4 py-4 font-medium">{formatAmount(ticket.price)}</td>
+                                            <td className="px-4 py-4">{ticket.status}</td>
+                                            <td className="px-4 py-4 whitespace-nowrap">{ticket.createdAt ? <ClientDate dateString={ticket.createdAt} /> : "N/A"}</td>
+                                            <td className="px-4 py-4 font-mono text-xs">{ticket.order?.id ? `#${ticket.order.id.slice(-8)}` : "Not linked"}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </>
+                        ) : (
+                            <>
+                            <thead className="bg-gray-50 text-gray-700 text-xs uppercase tracking-wider border-b">
+                                <tr>
+                                    <th className="px-6 py-4">Order ID</th>
+                                    <th className="px-4 py-4">Type</th>
+                                    <th className="px-4 py-4">Buyer Info</th>
+                                    <th className="px-4 py-4">Total Price</th>
+                                    <th className="px-4 py-4">Fulfillment Status</th>
+                                    <th className="px-6 py-4">Date Placed</th>
+                                    <th className="px-4 py-4">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
                             {orders.map((order, index) => (
                                 <tr
                                     key={`${order?.kind || "order"}:${order?.id || index}`}
@@ -264,7 +319,9 @@ export default function AdminOrdersManagement() {
                                     </td>
                                 </tr>
                             ))}
-                        </tbody>
+                            </tbody>
+                            </>
+                        )}
                     </table>
                 </div>
             )}
