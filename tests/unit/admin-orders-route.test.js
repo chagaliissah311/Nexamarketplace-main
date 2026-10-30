@@ -22,10 +22,11 @@ vi.mock("@/lib/sanitize", () => ({ sanitizeErrorMessage: (error) => error.messag
 
 import { GET } from "@/app/api/admin/orders/route.js";
 
-function request(cursor) {
+function request(cursor, ticketOnly = false) {
   const url = new URL("https://nexa.example/api/admin/orders");
   url.searchParams.set("limit", "1");
   if (cursor) url.searchParams.set("cursor", cursor);
+  if (ticketOnly) url.searchParams.set("ticketOnly", "true");
   return new Request(url);
 }
 
@@ -67,7 +68,7 @@ describe("admin orders route pagination", () => {
     const secondResponse = await GET(request(firstPage.nextCursor));
 
     expect(secondResponse.status).toBe(200);
-    expect(mocks.findAdminOrders).toHaveBeenLastCalledWith({ cursor: "order-1", take: 1 });
+    expect(mocks.findAdminOrders).toHaveBeenLastCalledWith({ cursor: "order-1", take: 1, where: {} });
     expect(mocks.findAdminServiceBookings).toHaveBeenCalledTimes(1);
     expect((await secondResponse.json()).orders.map(({ id }) => id)).toEqual(["order-2"]);
   });
@@ -78,5 +79,24 @@ describe("admin orders route pagination", () => {
     expect(response.status).toBe(400);
     expect(mocks.findAdminOrders).not.toHaveBeenCalled();
     expect(mocks.findAdminServiceBookings).not.toHaveBeenCalled();
+  });
+
+  it("can return ticket orders without mixing in other records", async () => {
+    const response = await GET(request(null, true));
+
+    expect(response.status).toBe(200);
+    expect(mocks.findAdminOrders).toHaveBeenCalledWith({
+      cursor: null,
+      take: 1,
+      where: {
+        orderItems: {
+          some: {
+            product: { type: { in: ["IN_PERSON_SESSION", "LIVE_STREAM_EVENT"] } },
+          },
+        },
+      },
+    });
+    expect(mocks.findAdminServiceBookings).not.toHaveBeenCalled();
+    expect((await response.json()).orders.map(({ id }) => id)).toEqual(["order-1"]);
   });
 });

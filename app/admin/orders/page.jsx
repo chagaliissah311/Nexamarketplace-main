@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import clientLogger from '@/lib/clientLogger'
 import Loading from "@/components/Loading"
 
@@ -18,7 +18,13 @@ const TICKET_PRODUCT_TYPES = ["IN_PERSON_SESSION", "LIVE_STREAM_EVENT"]
 
 function isTicketOrder(order) {
     return order?.kind === "order" &&
-        order.orderItems?.length > 0 &&
+        order.orderItems?.some((item) => TICKET_PRODUCT_TYPES.includes(item.product?.type))
+}
+
+function isGuestTicketRecoveryOrder(order) {
+    return isTicketOrder(order) &&
+        order?.guestCheckout &&
+        order?.isPaid &&
         order.orderItems.every((item) => TICKET_PRODUCT_TYPES.includes(item.product?.type))
 }
 
@@ -27,6 +33,7 @@ export default function AdminOrdersManagement() {
     const [loading, setLoading] = useState(true)
     const [loadingMore, setLoadingMore] = useState(false)
     const [loadError, setLoadError] = useState("")
+    const [ticketOrdersOnly, setTicketOrdersOnly] = useState(false)
     const [selectedOrder, setSelectedOrder] = useState(null)
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [updatingStatus, setUpdatingStatus] = useState(false)
@@ -37,13 +44,14 @@ export default function AdminOrdersManagement() {
     const [nextCursor, setNextCursor] = useState(null)
     const [hasMore, setHasMore] = useState(false)
 
-    const fetchAllOrders = async (cursor = null) => {
+    const fetchAllOrders = useCallback(async (cursor = null, ticketOnly = false) => {
         if (cursor) setLoadingMore(true)
         else setLoading(true)
         setLoadError("")
         try {
             const params = new URLSearchParams({ limit: "50" })
             if (cursor) params.set("cursor", cursor)
+            if (ticketOnly) params.set("ticketOnly", "true")
             const res = await fetch(`/api/admin/orders?${params}`, { cache: "no-store" })
             const data = await res.json()
             if (!res.ok) throw new Error(data.error || "Unable to load admin orders.")
@@ -58,11 +66,11 @@ export default function AdminOrdersManagement() {
             setLoading(false)
             setLoadingMore(false)
         }
-    }
+    }, [])
 
     const loadMore = async () => {
         if (!nextCursor || loading || loadingMore) return
-        await fetchAllOrders(nextCursor)
+        await fetchAllOrders(nextCursor, ticketOrdersOnly)
     }
 
     const openOrderDetails = (order) => {
@@ -116,13 +124,42 @@ export default function AdminOrdersManagement() {
 
     useEffect(() => {
         fetchAllOrders()
-    }, [])
+    }, [fetchAllOrders])
 
     if (loading) return <Loading />
 
     return (
         <div className="p-6 max-w-6xl mx-auto">
             <h1 className="text-2xl font-semibold text-slate-800 mb-6">Global Order Fulfillment</h1>
+
+            <div className="mb-5 flex flex-wrap items-center gap-2">
+                <button
+                    type="button"
+                    aria-pressed={!ticketOrdersOnly}
+                    onClick={() => {
+                        setTicketOrdersOnly(false)
+                        fetchAllOrders(null, false)
+                    }}
+                    className={`rounded-lg px-4 py-2 text-sm font-semibold ${
+                        !ticketOrdersOnly ? "bg-slate-800 text-white" : "border border-slate-300 bg-white text-slate-700"
+                    }`}
+                >
+                    All records
+                </button>
+                <button
+                    type="button"
+                    aria-pressed={ticketOrdersOnly}
+                    onClick={() => {
+                        setTicketOrdersOnly(true)
+                        fetchAllOrders(null, true)
+                    }}
+                    className={`rounded-lg px-4 py-2 text-sm font-semibold ${
+                        ticketOrdersOnly ? "bg-blue-700 text-white" : "border border-slate-300 bg-white text-slate-700"
+                    }`}
+                >
+                    Ticket orders
+                </button>
+            </div>
 
             {loadError && (
                 <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{loadError}</p>
@@ -240,7 +277,7 @@ export default function AdminOrdersManagement() {
                             </div>
                         </div>
 
-                        {isTicketOrder(selectedOrder) && selectedOrder.isPaid && selectedOrder.guestCheckout && (
+                        {isGuestTicketRecoveryOrder(selectedOrder) && (
                             <form onSubmit={handleSendRecovery} className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4">
                                 <h3 className="font-semibold text-sm text-slate-900">Send guest ticket recovery link</h3>
                                 <p className="mt-1 text-xs text-slate-600">Use the buyer’s requested email. This replaces any previous private link for this checkout.</p>
@@ -269,6 +306,11 @@ export default function AdminOrdersManagement() {
                         {isTicketOrder(selectedOrder) && selectedOrder.isPaid && !selectedOrder.guestCheckout && (
                             <p className="mb-6 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
                                 This ticket order is linked to a buyer account. Guest ticket recovery email is only available for guest checkouts.
+                            </p>
+                        )}
+                        {isTicketOrder(selectedOrder) && selectedOrder.isPaid && selectedOrder.guestCheckout && !isGuestTicketRecoveryOrder(selectedOrder) && (
+                            <p className="mb-6 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+                                This order includes non-ticket items, so it cannot use guest ticket recovery. Contact support to help the buyer retrieve the ticket.
                             </p>
                         )}
 

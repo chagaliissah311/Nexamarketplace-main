@@ -7,6 +7,7 @@ import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/admin/orders" });
+const TICKET_PRODUCT_TYPES = ["IN_PERSON_SESSION", "LIVE_STREAM_EVENT"];
 const cursorSchema = z.object({
   orderCursor: z.string().nullable(),
   bookingCursor: z.string().nullable(),
@@ -49,12 +50,16 @@ export async function GET(request) {
     const cursor = decodeCursor(searchParams.get("cursor"));
     if (!cursor) return NextResponse.json({ error: "Invalid pagination cursor." }, { status: 400 });
     const take = Math.min(parseInt(searchParams.get("limit") || "50", 10), 100);
+    const ticketOnly = searchParams.get("ticketOnly") === "true";
+    const orderWhere = ticketOnly
+      ? { orderItems: { some: { product: { type: { in: TICKET_PRODUCT_TYPES } } } } }
+      : {};
 
     const [ordersResult, bookingsResult] = await Promise.all([
       cursor.ordersDone
         ? Promise.resolve({ orders: [], nextCursor: null, hasMore: false })
-        : findAdminOrders({ cursor: cursor.orderCursor, take }),
-      cursor.bookingsDone
+        : findAdminOrders({ cursor: cursor.orderCursor, take, where: orderWhere }),
+      ticketOnly || cursor.bookingsDone
         ? Promise.resolve({ bookings: [], nextCursor: null, hasMore: false })
         : findAdminServiceBookings({ cursor: cursor.bookingCursor, take }),
     ]);
