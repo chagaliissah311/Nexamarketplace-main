@@ -40,6 +40,35 @@ export async function getGuestCheckoutByToken(token) {
   });
 }
 
+async function rotateGuestTicketAccessAndEmail(checkout, email, origin) {
+  const token = createGuestTicketAccessToken();
+  const tokenHash = hashGuestTicketAccessToken(token);
+  const updated = await prisma.guestCheckout.updateMany({
+    where: { id: checkout.id, tokenHash: checkout.tokenHash, expiresAt: { gt: new Date() } },
+    data: { tokenHash },
+  });
+  if (updated.count !== 1) throw new Error("GUEST_TICKET_ACCESS_CHANGED");
+
+  const accessUrl = new URL("/guest/tickets", origin);
+  accessUrl.hash = token;
+  try {
+    const delivery = await sendGuestTicketAccessEmail({
+      to: email,
+      attendeeName: checkout.name,
+      accessUrl: accessUrl.toString(),
+    });
+    if (!delivery.queued || delivery.provider === "stub") {
+      throw new Error("GUEST_TICKET_ACCESS_EMAIL_UNAVAILABLE");
+    }
+  } catch (error) {
+    await prisma.guestCheckout.updateMany({
+      where: { id: checkout.id, tokenHash },
+      data: { tokenHash: checkout.tokenHash },
+    });
+    throw error;
+  }
+}
+
 export async function recoverGuestTicketAccess(email, origin) {
   const normalizedEmail = String(email || "").trim().toLowerCase();
   const checkouts = await prisma.guestCheckout.findMany({
@@ -50,36 +79,45 @@ export async function recoverGuestTicketAccess(email, origin) {
   let sentCount = 0;
 
   for (const checkout of checkouts) {
-    const token = createGuestTicketAccessToken();
-    const tokenHash = hashGuestTicketAccessToken(token);
-    const updated = await prisma.guestCheckout.updateMany({
-      where: { id: checkout.id, tokenHash: checkout.tokenHash, expiresAt: { gt: new Date() } },
-      data: { tokenHash },
-    });
-    if (updated.count !== 1) continue;
-
-    const accessUrl = new URL("/guest/tickets", origin);
-    accessUrl.hash = token;
     try {
-      const delivery = await sendGuestTicketAccessEmail({
-        to: checkout.email,
-        attendeeName: checkout.name,
-        accessUrl: accessUrl.toString(),
-      });
-      if (!delivery.queued || delivery.provider === "stub") {
-        throw new Error("GUEST_TICKET_ACCESS_EMAIL_UNAVAILABLE");
-      }
+      await rotateGuestTicketAccessAndEmail(checkout, checkout.email, origin);
     } catch (error) {
-      await prisma.guestCheckout.updateMany({
-        where: { id: checkout.id, tokenHash },
-        data: { tokenHash: checkout.tokenHash },
-      });
+      if (error.message === "GUEST_TICKET_ACCESS_CHANGED") continue;
       throw error;
     }
     sentCount += 1;
   }
 
   return { sentCount };
+}
+
+export async function sendGuestTicketRecoveryToEmail({ orderId, email, origin }) {
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: {
+      id: true,
+      isPaid: true,
+      status: true,
+      guestCheckout: {
+        select: { id: true, tokenHash: true, name: true, email: true, expiresAt: true },
+      },
+      orderItems: { select: { product: { select: { type: true } } } },
+    },
+  });
+
+  if (!order) throw new Error("ORDER_NOT_FOUND");
+  if (!order.isPaid || ["CANCELLED", "EXPIRED", "REFUNDED", "DISPUTED", "REQUIRES_REVIEW"].includes(order.status)) {
+    throw new Error("ORDER_NOT_ELIGIBLE_FOR_TICKET_RECOVERY");
+  }
+  if (!order.guestCheckout || !order.orderItems.length ||
+    order.orderItems.some((item) => !["IN_PERSON_SESSION", "LIVE_STREAM_EVENT"].includes(item.product?.type))) {
+    throw new Error("ORDER_NOT_GUEST_TICKET_ORDER");
+  }
+  if (order.guestCheckout.expiresAt <= new Date()) throw new Error("GUEST_TICKET_ACCESS_EXPIRED");
+
+  await rotateGuestTicketAccessAndEmail(order.guestCheckout, normalizedEmail, origin);
+  return { orderId: order.id, recipient: normalizedEmail };
 }
 
 function isTicketOrder(order) {

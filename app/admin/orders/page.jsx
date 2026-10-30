@@ -20,6 +20,10 @@ export default function AdminOrdersManagement() {
     const [selectedOrder, setSelectedOrder] = useState(null)
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [updatingStatus, setUpdatingStatus] = useState(false)
+    const [recoveryEmail, setRecoveryEmail] = useState("")
+    const [sendingRecovery, setSendingRecovery] = useState(false)
+    const [recoveryMessage, setRecoveryMessage] = useState("")
+    const [recoveryError, setRecoveryError] = useState("")
     const [nextCursor, setNextCursor] = useState(null)
     const [hasMore, setHasMore] = useState(false)
 
@@ -64,6 +68,28 @@ export default function AdminOrdersManagement() {
         }
     }
 
+    const handleSendRecovery = async (event) => {
+        event.preventDefault()
+        if (!selectedOrder) return
+        setSendingRecovery(true)
+        setRecoveryMessage("")
+        setRecoveryError("")
+        try {
+            const response = await fetch("/api/admin/orders/ticket-recovery", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ orderId: selectedOrder.id, email: recoveryEmail }),
+            })
+            const payload = await response.json()
+            if (!response.ok) throw new Error(payload.error || "Unable to send ticket recovery email.")
+            setRecoveryMessage(payload.message)
+        } catch (error) {
+            setRecoveryError(error.message)
+        } finally {
+            setSendingRecovery(false)
+        }
+    }
+
     useEffect(() => {
         fetchAllOrders()
     }, [])
@@ -95,14 +121,20 @@ export default function AdminOrdersManagement() {
                                 <tr
                                     key={order?.id || index}
                                     className="hover:bg-slate-50/80 transition-colors cursor-pointer"
-                                    onClick={() => { setSelectedOrder(order); setIsModalOpen(true); }}
+                                    onClick={() => {
+                                        setSelectedOrder(order)
+                                        setRecoveryEmail(order.guestCheckout?.email || "")
+                                        setRecoveryMessage("")
+                                        setRecoveryError("")
+                                        setIsModalOpen(true)
+                                    }}
                                 >
                                     <td className="px-6 py-4 font-mono text-xs text-purple-600 font-semibold">
                                         #{order?.id?.slice(-8) || index + 1}
                                     </td>
                                     <td className="px-4 py-4">
                                         <div className="font-medium text-slate-800">{order?.user?.name || "Guest Buyer"}</div>
-                                        <div className="text-xs text-gray-400">{order?.user?.email}</div>
+                                        <div className="text-xs text-gray-400">{order?.user?.email || order?.guestCheckout?.email}</div>
                                     </td>
                                     <td className="px-4 py-4 font-semibold text-slate-900">
                                         {order?.kind === "service_booking" ? formatAmount(order?.total) : `Ksh ${order?.total || 0}`}
@@ -141,7 +173,7 @@ export default function AdminOrdersManagement() {
                             <div>
                                 <h3 className="font-semibold text-xs uppercase tracking-wider text-gray-400 mb-1">Customer</h3>
                                 <p className="font-medium text-slate-800">{selectedOrder?.user?.name || "N/A"}</p>
-                                <p className="text-xs text-gray-500">{selectedOrder?.user?.email}</p>
+                                <p className="text-xs text-gray-500">{selectedOrder?.user?.email || selectedOrder?.guestCheckout?.email}</p>
                             </div>
                             <div>
                                 <h3 className="font-semibold text-xs uppercase tracking-wider text-gray-400 mb-1">Financial Overview</h3>
@@ -149,6 +181,37 @@ export default function AdminOrdersManagement() {
                                 <p className="text-xs text-gray-500">Method: {selectedOrder?.paymentMethod || "PAYHERO"}</p>
                             </div>
                         </div>
+
+                        {selectedOrder.kind === "order" &&
+                            selectedOrder.guestCheckout &&
+                            selectedOrder.isPaid &&
+                            selectedOrder.orderItems?.length > 0 &&
+                            selectedOrder.orderItems.every((item) => ["IN_PERSON_SESSION", "LIVE_STREAM_EVENT"].includes(item.product?.type)) && (
+                            <form onSubmit={handleSendRecovery} className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4">
+                                <h3 className="font-semibold text-sm text-slate-900">Send guest ticket recovery link</h3>
+                                <p className="mt-1 text-xs text-slate-600">Use the buyer’s requested email. This replaces any previous private link for this checkout.</p>
+                                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                                    <input
+                                        type="email"
+                                        required
+                                        maxLength={320}
+                                        value={recoveryEmail}
+                                        onChange={(event) => setRecoveryEmail(event.target.value)}
+                                        className="min-w-0 flex-1 rounded border border-slate-300 px-3 py-2 text-sm"
+                                        aria-label="Ticket recovery recipient email"
+                                    />
+                                    <button
+                                        type="submit"
+                                        disabled={sendingRecovery}
+                                        className="rounded bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                                    >
+                                        {sendingRecovery ? "Sending..." : "Send recovery link"}
+                                    </button>
+                                </div>
+                                {recoveryMessage && <p role="status" className="mt-2 text-sm text-emerald-700">{recoveryMessage}</p>}
+                                {recoveryError && <p role="alert" className="mt-2 text-sm text-red-700">{recoveryError}</p>}
+                            </form>
+                        )}
 
                         {selectedOrder.kind === "service_booking" ? (
                             <div className="mb-6">

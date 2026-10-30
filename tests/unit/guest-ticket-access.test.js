@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prismaMock = vi.hoisted(() => ({
   guestCheckout: { findFirst: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
-  order: { findMany: vi.fn() },
+  order: { findMany: vi.fn(), findUnique: vi.fn() },
   ticket: { findMany: vi.fn() },
 }));
 const emailMock = vi.hoisted(() => vi.fn());
@@ -17,6 +17,7 @@ import {
   hashGuestTicketAccessToken,
   listGuestTicketAccess,
   recoverGuestTicketAccess,
+  sendGuestTicketRecoveryToEmail,
 } from "@/modules/orders";
 
 describe("guest ticket access", () => {
@@ -95,6 +96,49 @@ describe("guest ticket access", () => {
       where: { id: checkout.id, tokenHash: expect.any(String) },
       data: { tokenHash: "old-hash" },
     });
+  });
+
+  it("sends a fresh private ticket link to an admin-specified email for a paid guest ticket order", async () => {
+      prismaMock.order.findUnique.mockResolvedValue({
+        id: "order-1",
+        isPaid: true,
+        status: "CONFIRMED",
+        guestCheckout: {
+          id: checkout.id,
+          tokenHash: "old-hash",
+          name: checkout.name,
+          email: checkout.email,
+          expiresAt: checkout.expiresAt,
+        },
+        orderItems: [{ product: { type: "IN_PERSON_SESSION" } }],
+      });
+
+      await expect(sendGuestTicketRecoveryToEmail({
+        orderId: "order-1",
+        email: "  requested@example.com ",
+        origin: "https://nexa.example",
+      })).resolves.toEqual({ orderId: "order-1", recipient: "requested@example.com" });
+
+      expect(emailMock).toHaveBeenCalledWith(expect.objectContaining({
+        to: "requested@example.com",
+        accessUrl: expect.stringMatching(/^https:\/\/nexa\.example\/guest\/tickets#[-_A-Za-z0-9]{43}$/),
+      }));
+  });
+
+  it.each([
+    [null, "ORDER_NOT_FOUND"],
+    [{ id: "order-1", isPaid: false, status: "ORDER_PLACED", orderItems: [] }, "ORDER_NOT_ELIGIBLE_FOR_TICKET_RECOVERY"],
+    [{ id: "order-1", isPaid: true, status: "CONFIRMED", guestCheckout: null, orderItems: [] }, "ORDER_NOT_GUEST_TICKET_ORDER"],
+  ])("rejects orders that cannot receive a guest ticket recovery link", async (order, message) => {
+    prismaMock.order.findUnique.mockResolvedValue(order);
+
+    await expect(sendGuestTicketRecoveryToEmail({
+      orderId: "order-1",
+      email: "requested@example.com",
+      origin: "https://nexa.example",
+    })).rejects.toThrow(message);
+
+    expect(emailMock).not.toHaveBeenCalled();
   });
 
   it("authorizes only ticket orders owned by the private guest checkout", async () => {
