@@ -1,4 +1,5 @@
 // Checkout application service. Consumers import through modules/orders/index.js.
+import { randomUUID } from "node:crypto";
 import prisma from "@/lib/prisma";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
 import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
@@ -244,6 +245,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
   const now = new Date();
   const paymentExpiresAt = new Date(now.getTime() + paymentTTL);
   const grandTotal = orderGroups.flatMap(({ lines }) => lines).reduce((sum, { item, unitPrice }) => sum + unitPrice * item.quantity, 0);
+  const guestCheckoutId = userId ? null : randomUUID();
 
   if (!userId) {
     const latestEventStart = products
@@ -252,6 +254,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
       .reduce((latest, startsAt) => new Date(startsAt) > latest ? new Date(startsAt) : latest, new Date(0));
     transactionActions.push(prisma.guestCheckout.create({
       data: {
+        id: guestCheckoutId,
         requestId: guestCheckout.requestId,
         tokenHash: guestCheckout.tokenHash,
         name: String(guestCheckout.contact.name).trim().slice(0, 120),
@@ -303,7 +306,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
       prisma.order.create({
         data: {
           ...(userId ? { userId } : {}),
-          ...(!userId ? { guestCheckout: { connect: { requestId: guestCheckout.requestId } } } : {}),
+          ...(!userId ? { guestCheckoutId } : {}),
           storeId,
           total: orderTotal,
           paymentMethod,

@@ -100,7 +100,7 @@ describe("guest ticket checkout service", () => {
     expect(orders).toHaveLength(1);
     expect(prismaMock.order.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
-        guestCheckout: { connect: { requestId: checkout.requestId } },
+        guestCheckoutId: expect.any(String),
         total: 25,
         orderItems: {
           create: [expect.objectContaining({ price: 25, ticketTierId: "tier-1" })],
@@ -108,6 +108,8 @@ describe("guest ticket checkout service", () => {
       }),
     }));
     expect(prismaMock.order.create.mock.calls[0][0].data.userId).toBeUndefined();
+    expect(prismaMock.order.create.mock.calls[0][0].data.guestCheckoutId)
+      .toBe(prismaMock.guestCheckout.create.mock.calls[0][0].data.id);
     expect(prismaMock.guestCheckout.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
         requestId: checkout.requestId,
