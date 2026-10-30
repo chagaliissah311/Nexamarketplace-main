@@ -31,23 +31,23 @@ describe("admin guest ticket recovery route", () => {
     mocks.checkRateLimit.mockResolvedValue({ allowed: true });
     mocks.createRecoveryLink.mockResolvedValue({
       orderId: "order-1",
-      recipient: "buyer@example.com",
+      phone: "+254712345678",
       accessUrl: "https://nexa.example/guest/tickets#token",
     });
     mocks.audit.mockResolvedValue(true);
   });
 
-  it("returns a recovery link for a Gmail draft and records which admin generated it", async () => {
-    const response = await POST(request({ orderId: "order-1", email: "buyer@example.com" }));
+  it("returns a recovery link and checkout phone for WhatsApp and audits the recipient", async () => {
+    const response = await POST(request({ orderId: "order-1" }));
 
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       success: true,
+      phone: "+254712345678",
       accessUrl: "https://nexa.example/guest/tickets#token",
     });
     expect(mocks.createRecoveryLink).toHaveBeenCalledWith({
       orderId: "order-1",
-      email: "buyer@example.com",
       origin: "https://nexa.example",
     });
     expect(mocks.audit).toHaveBeenCalledWith(expect.objectContaining({
@@ -55,7 +55,7 @@ describe("admin guest ticket recovery route", () => {
       entityType: "ORDER",
       entityId: "order-1",
       action: "GUEST_TICKET_RECOVERY_LINK_GENERATED",
-      details: { recipient: "buyer@example.com" },
+      details: { phoneLastFour: "5678" },
     }));
   });
 
@@ -68,8 +68,8 @@ describe("admin guest ticket recovery route", () => {
     expect(mocks.createRecoveryLink).not.toHaveBeenCalled();
   });
 
-  it("rejects invalid recipient emails", async () => {
-    const response = await POST(request({ orderId: "order-1", email: "not-an-email" }));
+  it("rejects requests without an order ID", async () => {
+    const response = await POST(request({}));
 
     expect(response.status).toBe(400);
     expect(mocks.createRecoveryLink).not.toHaveBeenCalled();
@@ -78,7 +78,7 @@ describe("admin guest ticket recovery route", () => {
   it("does not generate a link if the fail-closed admin rate limit is unavailable", async () => {
     mocks.checkRateLimit.mockResolvedValue({ allowed: false, status: 503 });
 
-    const response = await POST(request({ orderId: "order-1", email: "buyer@example.com" }));
+    const response = await POST(request({ orderId: "order-1" }));
 
     expect(response.status).toBe(503);
     expect(mocks.createRecoveryLink).not.toHaveBeenCalled();

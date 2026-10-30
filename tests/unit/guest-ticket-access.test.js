@@ -107,7 +107,7 @@ describe("guest ticket access", () => {
           id: checkout.id,
           tokenHash: "old-hash",
           name: checkout.name,
-          email: checkout.email,
+          phone: "+254712345678",
           expiresAt: checkout.expiresAt,
         },
         orderItems: [{ product: { type: "IN_PERSON_SESSION" } }],
@@ -115,13 +115,12 @@ describe("guest ticket access", () => {
 
       const result = await createGuestTicketRecoveryLinkForAdmin({
         orderId: "order-1",
-        email: "  requested@example.com ",
         origin: "https://nexa.example",
       });
 
       expect(result).toMatchObject({
         orderId: "order-1",
-        recipient: "requested@example.com",
+        phone: "+254712345678",
         accessUrl: expect.stringMatching(/^https:\/\/nexa\.example\/guest\/tickets#[-_A-Za-z0-9]{43}$/),
       });
       expect(emailMock).not.toHaveBeenCalled();
@@ -140,7 +139,6 @@ describe("guest ticket access", () => {
 
     await expect(createGuestTicketRecoveryLinkForAdmin({
       orderId: "order-1",
-      email: "requested@example.com",
       origin: "https://nexa.example",
     })).rejects.toThrow(message);
 

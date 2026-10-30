@@ -10,7 +10,6 @@ export const dynamic = "force-dynamic";
 const log = logger.child({ route: "/api/admin/orders/ticket-recovery" });
 const requestSchema = z.object({
   orderId: z.string().trim().min(1).max(128),
-  email: z.string().trim().email().max(320),
 });
 
 export async function POST(request) {
@@ -29,7 +28,7 @@ export async function POST(request) {
 
   const body = await request.json().catch(() => null);
   const parsed = requestSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ error: "Enter a valid order and recipient email." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: "Enter a valid order." }, { status: 400 });
 
   try {
     const configuredOrigin = process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin;
@@ -42,12 +41,13 @@ export async function POST(request) {
       entityType: "ORDER",
       entityId: result.orderId,
       action: "GUEST_TICKET_RECOVERY_LINK_GENERATED",
-      details: { recipient: result.recipient },
+      details: { phoneLastFour: result.phone.replace(/\D/g, "").slice(-4) },
       ipAddress: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim(),
     });
     return NextResponse.json({
       success: true,
-      message: `A recovery link is ready for ${result.recipient}. Send it from the Gmail draft.`,
+      message: "A recovery link is ready to send by WhatsApp.",
+      phone: result.phone,
       accessUrl: result.accessUrl,
     });
   } catch (error) {
@@ -57,10 +57,11 @@ export async function POST(request) {
       ORDER_NOT_GUEST_TICKET_ORDER: [409, "This order is not a guest ticket purchase."],
       GUEST_TICKET_ACCESS_EXPIRED: [409, "This guest checkout has expired and cannot be recovered."],
       GUEST_TICKET_ACCESS_CHANGED: [409, "The recovery link changed. Refresh the order and try again."],
+      GUEST_TICKET_PHONE_UNAVAILABLE: [409, "This guest checkout does not have a phone number to contact."],
     };
     const known = knownErrors[error.message];
     if (known) return NextResponse.json({ error: known[1] }, { status: known[0] });
-    log.error({ err: error, adminId: admin.userId }, "Admin guest ticket recovery email failed");
+    log.error({ err: error, adminId: admin.userId }, "Admin guest ticket recovery link generation failed");
     return NextResponse.json({ error: "Unable to generate the ticket recovery link." }, { status: 500 });
   }
 }

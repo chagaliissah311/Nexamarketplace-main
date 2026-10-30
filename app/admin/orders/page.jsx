@@ -28,6 +28,14 @@ function isGuestTicketRecoveryOrder(order) {
         order.orderItems.every((item) => TICKET_PRODUCT_TYPES.includes(item.product?.type))
 }
 
+function normalizeWhatsAppPhone(phone) {
+    const raw = String(phone || "").trim()
+    let digits = raw.replace(/\D/g, "")
+    if (raw.startsWith("00")) digits = digits.slice(2)
+    else if (digits.startsWith("0")) digits = `254${digits.slice(1)}`
+    return /^\d{8,15}$/.test(digits) ? digits : null
+}
+
 export default function AdminOrdersManagement() {
     const [orders, setOrders] = useState([])
     const [loading, setLoading] = useState(true)
@@ -37,12 +45,11 @@ export default function AdminOrdersManagement() {
     const [selectedOrder, setSelectedOrder] = useState(null)
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [updatingStatus, setUpdatingStatus] = useState(false)
-    const [recoveryEmail, setRecoveryEmail] = useState("")
     const [sendingRecovery, setSendingRecovery] = useState(false)
     const [recoveryMessage, setRecoveryMessage] = useState("")
     const [recoveryError, setRecoveryError] = useState("")
     const [recoveryLink, setRecoveryLink] = useState("")
-    const [gmailDraftUrl, setGmailDraftUrl] = useState("")
+    const [whatsAppUrl, setWhatsAppUrl] = useState("")
     const [nextCursor, setNextCursor] = useState(null)
     const [hasMore, setHasMore] = useState(false)
 
@@ -78,11 +85,10 @@ export default function AdminOrdersManagement() {
 
     const openOrderDetails = (order) => {
         setSelectedOrder(order)
-        setRecoveryEmail(order.guestCheckout?.email || "")
         setRecoveryMessage("")
         setRecoveryError("")
         setRecoveryLink("")
-        setGmailDraftUrl("")
+        setWhatsAppUrl("")
         setIsModalOpen(true)
     }
 
@@ -112,17 +118,23 @@ export default function AdminOrdersManagement() {
         setRecoveryMessage("")
         setRecoveryError("")
         setRecoveryLink("")
-        setGmailDraftUrl("")
-        const gmailWindow = window.open("about:blank", "_blank")
+        setWhatsAppUrl("")
+        const checkoutPhone = normalizeWhatsAppPhone(selectedOrder.guestCheckout?.phone)
+        if (!checkoutPhone) {
+            setRecoveryError("The checkout phone number is missing or invalid.")
+            return
+        }
+        const whatsAppWindow = window.open("about:blank", "_blank")
         try {
             const response = await fetch("/api/admin/orders/ticket-recovery", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ orderId: selectedOrder.id, email: recoveryEmail }),
+                body: JSON.stringify({ orderId: selectedOrder.id }),
             })
             const payload = await response.json()
             if (!response.ok) throw new Error(payload.error || "Unable to generate the ticket recovery link.")
-            const subject = `Your ${selectedOrder.orderItems?.[0]?.product?.name || "event"} ticket recovery link`
+            const recipientPhone = normalizeWhatsAppPhone(payload.phone)
+            if (!recipientPhone) throw new Error("The checkout phone number is missing or invalid.")
             const body = [
                 `Hello${selectedOrder.guestCheckout?.name ? ` ${selectedOrder.guestCheckout.name}` : ""},`,
                 "",
@@ -131,18 +143,14 @@ export default function AdminOrdersManagement() {
                 "",
                 "Please keep this link private.",
             ].join("\n")
-            const composeUrl = new URL("https://mail.google.com/mail/")
-            composeUrl.searchParams.set("view", "cm")
-            composeUrl.searchParams.set("fs", "1")
-            composeUrl.searchParams.set("to", recoveryEmail.trim())
-            composeUrl.searchParams.set("su", subject)
-            composeUrl.searchParams.set("body", body)
+            const messageUrl = new URL(`https://wa.me/${recipientPhone}`)
+            messageUrl.searchParams.set("text", body)
             setRecoveryLink(payload.accessUrl)
-            setGmailDraftUrl(composeUrl.toString())
+            setWhatsAppUrl(messageUrl.toString())
             setRecoveryMessage(payload.message)
-            if (gmailWindow) gmailWindow.location.href = composeUrl.toString()
+            if (whatsAppWindow) whatsAppWindow.location.href = messageUrl.toString()
         } catch (error) {
-            if (gmailWindow) gmailWindow.close()
+            if (whatsAppWindow) whatsAppWindow.close()
             setRecoveryError(error.message)
         } finally {
             setSendingRecovery(false)
@@ -363,23 +371,17 @@ export default function AdminOrdersManagement() {
                         {isGuestTicketRecoveryOrder(selectedOrder) && (
                             <form onSubmit={handleSendRecovery} className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4">
                                 <h3 className="font-semibold text-sm text-slate-900">Send guest ticket recovery link</h3>
-                                <p className="mt-1 text-xs text-slate-600">Generate the private link and open a Gmail draft addressed to the buyer. You can review it and press Send yourself. Generating a new link replaces any previous private link for this checkout.</p>
+                                <p className="mt-1 text-xs text-slate-600">Generate the private link and open a WhatsApp message to the number used at checkout. Review it and press Send yourself. Generating a new link replaces any previous private link for this checkout.</p>
                                 <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                                    <input
-                                        type="email"
-                                        required
-                                        maxLength={320}
-                                        value={recoveryEmail}
-                                        onChange={(event) => setRecoveryEmail(event.target.value)}
-                                        className="min-w-0 flex-1 rounded border border-slate-300 px-3 py-2 text-sm"
-                                        aria-label="Ticket recovery recipient email"
-                                    />
+                                    <p className="min-w-0 flex-1 rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700">
+                                        Checkout WhatsApp number: {selectedOrder.guestCheckout.phone || "Not recorded"}
+                                    </p>
                                     <button
                                         type="submit"
                                         disabled={sendingRecovery}
                                         className="rounded bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
                                     >
-                                        {sendingRecovery ? "Preparing Gmail..." : "Open Gmail draft"}
+                                        {sendingRecovery ? "Preparing WhatsApp..." : "Open WhatsApp"}
                                     </button>
                                 </div>
                                 {recoveryMessage && <p role="status" className="mt-2 text-sm text-emerald-700">{recoveryMessage}</p>}
@@ -395,12 +397,12 @@ export default function AdminOrdersManagement() {
                                             className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700"
                                         />
                                         <a
-                                            href={gmailDraftUrl}
+                                            href={whatsAppUrl}
                                             target="_blank"
                                             rel="noreferrer"
                                             className="inline-flex rounded bg-blue-700 px-4 py-2 text-sm font-semibold text-white"
                                         >
-                                            Open Gmail draft
+                                            Open WhatsApp message
                                         </a>
                                     </div>
                                 )}

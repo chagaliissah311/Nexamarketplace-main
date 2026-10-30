@@ -96,8 +96,7 @@ export async function recoverGuestTicketAccess(email, origin) {
   return { sentCount };
 }
 
-export async function createGuestTicketRecoveryLinkForAdmin({ orderId, email, origin }) {
-  const normalizedEmail = String(email || "").trim().toLowerCase();
+export async function createGuestTicketRecoveryLinkForAdmin({ orderId, origin }) {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     select: {
@@ -105,7 +104,7 @@ export async function createGuestTicketRecoveryLinkForAdmin({ orderId, email, or
       isPaid: true,
       status: true,
       guestCheckout: {
-        select: { id: true, tokenHash: true, name: true, email: true, expiresAt: true },
+        select: { id: true, tokenHash: true, name: true, phone: true, expiresAt: true },
       },
       orderItems: { select: { product: { select: { type: true } } } },
     },
@@ -120,9 +119,10 @@ export async function createGuestTicketRecoveryLinkForAdmin({ orderId, email, or
     throw new Error("ORDER_NOT_GUEST_TICKET_ORDER");
   }
   if (order.guestCheckout.expiresAt <= new Date()) throw new Error("GUEST_TICKET_ACCESS_EXPIRED");
+  if (!order.guestCheckout.phone?.trim()) throw new Error("GUEST_TICKET_PHONE_UNAVAILABLE");
 
   const { accessUrl } = await rotateGuestTicketAccess(order.guestCheckout, origin);
-  return { orderId: order.id, recipient: normalizedEmail, accessUrl };
+  return { orderId: order.id, phone: order.guestCheckout.phone.trim(), accessUrl };
 }
 
 function isTicketOrder(order) {
