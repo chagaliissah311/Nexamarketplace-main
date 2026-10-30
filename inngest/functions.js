@@ -1,8 +1,8 @@
 import { inngest } from './client'
 import prisma from '../lib/prisma'
 import logger from '../lib/logger'
-import { createPurchaseEntitlements } from '../modules/entertainment/index.js'
 import { sendTicketEmail } from '../lib/ticketEmail.js'
+import { fulfillPaidOrder } from '../modules/orders/order-fulfillment.js'
 import { runStaleMpesaDonationReconciliation } from '../modules/fundraising/index.js'
 import { emailFundraisingDonationReceipt as sendFundraisingReceipt, processDueRecurringDonationPlans, sendRecurringDonationReminders,
   sendFundraisingDonationConfirmationSms, collectFundraisingMilestonesForDonation, sendFundraisingMilestoneEmail,
@@ -10,7 +10,7 @@ import { emailFundraisingDonationReceipt as sendFundraisingReceipt, processDueRe
 import { indexRentalAvailability, notifyAvailabilityWatchBatch, processRentalAvailabilityReminderBatch } from '../modules/rentals/rental-events.service.js'
 import { expireStayHolds, reconcileStaleMpesaStayAttempts, sendStayBookingConfirmation } from '../modules/stays/index.js'
 import { verifyStkPayment } from '../lib/mpesaStkQuery.js'
-import { isCancelledTicketOrder, lockTicketOrderEvents, releaseDueCommissions } from '../modules/ambassadors/index.js'
+import { releaseDueCommissions } from '../modules/ambassadors/index.js'
 
 const log = logger.child({ area: 'inngest' });
 
@@ -136,57 +136,7 @@ export const fulfillPaidOrders = inngest.createFunction(
   async ({ event, step }) => {
     const orderIds = [...new Set((event.data?.orderIds || []).filter(Boolean))];
     for (const orderId of orderIds) {
-      const tickets = await step.run(`fulfill-order-${orderId}`, async () => {
-        const order = await prisma.order.findUnique({
-          where: { id: orderId },
-          include: {
-            orderItems: {
-              include: {
-                product: { include: { event: { select: { id: true, status: true } } } },
-              },
-            },
-          },
-        });
-        if (!order || !order.isPaid || ["CANCELLED", "EXPIRED", "REFUNDED", "DISPUTED", "REQUIRES_REVIEW"].includes(order.status)) return [];
-
-        let shouldReturnTickets = false;
-        await prisma.$transaction(async (tx) => {
-          const eventStatuses = await lockTicketOrderEvents(tx, [order]);
-          await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${orderId} FOR UPDATE`;
-          const currentOrder = await tx.order.findUnique({
-            where: { id: orderId },
-            include: {
-              orderItems: {
-                include: {
-                  product: { include: { event: { select: { id: true, status: true } } } },
-                },
-              },
-            },
-          });
-          if (
-            !currentOrder ||
-            !currentOrder.isPaid ||
-            ["CANCELLED", "EXPIRED", "REFUNDED", "DISPUTED", "REQUIRES_REVIEW"].includes(currentOrder.status) ||
-            isCancelledTicketOrder(currentOrder, eventStatuses)
-          ) return;
-
-          for (const item of currentOrder.orderItems) {
-            if (!item.product) continue;
-            await createPurchaseEntitlements({
-              userId: currentOrder.userId, orderId, product: item.product, quantity: item.quantity,
-              ticketTierId: item.ticketTierId, attendeeData: item.attendeeData, db: tx, sendEmail: false,
-              capacityReserved: Boolean(item.ticketTierId),
-            });
-          }
-          shouldReturnTickets = true;
-        });
-
-        if (!shouldReturnTickets) return [];
-        return prisma.ticket.findMany({
-          where: { orderId, status: "ACTIVE" },
-          include: { event: true, tier: true, user: true, order: { select: { guestCheckoutId: true } } },
-        });
-      });
+      const tickets = await step.run(`fulfill-order-${orderId}`, () => fulfillPaidOrder(orderId));
       if (!tickets.length) continue;
       // Separate durable steps keep email retries from repeating fulfillment.
       await step.run(`email-tickets-${orderId}`, async () => {
