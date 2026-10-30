@@ -71,6 +71,7 @@ export async function listGuestTicketAccess(token) {
     where: { guestCheckoutId: checkout.id },
     orderBy: { createdAt: "desc" },
     select: {
+      id: true,
       status: true,
       isPaid: true,
       total: true,
@@ -96,6 +97,7 @@ export async function listGuestTicketAccess(token) {
     buyerName: checkout.name,
     expiresAt: checkout.expiresAt,
     orders: orders.map((order) => ({
+      id: order.id,
       status: order.status,
       isPaid: order.isPaid,
       total: Number(order.total),

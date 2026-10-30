@@ -7,10 +7,17 @@ import Image from "next/image";
 export default function GuestTicketsPage() {
   const [access, setAccess] = useState(null);
   const [error, setError] = useState("");
+  const [refreshError, setRefreshError] = useState("");
+  const [refreshTimedOut, setRefreshTimedOut] = useState(false);
+  const [refreshAttempt, setRefreshAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
-    async function loadTickets() {
+    let pollTimer;
+    let currentAccess = null;
+    const pollDeadline = Date.now() + 2 * 60 * 1000;
+
+    async function loadTickets(isInitialLoad = false) {
       try {
         const token = window.location.hash.slice(1);
         if (token) {
@@ -26,14 +33,42 @@ export default function GuestTicketsPage() {
         const response = await fetch("/api/guest/tickets", { cache: "no-store" });
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || "Unable to load tickets.");
-        if (active) setAccess(payload);
+        if (!active) return;
+        currentAccess = payload;
+        setAccess(payload);
+        setRefreshError("");
+
+        const needsRefresh = (payload.orders || []).some((order) =>
+          !order.isPaid ||
+          (order.status !== "REQUIRES_REVIEW" && !(order.tickets || []).length)
+        );
+        if (needsRefresh && Date.now() < pollDeadline) {
+          pollTimer = window.setTimeout(() => loadTickets(), 3000);
+        } else if (needsRefresh) {
+          setRefreshTimedOut(true);
+        }
       } catch (loadError) {
-        if (active) setError(loadError.message);
+        if (!active) return;
+        if (isInitialLoad && !currentAccess) {
+          setError(loadError.message);
+          return;
+        }
+        setRefreshError(loadError.message);
+        if (Date.now() < pollDeadline) {
+          pollTimer = window.setTimeout(() => loadTickets(), 3000);
+        } else {
+          setRefreshTimedOut(true);
+        }
       }
     }
-    loadTickets();
-    return () => { active = false; };
-  }, []);
+    setRefreshTimedOut(false);
+    setRefreshError("");
+    loadTickets(true);
+    return () => {
+      active = false;
+      window.clearTimeout(pollTimer);
+    };
+  }, [refreshAttempt]);
 
   if (error) return (
     <main className="mx-auto max-w-3xl px-4 py-16">
@@ -46,15 +81,37 @@ export default function GuestTicketsPage() {
 
   const orders = access.orders || [];
   const tickets = orders.flatMap((order) => order.tickets || []);
+  const paymentPending = orders.some((order) => !order.isPaid);
+  const paymentNeedsReview = orders.some((order) => order.status === "REQUIRES_REVIEW");
+  const ticketsPending = orders.some((order) =>
+    order.isPaid && order.status !== "REQUIRES_REVIEW" && !(order.tickets || []).length
+  );
   return (
     <main className="mx-auto max-w-4xl px-4 py-12">
       <h1 className="text-3xl font-bold text-slate-900">Your tickets</h1>
       <p className="mt-2 text-slate-600">Private guest access for {access.buyerName}.</p>
       {tickets.length === 0 && (
         <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
-          {orders.some((order) => !order.isPaid)
-            ? "Payment is still processing. Tickets appear here after the payment provider confirms payment."
-            : "No active tickets are available for this checkout."}
+          {paymentNeedsReview
+            ? "Payment was received, but this order needs review before tickets can be issued. Please contact event support."
+            : paymentPending
+              ? "Payment is still processing. This page checks for updates automatically."
+              : ticketsPending
+                ? "Payment is confirmed. Your tickets are being prepared, and this page checks for them automatically."
+                : "No active tickets are available for this checkout."}
+          {refreshError && <p className="mt-2 text-sm">Unable to refresh ticket status: {refreshError}</p>}
+          {refreshTimedOut && (
+            <div className="mt-3">
+              <p className="text-sm">This is taking longer than expected. You can check again, or contact event support if your payment was completed.</p>
+              <button
+                type="button"
+                onClick={() => setRefreshAttempt((attempt) => attempt + 1)}
+                className="mt-3 rounded-lg border border-amber-700 px-3 py-2 text-sm font-semibold"
+              >
+                Check again
+              </button>
+            </div>
+          )}
         </div>
       )}
       <div className="mt-6 grid gap-5">
