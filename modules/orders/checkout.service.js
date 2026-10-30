@@ -150,10 +150,10 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
     if (!product) throw new Error("Product not found");
 
     const storeOwner = storeOwnerMap[product.storeId];
-    if (storeOwner?.userId === userId || (!userId && (
-      storeOwner?.user?.email?.toLowerCase() === guestCheckout.contact.email.toLowerCase() ||
+    if (storeOwner?.userId === userId || (!userId &&
+      storeOwner?.user?.email?.toLowerCase() === guestCheckout.contact.email.toLowerCase() &&
       storeOwner?.user?.phoneNumber === guestCheckout.contact.phone
-    ))) {
+    )) {
       throw new Error("You cannot order your own products.");
     }
 

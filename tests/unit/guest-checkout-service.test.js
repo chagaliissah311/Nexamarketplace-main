@@ -125,6 +125,27 @@ describe("guest ticket checkout service", () => {
     expect(orders).toHaveLength(1);
   });
 
+  it("allows guest buyers when only their phone matches the store owner", async () => {
+    prismaMock.store.findMany.mockResolvedValue([{
+      id: "store-1",
+      userId: "vendor-1",
+      user: { email: "vendor@example.com", phoneNumber: checkout.contact.phone },
+    }]);
+
+    await expect(placeOrder(null, validInput())).resolves.toHaveLength(1);
+  });
+
+  it("blocks guest checkout when both contact details match the store owner", async () => {
+    prismaMock.store.findMany.mockResolvedValue([{
+      id: "store-1",
+      userId: "vendor-1",
+      user: { email: checkout.contact.email, phoneNumber: checkout.contact.phone },
+    }]);
+
+    await expect(placeOrder(null, validInput())).rejects.toThrow("You cannot order your own products.");
+    expect(prismaMock.order.create).not.toHaveBeenCalled();
+  });
+
   it("rejects guest checkout when the server flag is disabled", async () => {
     vi.stubEnv("ENABLE_GUEST_TICKET_CHECKOUT", "false");
 
