@@ -14,9 +14,19 @@ function formatAmount(amount, currency = "KES") {
   return `${currency} ${Number(amount).toLocaleString("en-KE", { maximumFractionDigits: 2 })}`
 }
 
+const TICKET_PRODUCT_TYPES = ["IN_PERSON_SESSION", "LIVE_STREAM_EVENT"]
+
+function isTicketOrder(order) {
+    return order?.kind === "order" &&
+        order.orderItems?.length > 0 &&
+        order.orderItems.every((item) => TICKET_PRODUCT_TYPES.includes(item.product?.type))
+}
+
 export default function AdminOrdersManagement() {
     const [orders, setOrders] = useState([])
     const [loading, setLoading] = useState(true)
+    const [loadingMore, setLoadingMore] = useState(false)
+    const [loadError, setLoadError] = useState("")
     const [selectedOrder, setSelectedOrder] = useState(null)
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [updatingStatus, setUpdatingStatus] = useState(false)
@@ -28,25 +38,39 @@ export default function AdminOrdersManagement() {
     const [hasMore, setHasMore] = useState(false)
 
     const fetchAllOrders = async (cursor = null) => {
-        setLoading(true)
+        if (cursor) setLoadingMore(true)
+        else setLoading(true)
+        setLoadError("")
         try {
-            const url = cursor ? `/api/admin/orders?cursor=${cursor}&limit=50` : `/api/admin/orders?limit=50`
-            const res = await fetch(url)
+            const params = new URLSearchParams({ limit: "50" })
+            if (cursor) params.set("cursor", cursor)
+            const res = await fetch(`/api/admin/orders?${params}`, { cache: "no-store" })
             const data = await res.json()
+            if (!res.ok) throw new Error(data.error || "Unable to load admin orders.")
             const newOrders = data.orders || []
             setOrders(prev => cursor ? [...prev, ...newOrders] : newOrders)
             setNextCursor(data.nextCursor || null)
-            setHasMore(Boolean(data.nextCursor))
+            setHasMore(Boolean(data.hasMore && data.nextCursor))
         } catch (error) {
             clientLogger.error("Failed to load global admin orders:", error)
+            setLoadError(error.message || "Unable to load admin orders.")
         } finally {
             setLoading(false)
+            setLoadingMore(false)
         }
     }
 
     const loadMore = async () => {
-        if (!nextCursor || loading) return
+        if (!nextCursor || loading || loadingMore) return
         await fetchAllOrders(nextCursor)
+    }
+
+    const openOrderDetails = (order) => {
+        setSelectedOrder(order)
+        setRecoveryEmail(order.guestCheckout?.email || "")
+        setRecoveryMessage("")
+        setRecoveryError("")
+        setIsModalOpen(true)
     }
 
     const handleUpdateStatus = async (orderId, status) => {
@@ -99,38 +123,43 @@ export default function AdminOrdersManagement() {
     return (
         <div className="p-6 max-w-6xl mx-auto">
             <h1 className="text-2xl font-semibold text-slate-800 mb-6">Global Order Fulfillment</h1>
-            
-            {orders.length === 0 ? (
+
+            {loadError && (
+                <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{loadError}</p>
+            )}
+
+            {orders.length === 0 && !loadError ? (
                 <div className="bg-white rounded-lg p-6 text-center border border-dashed">
                     <p className="text-gray-500">No buyer orders recorded on the platform yet.</p>
                 </div>
-            ) : (
+            ) : orders.length > 0 && (
                 <div className="overflow-x-auto bg-white rounded-lg shadow border border-gray-200">
                     <table className="w-full text-sm text-left text-gray-600">
                         <thead className="bg-gray-50 text-gray-700 text-xs uppercase tracking-wider border-b">
                             <tr>
                                 <th className="px-6 py-4">Order ID</th>
+                                <th className="px-4 py-4">Type</th>
                                 <th className="px-4 py-4">Buyer Info</th>
                                 <th className="px-4 py-4">Total Price</th>
                                 <th className="px-4 py-4">Fulfillment Status</th>
                                 <th className="px-6 py-4">Date Placed</th>
+                                <th className="px-4 py-4">Action</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
                             {orders.map((order, index) => (
                                 <tr
-                                    key={order?.id || index}
+                                    key={`${order?.kind || "order"}:${order?.id || index}`}
                                     className="hover:bg-slate-50/80 transition-colors cursor-pointer"
-                                    onClick={() => {
-                                        setSelectedOrder(order)
-                                        setRecoveryEmail(order.guestCheckout?.email || "")
-                                        setRecoveryMessage("")
-                                        setRecoveryError("")
-                                        setIsModalOpen(true)
-                                    }}
+                                    onClick={() => openOrderDetails(order)}
                                 >
                                     <td className="px-6 py-4 font-mono text-xs text-purple-600 font-semibold">
                                         #{order?.id?.slice(-8) || index + 1}
+                                    </td>
+                                    <td className="px-4 py-4">
+                                        {isTicketOrder(order)
+                                            ? <span className="rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-700">Ticket order</span>
+                                            : <span className="text-xs text-gray-500">{order?.kind === "service_booking" ? "Service booking" : "Marketplace order"}</span>}
                                     </td>
                                     <td className="px-4 py-4">
                                         <div className="font-medium text-slate-800">{order?.user?.name || "Guest Buyer"}</div>
@@ -154,10 +183,39 @@ export default function AdminOrdersManagement() {
                                     <td className="px-6 py-4 text-gray-500 whitespace-nowrap">
                                         {order?.createdAt ? <ClientDate dateString={order.createdAt} /> : "N/A"}
                                     </td>
+                                    <td className="px-4 py-4 whitespace-nowrap">
+                                        <button
+                                            type="button"
+                                            onClick={(event) => {
+                                                event.stopPropagation()
+                                                openOrderDetails(order)
+                                            }}
+                                            className={`rounded px-3 py-1.5 text-xs font-semibold ${
+                                                isTicketOrder(order) && order.guestCheckout && order.isPaid
+                                                    ? "bg-blue-700 text-white hover:bg-blue-800"
+                                                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                                            }`}
+                                        >
+                                            {isTicketOrder(order) && order.guestCheckout && order.isPaid ? "Recover ticket" : "View details"}
+                                        </button>
+                                    </td>
                                 </tr>
                             ))}
                         </tbody>
                     </table>
+                </div>
+            )}
+
+            {hasMore && (
+                <div className="mt-5 flex justify-center">
+                    <button
+                        type="button"
+                        onClick={loadMore}
+                        disabled={loadingMore}
+                        className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                    >
+                        {loadingMore ? "Loading more orders..." : "Load more orders"}
+                    </button>
                 </div>
             )}
 
@@ -182,11 +240,7 @@ export default function AdminOrdersManagement() {
                             </div>
                         </div>
 
-                        {selectedOrder.kind === "order" &&
-                            selectedOrder.guestCheckout &&
-                            selectedOrder.isPaid &&
-                            selectedOrder.orderItems?.length > 0 &&
-                            selectedOrder.orderItems.every((item) => ["IN_PERSON_SESSION", "LIVE_STREAM_EVENT"].includes(item.product?.type)) && (
+                        {isTicketOrder(selectedOrder) && selectedOrder.isPaid && selectedOrder.guestCheckout && (
                             <form onSubmit={handleSendRecovery} className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4">
                                 <h3 className="font-semibold text-sm text-slate-900">Send guest ticket recovery link</h3>
                                 <p className="mt-1 text-xs text-slate-600">Use the buyer’s requested email. This replaces any previous private link for this checkout.</p>
@@ -211,6 +265,11 @@ export default function AdminOrdersManagement() {
                                 {recoveryMessage && <p role="status" className="mt-2 text-sm text-emerald-700">{recoveryMessage}</p>}
                                 {recoveryError && <p role="alert" className="mt-2 text-sm text-red-700">{recoveryError}</p>}
                             </form>
+                        )}
+                        {isTicketOrder(selectedOrder) && selectedOrder.isPaid && !selectedOrder.guestCheckout && (
+                            <p className="mb-6 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+                                This ticket order is linked to a buyer account. Guest ticket recovery email is only available for guest checkouts.
+                            </p>
                         )}
 
                         {selectedOrder.kind === "service_booking" ? (

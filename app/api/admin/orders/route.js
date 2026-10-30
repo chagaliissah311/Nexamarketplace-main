@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs/server";
+import { z } from "zod";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { requireAdmin } from "@/lib/adminAuth";
 import { findAdminOrders, findAdminServiceBookings, updateOrderStatus } from "@/modules/orders";
@@ -7,7 +7,29 @@ import logger from "@/lib/logger";
 import { sanitizeErrorMessage } from "@/lib/sanitize";
 
 const log = logger.child({ route: "/api/admin/orders" });
-const CACHE_TTL = 15;
+const cursorSchema = z.object({
+  orderCursor: z.string().nullable(),
+  bookingCursor: z.string().nullable(),
+  ordersDone: z.boolean(),
+  bookingsDone: z.boolean(),
+}).strict();
+
+function decodeCursor(cursor) {
+  if (!cursor) {
+    return { orderCursor: null, bookingCursor: null, ordersDone: false, bookingsDone: false };
+  }
+
+  try {
+    const parsed = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+    return cursorSchema.parse(parsed);
+  } catch {
+    return null;
+  }
+}
+
+function encodeCursor(cursor) {
+  return Buffer.from(JSON.stringify(cursor)).toString("base64url");
+}
 
 export const dynamic = "force-dynamic";
 
@@ -24,12 +46,17 @@ export async function GET(request) {
     }
 
     const { searchParams } = new URL(request.url);
-    const cursor = searchParams.get("cursor");
+    const cursor = decodeCursor(searchParams.get("cursor"));
+    if (!cursor) return NextResponse.json({ error: "Invalid pagination cursor." }, { status: 400 });
     const take = Math.min(parseInt(searchParams.get("limit") || "50", 10), 100);
 
     const [ordersResult, bookingsResult] = await Promise.all([
-      findAdminOrders({ cursor, take }),
-      findAdminServiceBookings({ cursor, take }),
+      cursor.ordersDone
+        ? Promise.resolve({ orders: [], nextCursor: null, hasMore: false })
+        : findAdminOrders({ cursor: cursor.orderCursor, take }),
+      cursor.bookingsDone
+        ? Promise.resolve({ bookings: [], nextCursor: null, hasMore: false })
+        : findAdminServiceBookings({ cursor: cursor.bookingCursor, take }),
     ]);
 
     const orders = ordersResult.orders.map(order => ({ ...order, kind: "order" }));
@@ -47,10 +74,15 @@ export async function GET(request) {
 
     const combined = [...orders, ...bookings].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     const hasMore = ordersResult.hasMore || bookingsResult.hasMore;
-    const nextCursor = hasMore ? (combined[combined.length - 1]?.id || null) : null;
+    const nextCursor = hasMore ? encodeCursor({
+      orderCursor: ordersResult.hasMore ? ordersResult.nextCursor : null,
+      bookingCursor: bookingsResult.hasMore ? bookingsResult.nextCursor : null,
+      ordersDone: !ordersResult.hasMore,
+      bookingsDone: !bookingsResult.hasMore,
+    }) : null;
 
     log.info({ adminId: admin.userId, count: combined.length, hasMore });
-    return NextResponse.json({ orders: combined, nextCursor, hasMore }, { headers: { "Cache-Control": `private, max-age=${CACHE_TTL}` } });
+    return NextResponse.json({ orders: combined, nextCursor, hasMore }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     log.error({ error: { message: error.message, stack: error.stack } }, "Admin orders error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
