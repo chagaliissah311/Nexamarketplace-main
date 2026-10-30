@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import logger from "@/lib/logger";
 import { recoverGuestTicketAccess } from "@/modules/orders";
+import { notifyAdminsOfGuestTicketRecovery } from "@/modules/notifications";
 
 export const dynamic = "force-dynamic";
 const log = logger.child({ route: "/api/guest/tickets/recover" });
@@ -30,7 +31,14 @@ export async function POST(request) {
     }
 
     const origin = process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin;
-    await recoverGuestTicketAccess(email, new URL(origin).origin);
+    const recovery = await recoverGuestTicketAccess(email, new URL(origin).origin);
+    if (recovery.sentCount > 0) {
+      try {
+        await notifyAdminsOfGuestTicketRecovery(email);
+      } catch (notificationError) {
+        log.error({ err: notificationError }, "Failed to notify admins about guest ticket recovery request");
+      }
+    }
     return NextResponse.json(GENERIC_RESPONSE, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     log.error({ err: error }, "Guest ticket access recovery failed");

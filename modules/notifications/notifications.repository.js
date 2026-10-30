@@ -1,6 +1,19 @@
 import prisma, { withDbRetry } from "@/lib/prisma";
 
 export function insertNotification(data) { return prisma.notification.create({ data }); }
+export function findAdminNotificationRecipients() {
+  const adminEmail = String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+  return prisma.user.findMany({
+    where: {
+      OR: [
+        { role: "ADMIN" },
+        ...(adminEmail ? [{ email: adminEmail }] : []),
+      ],
+    },
+    select: { id: true },
+    take: 100,
+  });
+}
 export function findNotifications(userId, take = 50) {
   return withDbRetry(() => prisma.notification.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take }));
 }

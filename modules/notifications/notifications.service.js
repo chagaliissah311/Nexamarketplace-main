@@ -1,11 +1,12 @@
 import { findUser } from "@/modules/identity/index.js";
-import { findNotificationRelationship, findNotifications, findNotificationStore, findRentalBookingContext, insertNotification } from "./notifications.repository.js";
+import { findAdminNotificationRecipients, findNotificationRelationship, findNotifications, findNotificationStore, findRentalBookingContext, insertNotification } from "./notifications.repository.js";
+import logger from "@/lib/logger";
 
 export const NOTIFICATION_TYPES = Object.freeze([
   "ORDER_PLACED", "ORDER_COMPLETED", "ORDER_CANCELLED", "PAYOUT_SENT", "REVIEW_RECEIVED",
   "BOOKING_REQUESTED", "BOOKING_APPROVED", "BOOKING_REJECTED", "BOOKING_CONFIRMED", "BOOKING_CANCELLED",
   "CONTRIBUTOR_APPROVED", "CONTRIBUTOR_REJECTED", "CONTRIBUTION_APPROVED", "CONTRIBUTION_REJECTED",
-  "MESSAGE_RECEIVED",
+  "MESSAGE_RECEIVED", "GUEST_TICKET_RECOVERY_REQUESTED",
 ]);
 
 export async function sendNotification({ userId, type, title, body, message, link, isRead = false }) {
@@ -18,6 +19,21 @@ export async function sendNotification({ userId, type, title, body, message, lin
 }
 
 export function listNotifications(userId) { return findNotifications(userId); }
+export async function notifyAdminsOfGuestTicketRecovery(email) {
+  const admins = await findAdminNotificationRecipients();
+  const notifications = await Promise.allSettled(admins.map(({ id }) => sendNotification({
+    userId: id,
+    type: "GUEST_TICKET_RECOVERY_REQUESTED",
+    title: "Guest ticket recovery requested",
+    body: `${email} requested access to recover guest event tickets.`,
+  })));
+  notifications.forEach((result, index) => {
+    if (result.status === "rejected") {
+      logger.error({ err: result.reason, adminId: admins[index]?.id }, "Failed to notify admin about guest ticket recovery");
+    }
+  });
+  return { notifiedCount: notifications.filter((result) => result.status === "fulfilled").length };
+}
 export async function canSendNotification(senderId, recipientId) {
   if (senderId === recipientId) return { allowed: false, reason: "SELF" };
   if (!await findUser(recipientId, { select: { id: true } })) return { allowed: false, reason: "NOT_FOUND" };

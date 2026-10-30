@@ -3,12 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   checkRateLimit: vi.fn(),
   recover: vi.fn(),
+  notifyAdmins: vi.fn(),
   error: vi.fn(),
 }));
 
 vi.mock("@/lib/redisRateLimiter", () => ({ checkRateLimit: mocks.checkRateLimit }));
 vi.mock("@/lib/logger", () => ({ default: { child: () => ({ error: mocks.error }) } }));
 vi.mock("@/modules/orders", () => ({ recoverGuestTicketAccess: mocks.recover }));
+vi.mock("@/modules/notifications", () => ({ notifyAdminsOfGuestTicketRecovery: mocks.notifyAdmins }));
 
 import { POST } from "@/app/api/guest/tickets/recover/route.js";
 
@@ -25,6 +27,7 @@ describe("guest ticket recovery route", () => {
     vi.clearAllMocks();
     mocks.checkRateLimit.mockResolvedValue({ allowed: true });
     mocks.recover.mockResolvedValue({ sentCount: 1 });
+    mocks.notifyAdmins.mockResolvedValue({ notifiedCount: 1 });
   });
 
   it("uses a generic response regardless of whether an email matched", async () => {
@@ -36,6 +39,29 @@ describe("guest ticket recovery route", () => {
     expect(sent.status).toBe(200);
     expect(notFound.status).toBe(200);
     expect(mocks.recover).toHaveBeenNthCalledWith(1, "guest@example.com", "https://nexa.example");
+    expect(mocks.notifyAdmins).toHaveBeenCalledWith("guest@example.com");
+    expect(mocks.notifyAdmins).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not notify admins when no checkout matched the recovery request", async () => {
+    mocks.recover.mockResolvedValue({ sentCount: 0 });
+
+    const response = await POST(request("nobody@example.com"));
+
+    expect(response.status).toBe(200);
+    expect(mocks.notifyAdmins).not.toHaveBeenCalled();
+  });
+
+  it("keeps the generic recovery response if admin notification delivery fails", async () => {
+    mocks.notifyAdmins.mockRejectedValue(new Error("Notification database unavailable"));
+
+    const response = await POST(request("guest@example.com"));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      message: "If an active ticket checkout matches that email, a fresh private link will be sent.",
+    });
+    expect(mocks.error).toHaveBeenCalledOnce();
   });
 
   it("rejects malformed email addresses before sending a recovery request", async () => {
