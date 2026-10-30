@@ -122,6 +122,7 @@ export default function GuestTicketsPage() {
               <div>
                 <h2 className="text-xl font-semibold text-slate-900">{ticket.event?.title || "Event ticket"}</h2>
                 <p className="mt-1 text-slate-600">{ticket.tier?.name || "Ticket"} · {ticket.attendeeName || access.buyerName}</p>
+                {ticket.status === "USED" && <p className="mt-2 text-sm font-medium text-slate-600">Already used</p>}
                 <p className="mt-2 text-sm text-slate-500">{ticket.event?.startsAt ? new Date(ticket.event.startsAt).toLocaleString() : "Date to be confirmed"}</p>
                 <p className="text-sm text-slate-500">{ticket.event?.venue || "Venue to be confirmed"}</p>
                 <p className="mt-3 font-mono font-semibold text-slate-900">{ticket.ticketCode}</p>

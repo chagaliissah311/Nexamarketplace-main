@@ -78,10 +78,11 @@ export async function listGuestTicketAccess(token) {
       paymentMethod: true,
       createdAt: true,
       tickets: {
-        where: { status: "ACTIVE" },
+        where: { status: { in: ["ACTIVE", "USED"] } },
         orderBy: { createdAt: "asc" },
         select: {
           ticketCode: true,
+          status: true,
           qrCode: true,
           attendeeName: true,
           attendeeEmail: true,

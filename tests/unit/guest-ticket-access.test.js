@@ -85,6 +85,7 @@ describe("guest ticket access", () => {
       createdAt: new Date(),
       tickets: [{
         ticketCode: "TICKET-1",
+        status: "ACTIVE",
         qrCode: "data:image/png;base64,abc",
         attendeeName: "Guest Buyer",
         attendeeEmail: "guest@example.com",
@@ -100,6 +101,31 @@ describe("guest ticket access", () => {
     expect(prismaMock.order.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { guestCheckoutId: checkout.id },
     }));
+    expect(prismaMock.order.findMany.mock.calls[0][0].select.tickets.where.status).toEqual({ in: ["ACTIVE", "USED"] });
     expect(prismaMock.order.findMany.mock.calls[0][0]).not.toHaveProperty("where.id");
+  });
+
+  it("includes used tickets so guest access does not mistake issued credentials for missing tickets", async () => {
+    prismaMock.order.findMany.mockResolvedValue([{
+      status: "CONFIRMED",
+      isPaid: true,
+      total: "25.00",
+      paymentMethod: "PAYHERO",
+      createdAt: new Date(),
+      tickets: [{
+        ticketCode: "TICKET-USED",
+        status: "USED",
+        price: "25.00",
+        event: { title: "Test Event", startsAt: new Date(), venue: "Nairobi" },
+        tier: { name: "General" },
+      }],
+    }]);
+
+    const result = await listGuestTicketAccess(token);
+
+    expect(result.orders[0].tickets).toEqual([expect.objectContaining({
+      ticketCode: "TICKET-USED",
+      status: "USED",
+    })]);
   });
 });

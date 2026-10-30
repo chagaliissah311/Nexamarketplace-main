@@ -24,6 +24,7 @@ it("refreshes guest tickets after payment confirmation and async fulfillment", a
       ...pending.orders[0],
       tickets: [{
         ticketCode: "TICKET-123",
+        status: "USED",
         attendeeName: "Guest Buyer",
         event: { title: "Test Event", startsAt: null, venue: "Nairobi" },
         tier: { name: "Regular" },
@@ -43,5 +44,6 @@ it("refreshes guest tickets after payment confirmation and async fulfillment", a
   await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
 
   expect(screen.getByText("TICKET-123")).toBeTruthy();
+  expect(screen.getByText("Already used")).toBeTruthy();
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });
