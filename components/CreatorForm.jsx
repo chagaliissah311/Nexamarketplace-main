@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 export default function CreatorForm() {
   const [name, setName] = useState('')
@@ -10,6 +10,7 @@ export default function CreatorForm() {
   const [photos, setPhotos] = useState([null, null, null, null])
   const [status, setStatus] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const submissionInFlight = useRef(false)
 
   const validate = () => {
     if (!name.trim() || !email.trim()) return 'Name and email are required.'
@@ -19,8 +20,10 @@ export default function CreatorForm() {
 
   const onSubmit = async (e) => {
     e.preventDefault()
+    if (submissionInFlight.current) return
     const err = validate()
     if (err) return setStatus(err)
+    submissionInFlight.current = true
     setIsSubmitting(true)
     setStatus('Submitting...')
     try {
@@ -46,15 +49,18 @@ export default function CreatorForm() {
         data = { error: fallbackText || `Submission failed (${res.status})` }
       }
 
-      if (res.ok) {
+      if (res.ok && data?.ok === true && typeof data.id === 'string' && data.id) {
         setStatus('Application submitted — we will be in touch.')
         setName(''); setEmail(''); setPhone(''); setBio(''); setPhotos([null, null, null, null])
       } else {
-        setStatus(data?.error || `Submission failed (${res.status})`)
+        setStatus(data?.error || `The application was not saved. Please try again. (Error ${res.status})`)
       }
     } catch (err) {
-      setStatus(err instanceof Error ? err.message : 'Network error')
-    } finally { setIsSubmitting(false) }
+      setStatus(err instanceof Error ? `Unable to submit your application: ${err.message}` : 'Unable to submit your application. Check your connection and try again.')
+    } finally {
+      submissionInFlight.current = false
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -88,7 +94,7 @@ export default function CreatorForm() {
       </div>
 
       <button disabled={isSubmitting} className="px-4 py-2 bg-green-600 text-white rounded">{isSubmitting ? 'Submitting...' : 'Apply'}</button>
-      {status && <p className="text-sm mt-2">{status}</p>}
+      {status && <p role={status.startsWith('Application submitted') ? 'status' : 'alert'} aria-live="polite" className="text-sm mt-2">{status}</p>}
     </form>
   )
 }

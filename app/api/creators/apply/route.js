@@ -12,8 +12,7 @@ async function uploadPhotos(files) {
     if (!(file instanceof File) || !file.name) continue
     const validation = validateUploadFile(file, { allowedTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], maxSizeBytes: 10 * 1024 * 1024, fieldName: file.name || 'image' })
     if (!validation.ok) {
-      console.warn(validation.error)
-      continue
+      return { error: validation.error, status: 400 }
     }
 
     try {
@@ -25,10 +24,11 @@ async function uploadPhotos(files) {
       })
       urls.push(imagekit.url({ path: response.filePath, transformation: [{ quality: 'auto' }, { format: 'webp' }, { width: '1200' }] }))
     } catch (err) {
-      console.warn('Creator photo upload failed', err)
+      console.error('Creator photo upload failed', err)
+      return { error: 'Unable to upload one or more photos. Please try again.', status: 503 }
     }
   }
-  return urls
+  return { urls }
 }
 
 export const dynamic = 'force-dynamic';
@@ -57,10 +57,14 @@ export async function POST(request) {
 
     if (!name || !email) return NextResponse.json({ error: 'Name and email required' }, { status: 400 })
 
-    const portfolio = await uploadPhotos(photoFiles)
+    const uploadResult = await uploadPhotos(photoFiles)
+    if (uploadResult.error) {
+      return NextResponse.json({ error: uploadResult.error }, { status: uploadResult.status })
+    }
+
     const result = await submitCreatorApplication(userId, {
       name, email: String(email).toLowerCase().trim(), phone, bio,
-      portfolio: portfolio.length ? portfolio : null,
+      portfolio: uploadResult.urls.length ? uploadResult.urls : null,
     })
     if (result.existing) {
       return NextResponse.json({

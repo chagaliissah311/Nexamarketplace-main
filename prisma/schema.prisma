@@ -75,6 +75,7 @@ model User {
   fundraisingAdminGrants FundraisingAdminMembership[] @relation("FundraisingAdminGrantor")
   storeAccesses              StoreAccess[]       @relation("StoreAccessUser")
   ambassadorProfile             Ambassador?
+  creatorApplications       CreatorApplication[] @relation("CreatorApplicationUser")
 }
 
 model VerificationProfile {
@@ -110,6 +111,24 @@ model VerificationAudit {
 
   @@index([verificationId, createdAt])
   @@index([actorId, createdAt])
+}
+
+model CreatorApplication {
+  id         String   @id @default(cuid())
+  userId     String?
+  name       String
+  email      String
+  phone      String?
+  bio        String?
+  portfolio  Json?
+  status     String   @default("pending")
+  reviewedBy String?
+  reviewedAt DateTime?
+  createdAt  DateTime @default(now())
+
+  user User? @relation("CreatorApplicationUser", fields: [userId], references: [id], onDelete: NoAction, onUpdate: Cascade)
+
+  @@index([userId])
 }
 
 model Product {
