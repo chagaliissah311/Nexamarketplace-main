@@ -34,6 +34,7 @@ function EventCheckoutContent() {
   const [ambassadorPromoValid, setAmbassadorPromoValid] = useState(false);
   const [processing, setProcessing] = useState(false);
   const referralCapturePromise = useRef(Promise.resolve());
+  const attendeeFormRef = useRef(null);
 
   const [loadError, setLoadError] = useState("");
   const guestCheckoutRequestId = useRef(null);
@@ -81,6 +82,13 @@ function EventCheckoutContent() {
       : !availability?.available
         ? `${tier.name} is ${availability.label.toLowerCase()}. Choose another ticket.`
         : "";
+
+  useEffect(() => {
+    const selectedTier = event?.ticketTiers?.find((item) => item.id === tierId);
+    if (!selectedTier || !ticketAvailability(selectedTier).available) return;
+    attendeeFormRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [tierId, event]);
+
   const backToEventParams = new URLSearchParams(searchParams.toString());
   backToEventParams.delete("quantity");
   if (tierId) backToEventParams.set("tier", tierId);
@@ -216,7 +224,15 @@ function EventCheckoutContent() {
           <label className="mt-3 block text-sm font-semibold">Quantity <select aria-label="Ticket quantity" value={quantityValid ? quantity : ""} onChange={(e) => selectQuantity(e.target.value)} className="ml-3 rounded-lg border border-slate-200 px-3 py-2"><option value="" disabled>Choose quantity</option>{Array.from({ length: remaining }, (_, i) => i + 1).map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
           {tier && availability?.available && !quantityValid && <p role="alert" className="mt-2 text-sm text-rose-700">Choose a quantity between 1 and {remaining} for this ticket.</p>}
         </div>
-        <div><h2 className="font-semibold text-slate-900">2. Attendee information</h2><div className="mt-3 grid gap-3 sm:grid-cols-2"><input className="ui-input" aria-label="Full name" autoComplete="name" required placeholder="Full name" value={attendee.name} onChange={(e) => setAttendee({ ...attendee, name: e.target.value })} /><input className="ui-input" aria-label="Email for ticket" autoComplete="email" required type="email" placeholder="Email for ticket" value={attendee.email} onChange={(e) => setAttendee({ ...attendee, email: e.target.value })} /><input className="ui-input" aria-label="Payment phone" autoComplete="tel" required type="tel" placeholder="Payment phone (254...)" value={attendee.phone} onChange={(e) => setAttendee({ ...attendee, phone: e.target.value })} /><input className="ui-input" aria-label="City or county (optional)" autoComplete="address-level2" placeholder="City or county (optional)" value={attendee.location} onChange={(e) => setAttendee({ ...attendee, location: e.target.value })} /></div></div>
+        <div ref={attendeeFormRef} aria-labelledby="attendee-information-heading" className="scroll-mt-6">
+          <h2 id="attendee-information-heading" className="font-semibold text-slate-900">2. Attendee information</h2>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <input className="ui-input" aria-label="Full name" autoComplete="name" required placeholder="Full name" value={attendee.name} onChange={(e) => setAttendee({ ...attendee, name: e.target.value })} />
+            <input className="ui-input" aria-label="Email for ticket" autoComplete="email" required type="email" placeholder="Email for ticket" value={attendee.email} onChange={(e) => setAttendee({ ...attendee, email: e.target.value })} />
+            <input className="ui-input" aria-label="Payment phone" autoComplete="tel" required type="tel" placeholder="Payment phone (254...)" value={attendee.phone} onChange={(e) => setAttendee({ ...attendee, phone: e.target.value })} />
+            <input className="ui-input" aria-label="City or county (optional)" autoComplete="address-level2" placeholder="City or county (optional)" value={attendee.location} onChange={(e) => setAttendee({ ...attendee, location: e.target.value })} />
+          </div>
+        </div>
         <div><h2 className="font-semibold text-slate-900">3. Pay securely</h2><div className="mt-3 flex flex-wrap gap-3">{ENABLED_PAYMENT_PROVIDERS.map((provider) => <button key={provider} type="button" onClick={() => setPaymentMethod(provider)} className={`rounded-xl border p-3 font-semibold ${paymentMethod === provider ? "border-emerald-500 bg-emerald-50 text-emerald-800" : "border-slate-200"}`}>{PAYMENT_PROVIDER_LABELS[provider] || provider}</button>)}</div></div>
       </section>
       <aside className="h-fit rounded-2xl border border-slate-200 bg-slate-50 p-5 lg:sticky lg:top-6">
