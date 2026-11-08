@@ -119,6 +119,45 @@ describe("guest ticket checkout service", () => {
     }));
   });
 
+  it("rejects event checkout without an explicitly selected ticket tier", async () => {
+    const input = validInput({
+      items: [{ productId: "event-product", quantity: 1, attendeeData: validInput().items[0].attendeeData }],
+    });
+
+    await expect(placeOrder("buyer-1", input)).rejects.toThrow("Ticket tier is required for");
+    expect(prismaMock.order.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects event checkout with a tier that is unavailable", async () => {
+    const input = validInput({
+      items: [{ ...validInput().items[0], ticketTierId: "unavailable-tier" }],
+    });
+
+    await expect(placeOrder("buyer-1", input)).rejects.toThrow("Ticket tier is unavailable for");
+    expect(prismaMock.order.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects event checkout with missing attendee credentials", async () => {
+    const missingAttendee = validInput({
+      items: [{ ...validInput().items[0], attendeeData: null }],
+    });
+
+    await expect(placeOrder("buyer-1", missingAttendee)).rejects.toThrow("Ticket tier attendee details are invalid");
+    expect(prismaMock.order.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects event checkout with invalid attendee credentials", async () => {
+    const invalidAttendee = validInput({
+      items: [{
+        ...validInput().items[0],
+        attendeeData: { name: "Guest Buyer", email: "not-an-email", phone: "254700000000" },
+      }],
+    });
+
+    await expect(placeOrder("buyer-1", invalidAttendee)).rejects.toThrow("Ticket tier attendee details are invalid");
+    expect(prismaMock.order.create).not.toHaveBeenCalled();
+  });
+
   it("allows guest ticket checkout by default when no opt-out is configured", async () => {
     delete process.env.ENABLE_GUEST_TICKET_CHECKOUT;
 

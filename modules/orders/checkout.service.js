@@ -163,6 +163,21 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
     }
 
     let unitPrice = Number(product.price) || 0;
+    if (product.event?.ticketingEnabled) {
+      if (!item.ticketTierId) {
+        throw new Error(`Ticket tier is required for "${product.name}"`);
+      }
+      const attendee = item.attendeeData;
+      if (
+        !attendee ||
+        !String(attendee.name || "").trim() ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(attendee.email || "").trim()) ||
+        String(attendee.phone || "").trim().length < 7 ||
+        String(attendee.phone || "").trim().length > 40
+      ) {
+        throw new Error(`Ticket tier attendee details are invalid for "${product.name}"`);
+      }
+    }
     if (item.ticketTierId) {
       const tier = product.event?.ticketTiers?.find((candidate) => candidate.id === item.ticketTierId && candidate.isActive);
       if (!tier) throw new Error(`Ticket tier is unavailable for "${product.name}"`);

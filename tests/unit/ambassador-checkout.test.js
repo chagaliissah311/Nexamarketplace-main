@@ -69,8 +69,8 @@ describe("ambassador ticket checkout", () => {
   it("stores each ticket tier as a separate order within the same checkout", async () => {
     await placeOrder("buyer-1", {
       items: [
-        { productId: "event-product", quantity: 1, ticketTierId: "tier-regular" },
-        { productId: "event-product", quantity: 2, ticketTierId: "tier-vip" },
+        { productId: "event-product", quantity: 1, ticketTierId: "tier-regular", attendeeData: { name: "Buyer", email: "buyer@example.com", phone: "0712345678" } },
+        { productId: "event-product", quantity: 2, ticketTierId: "tier-vip", attendeeData: { name: "Buyer", email: "buyer@example.com", phone: "0712345678" } },
       ],
       paymentMethod: "MPESA",
       checkoutRequestId: "checkout-1",

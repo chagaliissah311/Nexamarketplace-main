@@ -1,7 +1,7 @@
 "use client";
 
 import PaymentAvailability from "@/components/PaymentAvailability";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { admissionTiers, isAuditionOnly } from "@/lib/eventTicketing";
@@ -14,6 +14,7 @@ import { checkoutDestination } from "@/lib/checkoutDestination";
 import { signInHref } from "@/lib/authReturn";
 import { ENABLED_PAYMENT_PROVIDERS, PAYMENT_PROVIDER_LABELS } from "@/lib/paymentProviders";
 import { captureAmbassadorReferral, getStoredAmbassadorReferral } from "@/lib/ambassadorReferralClient";
+import { buildEventCheckoutQuery, readEventCheckoutSelection } from "@/lib/eventPurchase";
 
 function EventCheckoutContent() {
   const { slug } = useParams();
@@ -59,9 +60,9 @@ function EventCheckoutContent() {
           return;
         }
         setEvent({ ...payload.event, ticketTiers: admissionTiers(payload.event) });
-        const requested = new URLSearchParams(window.location.search).get("tier");
-        const tiers = admissionTiers(payload.event);
-        setTierId(tiers.find((item) => item.id === requested && ticketAvailability(item).available)?.id || tiers.find((item) => ticketAvailability(item).available)?.id || "");
+        const selection = readEventCheckoutSelection(window.location.search);
+        setTierId(selection.tierId);
+        setQuantity(selection.quantity);
       } catch (error) { if (!cancelled) setLoadError(error.message); }
     }
     load();
@@ -70,8 +71,42 @@ function EventCheckoutContent() {
   const tier = event?.ticketTiers?.find((item) => item.id === tierId);
   const availability = tier ? ticketAvailability(tier) : null;
   const remaining = availability?.available ? Math.min(10, availability.remaining ?? 10) : 0;
-  const subtotal = useMemo(() => Number(tier?.price || 0) * quantity, [tier, quantity]);
+  const quantityValid = Number.isInteger(quantity) && quantity >= 1 && quantity <= remaining;
+  const subtotal = Number(tier?.price || 0) * (quantityValid ? quantity : 0);
   const total = Math.max(0, Math.round(subtotal * (1 - (discount + ambassadorDiscount) / 100) * 100) / 100);
+  const ticketSelectionMessage = !tierId
+    ? "Choose an available ticket type to continue."
+    : !tier
+      ? "This ticket type is no longer available. Choose another ticket."
+      : !availability?.available
+        ? `${tier.name} is ${availability.label.toLowerCase()}. Choose another ticket.`
+        : "";
+  const backToEventParams = new URLSearchParams(searchParams.toString());
+  backToEventParams.delete("quantity");
+  if (tierId) backToEventParams.set("tier", tierId);
+  else backToEventParams.delete("tier");
+  const backToEventUrl = `/events/${encodeURIComponent(slug)}${backToEventParams.size ? `?${backToEventParams.toString()}` : ""}`;
+
+  function updateCheckoutQuery(nextTierId, nextQuantity) {
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${buildEventCheckoutQuery(window.location.search, { tierId: nextTierId, quantity: nextQuantity })}${window.location.hash}`,
+    );
+  }
+
+  function selectTier(id) {
+    const nextTier = event?.ticketTiers?.find((item) => item.id === id);
+    if (!nextTier || !ticketAvailability(nextTier).available) return;
+    setTierId(id);
+    updateCheckoutQuery(id, quantity);
+  }
+
+  function selectQuantity(value) {
+    const nextQuantity = Number(value);
+    setQuantity(nextQuantity);
+    updateCheckoutQuery(tierId, nextQuantity);
+  }
 
   async function applyCoupon() {
     if (!couponCode.trim()) return toast.error("Enter a coupon code.");
@@ -113,8 +148,11 @@ function EventCheckoutContent() {
   }
 
   async function pay() {
-    if (!tier || !ticketAvailability(tier).available || quantity > remaining) return toast.error("This ticket is no longer available in that quantity. Choose another ticket.");
-    if (!tier || !event?.productId || !attendee.name.trim() || !attendee.email.trim() || !attendee.phone.trim()) return toast.error("Complete the attendee and ticket details.");
+    if (!tier || !ticketAvailability(tier).available) return toast.error("Choose an available ticket type.");
+    if (!quantityValid) return toast.error("Choose a valid available ticket quantity.");
+    if (!event?.productId || !attendee.name.trim() || !attendee.email.trim() || !attendee.phone.trim()) return toast.error("Complete the attendee and ticket details.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(attendee.email.trim())) return toast.error("Enter a valid email address for your ticket.");
+    if (attendee.phone.trim().length < 7 || attendee.phone.trim().length > 40) return toast.error("Enter a valid payment phone number.");
     setProcessing(true);
     try {
       await referralCapturePromise.current;
@@ -167,16 +205,18 @@ function EventCheckoutContent() {
   if (loadError) return <div role="alert" className="mx-auto max-w-3xl px-4 py-16">{loadError} <Link href={`/events/${slug}`} className="underline">Back to event</Link></div>;
   if (!event) return <div className="mx-auto max-w-3xl px-4 py-16 text-slate-500">Loading ticket checkout...</div>;
   return <main className="mx-auto max-w-6xl px-4 py-10 text-slate-700">
-    <Link href={`/events/${slug}`} className="inline-flex items-center gap-2 text-sm font-semibold"><ChevronLeft className="h-4 w-4" />Back to event</Link>
-    <div className="mt-5"><EventTicketSelector event={event} selectedId={tierId} onSelect={(id) => { setTierId(id); setQuantity(1); }} /></div>
+    <Link href={backToEventUrl} className="inline-flex items-center gap-2 text-sm font-semibold"><ChevronLeft className="h-4 w-4" />Back to event</Link>
+    <div className="mt-5"><EventTicketSelector event={event} selectedId={tierId} onSelect={selectTier} /></div>
+    {ticketSelectionMessage && <p role="status" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{ticketSelectionMessage}</p>}
     <div className="mt-5 grid gap-6 lg:grid-cols-[1.3fr_.7fr]">
       <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div><p className="text-xs font-semibold uppercase tracking-widest text-violet-600">Secure checkout</p><h1 className="mt-2 text-2xl font-bold text-slate-900">{event.title}</h1><p className="mt-1 text-sm text-slate-500">1. Ticket & quantity -&gt; 2. Attendee -&gt; 3. Payment -&gt; 4. Confirmation</p></div>
         {!isSignedIn && <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">You can check out as a guest. <Link className="font-semibold underline" href={signInHref(`/events/${encodeURIComponent(slug)}/checkout`)}>Sign in instead</Link></p>}
         <div><h2 className="font-semibold text-slate-900">1. Ticket quantity</h2>
-          <label className="mt-3 block text-sm font-semibold">Quantity <select value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} className="ml-3 rounded-lg border border-slate-200 px-3 py-2">{Array.from({ length: Math.min(10, remaining) }, (_, i) => i + 1).map((value) => <option key={value}>{value}</option>)}</select></label>
+          <label className="mt-3 block text-sm font-semibold">Quantity <select aria-label="Ticket quantity" value={quantityValid ? quantity : ""} onChange={(e) => selectQuantity(e.target.value)} className="ml-3 rounded-lg border border-slate-200 px-3 py-2"><option value="" disabled>Choose quantity</option>{Array.from({ length: remaining }, (_, i) => i + 1).map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+          {tier && availability?.available && !quantityValid && <p role="alert" className="mt-2 text-sm text-rose-700">Choose a quantity between 1 and {remaining} for this ticket.</p>}
         </div>
-        <div><h2 className="font-semibold text-slate-900">2. Attendee information</h2><div className="mt-3 grid gap-3 sm:grid-cols-2"><input className="ui-input" placeholder="Full name" value={attendee.name} onChange={(e) => setAttendee({ ...attendee, name: e.target.value })} /><input className="ui-input" type="email" placeholder="Email for ticket" value={attendee.email} onChange={(e) => setAttendee({ ...attendee, email: e.target.value })} /><input className="ui-input" placeholder="Payment phone (254...)" value={attendee.phone} onChange={(e) => setAttendee({ ...attendee, phone: e.target.value })} /><input className="ui-input" placeholder="City or county (optional)" value={attendee.location} onChange={(e) => setAttendee({ ...attendee, location: e.target.value })} /></div></div>
+        <div><h2 className="font-semibold text-slate-900">2. Attendee information</h2><div className="mt-3 grid gap-3 sm:grid-cols-2"><input className="ui-input" aria-label="Full name" autoComplete="name" required placeholder="Full name" value={attendee.name} onChange={(e) => setAttendee({ ...attendee, name: e.target.value })} /><input className="ui-input" aria-label="Email for ticket" autoComplete="email" required type="email" placeholder="Email for ticket" value={attendee.email} onChange={(e) => setAttendee({ ...attendee, email: e.target.value })} /><input className="ui-input" aria-label="Payment phone" autoComplete="tel" required type="tel" placeholder="Payment phone (254...)" value={attendee.phone} onChange={(e) => setAttendee({ ...attendee, phone: e.target.value })} /><input className="ui-input" aria-label="City or county (optional)" autoComplete="address-level2" placeholder="City or county (optional)" value={attendee.location} onChange={(e) => setAttendee({ ...attendee, location: e.target.value })} /></div></div>
         <div><h2 className="font-semibold text-slate-900">3. Pay securely</h2><div className="mt-3 flex flex-wrap gap-3">{ENABLED_PAYMENT_PROVIDERS.map((provider) => <button key={provider} type="button" onClick={() => setPaymentMethod(provider)} className={`rounded-xl border p-3 font-semibold ${paymentMethod === provider ? "border-emerald-500 bg-emerald-50 text-emerald-800" : "border-slate-200"}`}>{PAYMENT_PROVIDER_LABELS[provider] || provider}</button>)}</div></div>
       </section>
       <aside className="h-fit rounded-2xl border border-slate-200 bg-slate-50 p-5 lg:sticky lg:top-6">
@@ -219,7 +259,7 @@ function EventCheckoutContent() {
         </div>
         <p className="mt-4 flex gap-2 text-xs text-slate-500"><LockKeyhole className="h-4 w-4 shrink-0" />Your tickets are issued once payment is confirmed and sent to your email.</p>
         <PaymentAvailability>
-          <button disabled={processing || !tier || remaining === 0 || quantity > remaining} onClick={pay} className="mt-5 w-full rounded-xl bg-slate-900 px-4 py-3 font-semibold text-white disabled:opacity-50">
+        <button disabled={processing || !tier || !availability?.available || !quantityValid} onClick={pay} className="mt-5 w-full rounded-xl bg-slate-900 px-4 py-3 font-semibold text-white disabled:opacity-50">
             <Smartphone className="mr-2 inline h-4 w-4" />{processing ? "Starting payment..." : `Pay KES ${total.toLocaleString()}`}
           </button>
         </PaymentAvailability>

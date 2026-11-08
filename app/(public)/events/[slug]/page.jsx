@@ -9,7 +9,7 @@ import { signInHref } from "@/lib/authReturn";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { format } from "date-fns";
-import { buildEventPurchaseUrl } from "@/lib/eventPurchase";
+import { buildEventCheckoutUrl, buildEventPurchaseUrl } from "@/lib/eventPurchase";
 import { captureAmbassadorReferral } from "@/lib/ambassadorReferralClient";
 import { getYouTubeEmbedUrl, getYouTubeThumbnailUrl } from "@/lib/youtube";
 import { BadgeCheck, CalendarDays, CheckCircle2, CircleDollarSign, Clock3, Download, Ear, Heart, Map, MapPin, Play, Share2, ShieldCheck, Sparkles, Ticket, UserRoundCheck, Accessibility, CalendarPlus, ChevronRight } from "lucide-react";
@@ -109,7 +109,8 @@ function EventDetailContent() {
         const response = await fetch(`/api/events?slug=${encodeURIComponent(slug)}${campaign ? `&utm_campaign=${encodeURIComponent(campaign)}` : ""}`);
         const payload = await response.json();
         setEvent(payload.event || null);
-        setSelectedTierId(admissionTiers(payload.event).find((tier) => ticketAvailability(tier).available)?.id || "");
+        const requestedTierId = new URLSearchParams(window.location.search).get("tier");
+        setSelectedTierId(admissionTiers(payload.event).some((tier) => tier.id === requestedTierId && ticketAvailability(tier).available) ? requestedTierId : "");
         setPlayPromo(false);
       } catch (error) {
         console.error(error);
@@ -136,8 +137,9 @@ function EventDetailContent() {
 
   const auditionOnly = isAuditionOnly(event);
   const cheapestTier = useMemo(() => {
-    if (!admissionTiers(event).length) return null;
-    return admissionTiers(event).sort((a, b) => Number(a.price) - Number(b.price))[0];
+    return admissionTiers(event)
+      .filter((tier) => ticketAvailability(tier).available)
+      .sort((a, b) => Number(a.price) - Number(b.price))[0] || null;
   }, [event]);
 
   const eventUrl = typeof window !== "undefined" ? window.location.href : "";
@@ -156,12 +158,20 @@ function EventDetailContent() {
       else router.push(signInHref(destination));
       return;
     }
+    if (!requestedTierId) {
+      document.getElementById("event-ticket-selector")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    const requestedTier = admissionTiers(event).find((tier) => tier.id === requestedTierId);
+    if (!requestedTier || !ticketAvailability(requestedTier).available) return;
     await referralCapturePromise.current;
     const query = new URLSearchParams(window.location.search);
     query.delete("ref");
-    const ticketTierId = typeof requestedTierId === "string" ? requestedTierId : selectedTierId;
-    if (ticketTierId) query.set("tier", ticketTierId);
-    const destination = event.productId ? `/events/${event.slug}/checkout?${query}` : buildEventPurchaseUrl({ title: event.title, slug: event.slug });
+    query.set("tier", requestedTierId);
+    window.history.replaceState(null, "", `${window.location.pathname}?${query.toString()}${window.location.hash}`);
+    const destination = event.productId
+      ? buildEventCheckoutUrl({ slug: event.slug, ticketTierId: requestedTierId, search: window.location.search })
+      : buildEventPurchaseUrl({ title: event.title, slug: event.slug });
     router.push(destination);
   };
 
@@ -244,15 +254,15 @@ function EventDetailContent() {
                   <CheckCircle2 className="h-3.5 w-3.5" /> {auditionOnly ? "Audition registration" : "Secure checkout"}
                 </span>
               </div>
-              <p className="mt-2 text-3xl font-bold text-slate-900">{auditionOnly ? "Apply to audition" : `KES ${Number(cheapestTier?.price || 0).toLocaleString()}`}</p>
-              <p className="mt-1 text-sm text-slate-500">{auditionOnly ? "Choose a time and submit your performance." : cheapestTier?.name || "General Admission"}</p>
+              <p className="mt-2 text-3xl font-bold text-slate-900">{auditionOnly ? "Apply to audition" : cheapestTier ? `KES ${Number(cheapestTier.price).toLocaleString()}` : "Unavailable"}</p>
+              <p className="mt-1 text-sm text-slate-500">{auditionOnly ? "Choose a time and submit your performance." : "Choose a ticket type below."}</p>
               <button onClick={handleTicketAction} className="mt-4 w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white hover:bg-slate-800">
-                {auditionOnly ? "Apply to audition" : "Buy tickets"}
+                {auditionOnly ? "Apply to audition" : "Choose tickets"}
               </button>
             </div>
           </div>
 
-          {!auditionOnly && <div className="mt-8"><EventTicketSelector event={event} selectedId={selectedTierId} onSelect={setSelectedTierId} onContinue={handleTicketAction} /></div>}
+          {!auditionOnly && <div id="event-ticket-selector" className="mt-8"><EventTicketSelector event={event} selectedId={selectedTierId} onSelect={(id) => { setSelectedTierId(id); void handleTicketAction(id); }} /></div>}
 
           <div className="mt-8 grid gap-6 lg:grid-cols-[1.7fr_0.9fr]">
             <div className="space-y-6">
@@ -408,10 +418,10 @@ function EventDetailContent() {
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-xs uppercase tracking-[0.2em] text-slate-400">{auditionOnly ? "Performer applications" : "Tickets from"}</p>
-            <p className="text-lg font-bold text-slate-900">{auditionOnly ? "Apply to audition" : `KES ${Number(cheapestTier?.price || 0).toLocaleString()}`}</p>
+            <p className="text-lg font-bold text-slate-900">{auditionOnly ? "Apply to audition" : cheapestTier ? `KES ${Number(cheapestTier.price).toLocaleString()}` : "Unavailable"}</p>
           </div>
           <button onClick={handleTicketAction} className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white">
-            {auditionOnly ? "Apply to audition" : "Buy tickets"} <ChevronRight className="h-4 w-4" />
+            {auditionOnly ? "Apply to audition" : "Choose tickets"} <ChevronRight className="h-4 w-4" />
           </button>
         </div>
       </div>

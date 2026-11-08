@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import EventTicketSelector from "@/components/EventTicketSelector";
 import { ticketAvailability } from "@/lib/ticketAvailability";
 import { admissionTiers, isAuditionOnly } from "@/lib/eventTicketing";
+import { buildEventCheckoutQuery, buildEventCheckoutUrl, readEventCheckoutSelection } from "@/lib/eventPurchase";
 
 afterEach(cleanup);
 const auditionTier = { id: "audition", name: "Audition registration", price: 0, capacity: 50, soldCount: 0 };
@@ -29,17 +30,42 @@ const tiers = [
   { id: "vip", name: "VIP", price: 1000, capacity: 20, soldCount: 20 },
 ];
 
-it("uses actual prices and capacity, selects tiers and continues with their IDs", () => {
+it("does not preselect a ticket and reports explicit ticket selections", () => {
   const onSelect = vi.fn();
   const onContinue = vi.fn();
-  render(<EventTicketSelector event={{ title: "Campus talent", ticketTiers: tiers }} selectedId="student" onSelect={onSelect} onContinue={onContinue} />);
+  const event = { title: "Campus talent", ticketTiers: tiers };
+  const { rerender } = render(<EventTicketSelector event={event} onSelect={onSelect} onContinue={onContinue} />);
   const student = screen.getByRole("button", { name: "Student, KES 200, 37 tickets available" });
+  const soldOut = screen.getByRole("button", { name: "VIP, KES 1,000, Sold out" });
+  expect(student.getAttribute("aria-pressed")).toBe("false");
+  expect(soldOut.getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(soldOut);
+  expect(onSelect).not.toHaveBeenCalled();
   fireEvent.click(student);
   expect(onSelect).toHaveBeenCalledWith("student");
-  expect(student.getAttribute("aria-pressed")).toBe("true");
-  expect(screen.getByRole("button", { name: "VIP, KES 1,000, Sold out" }).disabled).toBe(true);
+  rerender(<EventTicketSelector event={event} selectedId="student" onSelect={onSelect} onContinue={onContinue} />);
+  const selectedStudent = screen.getByRole("button", { name: "Student, KES 200, 37 tickets available" });
+  expect(selectedStudent.getAttribute("aria-pressed")).toBe("true");
+  expect(soldOut.disabled).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: /Continue with Student/ }));
   expect(onContinue).toHaveBeenCalledWith("student");
+});
+
+it("builds checkout navigation only with the explicitly selected ticket and preserves campaign context", () => {
+  expect(buildEventCheckoutUrl({
+    slug: "campus-talent",
+    ticketTierId: "vip",
+    search: "?ref=ambassador&utm_source=tiktok",
+  })).toBe("/events/campus-talent/checkout?utm_source=tiktok&tier=vip");
+  expect(() => buildEventCheckoutUrl({ slug: "campus-talent" })).toThrow(/selected ticket tier/);
+});
+
+it("restores the selected tier and quantity from checkout URL state without choosing a tier", () => {
+  expect(readEventCheckoutSelection("?utm_source=tiktok")).toEqual({ tierId: "", quantity: 1 });
+  expect(readEventCheckoutSelection("?tier=vip&quantity=3")).toEqual({ tierId: "vip", quantity: 3 });
+  expect(readEventCheckoutSelection("?tier=vip&quantity=not-a-number")).toEqual({ tierId: "vip", quantity: 0 });
+  expect(buildEventCheckoutQuery("?utm_source=tiktok&tier=student", { tierId: "vip", quantity: 2 }))
+    .toBe("?utm_source=tiktok&tier=vip&quantity=2");
 });
 
 it("handles no ticket tiers without inventing tickets", () => {
