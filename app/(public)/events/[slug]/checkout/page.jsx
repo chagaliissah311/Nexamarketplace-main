@@ -197,8 +197,12 @@ function EventCheckoutContent() {
       }
       if (orderPayload.ambassadorPromoIgnored) toast.error("The ambassador code could not be applied. Checkout continued.");
       const orderIds = orderPayload.orders.map((order) => order.id);
-      const providerRoute = paymentMethod === "PAYHERO" ? "payhero" : "nexapay";
-      const response = await fetch(`/api/${providerRoute}/checkout`, {
+      const checkoutRoute = {
+        PAYHERO: "/api/payhero/checkout",
+        NEXAPAY: "/api/nexapay/checkout",
+      }[paymentMethod];
+      if (!checkoutRoute) throw new Error("Choose a supported payment method.");
+      const response = await fetch(checkoutRoute, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orderIds, phone: attendee.phone }),

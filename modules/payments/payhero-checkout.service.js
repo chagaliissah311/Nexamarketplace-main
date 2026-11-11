@@ -19,7 +19,7 @@ export async function createPayHeroCheckout({ userId = null, guestCheckoutId = n
   ))) throw new Error("Guest checkout is only available for tickets");
   const amount = orders.reduce((sum, order) => sum + Number(order.total), 0);
   if (!Number.isFinite(amount) || amount <= 0) throw new Error("Invalid payment amount");
-  const reference = `NEXA-${orders[0].id}-${Date.now()}`;
+  const reference = `PAYHERO-${orders[0].id}-${Date.now()}`;
   if (guestCheckoutId) {
     const claim = await claimGuestPayHeroCheckout(guestCheckoutId, ids, reference, new Date());
     if (claim.state === "ready") {

@@ -190,6 +190,7 @@ describe("PayHero guest ticket payments", () => {
 
     expect(second).toEqual(first);
     expect(initiatePayHeroMock).toHaveBeenCalledTimes(1);
+    expect(initiatePayHeroMock.mock.calls[0][0].reference).toMatch(/^PAYHERO-order-1-\d+$/);
     expect(order.payheroMerchantReference).toBeTruthy();
     expect(order.payheroReference).toBe("provider-ref");
     expect(order.paymentExpiresAt.getTime()).toBeGreaterThan(now.getTime());
