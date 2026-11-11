@@ -1927,6 +1927,7 @@ enum PaymentMethod {
   MPESA
   PESAPAL
   PAYHERO
+  NEXAPAY
 }
 
 enum ServiceBookingPaymentType {
