@@ -32,7 +32,7 @@ vi.mock("@/modules/service-bookings", () => ({
 }));
 vi.mock("@/modules/stays", () => ({ settleMpesaStayPayment: mocks.settleStayPayment }));
 
-import { settleNexaPayOrderWebhook } from "@/modules/payments/nexapay-settlement.service.js";
+import { settleNexaPayOrderWebhook } from "@/modules/payments";
 
 const order = { id: "order-1", total: 250, checkoutRequestId: "checkout-1" };
 const successEvent = {
