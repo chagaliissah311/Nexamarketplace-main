@@ -4,7 +4,7 @@ import React from 'react'
 import AddressModal from './AddressModal';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
-import { ENABLED_PAYMENT_PROVIDERS, PAYMENT_PROVIDER_LABELS } from '@/lib/paymentProviders';
+import { PAYMENT_PROVIDER_LABELS } from '@/lib/paymentProviders';
 
 const OrderSummary = ({ 
     totalPrice, 
@@ -12,11 +12,13 @@ const OrderSummary = ({
     hasUnavailableItems = false,
     paymentMethod,
     setPaymentMethod,
+    paymentProviders = [],
+    providersLoading = false,
+    providersError = "",
     mpesaPhone,
     setMpesaPhone,
     isProcessing,
-    onPayHeroPay,
-    onCreateOrder
+    onProviderCheckout
 }) => {
 
     const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'kshs';
@@ -62,8 +64,13 @@ const OrderSummary = ({
             return;
         }
 
-        if (paymentMethod === 'PAYHERO' && !mpesaPhone.trim()) {
-            toast.error('Enter the phone number for the PayHero payment prompt.');
+        if (!paymentMethod) {
+            toast.error('No payment method is currently available.');
+            return;
+        }
+
+        if (!mpesaPhone.trim()) {
+            toast.error(`Enter the phone number for the ${PAYMENT_PROVIDER_LABELS[paymentMethod] || paymentMethod} payment prompt.`);
             return;
         }
 
@@ -94,12 +101,7 @@ const OrderSummary = ({
             orderData.couponCode = coupon.code;
         }
 
-        if (paymentMethod === 'PAYHERO') {
-            onPayHeroPay(orderData);
-            return;
-        }
-
-        await onCreateOrder(undefined, orderData);
+        onProviderCheckout(orderData);
     };
 
     return (
@@ -108,16 +110,16 @@ const OrderSummary = ({
             
             <p className='text-slate-400 text-xs my-4'>Payment Method</p>
             
-            {ENABLED_PAYMENT_PROVIDERS.map(provider => (
+            {paymentProviders.map(provider => (
                 <label key={provider} className='mt-2 flex items-center gap-2 font-medium text-slate-700'>
                     <input type="radio" name="payment" checked={paymentMethod === provider} onChange={() => setPaymentMethod(provider)} />
                     {PAYMENT_PROVIDER_LABELS[provider] || provider}
                 </label>
             ))}
 
-            {paymentMethod === 'PAYHERO' && (
+            {paymentMethod && (
                 <div className='mt-2 animate-fadeIn'>
-                    <label className='text-xs text-slate-400 block mb-1'>PayHero Phone Number (required)</label>
+                    <label className='text-xs text-slate-400 block mb-1'>{PAYMENT_PROVIDER_LABELS[paymentMethod] || paymentMethod} phone number (required)</label>
                     <input 
                         type="tel" 
                         placeholder="e.g. 0712345678" 
@@ -128,6 +130,9 @@ const OrderSummary = ({
                     />
                 </div>
             )}
+            {providersLoading && <p role="status" className="mt-2 text-xs text-slate-500">Loading available payment methods…</p>}
+            {!providersLoading && providersError && <p role="alert" className="mt-2 text-xs text-red-600">{providersError}</p>}
+            {!providersLoading && !providersError && paymentProviders.length === 0 && <p role="alert" className="mt-2 text-xs text-red-600">No payment methods are currently available. Please try again later.</p>}
 
             <div className='my-4 py-4 border-y border-slate-200 text-slate-400'>
                 <p>Address</p>
@@ -258,10 +263,10 @@ const OrderSummary = ({
             
             <PaymentAvailability><button 
                 onClick={handlePlaceOrder} 
-                disabled={isProcessing || hasUnavailableItems}
-                className={`w-full text-white py-2.5 rounded active:scale-95 transition-all ${isProcessing || hasUnavailableItems ? 'bg-slate-400 cursor-not-allowed' : 'bg-slate-700 hover:bg-slate-900'}`}
+                disabled={isProcessing || hasUnavailableItems || providersLoading || !paymentMethod || Boolean(providersError)}
+                className={`w-full text-white py-2.5 rounded active:scale-95 transition-all ${isProcessing || hasUnavailableItems || providersLoading || !paymentMethod || providersError ? 'bg-slate-400 cursor-not-allowed' : 'bg-slate-700 hover:bg-slate-900'}`}
             >
-                {isProcessing ? 'Starting PayHero...' : hasUnavailableItems ? 'Remove unavailable items' : 'Place Order'}
+                {isProcessing ? `Starting ${PAYMENT_PROVIDER_LABELS[paymentMethod] || 'payment'}...` : hasUnavailableItems ? 'Remove unavailable items' : providersLoading ? 'Loading payment methods…' : 'Place Order'}
             </button></PaymentAvailability>
 
             {showAddressModal && <AddressModal setShowAddressModal={setShowAddressModal} onAddressAdded={setSelectedAddress} />}

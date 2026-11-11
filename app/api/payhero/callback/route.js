@@ -16,6 +16,7 @@ function readCallback(payload) {
   const providerReference = response.reference || response.Reference || payload?.reference;
   return {
     reference: externalReference || providerReference,
+    externalReference,
     providerReference,
     references: [...new Set([externalReference, providerReference].filter(Boolean))],
     status: String(response.Status || payload?.status || "").toUpperCase(),
@@ -48,29 +49,23 @@ async function handle(request) {
   if (contributionResult) return NextResponse.json({ received: true, ...contributionResult });
   const callbackVoteReference = callback.references.find((reference) => reference.startsWith("VOTE-"));
   if (callbackVoteReference) {
-    const callbackHasSuccessDetails = ["SUCCESS", "SUCCESSFUL", "COMPLETED"].includes(callback.status)
-      && callback.checkoutRequestId && callback.amount != null && callback.receipt && callback.phone;
-    let verified = callbackHasSuccessDetails ? callback : null;
-    if (!verified) {
-      try {
-        verified = readCallback(await getPayHeroTransactionStatus(callback.providerReference || callbackVoteReference));
-      } catch (error) {
-        if (error?.status === 404) return NextResponse.json({ received: true, settled: false, status: "PENDING" });
-        throw error;
-      }
+    let verified;
+    try {
+      verified = readCallback(await getPayHeroTransactionStatus(callback.providerReference || callbackVoteReference));
+    } catch (error) {
+      if (error?.status === 404) return NextResponse.json({ received: true, settled: false, status: "PENDING" });
+      throw error;
     }
 
-    const verifiedVoteReference = verified.references.find((reference) => reference.startsWith("VOTE-"));
-    if (verifiedVoteReference && verifiedVoteReference !== callbackVoteReference) {
+    if (!["SUCCESS", "SUCCESSFUL", "COMPLETED"].includes(verified.status)) {
+      return NextResponse.json({ received: true, settled: false, status: verified.status || "PENDING" });
+    }
+    if (verified.externalReference !== callbackVoteReference) {
       return NextResponse.json({ received: true, settled: false, reason: "PAYMENT_REFERENCE_MISMATCH" }, { status: 400 });
     }
     if (callback.providerReference && verified.providerReference && verified.providerReference !== callback.providerReference) {
       return NextResponse.json({ received: true, settled: false, reason: "PAYMENT_REFERENCE_MISMATCH" }, { status: 400 });
     }
-    if (!["SUCCESS", "SUCCESSFUL", "COMPLETED"].includes(verified.status)) {
-      return NextResponse.json({ received: true, settled: false, status: verified.status || "PENDING" });
-    }
-
     // PayHero's status response may omit checkout metadata that it includes in
     // the callback. Only use callback fields after the provider confirms success.
     if (verified.checkoutRequestId && callback.checkoutRequestId && verified.checkoutRequestId !== callback.checkoutRequestId) {
@@ -89,7 +84,7 @@ async function handle(request) {
       mpesaReceipt: receipt,
       callbackAmount: amount,
       callbackPhone: phone,
-      expectedMerchantReference: verifiedVoteReference || callbackVoteReference,
+      expectedMerchantReference: verified.externalReference,
       gatewayResponse: { provider: "PAYHERO", callback: payload, transaction: verified },
     });
     return NextResponse.json({ received: true, ...result });

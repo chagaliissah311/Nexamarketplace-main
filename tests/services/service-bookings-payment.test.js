@@ -12,11 +12,16 @@ const mocks = vi.hoisted(() => ({
 }));
 
 const provider = vi.hoisted(() => ({ initiatePayHeroPayment: vi.fn(), validatePayHeroPayment: vi.fn(), getPayHeroTransactionStatus: vi.fn() }));
+const nexaPay = vi.hoisted(() => ({ getNexaPayPaymentStatus: vi.fn(), initiateNexaPayStkPush: vi.fn(), normalizeNexaPayPhone: vi.fn() }));
 const pesapal = vi.hoisted(() => ({ getPesapalConfig: vi.fn(), normalizePesapalBillingAddress: vi.fn(), submitPesapalOrder: vi.fn(), getPesapalTransactionStatus: vi.fn() }));
 const stkQuery = vi.hoisted(() => ({ verifyStkPayment: vi.fn() }));
 vi.mock("@/lib/payhero", () => provider);
+vi.mock("@/lib/nexaPay", () => nexaPay);
 vi.mock("@/lib/pesapal", () => pesapal);
 vi.mock("@/lib/mpesaStkQuery", () => stkQuery);
+vi.mock("@/lib/paymentProviderAvailability", () => ({
+  isPaymentProviderEnabled: (provider) => ["PAYHERO", "NEXAPAY"].includes(provider),
+}));
 vi.mock("@/modules/service-bookings/service-bookings.repository.js", () => mocks);
 
 const { createServiceBooking, updateServiceBooking, initiateServiceBookingPayment, reconcileMpesaServiceBookingCallback, reconcileServiceBookingPaymentCallback } = await import("@/modules/service-bookings/index.js");
@@ -107,7 +112,8 @@ describe("booking acceptance and payment verification", () => {
     vi.resetAllMocks();
     mocks.findServiceBookingForPayment.mockResolvedValue(booking);
     mocks.reserveServiceBookingPayment.mockResolvedValue({ payment: { id: "payment-1" } });
-    provider.initiatePayHeroPayment.mockResolvedValue({ reference: "provider-1" });
+    nexaPay.initiateNexaPayStkPush.mockResolvedValue({ checkoutRequestId: "nexa-checkout-1" });
+    nexaPay.normalizeNexaPayPhone.mockReturnValue("254712345678");
     provider.validatePayHeroPayment.mockReturnValue({ normalizedPhone: "254712345678" });
     mocks.findServiceBookingPaymentByReferences.mockResolvedValue({ id: "payment-1", payheroReference: "SBP-1", providerReference: "provider-1", status: "PROCESSING" });
     pesapal.getPesapalConfig.mockReturnValue({ ipnId: "ipn-1" });
@@ -126,43 +132,50 @@ describe("booking acceptance and payment verification", () => {
     await updateServiceBooking("buyer-1", { bookingId: booking.id, status: "BALANCE_PENDING" });
     expect(mocks.transitionServiceBooking).toHaveBeenCalledWith(booking.id, "DELIVERED", expect.objectContaining({ workAcceptedAt: expect.any(Date) }));
   });
-  it("defaults to Pesapal for the deposit and stores the provider reference", async () => {
-    await initiateServiceBookingPayment("buyer-1", booking.id, "DEPOSIT", "0712345678", "https://example.test");
-    expect(pesapal.submitPesapalOrder).toHaveBeenCalledWith(expect.objectContaining({ amount: 51 }));
-    expect(mocks.saveServiceBookingProviderReference).toHaveBeenCalledWith("payment-1", "pesapal-track-1");
+  it("defaults to Nexus Pay for the deposit and stores the provider reference", async () => {
+    const result = await initiateServiceBookingPayment("buyer-1", booking.id, "DEPOSIT", "0712345678", "https://example.test");
+    expect(nexaPay.initiateNexaPayStkPush).toHaveBeenCalledWith(expect.objectContaining({
+      amount: 51,
+      phone: "254712345678",
+      accountReference: expect.stringMatching(/^SBP-NX-/),
+    }));
+    expect(result).toMatchObject({ provider: "NEXAPAY", checkoutRequestId: "nexa-checkout-1" });
+    expect(mocks.saveServiceBookingProviderReference).toHaveBeenCalledWith("payment-1", "nexa-checkout-1");
   });
   it("charges exactly the remaining balance after approval", async () => {
     mocks.findServiceBookingForPayment.mockResolvedValue({ ...booking, status: "BALANCE_PENDING" });
     await initiateServiceBookingPayment("buyer-1", booking.id, "BALANCE", "0712345678", "https://example.test");
-    expect(pesapal.submitPesapalOrder).toHaveBeenCalledWith(expect.objectContaining({ amount: 50 }));
+    expect(nexaPay.initiateNexaPayStkPush).toHaveBeenCalledWith(expect.objectContaining({ amount: 50 }));
   });
-  it("creates a Pesapal redirect for the selected installment", async () => {
-    pesapal.submitPesapalOrder.mockResolvedValue({ order_tracking_id: "pesapal-track-1", redirect_url: "https://pesapal.example/checkout" });
+  it("creates a Nexus Pay checkout for the selected installment", async () => {
+    const result = await initiateServiceBookingPayment("buyer-1", booking.id, "DEPOSIT", "0712345678", "https://example.test", "NEXAPAY");
 
-    const result = await initiateServiceBookingPayment("buyer-1", booking.id, "DEPOSIT", "0712345678", "https://example.test", "PESAPAL");
-
-    expect(result).toMatchObject({ provider: "PESAPAL", amount: 51, redirectUrl: "https://pesapal.example/checkout" });
-    const [payload] = pesapal.submitPesapalOrder.mock.calls[0];
-    expect(payload).toMatchObject({ amount: 51, callback_url: "https://example.test/api/pesapal/callback", notification_id: "ipn-1" });
-    expect(payload.id).toMatch(/^SBP-PP-/);
-    expect(mocks.saveServiceBookingProviderReference).toHaveBeenCalledWith("payment-1", "pesapal-track-1");
+    expect(result).toMatchObject({ provider: "NEXAPAY", amount: 51, checkoutRequestId: "nexa-checkout-1" });
+    expect(nexaPay.initiateNexaPayStkPush).toHaveBeenCalledWith(expect.objectContaining({
+      amount: 51,
+      accountReference: expect.stringMatching(/^SBP-NX-/),
+    }));
+    expect(mocks.saveServiceBookingProviderReference).toHaveBeenCalledWith("payment-1", "nexa-checkout-1");
   });
-  it("rejects new M-Pesa booking payment initiation", async () => {
-    await expect(initiateServiceBookingPayment("buyer-1", booking.id, "DEPOSIT", "0712345678", "https://example.test", "MPESA")).rejects.toThrow("INVALID_PAYMENT_PROVIDER");
-    expect(mocks.reserveServiceBookingPayment).not.toHaveBeenCalled();
+  it("routes legacy M-Pesa provider selections through Nexus Pay", async () => {
+    const result = await initiateServiceBookingPayment("buyer-1", booking.id, "DEPOSIT", "0712345678", "https://example.test", "MPESA");
+
+    expect(result.provider).toBe("NEXAPAY");
+    expect(nexaPay.initiateNexaPayStkPush).toHaveBeenCalled();
+    expect(mocks.saveServiceBookingProviderReference).toHaveBeenCalledWith("payment-1", "nexa-checkout-1");
   });
   it("rejects another buyer and premature balance collection", async () => {
     await expect(initiateServiceBookingPayment("other", booking.id, "DEPOSIT", "0712345678", "https://example.test")).rejects.toThrow("FORBIDDEN");
     await expect(initiateServiceBookingPayment("buyer-1", booking.id, "BALANCE", "0712345678", "https://example.test")).rejects.toThrow("PAYMENT_NOT_DUE");
-    expect(provider.initiatePayHeroPayment).not.toHaveBeenCalled();
+    expect(nexaPay.initiateNexaPayStkPush).not.toHaveBeenCalled();
   });
   it("keeps uncertain network errors pending to prevent a second charge", async () => {
-    pesapal.submitPesapalOrder.mockRejectedValue(new Error("timeout"));
+    nexaPay.initiateNexaPayStkPush.mockRejectedValue(new Error("timeout"));
     await expect(initiateServiceBookingPayment("buyer-1", booking.id, "DEPOSIT", "0712345678", "https://example.test")).rejects.toThrow("timeout");
     expect(mocks.failServiceBookingPayment).not.toHaveBeenCalled();
   });
   it("permits retry only after a definite provider rejection", async () => {
-    pesapal.submitPesapalOrder.mockRejectedValue(Object.assign(new Error("rejected"), { paymentRejected: true }));
+    nexaPay.initiateNexaPayStkPush.mockRejectedValue(Object.assign(new Error("rejected"), { paymentRejected: true }));
     await expect(initiateServiceBookingPayment("buyer-1", booking.id, "DEPOSIT", "0712345678", "https://example.test")).rejects.toThrow("rejected");
     expect(mocks.failServiceBookingPayment).toHaveBeenCalledWith("payment-1", expect.stringMatching(/^SBP-/));
   });
@@ -179,6 +192,29 @@ describe("booking acceptance and payment verification", () => {
     await reconcileServiceBookingPaymentCallback(["pesapal-track-1", "SBP-PP-1"]);
 
     expect(mocks.settleServiceBookingPayment).toHaveBeenCalledWith(["SBP-PP-1"], 51, "PESA-RECEIPT-1", undefined);
+  });
+  it("reconciles Nexus Pay installments through Nexus Pay status, not PayHero", async () => {
+    mocks.findServiceBookingPaymentByReferences.mockResolvedValue({
+      id: "payment-1",
+      payheroReference: "SBP-NX-1",
+      providerReference: "nexapay-checkout-1",
+      status: "PROCESSING",
+    });
+    nexaPay.getNexaPayPaymentStatus.mockResolvedValue({
+      status: "completed",
+      checkoutRequestId: "nexapay-checkout-1",
+      accountReference: "SBP-NX-1",
+      amount: 51,
+      mpesaReceiptNumber: "NEXA-RECEIPT-1",
+      phoneNumber: "254712345678",
+    });
+    mocks.settleServiceBookingPayment.mockResolvedValue({ settled: true });
+
+    await reconcileServiceBookingPaymentCallback(["SBP-NX-1"]);
+
+    expect(nexaPay.getNexaPayPaymentStatus).toHaveBeenCalledWith("nexapay-checkout-1");
+    expect(provider.getPayHeroTransactionStatus).not.toHaveBeenCalled();
+    expect(mocks.settleServiceBookingPayment).toHaveBeenCalledWith(["SBP-NX-1"], 51, "NEXA-RECEIPT-1", "254712345678");
   });
   it("settles direct M-Pesa only after STK query verification", async () => {
     mocks.findServiceBookingPaymentByReferences.mockResolvedValue({ id: "payment-1", payheroReference: "SBP-MP-1", providerReference: "checkout-1", status: "PROCESSING" });

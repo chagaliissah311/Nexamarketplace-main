@@ -10,7 +10,7 @@ import {
   isGuestTicketCheckoutEnabled,
 } from "@/modules/orders";
 import logger from "@/lib/logger";
-import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviderAvailability";
 
 export const dynamic = "force-dynamic";
 const log = logger.child({ route: "/api/payhero/checkout" });

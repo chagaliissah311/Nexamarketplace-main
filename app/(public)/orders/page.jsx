@@ -9,9 +9,11 @@ import clientLogger from '@/lib/clientLogger'
 import { useAuth } from '@clerk/nextjs';
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ENABLED_PAYMENT_PROVIDERS } from "@/lib/paymentProviders";
+import { PAYMENT_PROVIDER_LABELS } from "@/lib/paymentProviders";
+import { usePaymentProviders } from "@/lib/usePaymentProviders";
 
 export default function Orders() {
+    const { providers: paymentProviders, loading: providersLoading, error: providersError } = usePaymentProviders();
     const { userId } = useAuth();
     const router = useRouter();
     const searchParams = useSearchParams();
@@ -21,7 +23,18 @@ export default function Orders() {
     const [actionError, setActionError] = useState('');
     const [activeTab, setActiveTab] = useState(() => searchParams.get("tab") === "viewings" ? "viewings" : "all");
     const [processingOrderId, setProcessingOrderId] = useState(null);
+    const [selectedPaymentMethods, setSelectedPaymentMethods] = useState({});
     const trackedOrderId = searchParams.get("orderId");
+
+    useEffect(() => {
+        if (!paymentProviders.length) return;
+        setSelectedPaymentMethods((current) => Object.fromEntries(orders.map((order) => [
+            order.id,
+            paymentProviders.includes(current[order.id])
+                ? current[order.id]
+                : paymentProviders.includes(order.paymentMethod) ? order.paymentMethod : paymentProviders[0],
+        ])));
+    }, [orders, paymentProviders]);
 
     const fetchOrders = useCallback(async (background = false) => {
         if (!background) setLoading(true)
@@ -87,14 +100,18 @@ export default function Orders() {
         setProcessingOrderId(order.id)
         setActionError('')
         try {
+            const paymentMethod = selectedPaymentMethods[order.id] ||
+                (paymentProviders.includes(order.paymentMethod) ? order.paymentMethod : paymentProviders[0]);
+            if (!paymentMethod) throw new Error(providersError || "No payment methods are currently available.");
             const response = await fetch(`/api/orders/${order.id}/pay`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ paymentMethod: order.paymentMethod === "PAYHERO" ? "PAYHERO" : ENABLED_PAYMENT_PROVIDERS[0], phone: order.paymentPhone || order.mpesaPhone }),
+                body: JSON.stringify({ paymentMethod, phone: order.paymentPhone || order.mpesaPhone }),
             })
             const data = await response.json()
             if (!response.ok) throw new Error(data.error || 'Payment could not be started')
-            if (data.redirectUrl) window.location.assign(data.redirectUrl)
+            const checkoutUrl = data.statusUrl || data.redirectUrl;
+            if (checkoutUrl) window.location.assign(checkoutUrl)
             else {
                 router.replace("/orders?payment=pending")
                 await fetchOrders(true)
@@ -302,18 +319,26 @@ export default function Orders() {
                             <p className="text-xs font-medium uppercase tracking-[0.2em] text-slate-400">Payment required</p>
                             <h3 className="mt-2 text-lg font-semibold text-slate-800">Complete your booking fee payment</h3>
                             <p className="mt-1 text-sm text-slate-500">Your viewing request is ready for payment. Pay the fee below to confirm the appointment.</p>
+                            {providersError && <p role="alert" className="mt-2 text-sm text-red-700">{providersError}</p>}
+                            {!providersLoading && !providersError && !paymentProviders.length && <p role="alert" className="mt-2 text-sm text-red-700">No payment methods are currently available.</p>}
                             <div className="mt-4 space-y-3">
                                 {paymentOrders.map((order) => (
                                     <div key={`payment-${order.id}`} className="flex flex-col gap-3 rounded-lg border border-indigo-100 bg-indigo-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
                                         <div>
                                             <p className="text-sm font-semibold text-slate-800">Booking #{order.id?.slice(-8).toUpperCase()}</p>
                                             <p className="text-sm text-slate-600">Amount due: <strong>KES {Number(order.total || 0).toLocaleString()}</strong></p>
+                                            {paymentProviders.length > 1 && <label className="mt-2 block text-sm text-slate-600">Payment method
+                                                <select aria-label={`Payment method for booking ${order.id}`} value={selectedPaymentMethods[order.id] || ""} onChange={(event) => setSelectedPaymentMethods((current) => ({ ...current, [order.id]: event.target.value }))} className="ml-2 rounded border border-slate-300 bg-white px-2 py-1">
+                                                    {paymentProviders.map((provider) => <option key={provider} value={provider}>{PAYMENT_PROVIDER_LABELS[provider] || provider}</option>)}
+                                                </select>
+                                            </label>}
+                                            {paymentProviders.length === 1 && <p className="mt-2 text-sm text-slate-600">Payment method: {PAYMENT_PROVIDER_LABELS[paymentProviders[0]] || paymentProviders[0]}</p>}
                                         </div>
                                         <PaymentAvailability><button
                                             type="button"
                                             data-testid="pay-booking-fee"
                                             className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
-                                            disabled={processingOrderId === order.id}
+                                            disabled={processingOrderId === order.id || providersLoading || !paymentProviders.length || Boolean(providersError)}
                                             onClick={() => startPayment(order)}
                                         >
                                             {processingOrderId === order.id ? 'Starting payment...' : isExpiredOrder(order) ? 'Retry payment' : 'Pay booking fee'}

@@ -3,7 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { initiatePayHeroPayment } from "@/lib/payhero";
 import { attachVotePayHeroTracking, findPendingPayHeroVote } from "@/modules/voting";
-import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviderAvailability";
 
 export const dynamic = "force-dynamic";
 

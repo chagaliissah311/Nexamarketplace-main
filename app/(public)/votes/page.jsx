@@ -4,7 +4,8 @@ import PaymentAvailability from "@/components/PaymentAvailability";
 import Image from "next/image";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@clerk/nextjs";
-import { ENABLED_PAYMENT_PROVIDERS, PAYMENT_PROVIDER_LABELS } from "@/lib/paymentProviders";
+import { PAYMENT_PROVIDER_LABELS } from "@/lib/paymentProviders";
+import { usePaymentProviders } from "@/lib/usePaymentProviders";
 import useSWR from "swr";
 import VotingCountdown from "@/components/VotingCountdown";
 
@@ -44,12 +45,13 @@ function generateReceiptNumber() {
 
 export default function VotePage() {
   const { userId, isSignedIn } = useAuth();
+  const { providers: paymentProviders, loading: providersLoading, error: providersError } = usePaymentProviders();
   const [catalog, setCatalog] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedOption, setSelectedOption] = useState(null);
   const [voteCount, setVoteCount] = useState(1);
   const [phoneNumber, setPhoneNumber] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState(ENABLED_PAYMENT_PROVIDERS[0]);
+  const [paymentMethod, setPaymentMethod] = useState("");
   const [voting, setVoting] = useState(false);
   const [userVotes, setUserVotes] = useState([]);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
@@ -65,6 +67,10 @@ export default function VotePage() {
   const [pollState, setPollState] = useState({ isLive: false, isUpcoming: false, isEnded: false });
   const historyRequestRef = useRef(null);
   const userVotesRef = useRef(userVotes);
+
+  useEffect(() => {
+    if (!paymentProviders.includes(paymentMethod)) setPaymentMethod(paymentProviders[0] || "");
+  }, [paymentMethod, paymentProviders]);
 
   useEffect(() => {
     userVotesRef.current = userVotes;
@@ -191,6 +197,7 @@ export default function VotePage() {
 
   const handleVoteClick = () => {
     if (!isSignedIn) return alert("Please sign in to vote.");
+    if (!paymentProviders.includes(paymentMethod)) return alert("Choose an available payment method.");
     if (!selectedOption) return alert("Pick a nominee from the list.");
     if (!pollState.isLive) return alert("Voting is not open right now.");
     if (!voteCount || voteCount < 1 || voteCount > 1000) return alert("Enter 1-1000 votes.");
@@ -231,14 +238,28 @@ export default function VotePage() {
         return;
       }
 
-      throw new Error("PayHero checkout did not return a payment prompt.");
+      const nexusPayResponse = await fetch("/api/stkpush", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderIds: [voteData.vote.id],
+          amount: Number(voteData.vote.totalPrice) / 100,
+          phone,
+        }),
+      });
+      const nexusPayData = await nexusPayResponse.json();
+      if (!nexusPayResponse.ok || !nexusPayData.success) {
+        throw new Error(nexusPayData.error || "Nexus Pay checkout failed");
+      }
+      alert("Confirm the Nexus Pay prompt on your phone. Your vote is recorded after payment is confirmed.");
+      await refreshVoteHistory();
     } catch (e) {
       alert(e.message);
     } finally {
       setVoting(false);
       setPendingVote(null);
     }
-  }, [pendingVote, paymentMethod, savePhoneToProfile]);
+  }, [pendingVote, paymentMethod, savePhoneToProfile, refreshVoteHistory]);
 
   const handleReVote = (optionId, optionName) => {
     setSelectedCategory("");
@@ -349,13 +370,16 @@ export default function VotePage() {
                 <div className="flex gap-4 mb-2 text-sm font-semibold">
                   <span>Payment method</span>
                 </div>
-                <div className="mb-3 flex flex-wrap gap-4 text-sm">{ENABLED_PAYMENT_PROVIDERS.map((provider) => <label key={provider}><input type="radio" name="vote-payment" value={provider} checked={paymentMethod === provider} onChange={() => setPaymentMethod(provider)} className="mr-2" />{PAYMENT_PROVIDER_LABELS[provider] || provider}</label>)}</div>
+                <div className="mb-3 flex flex-wrap gap-4 text-sm">{paymentProviders.map((provider) => <label key={provider}><input type="radio" name="vote-payment" value={provider} checked={paymentMethod === provider} onChange={() => setPaymentMethod(provider)} className="mr-2" />{PAYMENT_PROVIDER_LABELS[provider] || provider}</label>)}</div>
+                {providersLoading && <p role="status" className="mb-3 text-xs text-slate-500">Loading available payment methods…</p>}
+                {providersError && <p role="alert" className="mb-3 text-xs text-red-600">{providersError}</p>}
+                {!providersLoading && !providersError && !paymentProviders.length && <p role="alert" className="mb-3 text-xs text-red-600">No payment methods are currently available.</p>}
                 <label className="block text-sm font-medium mb-1">Payment phone number</label>
                 <input value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="2547XXXXXXXX" className="w-full border rounded-lg px-3 py-2" />
                 {userPhone && <p className="text-xs text-green-600 mt-1">✓ Saved: {userPhone}</p>}
               </div>
 
-              <button onClick={handleVoteClick} disabled={voting} className="w-full bg-red-600 hover:bg-red-700 disabled:bg-red-400 text-white font-semibold py-3 rounded-lg transition">
+              <button onClick={handleVoteClick} disabled={voting || providersLoading || !paymentMethod || Boolean(providersError)} className="w-full bg-red-600 hover:bg-red-700 disabled:bg-red-400 text-white font-semibold py-3 rounded-lg transition">
                 {voting ? "Processing..." : `Vote now — KES ${totalPay.toLocaleString()}`}
               </button>
             </div>
@@ -493,7 +517,7 @@ export default function VotePage() {
             <p className="text-xs text-gray-400 text-center">Complete payment using your selected method.</p>
             <div className="flex gap-3">
               <button onClick={() => setShowConfirm(false)} className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition">Cancel</button>
-              <PaymentAvailability><button onClick={confirmVote} disabled={voting} className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition disabled:opacity-50">
+              <PaymentAvailability><button onClick={confirmVote} disabled={voting || providersLoading || !paymentMethod || Boolean(providersError)} className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition disabled:opacity-50">
                 {voting ? "Processing..." : "Confirm & Pay"}
               </button></PaymentAvailability>
             </div>

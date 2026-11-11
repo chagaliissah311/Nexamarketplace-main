@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviderAvailability";
 import { getPayHeroTransactionStatus, initiatePayHeroPayment, validatePayHeroPayment } from "@/lib/payhero";
+import { getNexaPayPaymentStatus, initiateNexaPayStkPush, normalizeNexaPayPhone } from "@/lib/nexaPay";
 import { getPesapalConfig, getPesapalTransactionStatus, normalizePesapalBillingAddress, submitPesapalOrder } from "@/lib/pesapal";
 import { getPesapalAmount, normalizePesapalStatus, PAYMENT_RESULT } from "@/modules/payments";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
@@ -8,67 +9,7 @@ import { failServiceBookingPayment, failServiceBookingPaymentByReference, findBo
 
 const transitions = { INQUIRY: ["QUOTED", "CANCELLED"], QUOTED: ["ACCEPTED", "CANCELLED"], ACCEPTED: ["DEPOSIT_PENDING", "CANCELLED"], DEPOSIT_PENDING: ["CANCELLED"], CONFIRMED: ["IN_PROGRESS", "DISPUTED"], IN_PROGRESS: ["DELIVERED", "DISPUTED"], DELIVERED: ["BALANCE_PENDING", "DISPUTED"], BALANCE_PENDING: ["DISPUTED"], COMPLETED: [], CANCELLED: [], DISPUTED: [] };
 const clean = (value, max = 2000) => typeof value === "string" ? value.trim().slice(0, max) : "";
-const paymentProviderFromReference = (reference) => reference?.startsWith("SBP-PP-") ? "PESAPAL" : reference?.startsWith("SBP-MP-") ? "MPESA" : "PAYHERO";
-
-function normalizeMpesaPhone(phone) {
-  const value = String(phone || "").replace(/[\s-]/g, "");
-  if (/^0[17]\d{8}$/.test(value)) return `254${value.slice(1)}`;
-  if (/^\+254[17]\d{8}$/.test(value)) return value.slice(1);
-  if (/^254[17]\d{8}$/.test(value)) return value;
-  throw new Error("Enter a valid Kenyan M-Pesa phone number.");
-}
-
-function getMpesaConfig() {
-  const shortcode = process.env.MPESA_SHORTCODE?.trim();
-  const passkey = process.env.MPESA_PASSKEY?.trim();
-  const consumerKey = process.env.MPESA_CONSUMER_KEY?.trim();
-  const consumerSecret = process.env.MPESA_CONSUMER_SECRET?.trim();
-  if (!shortcode || !passkey || !consumerKey || !consumerSecret) throw new Error("M-Pesa STK Push is not configured");
-  const environment = process.env.MPESA_ENVIRONMENT?.trim().toLowerCase();
-  const baseUrl = ["production", "prod", "live"].includes(environment) ? "https://api.safaricom.co.ke" : "https://sandbox.safaricom.co.ke";
-  return { shortcode, passkey, consumerKey, consumerSecret, baseUrl };
-}
-
-async function initiateMpesaServiceStk({ amount, phone, reference, type, origin }) {
-  const config = getMpesaConfig();
-  const normalizedPhone = normalizeMpesaPhone(phone);
-  const authResponse = await fetch(`${config.baseUrl}/oauth/v1/generate?grant_type=client_credentials`, {
-    headers: { Authorization: `Basic ${Buffer.from(`${config.consumerKey}:${config.consumerSecret}`).toString("base64")}` },
-    signal: AbortSignal.timeout(15000),
-  });
-  const authData = await authResponse.json().catch(() => ({}));
-  if (!authResponse.ok || !authData.access_token) throw new Error("Unable to authenticate with M-Pesa");
-
-  const now = new Date(Date.now() + 3 * 60 * 60 * 1000);
-  const timestamp = `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, "0")}${String(now.getUTCDate()).padStart(2, "0")}${String(now.getUTCHours()).padStart(2, "0")}${String(now.getUTCMinutes()).padStart(2, "0")}${String(now.getUTCSeconds()).padStart(2, "0")}`;
-  const password = Buffer.from(`${config.shortcode}${config.passkey}${timestamp}`).toString("base64");
-  const callbackUrl = process.env.MPESA_CALLBACK_URL?.trim() || `${origin}/api/mpesa-callback`;
-  const response = await fetch(`${config.baseUrl}/mpesa/stkpush/v1/processrequest`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${authData.access_token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      BusinessShortCode: config.shortcode,
-      Password: password,
-      Timestamp: timestamp,
-      TransactionType: "CustomerPayBillOnline",
-      Amount: Math.round(amount),
-      PartyA: normalizedPhone,
-      PartyB: config.shortcode,
-      PhoneNumber: normalizedPhone,
-      CallBackURL: callbackUrl,
-      AccountReference: "NEXASERVICE",
-      TransactionDesc: type === "DEPOSIT" ? "Svc deposit" : "Svc balance",
-    }),
-    signal: AbortSignal.timeout(15000),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.ResponseCode !== "0" || !data.CheckoutRequestID) {
-    const error = new Error(data.ResponseDescription || "M-Pesa STK Push could not be started");
-    error.paymentRejected = response.ok || [400, 401, 403, 422].includes(response.status);
-    throw error;
-  }
-  return { checkoutRequestId: data.CheckoutRequestID, phone: normalizedPhone };
-}
+const paymentProviderFromReference = (reference) => reference?.startsWith("SBP-PP-") ? "PESAPAL" : reference?.startsWith("SBP-MP-") ? "MPESA" : reference?.startsWith("SBP-NX-") ? "NEXAPAY" : "PAYHERO";
 
 export async function getServiceBookings(userId, status, storeId) {
   const rows = await listServiceBookings(userId, status?.toUpperCase(), storeId);
@@ -107,7 +48,7 @@ export async function updateServiceBooking(userId, input, storeId) {
   });
 }
 
-export async function initiateServiceBookingPayment(userId, bookingId, type, paymentPhone, origin, requestedProvider = "PAYHERO") {
+export async function initiateServiceBookingPayment(userId, bookingId, type, paymentPhone, origin, requestedProvider = "NEXAPAY") {
   const booking = await findServiceBookingForPayment(bookingId);
   if (!booking) throw new Error("BOOKING_NOT_FOUND");
   if (booking.buyerId !== userId) throw new Error("FORBIDDEN");
@@ -117,7 +58,8 @@ export async function initiateServiceBookingPayment(userId, bookingId, type, pay
   if (booking.status !== expectedStatus) throw new Error("PAYMENT_NOT_DUE");
   const amount = installment === "DEPOSIT" ? Number(booking.depositAmount) : Number(booking.quotedAmount) - Number(booking.depositAmount);
   if (!Number.isInteger(amount) || amount < 10) throw new Error("INVALID_PAYMENT_AMOUNT");
-  const provider = String(requestedProvider || "PAYHERO").trim().toUpperCase();
+  const requested = String(requestedProvider || "NEXAPAY").trim().toUpperCase();
+  const provider = requested === "MPESA" ? "NEXAPAY" : requested;
   if (!isPaymentProviderEnabled(provider)) throw new Error("INVALID_PAYMENT_PROVIDER");
   let normalizedPhone = "";
   let pesapalBillingAddress;
@@ -126,11 +68,13 @@ export async function initiateServiceBookingPayment(userId, bookingId, type, pay
   } else if (provider === "MPESA") {
     getMpesaConfig();
     normalizedPhone = normalizeMpesaPhone(paymentPhone);
+  } else if (provider === "NEXAPAY") {
+    normalizedPhone = normalizeNexaPayPhone(paymentPhone);
   } else {
     getPesapalConfig();
     pesapalBillingAddress = normalizePesapalBillingAddress({ email: booking.buyer?.email, phone: paymentPhone });
   }
-  const providerCode = provider === "PESAPAL" ? "PP" : provider === "MPESA" ? "MP" : "PH";
+  const providerCode = provider === "PESAPAL" ? "PP" : provider === "NEXAPAY" ? "NX" : "PH";
   const reference = `SBP-${providerCode}-${randomUUID()}`;
   const now = new Date();
   const { payment } = await reserveServiceBookingPayment({ bookingId, buyerId: userId, type: installment, reference, now });
@@ -157,7 +101,12 @@ export async function initiateServiceBookingPayment(userId, bookingId, type, pay
       await saveServiceBookingProviderReference(payment.id, String(result.order_tracking_id));
       return { reference, redirectUrl: result.redirect_url, amount, type: installment, provider };
     }
-    const result = await initiateMpesaServiceStk({ amount, phone: normalizedPhone, reference, type: installment, origin });
+    const result = await initiateNexaPayStkPush({
+      amount,
+      phone: normalizedPhone,
+      accountReference: reference,
+      transactionDesc: installment === "DEPOSIT" ? "Service booking deposit" : "Service booking balance",
+    });
     await saveServiceBookingProviderReference(payment.id, result.checkoutRequestId);
     return { reference, amount, type: installment, provider, checkoutRequestId: result.checkoutRequestId };
   } catch (error) {
@@ -204,6 +153,28 @@ export async function reconcileServiceBookingPaymentCallback(references) {
   }
   const providerReference = payment.providerReference || references.find((reference) => typeof reference === "string" && !reference.startsWith("SBP-"));
   if (!providerReference) return { settled: false, status: "PENDING", needsSupport: true };
+  if (provider === "NEXAPAY") {
+    const result = await getNexaPayPaymentStatus(providerReference);
+    if (result.checkoutRequestId && String(result.checkoutRequestId) !== providerReference) {
+      throw new Error("PAYMENT_REFERENCE_MISMATCH");
+    }
+    if (result.accountReference && String(result.accountReference) !== payment.payheroReference) {
+      throw new Error("PAYMENT_REFERENCE_MISMATCH");
+    }
+    const status = String(result.status || "").trim().toLowerCase();
+    if (["failed", "cancelled"].includes(status)) {
+      await failServiceBookingPayment(payment.id, payment.payheroReference);
+      return { settled: false, status: "FAILED" };
+    }
+    if (status !== "completed") return { settled: false, status: status.toUpperCase() || "PENDING" };
+    if (!result.mpesaReceiptNumber) return { settled: false, status: "COMPLETED", missingReceipt: true };
+    return settleServiceBookingPayment(
+      [payment.payheroReference],
+      result.amount,
+      String(result.mpesaReceiptNumber),
+      result.phoneNumber,
+    );
+  }
   let payload;
   try { payload = await getPayHeroTransactionStatus(providerReference); }
   catch (error) {

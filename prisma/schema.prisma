@@ -208,6 +208,7 @@ model Order {
   mpesaCallbackProcessedAt DateTime?
   paymentMethod            PaymentMethod
   checkoutRequestId        String?
+  nexaPayReference         String?
   mpesaReceipt             String?
   mpesaPhone               String?
   payheroReference          String?
@@ -258,6 +259,7 @@ model Order {
   @@index([marketingCampaign])
   @@index([payheroReference])
   @@index([payheroMerchantReference])
+  @@index([nexaPayReference])
   @@index([ambassadorId])
 }
 
@@ -714,6 +716,7 @@ enum StayPaymentProvider {
   MPESA
   PESAPAL
   PAYHERO
+  NEXAPAY
 }
 
 enum StayPaymentAttemptStatus {

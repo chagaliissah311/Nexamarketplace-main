@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { prepareOrderPayment } from "@/modules/orders";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { createPayHeroCheckout, createPesapalCheckout } from "@/modules/payments";
+import { createNexaPayCheckout, createPayHeroCheckout } from "@/modules/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,7 @@ export async function POST(request, { params }) {
     const { orderId } = await params;
     const body = await request.json().catch(() => ({}));
     const phone = typeof body.phone === "string" ? body.phone.trim() : "";
-    const requestedMethod = typeof body.paymentMethod === "string" ? body.paymentMethod.toUpperCase() : null;
+    const requestedMethod = typeof body.paymentMethod === "string" ? body.paymentMethod.trim().toUpperCase() : null;
     const limit = await checkRateLimit(`order-pay:${userId}`, 10, 60000);
     if (!limit.allowed) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
 
@@ -33,9 +33,17 @@ export async function POST(request, { params }) {
       paymentPhone: prepared.paymentPhone,
       origin: new URL(request.url).origin,
     };
-    const result = prepared.paymentMethod === "PAYHERO" ? await createPayHeroCheckout(checkout) : await createPesapalCheckout(checkout);
+    if (!["NEXAPAY", "PAYHERO"].includes(prepared.paymentMethod)) {
+      return NextResponse.json({ error: "Unsupported payment method" }, { status: 400 });
+    }
+    const result = prepared.paymentMethod === "NEXAPAY"
+      ? await createNexaPayCheckout(checkout)
+      : await createPayHeroCheckout(checkout);
     return NextResponse.json(result);
   } catch (error) {
-    return NextResponse.json({ error: error.message || "Payment could not be started" }, { status: 500 });
+    return NextResponse.json(
+      { error: error.message || "Payment could not be started" },
+      { status: error.status || 500 },
+    );
   }
 }

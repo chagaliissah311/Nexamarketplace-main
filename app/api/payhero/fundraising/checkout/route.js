@@ -1,7 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviderAvailability";
 import { startPayHeroDonation } from "@/modules/fundraising";
 import logger from "@/lib/logger";
 

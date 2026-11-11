@@ -13,10 +13,11 @@ import toast from "react-hot-toast";
 import { useRouter } from "next/navigation"; // ✅ import
 
 import { checkoutDestination } from "@/lib/checkoutDestination";
-import { ENABLED_PAYMENT_PROVIDERS } from "@/lib/paymentProviders";
+import { usePaymentProviders } from "@/lib/usePaymentProviders";
 
 export default function Cart() {
   const router = useRouter(); // ✅ define router here
+  const { providers: paymentProviders, loading: providersLoading, error: providersError } = usePaymentProviders();
 
   const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || "kshs";
   const { cartItems, isHydrated } = useSelector((state) => state.cart);
@@ -26,34 +27,44 @@ export default function Cart() {
   const [totalPrice, setTotalPrice] = useState(0);
   const [loading, setLoading] = useState(false);
 
-  const [paymentMethod, setPaymentMethod] = useState(ENABLED_PAYMENT_PROVIDERS[0]);
+  const [paymentMethod, setPaymentMethod] = useState("");
   const [mpesaPhone, setMpesaPhone] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const handlePayHeroCheckout = async (orderData = {}) => {
+  const handleProviderCheckout = async (orderData = {}) => {
+    if (!paymentProviders.includes(paymentMethod)) {
+      toast.error("Choose an available payment method.");
+      return;
+    }
     setIsProcessing(true);
     try {
-      const orderDataResult = await handleCreateOrder(undefined, { ...orderData, paymentMethod: "PAYHERO", paymentPhone: mpesaPhone }, {
+      const orderDataResult = await handleCreateOrder(undefined, { ...orderData, paymentMethod, paymentPhone: mpesaPhone }, {
         redirectOnSuccess: false, clearCartOnSuccess: false, successMessage: "", manageProcessing: false,
       });
       const orders = orderDataResult?.orders || [];
       if (!orders.length) return;
-      const response = await fetch("/api/payhero/checkout", {
+      const providerRoute = paymentMethod === "PAYHERO" ? "payhero" : "nexapay";
+      const response = await fetch(`/api/${providerRoute}/checkout`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orderIds: orders.map((order) => order.id), phone: mpesaPhone }),
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.redirectUrl) {
-        toast.error(result.error || "PayHero checkout could not be started.");
+      const checkoutUrl = result.statusUrl || result.redirectUrl;
+      if (!response.ok || !checkoutUrl) {
+        toast.error(result.error || `${paymentMethod === "PAYHERO" ? "PayHero" : "Nexus Pay"} checkout could not be started.`);
         return;
       }
       dispatch(clearCart());
-      window.location.assign(result.redirectUrl);
+      router.push(checkoutUrl);
     } catch (error) {
-      clientLogger.error("PayHero checkout error:", error);
+      clientLogger.error(`${paymentMethod} checkout error:`, error);
       toast.error("A server communication error occurred.");
     } finally { setIsProcessing(false); }
   };
+
+  useEffect(() => {
+    if (!paymentProviders.includes(paymentMethod)) setPaymentMethod(paymentProviders[0] || "");
+  }, [paymentMethod, paymentProviders]);
 
    const createCartArray = useCallback(async () => {
      if (Object.keys(cartItems).length === 0) {
@@ -116,8 +127,8 @@ export default function Cart() {
       manageProcessing = true,
     } = options;
 
-    if (!mpesaPhone && paymentMethod === "PAYHERO") {
-      toast.error("Please enter your PayHero payment phone number.");
+    if (!mpesaPhone && ["NEXAPAY", "PAYHERO"].includes(paymentMethod)) {
+      toast.error(`Please enter your ${paymentMethod === "PAYHERO" ? "PayHero" : "Nexus Pay"} phone number.`);
       return null;
     }
 
@@ -250,8 +261,10 @@ export default function Cart() {
             mpesaPhone={mpesaPhone}
             setMpesaPhone={setMpesaPhone}
             isProcessing={isProcessing}
-            onPayHeroPay={handlePayHeroCheckout}
-            onCreateOrder={handleCreateOrder}
+            paymentProviders={paymentProviders}
+            providersLoading={providersLoading}
+            providersError={providersError}
+            onProviderCheckout={handleProviderCheckout}
           />
         </div>
       </div>

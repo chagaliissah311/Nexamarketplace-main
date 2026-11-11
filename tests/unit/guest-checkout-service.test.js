@@ -59,7 +59,7 @@ function validInput(overrides = {}) {
       price: 0.01,
       attendeeData: { name: "Guest Buyer", email: "guest@example.com", phone: "254700000000" },
     }],
-    paymentMethod: "PAYHERO",
+    paymentMethod: "NEXAPAY",
     checkoutRequestId: checkout.requestId,
     guestCheckout: checkout,
     ...overrides,
@@ -70,6 +70,10 @@ describe("guest ticket checkout service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("ENABLE_GUEST_TICKET_CHECKOUT", "true");
+    vi.stubEnv("NEXA_PAY_SECRET_KEY", "test-nexapay-secret");
+    vi.stubEnv("NEXA_PAY_WEBHOOK_SECRET", "test-nexapay-webhook-secret");
+    vi.stubEnv("PAYHERO_BASIC_AUTH_TOKEN", "test-payhero-token");
+    vi.stubEnv("PAYHERO_CHANNEL_ID", "123");
     prismaMock.coupon.findUnique.mockResolvedValue(null);
     prismaMock.guestCheckout.findUnique.mockResolvedValue(null);
     prismaMock.product.findMany.mockResolvedValue([eventProduct()]);
@@ -194,10 +198,17 @@ describe("guest ticket checkout service", () => {
     expect(prismaMock.product.findMany).not.toHaveBeenCalled();
   });
 
-  it("restricts guest purchases to the supported ticket payment provider", async () => {
-    await expect(placeOrder(null, validInput({ paymentMethod: "MPESA" })))
-      .rejects.toThrow("Guest ticket checkout only supports PayHero payments");
+  it("rejects guest purchases using a disabled payment provider", async () => {
+    await expect(placeOrder(null, validInput({ paymentMethod: "PESAPAL" })))
+      .rejects.toThrow("Payment method PESAPAL is not supported");
     expect(prismaMock.product.findMany).not.toHaveBeenCalled();
+  });
+
+  it("accepts PayHero for guest ticket checkout when configured", async () => {
+    const orders = await placeOrder(null, validInput({ paymentMethod: "PAYHERO" }));
+
+    expect(orders).toHaveLength(1);
+    expect(prismaMock.order.create.mock.calls[0][0].data.paymentMethod).toBe("PAYHERO");
   });
 
   it("rejects a guest non-ticket order regardless of client-supplied ticket metadata", async () => {

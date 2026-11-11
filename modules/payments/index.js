@@ -5,3 +5,6 @@ export { attachStkCheckout, claimVotePayment, findPaymentOrders, findPaymentVote
 export { listPaymentReconciliation, reconcilePaymentOrder, reconcilePendingMpesaOrdersForUser, RECONCILIATION_ACTIONS } from "./payment-reconciliation.service.js";
 export { createPesapalCheckout } from './pesapal-checkout.service.js'
 export { createPayHeroCheckout } from './payhero-checkout.service.js'
+export { createNexaPayCheckout } from "./nexapay-checkout.service.js";
+export { settleNexaPayOrderWebhook } from "./nexapay-settlement.service.js";
+export { reconcileNexaPayPaymentStatus } from "./nexapay-status.service.js";

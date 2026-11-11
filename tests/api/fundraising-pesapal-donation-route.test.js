@@ -5,6 +5,7 @@ vi.mock("@clerk/nextjs/server", () => ({ auth: mocks.auth }));
 vi.mock("@/lib/redisRateLimiter", () => ({ checkRateLimit: mocks.checkRateLimit }));
 vi.mock("@/modules/fundraising", () => ({ startPesapalDonation: mocks.startPesapalDonation }));
 vi.mock("@/lib/logger", () => ({ default: { child: () => ({ error: vi.fn() }) } }));
+vi.mock("@/lib/paymentProviderAvailability", () => ({ isPaymentProviderEnabled: (provider) => provider === "PESAPAL" }));
 
 import { POST } from "@/app/api/fundraising/donations/pesapal/route.js";
 

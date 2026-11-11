@@ -2,7 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { createMonthlyFundraisingDonation } from "@/modules/fundraising";
-import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviderAvailability";
 
 export const dynamic = "force-dynamic";
 

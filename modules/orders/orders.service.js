@@ -15,7 +15,7 @@ import {
   updateOrder,
 } from "./orders.repository.js";
 import { v4 as uuidv4 } from "uuid";
-import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviderAvailability";
 
 export async function transitionOrder(orderId, nextStatus, extraData = {}) {
   const order = await findOrderById(orderId, { select: { id: true, status: true } });
@@ -57,7 +57,8 @@ export async function prepareOrderPayment(userId, orderId, { requestedMethod, ph
   if (["CANCELLED", "REFUNDED"].includes(order.status) || (order.status === "COMPLETED" && !isRental)) {
     throw new Error("ORDER_NOT_PAYABLE");
   }
-  const paymentMethod = requestedMethod || order.paymentMethod;
+  const requestedProvider = String(requestedMethod || order.paymentMethod || "").trim().toUpperCase();
+  const paymentMethod = requestedProvider === "MPESA" ? "NEXAPAY" : requestedProvider;
   if (!isPaymentProviderEnabled(paymentMethod)) throw new Error("PAYMENT_METHOD_UNSUPPORTED");
   const paymentPhone = phone || order.paymentPhone || order.mpesaPhone || "";
   await updateOrder(order.id, {

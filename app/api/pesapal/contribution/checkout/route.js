@@ -3,7 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { getPesapalConfig, normalizePesapalBillingAddress, submitPesapalOrder } from "@/lib/pesapal";
 import { createPendingContributionOrder, prepareContributionPesapalCheckout } from "@/modules/contributions/index.js";
-import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviderAvailability";
 
 export const dynamic = "force-dynamic";
 

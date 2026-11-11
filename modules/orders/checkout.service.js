@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import prisma from "@/lib/prisma";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
-import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviderAvailability";
 import { resolveAmbassadorAttribution } from "@/modules/ambassadors/index.js";
 import {
   findGuestCheckoutByRequestId,
@@ -20,6 +20,8 @@ function isValidItem(item) {
 }
 
 export async function placeOrder(userId, { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, shippingAddress, couponCode, checkoutRequestId, marketingSource, marketingMedium, marketingCampaign, ambassadorPromoCode, referralTokens = [], guestCheckout = null }) {
+  const requestedPaymentMethod = String(paymentMethod || "").trim().toUpperCase();
+  const selectedPaymentMethod = requestedPaymentMethod === "MPESA" ? "NEXAPAY" : requestedPaymentMethod;
   if (!Array.isArray(items) || items.length === 0) {
     throw new Error("Invalid items");
   }
@@ -27,12 +29,8 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
   if (!userId && (!guestCheckout || !isGuestTicketCheckoutEnabled())) {
     throw new Error("Guest ticket checkout is disabled");
   }
-  if (!userId && paymentMethod !== "PAYHERO") {
-    throw new Error("Guest ticket checkout only supports PayHero payments");
-  }
-
-  if (!isPaymentProviderEnabled(paymentMethod)) {
-    throw new Error(`Payment method ${paymentMethod || "UNKNOWN"} is not supported`);
+  if (!isPaymentProviderEnabled(selectedPaymentMethod)) {
+    throw new Error(`Payment method ${requestedPaymentMethod || "UNKNOWN"} is not supported`);
   }
 
   const sanitizedItems = items
@@ -324,7 +322,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
           ...(!userId ? { guestCheckoutId } : {}),
           storeId,
           total: orderTotal,
-          paymentMethod,
+          paymentMethod: selectedPaymentMethod,
           paymentPhone: paymentPhone || undefined,
           checkoutRequestId: checkoutRequestId || undefined,
           deliveryType,
@@ -342,8 +340,8 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
           referralCodeUsed: attribution?.referralCode,
           attributionSource: attribution?.source,
           commissionRateSnapshot: attribution?.commissionRate,
-          paymentInitiatedAt: paymentMethod === "PESAPAL" ? now : undefined,
-          paymentExpiresAt: paymentMethod === "PESAPAL" ? paymentExpiresAt : undefined,
+          paymentInitiatedAt: selectedPaymentMethod === "PESAPAL" ? now : undefined,
+          paymentExpiresAt: selectedPaymentMethod === "PESAPAL" ? paymentExpiresAt : undefined,
           orderItems: { create: orderItemsCreate },
         },
         include: { orderItems: true },

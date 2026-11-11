@@ -6,7 +6,8 @@ import Link from "next/link";
 import toast from "react-hot-toast";
 import { ShieldCheck, Flag, Pin, CalendarDays, CheckCircle2, Clock3, MapPin, RefreshCw } from "lucide-react";
 import styles from "./bookings.module.css";
-import { ENABLED_PAYMENT_PROVIDERS, PAYMENT_PROVIDER_LABELS } from "@/lib/paymentProviders";
+import { PAYMENT_PROVIDER_LABELS } from "@/lib/paymentProviders";
+import { usePaymentProviders } from "@/lib/usePaymentProviders";
 
 const NEXT_ACTIONS = {
   INQUIRY: [{ status: "QUOTED", label: "Send quote", seller: true }, { status: "CANCELLED", label: "Cancel" }],
@@ -20,12 +21,17 @@ const NEXT_ACTIONS = {
 };
 
 export default function ServiceBookingsPage() {
+  const { providers: paymentProviders, loading: providersLoading, error: providersError } = usePaymentProviders();
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [quote, setQuote] = useState({});
   const [phone, setPhone] = useState({});
-  const paymentProvider = ENABLED_PAYMENT_PROVIDERS[0];
+  const [paymentProvider, setPaymentProvider] = useState("");
+
+  useEffect(() => {
+    if (!paymentProviders.includes(paymentProvider)) setPaymentProvider(paymentProviders[0] || "");
+  }, [paymentProvider, paymentProviders]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -94,8 +100,12 @@ export default function ServiceBookingsPage() {
   }
 
   async function payInstallment(booking, type, refresh = false) {
-    if (!refresh && paymentProvider === "PAYHERO" && !phone[booking.id]?.trim()) {
-      toast.error("Enter the Kenyan phone number for the PayHero prompt.");
+    if (!refresh && !phone[booking.id]?.trim()) {
+      toast.error("Enter the Kenyan phone number for the payment prompt.");
+      return;
+    }
+    if (!refresh && !paymentProviders.includes(paymentProvider)) {
+      toast.error("Choose an available payment method.");
       return;
     }
     setBusy(booking.id);
@@ -113,7 +123,7 @@ export default function ServiceBookingsPage() {
         else if (data.results?.some((result) => result?.providerVerified)) toast("M-Pesa confirmed payment; the receipt is still awaiting confirmation. Do not pay again.");
         else if (data.results?.some((result) => result?.status === "PENDING")) toast("Payment confirmation is still pending. Do not pay again.");
         else toast.success("Payment status checked");
-      } else toast.success(`${type === "DEPOSIT" ? "Deposit" : "Balance"} PayHero prompt sent`);
+      } else toast.success(`${type === "DEPOSIT" ? "Deposit" : "Balance"} ${PAYMENT_PROVIDER_LABELS[paymentProvider]} prompt sent`);
       load();
     } catch (error) {
       toast.error(error.message || "Unable to start payment");
@@ -199,9 +209,14 @@ export default function ServiceBookingsPage() {
             if (processing) return <div className="mt-5 rounded-2xl border border-[#d8d1bf] bg-white/60 p-4 text-sm"><p>Payment awaiting confirmation. If you have already paid, do not pay again.</p><button disabled={busy === booking.id} onClick={() => payInstallment(booking, type, true)} className="mt-3 min-h-11 rounded-full border border-[#c9c1ac] px-4 py-2 font-medium">Check payment status</button></div>;
             const selectedProvider = paymentProvider;
             return <div className="mt-5 flex flex-col gap-2 rounded-2xl border border-[#d8d1bf] bg-white/60 p-4 sm:flex-row sm:flex-wrap sm:items-center">
-              <span className="rounded-full border border-[#c9c1ac] bg-white px-4 py-3 text-sm font-medium text-[#263a34]">PayHero STK</span>
-              <input type="tel" inputMode="tel" disabled={processing} aria-label="Phone number for PayHero" placeholder="Phone number for PayHero (required)" required value={phone[booking.id] || ""} onChange={(event) => setPhone({ ...phone, [booking.id]: event.target.value })} className="min-h-11 w-full rounded-full border border-[#c9c1ac] bg-white px-4 text-sm text-[#263a34] disabled:bg-slate-100 sm:w-64"/>
-              <PaymentAvailability><button disabled={busy === booking.id || processing} onClick={() => payInstallment(booking, type)} className="min-h-11 w-full rounded-full bg-[#19825f] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#126b4e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">{busy === booking.id ? "Starting…" : `Pay ${type === "DEPOSIT" ? "deposit" : "balance"} with ${PAYMENT_PROVIDER_LABELS[selectedProvider] || selectedProvider}`}</button></PaymentAvailability>
+              <div role="group" aria-label="Payment method" className="flex flex-wrap gap-2">
+                {paymentProviders.map((provider) => <button key={provider} type="button" aria-pressed={selectedProvider === provider} onClick={() => setPaymentProvider(provider)} className={`rounded-full border px-4 py-3 text-sm font-medium ${selectedProvider === provider ? "border-[#19825f] bg-[#e8f4ed] text-[#263a34]" : "border-[#c9c1ac] bg-white text-[#263a34]"}`}>{PAYMENT_PROVIDER_LABELS[provider] || provider}</button>)}
+              </div>
+              {providersLoading && <p role="status" className="text-sm text-[#53605a]">Loading available payment methods…</p>}
+              {providersError && <p role="alert" className="text-sm text-red-700">{providersError}</p>}
+              {!providersLoading && !providersError && !paymentProviders.length && <p role="alert" className="text-sm text-red-700">No payment methods are currently available.</p>}
+              <input type="tel" inputMode="tel" disabled={processing} aria-label="Phone number for payment prompt" placeholder="Phone number (required)" required value={phone[booking.id] || ""} onChange={(event) => setPhone({ ...phone, [booking.id]: event.target.value })} className="min-h-11 w-full rounded-full border border-[#c9c1ac] bg-white px-4 text-sm text-[#263a34] disabled:bg-slate-100 sm:w-64"/>
+              <PaymentAvailability><button disabled={busy === booking.id || processing || providersLoading || !selectedProvider || Boolean(providersError)} onClick={() => payInstallment(booking, type)} className="min-h-11 w-full rounded-full bg-[#19825f] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#126b4e] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">{busy === booking.id ? "Starting…" : `Pay ${type === "DEPOSIT" ? "deposit" : "balance"} with ${PAYMENT_PROVIDER_LABELS[selectedProvider] || selectedProvider || "payment"}`}</button></PaymentAvailability>
             </div>;
           })()}
         </article>;

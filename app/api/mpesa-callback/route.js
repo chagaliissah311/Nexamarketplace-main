@@ -23,6 +23,7 @@ import {
 import { createAuditLog } from "@/modules/administration";
 import { settleMpesaContribution } from "@/lib/mpesaContributionSettlement";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
+import { queueOrderFulfillment } from "@/modules/orders";
 import { getSellerNetAmount, recordOrderEarnings } from "@/modules/earnings";
 import { reconcileMpesaServiceBookingCallback } from "@/modules/service-bookings";
 import { recordUnmatchedMpesaPayment, settleMpesaStayPayment } from "@/modules/stays/index.js";
@@ -233,7 +234,7 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
     for (const order of confirmedOrders) {
       for (const item of order.orderItems) {
         if (!item.product) continue;
-        await createPurchaseEntitlements({ userId: order.userId, orderId: order.id, product: item.product, quantity: item.quantity, ticketTierId: item.ticketTierId, attendeeData: item.attendeeData, db: tx });
+        await createPurchaseEntitlements({ userId: order.userId, orderId: order.id, product: item.product, quantity: item.quantity, ticketTierId: item.ticketTierId, attendeeData: item.attendeeData, db: tx, sendEmail: false });
       }
     }
   } else {
@@ -243,7 +244,7 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
     });
   }
 
-  return { handled: true };
+  return { handled: true, orderIds: payableOrders.map((order) => order.id) };
 }
 
 async function processCallback(callbackData, resultCode, { verifyWithProvider = false } = {}) {
@@ -341,6 +342,13 @@ async function processCallback(callbackData, resultCode, { verifyWithProvider = 
   );
 
   if (result.handled) {
+    if (result.orderIds?.length) {
+      try {
+        await queueOrderFulfillment(result.orderIds);
+      } catch (error) {
+        log.error({ err: error, orderIds: result.orderIds }, "Failed to queue paid ticket delivery; scheduled recovery will retry");
+      }
+    }
     await markCallbackProcessed(idempotencyKey, { type: 'order', checkoutId, result });
     return { ...result, alreadyProcessed: false, idempotencyKey };
   }

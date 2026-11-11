@@ -10,9 +10,9 @@ import { ticketAvailability } from "@/lib/ticketAvailability";
 import { useUser } from "@clerk/nextjs";
 import { CheckCircle2, ChevronLeft, LockKeyhole, Smartphone, Ticket } from "lucide-react";
 import toast from "react-hot-toast";
-import { checkoutDestination } from "@/lib/checkoutDestination";
 import { signInHref } from "@/lib/authReturn";
-import { ENABLED_PAYMENT_PROVIDERS, PAYMENT_PROVIDER_LABELS } from "@/lib/paymentProviders";
+import { PAYMENT_PROVIDER_LABELS } from "@/lib/paymentProviders";
+import { usePaymentProviders } from "@/lib/usePaymentProviders";
 import { captureAmbassadorReferral, getStoredAmbassadorReferral } from "@/lib/ambassadorReferralClient";
 import { buildEventCheckoutQuery, readEventCheckoutSelection } from "@/lib/eventPurchase";
 
@@ -22,11 +22,12 @@ function EventCheckoutContent() {
   const searchParams = useSearchParams();
   const referralCode = searchParams.get("ref");
   const { isSignedIn } = useUser();
+  const { providers: paymentProviders, loading: providersLoading, error: providersError } = usePaymentProviders();
   const [event, setEvent] = useState(null);
   const [tierId, setTierId] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [attendee, setAttendee] = useState({ name: "", email: "", phone: "", location: "" });
-  const [paymentMethod, setPaymentMethod] = useState(ENABLED_PAYMENT_PROVIDERS[0]);
+  const [paymentMethod, setPaymentMethod] = useState("");
   const [couponCode, setCouponCode] = useState("");
   const [discount, setDiscount] = useState(0);
   const [ambassadorPromoCode, setAmbassadorPromoCode] = useState("");
@@ -35,6 +36,9 @@ function EventCheckoutContent() {
   const [processing, setProcessing] = useState(false);
   const referralCapturePromise = useRef(Promise.resolve());
   const attendeeFormRef = useRef(null);
+  useEffect(() => {
+    if (!paymentProviders.includes(paymentMethod)) setPaymentMethod(paymentProviders[0] || "");
+  }, [paymentMethod, paymentProviders]);
 
   const [loadError, setLoadError] = useState("");
   const guestCheckoutRequestId = useRef(null);
@@ -161,6 +165,7 @@ function EventCheckoutContent() {
     if (!event?.productId || !attendee.name.trim() || !attendee.email.trim() || !attendee.phone.trim()) return toast.error("Complete the attendee and ticket details.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(attendee.email.trim())) return toast.error("Enter a valid email address for your ticket.");
     if (attendee.phone.trim().length < 7 || attendee.phone.trim().length > 40) return toast.error("Enter a valid payment phone number.");
+    if (!paymentProviders.includes(paymentMethod)) return toast.error("Choose an available payment method.");
     setProcessing(true);
     try {
       await referralCapturePromise.current;
@@ -192,21 +197,17 @@ function EventCheckoutContent() {
       }
       if (orderPayload.ambassadorPromoIgnored) toast.error("The ambassador code could not be applied. Checkout continued.");
       const orderIds = orderPayload.orders.map((order) => order.id);
-      const payableTotal = orderPayload.orders.reduce((sum, order) => sum + Number(order.total), 0);
-      if (paymentMethod === "PAYHERO") {
-        const response = await fetch("/api/payhero/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderIds, phone: attendee.phone }) });
-        const payload = await response.json();
-        if (!response.ok || !payload.redirectUrl) throw new Error(payload.error || "PayHero could not be started");
-        window.location.assign(payload.redirectUrl);
-        return;
-      }
-      const response = await fetch("/api/stkpush", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderIds, phone: attendee.phone, amount: payableTotal }) });
+      const providerRoute = paymentMethod === "PAYHERO" ? "payhero" : "nexapay";
+      const response = await fetch(`/api/${providerRoute}/checkout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderIds, phone: attendee.phone }),
+      });
       const payload = await response.json();
-      if (!response.ok || !payload.success) throw new Error(payload.error || "M-Pesa could not be started");
-      toast.success("Confirm payment on your phone. Your ticket is issued only after M-Pesa confirms payment.");
-      router.push(isSignedIn
-        ? checkoutDestination(orderPayload.orders, [{ ticketTierId: tier.id }])
-        : "/guest/tickets?payment=pending");
+      const checkoutUrl = payload.statusUrl || payload.redirectUrl;
+      if (!response.ok || !checkoutUrl) throw new Error(payload.error || `${PAYMENT_PROVIDER_LABELS[paymentMethod]} could not be started`);
+      toast.success(`Confirm the ${PAYMENT_PROVIDER_LABELS[paymentMethod]} payment prompt on your phone. Your ticket is issued only after payment is confirmed.`);
+      router.push(checkoutUrl);
     } catch (error) { toast.error(error.message); } finally { setProcessing(false); }
   }
 
@@ -233,7 +234,11 @@ function EventCheckoutContent() {
             <input className="ui-input" aria-label="City or county (optional)" autoComplete="address-level2" placeholder="City or county (optional)" value={attendee.location} onChange={(e) => setAttendee({ ...attendee, location: e.target.value })} />
           </div>
         </div>
-        <div><h2 className="font-semibold text-slate-900">3. Pay securely</h2><div className="mt-3 flex flex-wrap gap-3">{ENABLED_PAYMENT_PROVIDERS.map((provider) => <button key={provider} type="button" onClick={() => setPaymentMethod(provider)} className={`rounded-xl border p-3 font-semibold ${paymentMethod === provider ? "border-emerald-500 bg-emerald-50 text-emerald-800" : "border-slate-200"}`}>{PAYMENT_PROVIDER_LABELS[provider] || provider}</button>)}</div></div>
+        <div><h2 className="font-semibold text-slate-900">3. Pay securely</h2><div className="mt-3 flex flex-wrap gap-3">{paymentProviders.map((provider) => <button key={provider} type="button" onClick={() => setPaymentMethod(provider)} className={`rounded-xl border p-3 font-semibold ${paymentMethod === provider ? "border-emerald-500 bg-emerald-50 text-emerald-800" : "border-slate-200"}`}>{PAYMENT_PROVIDER_LABELS[provider] || provider}</button>)}</div>
+          {providersLoading && <p role="status" className="mt-2 text-sm text-slate-500">Loading available payment methods…</p>}
+          {providersError && <p role="alert" className="mt-2 text-sm text-rose-700">{providersError}</p>}
+          {!providersLoading && !providersError && !paymentProviders.length && <p role="alert" className="mt-2 text-sm text-rose-700">No payment methods are currently available. Please try again later.</p>}
+        </div>
       </section>
       <aside className="h-fit rounded-2xl border border-slate-200 bg-slate-50 p-5 lg:sticky lg:top-6">
         <Ticket className="h-5 w-5 text-violet-600" />
@@ -275,8 +280,8 @@ function EventCheckoutContent() {
         </div>
         <p className="mt-4 flex gap-2 text-xs text-slate-500"><LockKeyhole className="h-4 w-4 shrink-0" />Your tickets are issued once payment is confirmed and sent to your email.</p>
         <PaymentAvailability>
-        <button disabled={processing || !tier || !availability?.available || !quantityValid} onClick={pay} className="mt-5 w-full rounded-xl bg-slate-900 px-4 py-3 font-semibold text-white disabled:opacity-50">
-            <Smartphone className="mr-2 inline h-4 w-4" />{processing ? "Starting payment..." : `Pay KES ${total.toLocaleString()}`}
+        <button disabled={processing || providersLoading || Boolean(providersError) || !paymentMethod || !tier || !availability?.available || !quantityValid} onClick={pay} className="mt-5 w-full rounded-xl bg-slate-900 px-4 py-3 font-semibold text-white disabled:opacity-50">
+            <Smartphone className="mr-2 inline h-4 w-4" />{processing ? "Starting payment..." : `Pay KES ${total.toLocaleString()} with ${PAYMENT_PROVIDER_LABELS[paymentMethod] || "payment method"}`}
           </button>
         </PaymentAvailability>
         <p className="mt-3 flex items-center gap-2 text-xs text-emerald-700"><CheckCircle2 className="h-4 w-4" />Ticket authenticity guaranteed</p>

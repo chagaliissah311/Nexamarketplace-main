@@ -3,7 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { createPesapalCheckout } from "@/modules/payments";
 import logger from "@/lib/logger";
-import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviderAvailability";
 
 const log = logger.child({ route: "/api/pesapal/checkout" });
 export const dynamic = "force-dynamic";

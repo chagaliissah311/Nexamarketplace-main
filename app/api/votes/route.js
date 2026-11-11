@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviderAvailability";
 import logger from "@/lib/logger";
 import {
   createVoteRecord,
@@ -32,7 +32,7 @@ export async function POST(request) {
       return NextResponse.json({ success: false, error: "Too many requests" }, { status: 429 });
     }
     const body = await request.json();
-    const { optionId, voteCount, phoneNumber, paymentMethod = "PAYHERO", pollId } = body;
+    const { optionId, voteCount, phoneNumber, paymentMethod = "NEXAPAY", pollId } = body;
     if (!optionId || !voteCount || !phoneNumber) {
       return NextResponse.json({ success: false, error: "optionId, voteCount and phoneNumber are required" }, { status: 400 });
     }

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
 import { startPesapalDonation } from "@/modules/fundraising";
 import logger from "@/lib/logger";
-import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviderAvailability";
 
 export const dynamic = "force-dynamic";
 const log = logger.child({ route: "/api/fundraising/donations/pesapal" });

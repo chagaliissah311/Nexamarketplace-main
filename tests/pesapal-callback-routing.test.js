@@ -6,6 +6,9 @@ const mocks = vi.hoisted(() => ({
   settlePesapalContribution: vi.fn(),
   settlePesapalFundraisingDonation: vi.fn(),
   reconcileServiceBookingPaymentCallback: vi.fn(),
+  settlePesapalStayPayment: vi.fn(),
+  recordUnmatchedPesapalPayment: vi.fn(),
+  reconcileUnmatchedPesapalPayment: vi.fn(),
 }));
 
 vi.mock("@/modules/payments/index.js", () => ({ settlePesapalPayment: mocks.settlePesapalPayment }));
@@ -13,6 +16,11 @@ vi.mock("@/lib/pesapalVoteSettlement", () => ({ settlePesapalVote: mocks.settleP
 vi.mock("@/lib/pesapalContributionSettlement", () => ({ settlePesapalContribution: mocks.settlePesapalContribution }));
 vi.mock("@/modules/fundraising", () => ({ settlePesapalFundraisingDonation: mocks.settlePesapalFundraisingDonation }));
 vi.mock("@/modules/service-bookings", () => ({ reconcileServiceBookingPaymentCallback: mocks.reconcileServiceBookingPaymentCallback }));
+vi.mock("@/modules/stays/index.js", () => ({
+  settlePesapalStayPayment: mocks.settlePesapalStayPayment,
+  recordUnmatchedPesapalPayment: mocks.recordUnmatchedPesapalPayment,
+  reconcileUnmatchedPesapalPayment: mocks.reconcileUnmatchedPesapalPayment,
+}));
 vi.mock("@/lib/logger", () => ({ default: { child: () => ({ error: vi.fn() }) } }));
 
 import { GET } from "@/app/api/pesapal/callback/route.js";
@@ -27,6 +35,8 @@ describe("Pesapal callback return routing", () => {
     mocks.settlePesapalVote.mockResolvedValue({ settled: false, reason: "Vote not found" });
     mocks.settlePesapalContribution.mockResolvedValue({ settled: false });
     mocks.settlePesapalFundraisingDonation.mockResolvedValue({ handled: false, settled: false, reason: "DONATION_NOT_FOUND" });
+    mocks.settlePesapalStayPayment.mockResolvedValue(null);
+    mocks.reconcileUnmatchedPesapalPayment.mockResolvedValue({ matched: false });
   });
 
   it("returns completed votes to the voting page", async () => {

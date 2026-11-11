@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/prisma", () => ({ default: mocks.prisma }));
-vi.mock("@/lib/paymentProviders", () => ({ isPaymentProviderEnabled: () => true }));
+vi.mock("@/lib/paymentProviderAvailability", () => ({ isPaymentProviderEnabled: () => true }));
 vi.mock("@/modules/entertainment/index.js", () => ({ createPurchaseEntitlements: vi.fn() }));
 vi.mock("@/modules/ambassadors/index.js", () => ({
   resolveAmbassadorAttribution: mocks.resolveAttribution,

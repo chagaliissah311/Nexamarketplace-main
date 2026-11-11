@@ -1,6 +1,6 @@
 // Voting application service. Consumers import through modules/voting/index.js.
 import prisma from "@/lib/prisma";
-import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviderAvailability";
 import logger from "@/lib/logger";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
 import cache from "@/lib/cache";

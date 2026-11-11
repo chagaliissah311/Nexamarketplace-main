@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { isPaymentProviderEnabled } from "@/lib/paymentProviders";
+import { isPaymentProviderEnabled } from "@/lib/paymentProviderAvailability";
 import { initiatePayHeroPayment, validatePayHeroPayment } from "@/lib/payhero";
 import { createPendingContributionOrder, saveContributionPayHeroMerchantReference, saveContributionPayHeroReference } from "@/modules/contributions";
 

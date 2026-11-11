@@ -84,6 +84,7 @@ export async function settleMpesaFundraisingDonation(input) {
   if (providerCheckoutId !== callback.checkoutRequestId || !providerResultCode) {
     return recordMismatch(donation, "DONATION_CALLBACK_UNVERIFIED", callback.ipAddress, { checkoutIdMatched: providerCheckoutId === callback.checkoutRequestId });
   }
+
   if (providerResultCode !== callback.resultCode) {
     return recordMismatch(donation, "DONATION_CALLBACK_RESULT_MISMATCH", callback.ipAddress, { resultCodeMatched: false });
   }
@@ -105,6 +106,33 @@ export async function settleMpesaFundraisingDonation(input) {
   }
 
   return applyVerifiedStatus(donation, "confirmed", callback.receipt, callback.ipAddress, { provider: "mpesa" });
+}
+
+export async function settleNexaPayFundraisingDonation({ checkoutRequestId, amountKes, receipt, status, ipAddress }) {
+  if (typeof checkoutRequestId !== "string" || !checkoutRequestId.trim()) {
+    return { handled: false, reason: "PAYMENT_REFERENCE_MISSING" };
+  }
+  const donation = await findDonationByProviderReference("mpesa", checkoutRequestId);
+  if (!donation) return { handled: false, reason: "DONATION_NOT_FOUND" };
+  if (String(status || "").toLowerCase() === "failed") {
+    return applyVerifiedStatus(donation, "failed", undefined, ipAddress, { provider: "nexapay" });
+  }
+  const expectedCents = donation.chargeAmountCents ?? donation.amountCents;
+  const receivedCents = Number(amountKes) * 100;
+  if (!Number.isSafeInteger(receivedCents) || BigInt(receivedCents) !== expectedCents) {
+    return recordMismatch(donation, "DONATION_CALLBACK_AMOUNT_MISMATCH", ipAddress, {
+      expectedAmountCents: expectedCents.toString(),
+      receivedAmountCents: Number.isSafeInteger(receivedCents) ? receivedCents : null,
+      provider: "nexapay",
+    });
+  }
+  if (!receipt) {
+    return recordMismatch(donation, "DONATION_CALLBACK_UNVERIFIED", ipAddress, {
+      provider: "nexapay",
+      receiptPresent: false,
+    });
+  }
+  return applyVerifiedStatus(donation, "confirmed", String(receipt), ipAddress, { provider: "nexapay" });
 }
 
 export async function settlePesapalFundraisingDonation(input) {
