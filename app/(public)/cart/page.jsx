@@ -43,15 +43,14 @@ export default function Cart() {
       });
       const orders = orderDataResult?.orders || [];
       if (!orders.length) return;
-      const providerRoute = paymentMethod === "PAYHERO" ? "payhero" : "nexapay";
-      const response = await fetch(`/api/${providerRoute}/checkout`, {
+      const response = await fetch("/api/payhero/checkout", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orderIds: orders.map((order) => order.id), phone: mpesaPhone }),
       });
       const result = await response.json().catch(() => ({}));
       const checkoutUrl = result.statusUrl || result.redirectUrl;
       if (!response.ok || !checkoutUrl) {
-        toast.error(result.error || `${paymentMethod === "PAYHERO" ? "PayHero" : "Nexus Pay"} checkout could not be started.`);
+        toast.error(result.error || "PayHero checkout could not be started.");
         return;
       }
       dispatch(clearCart());
@@ -127,8 +126,8 @@ export default function Cart() {
       manageProcessing = true,
     } = options;
 
-    if (!mpesaPhone && ["NEXAPAY", "PAYHERO"].includes(paymentMethod)) {
-      toast.error(`Please enter your ${paymentMethod === "PAYHERO" ? "PayHero" : "Nexus Pay"} phone number.`);
+    if (!mpesaPhone && paymentMethod === "PAYHERO") {
+      toast.error("Please enter your PayHero phone number.");
       return null;
     }
 

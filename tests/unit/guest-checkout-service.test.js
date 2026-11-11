@@ -59,7 +59,7 @@ function validInput(overrides = {}) {
       price: 0.01,
       attendeeData: { name: "Guest Buyer", email: "guest@example.com", phone: "254700000000" },
     }],
-    paymentMethod: "NEXAPAY",
+    paymentMethod: "PAYHERO",
     checkoutRequestId: checkout.requestId,
     guestCheckout: checkout,
     ...overrides,
@@ -70,8 +70,6 @@ describe("guest ticket checkout service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("ENABLE_GUEST_TICKET_CHECKOUT", "true");
-    vi.stubEnv("NEXA_PAY_SECRET_KEY", "test-nexapay-secret");
-    vi.stubEnv("NEXA_PAY_WEBHOOK_SECRET", "test-nexapay-webhook-secret");
     vi.stubEnv("PAYHERO_BASIC_AUTH_TOKEN", "test-payhero-token");
     vi.stubEnv("PAYHERO_CHANNEL_ID", "123");
     prismaMock.coupon.findUnique.mockResolvedValue(null);

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { prepareOrderPayment } from "@/modules/orders";
 import { checkRateLimit } from "@/lib/redisRateLimiter";
-import { createNexaPayCheckout, createPayHeroCheckout } from "@/modules/payments";
+import { createPayHeroCheckout, createPesapalCheckout } from "@/modules/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -33,12 +33,12 @@ export async function POST(request, { params }) {
       paymentPhone: prepared.paymentPhone,
       origin: new URL(request.url).origin,
     };
-    if (!["NEXAPAY", "PAYHERO"].includes(prepared.paymentMethod)) {
+    if (!["PAYHERO", "PESAPAL"].includes(prepared.paymentMethod)) {
       return NextResponse.json({ error: "Unsupported payment method" }, { status: 400 });
     }
-    const result = prepared.paymentMethod === "NEXAPAY"
-      ? await createNexaPayCheckout(checkout)
-      : await createPayHeroCheckout(checkout);
+    const result = prepared.paymentMethod === "PAYHERO"
+      ? await createPayHeroCheckout(checkout)
+      : await createPesapalCheckout(checkout);
     return NextResponse.json(result);
   } catch (error) {
     return NextResponse.json(

@@ -33,64 +33,6 @@ export function savePayHeroCheckout(owner, orderIds, data) {
     : { guestCheckoutId: owner.guestCheckoutId, payheroMerchantReference: data.payheroMerchantReference };
   return prisma.order.updateMany({ where: { id: { in: orderIds }, ...where, isPaid: false }, data });
 }
-export function findNexaPayCheckoutOrders(owner, orderIds) {
-  const where = owner.userId ? { userId: owner.userId } : { guestCheckoutId: owner.guestCheckoutId };
-  return prisma.order.findMany({
-    where: { id: { in: orderIds }, ...where, paymentMethod: "NEXAPAY", isPaid: false },
-    select: {
-      id: true,
-      total: true,
-      isPaid: true,
-      nexaPayReference: true,
-      orderItems: { include: { product: { select: { type: true } } } },
-      guestCheckout: { select: { name: true, email: true } },
-    },
-  });
-}
-export function saveNexaPayCheckout(owner, orderIds, data, { requireUnclaimed = false, reference } = {}) {
-  const where = owner.userId
-    ? { userId: owner.userId }
-    : { guestCheckoutId: owner.guestCheckoutId };
-  return prisma.order.updateMany({
-    where: {
-      id: { in: orderIds },
-      ...where,
-      paymentMethod: "NEXAPAY",
-      isPaid: false,
-      ...(requireUnclaimed ? { nexaPayReference: null } : reference ? { nexaPayReference: reference } : {}),
-    },
-    data,
-  });
-}
-export function findNexaPayOrdersByReferences({ accountReference } = {}) {
-  if (!accountReference) return Promise.resolve([]);
-  return prisma.order.findMany({
-    where: {
-      paymentMethod: "NEXAPAY",
-      nexaPayReference: accountReference,
-    },
-    include: { orderItems: { include: { product: { select: { type: true } } } } },
-    orderBy: { createdAt: "asc" },
-  });
-}
-export function failNexaPayOrdersByReferences({ accountReference, checkoutRequestId } = {}) {
-  if (!accountReference || !checkoutRequestId) return Promise.resolve({ count: 0 });
-  return prisma.order.updateMany({
-    where: {
-      paymentMethod: "NEXAPAY",
-      isPaid: false,
-      nexaPayReference: accountReference,
-      checkoutRequestId,
-    },
-    data: {
-      nexaPayReference: null,
-      checkoutRequestId: null,
-      paymentInitiatedAt: null,
-      paymentExpiresAt: null,
-    },
-  });
-}
-
 export async function claimGuestPayHeroCheckout(guestCheckoutId, orderIds, merchantReference, now) {
   const pendingClaim = "GUEST_PAYHERO_CLAIM_RACE";
   try {
@@ -349,17 +291,8 @@ export function findPendingMpesaOrders(userId, limit = 10) {
 
 export function settleVerifiedMpesaOrder(orderId, data) {
   return prisma.$transaction(async (tx) => {
-    const nexapayReferenceGuard = data.paymentMethod === "NEXAPAY"
-      ? {
-        paymentMethod: "NEXAPAY",
-        nexaPayReference: data.nexaPayReference,
-        checkoutRequestId: data.checkoutRequestId,
-      }
-      : {};
-    if (data.paymentMethod === "NEXAPAY" &&
-      (!data.nexaPayReference || !data.checkoutRequestId)) return null;
     const order = await tx.order.findFirst({
-      where: { id: orderId, isPaid: false, ...nexapayReferenceGuard },
+      where: { id: orderId, isPaid: false },
       include: {
         store: { select: { userId: true } },
         orderItems: {
@@ -375,7 +308,7 @@ export function settleVerifiedMpesaOrder(orderId, data) {
     const eventStatuses = await lockTicketOrderEvents(tx, [order]);
     const lateCancelledPayment = isCancelledTicketOrder(order, eventStatuses);
     const claimed = await tx.order.updateMany({
-      where: { id: orderId, isPaid: false, mpesaCallbackProcessedAt: null, ...nexapayReferenceGuard },
+      where: { id: orderId, isPaid: false, mpesaCallbackProcessedAt: null },
       data: {
         isPaid: true,
         paymentMethod: data.paymentMethod || "MPESA",

@@ -58,7 +58,7 @@ export async function prepareOrderPayment(userId, orderId, { requestedMethod, ph
     throw new Error("ORDER_NOT_PAYABLE");
   }
   const requestedProvider = String(requestedMethod || order.paymentMethod || "").trim().toUpperCase();
-  const paymentMethod = requestedProvider === "MPESA" ? "NEXAPAY" : requestedProvider;
+  const paymentMethod = requestedProvider;
   if (!isPaymentProviderEnabled(paymentMethod)) throw new Error("PAYMENT_METHOD_UNSUPPORTED");
   const paymentPhone = phone || order.paymentPhone || order.mpesaPhone || "";
   await updateOrder(order.id, {

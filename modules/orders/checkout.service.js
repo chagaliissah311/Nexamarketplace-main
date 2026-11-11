@@ -21,7 +21,7 @@ function isValidItem(item) {
 
 export async function placeOrder(userId, { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, shippingAddress, couponCode, checkoutRequestId, marketingSource, marketingMedium, marketingCampaign, ambassadorPromoCode, referralTokens = [], guestCheckout = null }) {
   const requestedPaymentMethod = String(paymentMethod || "").trim().toUpperCase();
-  const selectedPaymentMethod = requestedPaymentMethod === "MPESA" ? "NEXAPAY" : requestedPaymentMethod;
+  const selectedPaymentMethod = requestedPaymentMethod;
   if (!Array.isArray(items) || items.length === 0) {
     throw new Error("Invalid items");
   }

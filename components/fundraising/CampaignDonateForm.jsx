@@ -38,7 +38,7 @@ export default function CampaignDonateForm({ campaignId, slug, feeConfig, initia
   const { isLoaded, isSignedIn } = useAuth();
   const { providers: paymentProviders, loading: providersLoading, error: providersError } = usePaymentProviders();
   const [amount, setAmount] = useState("500");
-  const [paymentProvider, setPaymentProvider] = useState("NEXAPAY");
+  const [paymentProvider, setPaymentProvider] = useState("");
   const [activeProvider, setActiveProvider] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -54,7 +54,7 @@ export default function CampaignDonateForm({ campaignId, slug, feeConfig, initia
   const [statusMessage, setStatusMessage] = useState("");
   const [error, setError] = useState("");
   const idempotencyKey = useRef(null);
-  const feeProvider = paymentProvider === "NEXAPAY" ? "mpesa" : paymentProvider.toLowerCase();
+  const feeProvider = paymentProvider.toLowerCase();
   const quote = feeConfig?.[feeProvider]
     ? calculateFundraisingDonationFees({
       amountCents: Math.max(0, Number(amount) || 0) * 100,
@@ -81,8 +81,8 @@ export default function CampaignDonateForm({ campaignId, slug, feeConfig, initia
         if (!response.ok) throw new Error("Status check unavailable");
         const donation = await response.json();
         if (!active) return;
-        const provider = donation.paymentProvider === "mpesa" ? "NEXAPAY" : String(donation.paymentProvider || "").toUpperCase();
-        if (["NEXAPAY", "PESAPAL", "PAYHERO"].includes(provider)) setActiveProvider(provider);
+        const provider = String(donation.paymentProvider || "").toUpperCase();
+        if (["MPESA", "PESAPAL", "PAYHERO"].includes(provider)) setActiveProvider(provider);
         if (donation.status === "confirmed") {
           setPhase("success");
           return;

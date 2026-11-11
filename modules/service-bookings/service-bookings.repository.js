@@ -1,6 +1,12 @@
 import prisma from "@/lib/prisma";
 
-const paymentMethodForReference = (reference) => reference?.startsWith("SBP-PP-") ? "PESAPAL" : reference?.startsWith("SBP-MP-") ? "MPESA" : reference?.startsWith("SBP-NX-") ? "NEXAPAY" : "PAYHERO";
+const paymentMethodForReference = (reference) => reference?.startsWith("SBP-PP-")
+  ? "PESAPAL"
+  : reference?.startsWith("SBP-MP-")
+    ? "MPESA"
+    : reference?.startsWith("SBP-PH-")
+      ? "PAYHERO"
+      : "UNKNOWN";
 
 export function listServiceBookings(userId, status, storeId) {
   const sellerScope = storeId ? { storeId } : { sellerId: userId };

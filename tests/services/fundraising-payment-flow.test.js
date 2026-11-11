@@ -6,10 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({ donation: {}, campaign: {}, auditLog: {} }));
 const provider = vi.hoisted(() => ({ push: vi.fn(), query: vi.fn(), submit: vi.fn(), status: vi.fn() }));
-const nexaPay = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ default: db }));
 vi.mock("@/lib/mpesaStkPush", () => ({ initiateMpesaStkPush: provider.push, normalizeKenyanMpesaPhone: () => "254712345678" }));
-vi.mock("@/lib/nexaPay", () => ({ initiateNexaPayStkPush: nexaPay.push }));
 vi.mock("@/lib/mpesaStkQuery", () => ({ verifyStkPayment: provider.query }));
 vi.mock("@/lib/pesapal", () => ({
   submitPesapalOrder: provider.submit, getPesapalTransactionStatus: provider.status,
@@ -67,7 +65,7 @@ beforeEach(() => {
     return { count: 1 };
   });
   db.donation.aggregate = vi.fn(async ({ where }) => ({ _sum: { amountCents: [...rows.values()].filter((row) => matches(row, where)).reduce((sum, row) => sum + row.amountCents, 0n) } }));
-  nexaPay.push.mockResolvedValue({ checkoutRequestId: "checkout" });
+  provider.push.mockResolvedValue({ checkoutRequestId: "checkout" });
   provider.submit.mockResolvedValue({ order_tracking_id: "checkout", redirect_url: "https://pay.example.test" });
 });
 
@@ -76,7 +74,7 @@ describe.each(["mpesa", "pesapal"])("%s payment flow", (paymentProvider) => {
     const results = await Promise.all([starts[paymentProvider](request, origin), starts[paymentProvider](request, origin)]);
     expect(rows.size).toBe(1);
     expect(results.map((result) => result.reused).sort()).toEqual([false, true]);
-    expect(paymentProvider === "mpesa" ? nexaPay.push : provider.submit).toHaveBeenCalledTimes(1);
+    expect(paymentProvider === "mpesa" ? provider.push : provider.submit).toHaveBeenCalledTimes(1);
   });
 
   it("reuses the donation if another tap claims pending before the status read", async () => {
@@ -87,11 +85,11 @@ describe.each(["mpesa", "pesapal"])("%s payment flow", (paymentProvider) => {
       return original(args);
     });
     await expect(starts[paymentProvider](request, origin)).resolves.toMatchObject({ reused: true });
-    expect(paymentProvider === "mpesa" ? nexaPay.push : provider.submit).not.toHaveBeenCalled();
+    expect(paymentProvider === "mpesa" ? provider.push : provider.submit).not.toHaveBeenCalled();
   });
 
   it("leaves an ambiguous initiation timeout pending and does not charge again on retry", async () => {
-    const send = paymentProvider === "mpesa" ? nexaPay.push : provider.submit;
+    const send = paymentProvider === "mpesa" ? provider.push : provider.submit;
     send.mockRejectedValueOnce(new Error("timeout"));
     await expect(starts[paymentProvider](request, origin)).rejects.toThrow("timeout");
     await expect(starts[paymentProvider](request, origin)).resolves.toMatchObject({ reused: true, donation: { status: "pending" } });

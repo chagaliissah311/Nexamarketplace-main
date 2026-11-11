@@ -4,7 +4,6 @@ const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
   rateLimit: vi.fn(),
   prepareOrderPayment: vi.fn(),
-  createNexaPayCheckout: vi.fn(),
   createPayHeroCheckout: vi.fn(),
 }));
 
@@ -12,7 +11,6 @@ vi.mock("@clerk/nextjs/server", () => ({ auth: mocks.auth }));
 vi.mock("@/lib/redisRateLimiter", () => ({ checkRateLimit: mocks.rateLimit }));
 vi.mock("@/modules/orders", () => ({ prepareOrderPayment: mocks.prepareOrderPayment }));
 vi.mock("@/modules/payments", () => ({
-  createNexaPayCheckout: mocks.createNexaPayCheckout,
   createPayHeroCheckout: mocks.createPayHeroCheckout,
 }));
 
@@ -36,7 +34,6 @@ describe("order payment provider selection", () => {
       paymentMethod: requestedMethod,
       paymentPhone: phone,
     }));
-    mocks.createNexaPayCheckout.mockResolvedValue({ statusUrl: "https://example.test/orders?payment=processing" });
     mocks.createPayHeroCheckout.mockResolvedValue({ redirectUrl: "https://example.test/orders?payment=processing" });
   });
 
@@ -52,20 +49,6 @@ describe("order payment provider selection", () => {
       paymentPhone: "0712345678",
       origin: "https://example.test",
     });
-    expect(mocks.createNexaPayCheckout).not.toHaveBeenCalled();
-  });
-
-  it("starts the explicitly selected Nexus Pay payment", async () => {
-    const response = await POST(request("NEXAPAY"), { params: Promise.resolve({ orderId: "order-1" }) });
-
-    expect(response.status).toBe(200);
-    expect(mocks.createNexaPayCheckout).toHaveBeenCalledWith({
-      userId: "user-1",
-      orderIds: ["order-1"],
-      paymentPhone: "0712345678",
-      origin: "https://example.test",
-    });
-    expect(mocks.createPayHeroCheckout).not.toHaveBeenCalled();
   });
 
   it("rejects unknown providers instead of silently routing to another provider", async () => {
@@ -79,7 +62,6 @@ describe("order payment provider selection", () => {
 
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({ error: "Unsupported payment method" });
-    expect(mocks.createNexaPayCheckout).not.toHaveBeenCalled();
     expect(mocks.createPayHeroCheckout).not.toHaveBeenCalled();
   });
 });

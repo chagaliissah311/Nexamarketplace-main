@@ -12,8 +12,10 @@ describe("payment provider availability", () => {
       "API_PASSWORD",
       "PAYHERO_CHANNEL_ID",
       "PAYMENT_CHANNEL_ID",
-      "NEXA_PAY_SECRET_KEY",
-      "NEXA_PAY_WEBHOOK_SECRET",
+      "MPESA_SHORTCODE",
+      "MPESA_PASSKEY",
+      "MPESA_CONSUMER_KEY",
+      "MPESA_CONSUMER_SECRET",
     ]) vi.stubEnv(key, "");
   });
 
@@ -22,7 +24,7 @@ describe("payment provider availability", () => {
   it("hides providers without server-side credentials", () => {
     expect(getAvailablePaymentProviders()).toEqual([]);
     expect(isPaymentProviderEnabled("PAYHERO")).toBe(false);
-    expect(isPaymentProviderEnabled("NEXAPAY")).toBe(false);
+    expect(isPaymentProviderEnabled("MPESA")).toBe(false);
   });
 
   it("does not treat example placeholders as active credentials", () => {
@@ -30,8 +32,6 @@ describe("payment provider availability", () => {
       PAYHERO_API_USERNAME: "your_payhero_api_username",
       PAYHERO_API_PASSWORD: "your_payhero_api_password",
       PAYHERO_CHANNEL_ID: "123",
-      NEXA_PAY_SECRET_KEY: "your_nexus_pay_secret_key",
-      NEXA_PAY_WEBHOOK_SECRET: "your_nexus_pay_webhook_secret",
     })).toEqual([]);
   });
 
@@ -42,17 +42,15 @@ describe("payment provider availability", () => {
 
     expect(getAvailablePaymentProviders()).toEqual(["PAYHERO"]);
     expect(isPaymentProviderEnabled("PAYHERO")).toBe(true);
-    expect(isPaymentProviderEnabled("NEXAPAY")).toBe(false);
   });
 
-  it("enables Nexus Pay for M-Pesa checkout and supports both providers together", () => {
-    vi.stubEnv("PAYHERO_BASIC_AUTH_TOKEN", "test-token");
-    vi.stubEnv("PAYHERO_CHANNEL_ID", "123");
-    vi.stubEnv("NEXA_PAY_SECRET_KEY", "test-secret");
-    vi.stubEnv("NEXA_PAY_WEBHOOK_SECRET", "test-webhook-secret");
+  it("enables direct M-Pesa routes only when Safaricom credentials are configured", () => {
+    vi.stubEnv("MPESA_SHORTCODE", "123");
+    vi.stubEnv("MPESA_PASSKEY", "test-passkey");
+    vi.stubEnv("MPESA_CONSUMER_KEY", "test-consumer-key");
+    vi.stubEnv("MPESA_CONSUMER_SECRET", "test-consumer-secret");
 
-    expect(getAvailablePaymentProviders()).toEqual(["NEXAPAY", "PAYHERO"]);
-    expect(isPaymentProviderEnabled("NEXAPAY")).toBe(true);
+    expect(getAvailablePaymentProviders()).toEqual([]);
     expect(isPaymentProviderEnabled("MPESA")).toBe(true);
     expect(isPaymentProviderEnabled("PESAPAL")).toBe(false);
   });

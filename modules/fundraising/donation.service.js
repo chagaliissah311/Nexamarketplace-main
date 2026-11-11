@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { normalizeKenyanMpesaPhone } from "@/lib/mpesaStkPush";
-import { initiateNexaPayStkPush } from "@/lib/nexaPay";
+import { initiateMpesaStkPush, normalizeKenyanMpesaPhone } from "@/lib/mpesaStkPush";
 import { getPesapalConfig, normalizePesapalBillingAddress, submitPesapalOrder } from "@/lib/pesapal";
 import { initiatePayHeroPayment, validatePayHeroPayment } from "@/lib/payhero";
 import { calculateFundraisingDonationFees } from "./donation-fees.shared.js";
@@ -143,7 +142,7 @@ export async function transitionDonationStatus(input) {
   return updatedDonation;
 }
 
-export async function startMpesaDonation(input) {
+export async function startMpesaDonation(input, origin) {
   const parsed = startMpesaDonationInput.parse(input);
   const phone = normalizeKenyanMpesaPhone(parsed.phone);
   if (parsed.smsConsent && !phone) throw new Error("SMS_PHONE_REQUIRED");
@@ -163,11 +162,12 @@ export async function startMpesaDonation(input) {
   }
 
   try {
-    const providerResult = await initiateNexaPayStkPush({
-      amount: Number(donation.chargeAmountCents ?? donation.amountCents ?? parsed.amountCents) / 100,
+    const providerResult = await initiateMpesaStkPush({
+      amountKes: Number(donation.chargeAmountCents ?? donation.amountCents ?? parsed.amountCents) / 100,
       phone,
-      accountReference: `FUND-${donation.id}`,
+      accountReference: `FUND${donation.id.slice(-8).toUpperCase()}`,
       transactionDesc: "Fundraising donation",
+      callbackUrl: process.env.FUNDRAISING_MPESA_CALLBACK_URL?.trim() || `${origin}/api/fundraising/donations/mpesa-callback`,
     });
     const savedDonation = await saveDonationProviderReference(donation.id, "mpesa", providerResult.checkoutRequestId);
     if (!savedDonation) throw new Error("DONATION_PAYMENT_REFERENCE_NOT_SAVED");

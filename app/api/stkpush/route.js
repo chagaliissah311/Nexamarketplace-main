@@ -8,8 +8,6 @@ import { verifyStkPayment } from "@/lib/mpesaStkQuery";
 import { attachStkCheckout, claimVotePayment, findPaymentOrders, findPaymentVotes, findProcessingVotes, releaseVotePayment } from "@/modules/payments";
 import { handleVotePaymentSuccess } from "@/modules/voting";
 import { isPaymentProviderEnabled } from "@/lib/paymentProviderAvailability";
-import { randomUUID } from "node:crypto";
-import { initiateNexaPayStkPush } from "@/lib/nexaPay";
 
 const log = logger.child({ route: "/api/stkpush" });
 
@@ -149,10 +147,6 @@ export async function POST(request) {
   if (clientAmount <= 0 || clientAmount > 1000000) {
     return NextResponse.json({ success: false, error: "Invalid amount" }, { status: 400 });
   }
-  if (!Number.isSafeInteger(serverTotal) || !Number.isSafeInteger(clientAmount)) {
-    return NextResponse.json({ success: false, error: "Nexus Pay supports whole KES amounts only" }, { status: 400 });
-  }
-
   if (votes.length === 1) {
     const claim = await claimVotePayment(votes[0].id, userId, now);
     if (claim.count !== 1) {
@@ -160,32 +154,6 @@ export async function POST(request) {
     }
     claimedVoteId = votes[0].id;
   }
-
-    if (isPaymentProviderEnabled("NEXAPAY")) {
-      const accountReference = votes.length
-        ? `VOTE-${votes[0].id}-${randomUUID()}`
-        : `NEXA-${randomUUID()}`;
-      const provider = await initiateNexaPayStkPush({
-        amount: Math.round(clientAmount),
-        phone: normalizedPhone,
-        accountReference,
-        transactionDesc: votes.length ? "NexaAfriqa vote payment" : "NexaAfriqa order payment",
-      });
-      await attachStkCheckout(orders.map((order) => order.id), voteIds, provider.checkoutRequestId, normalizedPhone);
-      await createAuditLog({
-        userId,
-        entityType: "NEXAPAY_STK_PUSH",
-        entityId: provider.checkoutRequestId,
-        action: "NEXAPAY_STK_INITIATED",
-        details: { amount: Number(amount), phone: normalizedPhone, orderIds: paymentOrderIds, voteIds },
-      });
-      claimedVoteId = null;
-      return NextResponse.json({
-        success: true,
-        checkoutRequestId: provider.checkoutRequestId,
-        data: { CheckoutRequestID: provider.checkoutRequestId },
-      });
-    }
 
     // ✅ 3. Fetch credentials securely from environment variables
     const shortcode = process.env.MPESA_SHORTCODE?.trim();

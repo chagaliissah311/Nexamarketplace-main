@@ -238,21 +238,7 @@ export default function VotePage() {
         return;
       }
 
-      const nexusPayResponse = await fetch("/api/stkpush", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          orderIds: [voteData.vote.id],
-          amount: Number(voteData.vote.totalPrice) / 100,
-          phone,
-        }),
-      });
-      const nexusPayData = await nexusPayResponse.json();
-      if (!nexusPayResponse.ok || !nexusPayData.success) {
-        throw new Error(nexusPayData.error || "Nexus Pay checkout failed");
-      }
-      alert("Confirm the Nexus Pay prompt on your phone. Your vote is recorded after payment is confirmed.");
-      await refreshVoteHistory();
+      throw new Error("Choose an available payment method.");
     } catch (e) {
       alert(e.message);
     } finally {

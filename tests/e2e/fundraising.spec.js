@@ -62,21 +62,21 @@ test('complete a donor checkout with payment API and status mocked', async ({ br
   const context = await contextFor(browser, donorState);
   const page = await context.newPage();
   await context.route('**/api/payment-providers', async (route) => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ providers: ['NEXAPAY', 'PAYHERO'] }) });
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ providers: ['PAYHERO'] }) });
   });
-  await context.route('**/api/fundraising/donations', async (route) => {
+  await context.route('**/api/payhero/fundraising/checkout', async (route) => {
     if (route.request().method() !== 'POST') return route.continue();
     await route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ donationId: 'e2e-donation-confirmed', status: 'pending' }) });
   });
   await context.route('**/api/fundraising/donations/e2e-donation-confirmed', async (route) => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ donationId: 'e2e-donation-confirmed', status: 'confirmed', paymentProvider: 'mpesa' }) });
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ donationId: 'e2e-donation-confirmed', status: 'confirmed', paymentProvider: 'payhero' }) });
   });
   try {
     await page.goto(`/fundraising/${encodeURIComponent(campaignSlug)}#donate`);
     const form = page.getByTestId('campaign-donation-form');
     await form.getByLabel('Custom amount').fill('100');
     await form.getByLabel(/Kenyan phone number/).fill('0712345678');
-    await form.getByRole('button', { name: 'Send Nexus Pay (M-Pesa) prompt' }).click();
+    await form.getByRole('button', { name: 'Send PayHero STK prompt' }).click();
     await expect(form.getByRole('heading', { name: 'Your donation is confirmed' })).toBeVisible();
   } finally {
     await context.close();
