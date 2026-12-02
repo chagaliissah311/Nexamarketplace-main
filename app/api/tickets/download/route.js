@@ -17,7 +17,7 @@ export async function GET(request) {
   try {
     const tickets = await getOrganizerTicketSheet(userId, eventId, tierId);
     if (!tickets.length) return Response.json({ error: "No paid tickets of this type are available." }, { status: 404 });
-    if (tickets.length > 500) return Response.json({ error: "This PDF exceeds the 500 ticket limit. Contact the event organizer for assistance." }, { status: 413 });
+    if (tickets.length > 2000) return Response.json({ error: "This PDF exceeds the 2,000 ticket limit. Download smaller ticket groups by type." }, { status: 413 });
     const bytes = await buildTicketSheetPdf(tickets);
     const eventName = tickets[0].event?.title || "event";
     const tierName = tickets[0].tier?.name || "tickets";

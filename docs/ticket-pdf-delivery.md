@@ -8,8 +8,11 @@ route require an authenticated administrator, event owner, or active event
 staff member. The batch endpoint includes only paid, non-refunded tickets for
 that event and selected tier. Buyers and guest ticket links cannot download
 PDFs. Each sheet holds up to ten actual tickets per page in a
-5 by 2 grid; a partial final page contains no filler tickets. Requests above 500
-tickets return HTTP 413 instead of silently truncating the sheet. PDFs are
+5 by 2 grid; a partial final page contains no filler tickets. Sheets support up
+to 2,000 already-issued tickets (200 A4 pages); larger requests return HTTP 413
+instead of silently truncating the sheet. Re-downloading reproduces the same
+persisted ticket codes; issuing another code requires a separate ticket record
+through the existing paid-order fulfillment flow. PDFs are
 rendered by the authenticated Node.js route and returned with private, no-store
 headers. Sheet generation does not create ticket records:
 the normal paid-order fulfillment flow issues each ticket before it appears in

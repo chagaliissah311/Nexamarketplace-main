@@ -87,7 +87,7 @@ export function findEventTicketSheet(eventId, tierId) {
       order: { isPaid: true, status: { notIn: ["CANCELLED", "EXPIRED", "REFUNDED", "DISPUTED", "REQUIRES_REVIEW"] } },
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    take: 501,
+    take: 2001,
     include: { event: { select: { title: true, startsAt: true, venue: true } }, tier: { select: { name: true } } },
   });
 }

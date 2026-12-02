@@ -27,8 +27,14 @@ it("returns only the owner's selected tier sheet as a private A4 PDF", async () 
   expect(mocks.build).toHaveBeenCalledWith(tickets);
 });
 
-it("does not silently truncate oversized requests", async () => {
-  mocks.find.mockResolvedValue(Array.from({ length: 501 }, () => tickets[0]));
+it("supports 2,000 tickets and does not silently truncate larger requests", async () => {
+  const twoThousand = Array.from({ length: 2000 }, (_, index) => ({ ...tickets[0], ticketCode: `CODE-${index}` }));
+  mocks.find.mockResolvedValue(twoThousand);
+  expect((await GET(request())).status).toBe(200);
+  expect(mocks.build).toHaveBeenCalledWith(twoThousand);
+
+  mocks.build.mockClear();
+  mocks.find.mockResolvedValue([...twoThousand, { ...tickets[0], ticketCode: "CODE-2000" }]);
   const response = await GET(request());
   expect(response.status).toBe(413);
   expect(mocks.build).not.toHaveBeenCalled();
