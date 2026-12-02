@@ -66,7 +66,8 @@ export async function POST(request) {
       batch = await preparePhysicalTicketBatch(userId, { eventId, tierId, quantity, requestId });
     }
     if (batch.tickets.length > 2000) return Response.json({ error: "This PDF exceeds the 2,000 ticket limit." }, { status: 413 });
-    const bytes = await buildTicketSheetPdf(batch.tickets);
+    const tickets = batch.tickets.map((ticket) => ({ ...ticket, event: batch.event, tier: batch.tier }));
+    const bytes = await buildTicketSheetPdf(tickets);
     if (batch.status !== "READY") batch = await finalizePhysicalTicketBatch(batch.id);
     return pdfResponse(bytes, batch);
   } catch (error) {
