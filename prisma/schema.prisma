@@ -47,6 +47,7 @@ model User {
   votes                   Vote[]
   voteAuditLogs           VoteAuditLog[]
   tickets                 Ticket[]
+  createdPhysicalTicketBatches TicketBatch[] @relation("PhysicalTicketBatchCreator")
   eventWaitlist           EventWaitlistEntry[]
   eventStaff              EventStaff[]
   accessGrants            AccessGrant[]
@@ -1451,6 +1452,7 @@ model Event {
   store           Store?               @relation(fields: [storeId], references: [id], onDelete: SetNull)
   ticketTiers     EventTicketTier[]
   tickets         Ticket[]
+  ticketBatches   TicketBatch[]
   staff           EventStaff[]
   checkIns        EventCheckIn[]
   waitlistEntries EventWaitlistEntry[]
@@ -1517,6 +1519,7 @@ model EventTicketTier {
 
   event   Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
   tickets Ticket[]
+  ticketBatches TicketBatch[]
 
   @@index([eventId])
   @@index([isActive])
@@ -1527,6 +1530,7 @@ model Ticket {
   eventId               String
   tierId                String?
   orderId               String?
+  physicalBatchId       String?
   userId                String?
   ticketCode            String    @unique
   price                 Decimal   @db.Decimal(10, 2)
@@ -1545,6 +1549,7 @@ model Ticket {
   event     Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
   tier      EventTicketTier? @relation(fields: [tierId], references: [id], onDelete: Restrict)
   order     Order?          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  physicalBatch TicketBatch? @relation(fields: [physicalBatchId], references: [id], onDelete: Cascade)
   user      User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
   checkIn   EventCheckIn?
   auditLogs EventAuditLog[]
@@ -1552,8 +1557,30 @@ model Ticket {
   @@index([eventId])
   @@index([tierId])
   @@index([orderId])
+  @@index([physicalBatchId])
   @@index([userId])
   @@index([status])
+}
+
+model TicketBatch {
+  id          String   @id @default(cuid())
+  eventId     String
+  tierId      String
+  createdById String
+  requestId   String   @unique
+  quantity    Int
+  status      String   @default("PREPARING")
+  createdAt   DateTime @default(now())
+  readyAt     DateTime?
+
+  event     Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tier      EventTicketTier @relation(fields: [tierId], references: [id], onDelete: Restrict)
+  createdBy User           @relation("PhysicalTicketBatchCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  tickets   Ticket[]
+
+  @@index([eventId, createdAt])
+  @@index([tierId])
+  @@index([createdById, createdAt])
 }
 
 model EventCheckIn {

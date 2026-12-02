@@ -1,1 +1,1 @@
-export { canCheckInTicket, checkInTicket, getEventOperations, getOrganizerTicket, getOrganizerTicketSheet, getOwnedTicket, listAdminTickets, resendOwnedTicket, transferOwnedTicket } from "./ticketing.service.js";
+export { canCheckInTicket, checkInTicket, finalizePhysicalTicketBatch, getEventOperations, getOrganizerTicket, getOrganizerTicketSheet, getOwnedTicket, getPhysicalTicketBatchForIssue, listAdminTickets, preparePhysicalTicketBatch, resendOwnedTicket, transferOwnedTicket } from "./ticketing.service.js";

@@ -58,6 +58,7 @@ export function findOrganizerTicket(ticketCode, userId) {
       user: { select: { name: true, email: true } },
       tier: true,
       order: { select: { id: true, isPaid: true, status: true, mpesaReceipt: true, pesapalTrackingId: true, invoiceCode: true } },
+      physicalBatch: { select: { status: true } },
       event: { include: { store: { select: { userId: true } }, staff: { where: { userId, isActive: true }, select: { id: true } } } },
     },
   });
@@ -69,10 +70,14 @@ export function findCheckInActor(userId) {
 
 export function findEventOperations(eventId, userId) {
   return Promise.all([
-    prisma.event.findUnique({ where: { id: eventId }, include: { store: { select: { userId: true } }, staff: { where: { userId, isActive: true }, select: { role: true } }, _count: { select: { tickets: true, checkIns: true } } } }),
+    prisma.event.findUnique({ where: { id: eventId }, include: { store: { select: { userId: true } }, ticketTiers: { where: { isActive: true }, select: { id: true, name: true, price: true, capacity: true, soldCount: true } }, staff: { where: { userId, isActive: true }, select: { role: true } }, _count: { select: { tickets: true, checkIns: true } } } }),
     findCheckInActor(userId),
     prisma.ticket.findMany({ where: { eventId }, orderBy: { createdAt: "asc" }, select: { ticketCode: true, attendeeName: true, attendeeEmail: true, status: true, seatLabel: true, tier: { select: { id: true, name: true } }, checkIn: { select: { checkedInAt: true, checkedInBy: true } } } }),
   ]);
+}
+
+export function findEventForPhysicalIssuance(eventId) {
+  return prisma.event.findUnique({ where: { id: eventId }, select: { id: true, status: true, ticketingEnabled: true, store: { select: { userId: true } } } });
 }
 
 export async function findOwnedTicket(userId, ticketCode) {
@@ -91,6 +96,46 @@ export function findEventTicketSheet(eventId, tierId) {
     include: { event: { select: { title: true, startsAt: true, venue: true } }, tier: { select: { name: true } } },
   });
 }
+
+export async function createPhysicalTicketBatch({ eventId, tierId, actorId, requestId, quantity, tickets }) {
+  const existing = await prisma.ticketBatch.findUnique({ where: { requestId }, include: { event: { select: { title: true, startsAt: true, venue: true, store: { select: { userId: true } } } }, tier: { select: { name: true } }, tickets: { orderBy: { createdAt: "asc" } } } });
+  if (existing) return existing;
+  return prisma.$transaction(async (tx) => {
+    const [tier] = await tx.$queryRaw`SELECT "id", "eventId", "capacity", "soldCount", "price", "isActive", "saleStartsAt", "saleEndsAt" FROM "EventTicketTier" WHERE "id" = ${tierId} FOR UPDATE`;
+    if (!tier || tier.eventId !== eventId) throw new Error("TICKET_TIER_NOT_FOUND");
+    const [event] = await tx.$queryRaw`SELECT "id", "status", "ticketingEnabled", "storeId" FROM "Event" WHERE "id" = ${eventId}`;
+    if (!event) throw new Error("EVENT_NOT_FOUND");
+    if (event.status !== "PUBLISHED" || !event.ticketingEnabled) throw new Error("TICKETING_NOT_OPEN");
+    if (!tier.isActive) throw new Error("TICKET_TIER_INACTIVE");
+    const now = new Date();
+    if (tier.saleStartsAt && now < tier.saleStartsAt) throw new Error("TICKET_SALE_NOT_STARTED");
+    if (tier.saleEndsAt && now > tier.saleEndsAt) throw new Error("TICKET_SALE_ENDED");
+    if (tier.capacity != null && tier.soldCount + quantity > tier.capacity) throw new Error("TICKET_CAPACITY_EXCEEDED");
+    await tx.eventTicketTier.update({ where: { id: tierId }, data: { soldCount: { increment: quantity } } });
+    const batch = await tx.ticketBatch.create({ data: { eventId, tierId, createdById: actorId, requestId, quantity }, select: { id: true } });
+    await tx.ticket.createMany({ data: tickets.map((ticket) => ({ ...ticket, eventId, tierId, physicalBatchId: batch.id, price: tier.price, status: "PENDING_ISSUANCE" })) });
+    await tx.eventAuditLog.create({ data: { eventId, actorId, action: "PHYSICAL_TICKET_BATCH_CREATED", details: { batchId: batch.id, tierId, quantity } } });
+    return tx.ticketBatch.findUnique({ where: { id: batch.id }, include: { event: { select: { title: true, startsAt: true, venue: true, store: { select: { userId: true } } } }, tier: { select: { name: true } }, tickets: { orderBy: { createdAt: "asc" } } } });
+  }, { maxWait: 10000, timeout: 30000 });
+}
+
+export function findPhysicalTicketBatch(batchId) {
+  return prisma.ticketBatch.findUnique({ where: { id: batchId }, include: { event: { select: { id: true, title: true, startsAt: true, venue: true, store: { select: { userId: true } } } }, tier: { select: { id: true, name: true } }, createdBy: { select: { id: true } }, tickets: { orderBy: { createdAt: "asc" } } } });
+}
+
+export function findPhysicalTicketBatchByRequest(requestId) {
+  return prisma.ticketBatch.findUnique({ where: { requestId }, include: { event: { select: { id: true, title: true, startsAt: true, venue: true, store: { select: { userId: true } } } }, tier: { select: { id: true, name: true } }, createdBy: { select: { id: true } }, tickets: { orderBy: { createdAt: "asc" } } } });
+}
+
+export function markPhysicalTicketBatchReady(batchId) {
+  return prisma.$transaction(async (tx) => {
+    const batch = await tx.ticketBatch.findUnique({ where: { id: batchId }, select: { eventId: true, quantity: true } });
+    if (!batch) throw new Error("TICKET_BATCH_NOT_FOUND");
+    await tx.ticket.updateMany({ where: { physicalBatchId: batchId, status: "PENDING_ISSUANCE" }, data: { status: "ACTIVE" } });
+    await tx.ticketBatch.update({ where: { id: batchId }, data: { status: "READY", readyAt: new Date() } });
+    await tx.eventAuditLog.create({ data: { eventId: batch.eventId, action: "PHYSICAL_TICKET_BATCH_READY", details: { batchId, quantity: batch.quantity } } });
+  });
+}
 export function findTicketRecipient(email) { return prisma.user.findUnique({ where: { email }, select: { id: true, name: true, email: true } }); }
 export function markTicketResent(ticket, actorId) { return prisma.$transaction([prisma.ticket.update({ where: { id: ticket.id }, data: { resentAt: new Date() } }), prisma.eventAuditLog.create({ data: { eventId: ticket.eventId, ticketId: ticket.id, actorId, action: "TICKET_RESENT", details: { email: ticket.attendeeEmail || ticket.user.email } } })]); }
 export function transferTicket(ticket, actorId, recipient, attendeeName) { return prisma.$transaction([prisma.ticket.update({ where: { id: ticket.id }, data: { userId: recipient.id, attendeeName: attendeeName || recipient.name, attendeeEmail: recipient.email, transferredFromUserId: actorId, transferredAt: new Date() } }), prisma.eventAuditLog.create({ data: { eventId: ticket.eventId, ticketId: ticket.id, actorId, action: "TICKET_TRANSFERRED", details: { recipientId: recipient.id } } })]); }
@@ -98,7 +143,7 @@ export function transferTicket(ticket, actorId, recipient, attendeeName) { retur
 export function consumeTicket(ticket, checkedInBy) {
   return prisma.$transaction(async (tx) => {
     const consumed = await tx.ticket.updateMany({
-      where: { id: ticket.id, status: { not: "USED" } },
+      where: { id: ticket.id, status: "ACTIVE" },
       data: { status: "USED" },
     });
     if (consumed.count !== 1) throw new Error("TICKET_ALREADY_USED");

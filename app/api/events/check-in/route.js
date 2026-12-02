@@ -46,6 +46,7 @@ export async function POST(request) {
     if (error?.message === "TICKET_ALREADY_USED" || error?.code === "P2002") {
       return NextResponse.json({ error: "Ticket already checked in" }, { status: 409 });
     }
+    if (error?.message === "TICKET_NOT_ACTIVE") return NextResponse.json({ error: "Ticket is not active and cannot be checked in yet" }, { status: 409 });
 
     if (error?.message === "TICKET_CODE_REQUIRED") return NextResponse.json({ error: "Ticket code is required" }, { status: 400 });
     if (error?.message === "TICKET_NOT_FOUND") return NextResponse.json({ error: "Ticket not found" }, { status: 404 });

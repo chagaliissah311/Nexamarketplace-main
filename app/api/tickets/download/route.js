@@ -1,5 +1,5 @@
 import { auth } from "@clerk/nextjs/server";
-import { getOrganizerTicketSheet } from "@/modules/ticketing";
+import { finalizePhysicalTicketBatch, getOrganizerTicketSheet, getPhysicalTicketBatchForIssue, preparePhysicalTicketBatch } from "@/modules/ticketing";
 import { buildTicketSheetPdf } from "@/lib/ticketPdf";
 
 export const runtime = "nodejs";
@@ -32,5 +32,48 @@ export async function GET(request) {
     if (error.message === "TICKET_FORBIDDEN") return Response.json({ error: "Organizer or event staff permission required." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
     if (error.message === "EVENT_NOT_FOUND") return Response.json({ error: "Event not found." }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
     return Response.json({ error: "Ticket PDF is temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
+  }
+}
+
+function pdfResponse(bytes, batch) {
+  const safe = (value) => String(value).normalize("NFKD").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 60) || "tickets";
+  return new Response(bytes, { headers: {
+    "Content-Type": "application/pdf",
+    "Content-Disposition": `attachment; filename="${safe(batch.event.title)}-${safe(batch.tier.name)}-physical-tickets.pdf"`,
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+    "X-Ticket-Batch-Id": batch.id,
+  } });
+}
+
+export async function POST(request) {
+  const { userId } = await auth();
+  if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  let body;
+  try { body = await request.json(); } catch { return Response.json({ error: "Invalid request." }, { status: 400 }); }
+  const quantity = Number(body?.quantity);
+  try {
+    let batch;
+    if (typeof body?.batchId === "string" && body.batchId.length <= 128) {
+      batch = await getPhysicalTicketBatchForIssue(userId, body.batchId);
+    } else {
+      const eventId = String(body?.eventId || "").trim();
+      const tierId = String(body?.tierId || "").trim();
+      const requestId = String(body?.requestId || "").trim();
+      if (!eventId || !tierId || eventId.length > 128 || tierId.length > 128 || !/^[a-zA-Z0-9_-]{16,100}$/.test(requestId) || !Number.isInteger(quantity) || quantity < 1 || quantity > 2000) {
+        return Response.json({ error: "Choose a ticket type and a quantity from 1 to 2,000." }, { status: 400 });
+      }
+      batch = await preparePhysicalTicketBatch(userId, { eventId, tierId, quantity, requestId });
+    }
+    if (batch.tickets.length > 2000) return Response.json({ error: "This PDF exceeds the 2,000 ticket limit." }, { status: 413 });
+    const bytes = await buildTicketSheetPdf(batch.tickets);
+    if (batch.status !== "READY") batch = await finalizePhysicalTicketBatch(batch.id);
+    return pdfResponse(bytes, batch);
+  } catch (error) {
+    if (error.message === "TICKET_ISSUE_FORBIDDEN") return Response.json({ error: "Organizer permission required to issue physical tickets." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
+    if (["EVENT_NOT_FOUND", "TICKET_BATCH_NOT_FOUND", "TICKET_TIER_NOT_FOUND"].includes(error.message)) return Response.json({ error: "Event, ticket type, or batch not found." }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
+    if (error.message === "TICKET_CAPACITY_EXCEEDED") return Response.json({ error: "This quantity exceeds the remaining ticket capacity." }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
+    if (["TICKETING_NOT_OPEN", "TICKET_TIER_INACTIVE", "TICKET_SALE_NOT_STARTED", "TICKET_SALE_ENDED"].includes(error.message)) return Response.json({ error: "This ticket type is not currently available for issuance." }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
+    return Response.json({ error: "Ticket PDF could not be prepared. Retry this same batch to finish issuance." }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
   }
 }

@@ -34,6 +34,7 @@ const nextConfig = {
   compress: true,
   experimental: {
     optimizePackageImports: ['lucide-react', 'recharts'],
+    useTypeScriptCli: false,
   },
   async headers() {
     return [
