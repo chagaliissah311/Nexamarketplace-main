@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { consumeTicket, createPhysicalTicketBatch, findCheckInActor, findEventForPhysicalIssuance, findEventOperations, findEventTicketSheet, findOrganizerTicket, findOwnedTicket, findPhysicalTicketBatch, findPhysicalTicketBatchByRequest, findTicketForCheckIn, findTicketRecipient, markPhysicalTicketBatchReady, markTicketResent, readAdminTickets, transferTicket } from "./ticketing.repository.js";
+import { consumeTicket, createPhysicalTicketBatch, deleteOrganizerPhysicalTicketRecord, findCheckInActor, findEventForPhysicalIssuance, findEventOperations, findEventTicketSheet, findOrganizerTicket, findOwnedTicket, findPhysicalTicketBatch, findPhysicalTicketBatchByRequest, findTicketForCheckIn, findTicketRecipient, markPhysicalTicketBatchReady, markTicketResent, readAdminTickets, transferTicket } from "./ticketing.repository.js";
 import { sendTicketEmail } from "@/lib/ticketEmail";
 import { createTicketQrCode } from "@/lib/ticketQr";
 
@@ -62,6 +62,12 @@ export async function getPhysicalTicketBatchForIssue(userId, batchId) {
 export async function finalizePhysicalTicketBatch(batchId) {
   await markPhysicalTicketBatchReady(batchId);
   return findPhysicalTicketBatch(batchId);
+}
+
+export function deleteOrganizerPhysicalTicket(userId, ticketId) {
+  const normalizedTicketId = String(ticketId || "").trim();
+  if (!normalizedTicketId || normalizedTicketId.length > 128) throw new Error("TICKET_NOT_FOUND");
+  return deleteOrganizerPhysicalTicketRecord(normalizedTicketId, userId);
 }
 
 export function getOwnedTicket(userId, ticketCode) { return findOwnedTicket(userId, ticketCode); }

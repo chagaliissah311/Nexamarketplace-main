@@ -45,7 +45,7 @@ export async function findOrganizerWorkspace(userId) {
   const store = await prisma.store.findFirst({ where: { userId, status: "approved" }, select: { id: true, name: true, storeType: true } });
   if (!store) return null;
   const [events, orders, coupons] = await Promise.all([
-    prisma.event.findMany({ where: { storeId: store.id }, orderBy: { startsAt: "desc" }, include: { sessions: { orderBy: { startsAt: "asc" } }, ticketTiers: true, tickets: { select: { price: true, status: true, createdAt: true, userId: true, customerLocation: true } }, checkIns: { select: { id: true } }, campaigns: true } }),
+    prisma.event.findMany({ where: { storeId: store.id }, orderBy: { startsAt: "desc" }, include: { sessions: { orderBy: { startsAt: "asc" } }, ticketTiers: true, tickets: { select: { id: true, ticketCode: true, tierId: true, physicalBatchId: true, price: true, status: true, createdAt: true, userId: true, customerLocation: true } }, checkIns: { select: { id: true } }, campaigns: true } }),
     prisma.order.findMany({ where: { storeId: store.id }, select: { id: true, total: true, isPaid: true, status: true, createdAt: true, coupon: true } }),
     prisma.coupon.findMany({ where: { storeId: store.id }, orderBy: { createdAt: "desc" } }),
   ]);
