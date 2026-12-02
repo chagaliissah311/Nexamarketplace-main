@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { getOwnedTicket, resendOwnedTicket, transferOwnedTicket } from "@/modules/ticketing";
+import { getOrganizerTicket, getOwnedTicket, resendOwnedTicket, transferOwnedTicket } from "@/modules/ticketing";
 import logger from "@/lib/logger";
+import { buildTicketPdf } from "@/lib/ticketPdf";
+import { createTicketQrCode } from "@/lib/ticketQr";
 
 export const runtime = "nodejs";
 const log = logger.child({ route: "/api/tickets/[ticketCode]" });
@@ -17,14 +19,22 @@ export async function GET(request, context) {
     const { userId } = await auth();
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const { ticketCode } = await context.params;
+    const format = new URL(request.url).searchParams.get("format");
+    if (format === "pdf") {
+      const ticket = await getOrganizerTicket(userId, ticketCode);
+      const qrCode = ticket.qrCode || await createTicketQrCode(ticket.ticketCode);
+      const bytes = await buildTicketPdf(ticket, qrCode);
+      const safeEvent = String(ticket.event.title || "event").normalize("NFKD").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 60) || "event";
+      const safeTier = String(ticket.tier?.name || "ticket").normalize("NFKD").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 40) || "ticket";
+      return new Response(bytes, { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${safeEvent}-${safeTier}-${ticket.ticketCode}.pdf"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+    }
     const ticket = await getOwnedTicket(userId, ticketCode);
     if (!ticket) return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
-    const format = new URL(request.url).searchParams.get("format");
     if (format === "calendar") return new Response(calendar(ticket), { headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": `attachment; filename="${ticket.ticketCode}.ics"` } });
     if (format !== "pdf") return NextResponse.json({ ticket });
-
-    return NextResponse.json({ error: "Ticket PDFs are disabled. Use your ticket QR code on the Access page." }, { status: 410, headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
+    if (error.message === "TICKET_FORBIDDEN") return NextResponse.json({ error: "Organizer or event staff permission required" }, { status: 403 });
+    if (error.message === "TICKET_NOT_DOWNLOADABLE") return NextResponse.json({ error: "This ticket is not available for download" }, { status: 404 });
     log.error({ err: error }, "Ticket download failed");
     return NextResponse.json({ error: "Ticket downloads are temporarily unavailable. Please try again shortly." }, { status: 503, headers: { "Cache-Control": "private, no-store", "Retry-After": "10" } });
   }

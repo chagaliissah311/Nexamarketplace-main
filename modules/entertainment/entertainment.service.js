@@ -288,7 +288,7 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
       catch { buyer = null; }
 
       for (let index = 0; index < remainingToCreate; index += 1) {
-        const ticketCode = randomUUID().slice(0, 12).toUpperCase();
+        const ticketCode = randomUUID().replaceAll("-", "").toUpperCase();
         const qrCode = await createTicketQrCode(ticketCode);
         const ticket = await db.ticket.create({
           data: {

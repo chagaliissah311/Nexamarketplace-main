@@ -40,7 +40,7 @@ export async function POST(request) {
 
     const body = await request.json();
     const ticketCode = body?.ticketCode?.toString().trim();
-    const result = await checkInTicket(userId, ticketCode);
+    const result = await checkInTicket(userId, ticketCode, body?.eventId);
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
     if (error?.message === "TICKET_ALREADY_USED" || error?.code === "P2002") {
@@ -49,6 +49,7 @@ export async function POST(request) {
 
     if (error?.message === "TICKET_CODE_REQUIRED") return NextResponse.json({ error: "Ticket code is required" }, { status: 400 });
     if (error?.message === "TICKET_NOT_FOUND") return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
+    if (error?.message === "TICKET_WRONG_EVENT") return NextResponse.json({ error: "Ticket belongs to a different event" }, { status: 409 });
     if (error?.message === "TICKET_FORBIDDEN") return NextResponse.json({ error: "Event staff permission required" }, { status: 403 });
     log.error({ error: { message: error.message, stack: error.stack } }, "Ticket check-in error");
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

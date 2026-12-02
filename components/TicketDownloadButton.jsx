@@ -16,28 +16,24 @@ export default function TicketDownloadButton({ ticketCode }) {
     setBusy(true);
     setMessage("");
     try {
-      // Bounded polling: stop after about a minute instead of polling indefinitely.
-      for (let attempt = 0; attempt < 6; attempt += 1) {
+      {
         const response = await fetch(`/api/tickets/${encodeURIComponent(ticketCode)}?format=pdf`, {
-          headers: { Accept: "application/json" }, cache: "no-store", signal: controller.signal,
+          cache: "no-store", signal: controller.signal,
         });
-        const payload = await response.json();
-        if (response.status === 202) {
-          setMessage("Your ticket is being prepared. Please wait...");
-          if (attempt === 5) break;
-          await new Promise((resolve, reject) => {
-            const abort = () => { clearTimeout(timer); reject(new DOMException("Aborted", "AbortError")); };
-            const timer = setTimeout(() => { controller.signal.removeEventListener("abort", abort); resolve(); }, 10000);
-            controller.signal.addEventListener("abort", abort, { once: true });
-          });
-          continue;
+        if (!response.ok) {
+          const payload = await response.json().catch(() => ({}));
+          throw new Error(payload.error || "Unable to download ticket. Please try again.");
         }
-        if (!response.ok || !payload.url) throw new Error(payload.error || "Unable to download ticket. Please try again.");
-        window.location.assign(payload.url);
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${ticketCode}.pdf`;
+        link.click();
+        URL.revokeObjectURL(url);
         setMessage("");
         return;
       }
-      setMessage("Your ticket is still being prepared. Please try again shortly.");
     } catch (error) {
       if (error.name !== "AbortError") setMessage(error.message || "Unable to download ticket. Please try again.");
     } finally {

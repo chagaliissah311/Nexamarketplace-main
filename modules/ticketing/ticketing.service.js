@@ -1,4 +1,4 @@
-import { consumeTicket, findCheckInActor, findEventOperations, findOwnedTicket, findTicketForCheckIn, findTicketRecipient, markTicketResent, readAdminTickets, transferTicket } from "./ticketing.repository.js";
+import { consumeTicket, findCheckInActor, findEventOperations, findEventTicketSheet, findOrganizerTicket, findOwnedTicket, findTicketForCheckIn, findTicketRecipient, markTicketResent, readAdminTickets, transferTicket } from "./ticketing.repository.js";
 import { sendTicketEmail } from "@/lib/ticketEmail";
 import { createTicketQrCode } from "@/lib/ticketQr";
 
@@ -6,7 +6,7 @@ export function canCheckInTicket(actor, ticket, userId) {
   return actor?.role === "ADMIN" || ticket?.event?.store?.userId === userId || Boolean(ticket?.event?.staff?.length);
 }
 
-export async function checkInTicket(userId, ticketCode) {
+export async function checkInTicket(userId, ticketCode, expectedEventId) {
   const normalizedCode = String(ticketCode || "").trim();
   if (!normalizedCode) throw new Error("TICKET_CODE_REQUIRED");
   const [ticket, actor] = await Promise.all([
@@ -15,6 +15,7 @@ export async function checkInTicket(userId, ticketCode) {
   ]);
   if (!ticket) throw new Error("TICKET_NOT_FOUND");
   if (!canCheckInTicket(actor, ticket, userId)) throw new Error("TICKET_FORBIDDEN");
+  if (expectedEventId && ticket.eventId !== expectedEventId) throw new Error("TICKET_WRONG_EVENT");
   const checkIn = await consumeTicket(ticket, userId);
   return { checkIn, ticket: { ...ticket, status: "USED" } };
 }
@@ -27,6 +28,16 @@ export async function getEventOperations(userId, eventId) {
 }
 
 export function getOwnedTicket(userId, ticketCode) { return findOwnedTicket(userId, ticketCode); }
+export async function getOrganizerTicket(userId, ticketCode) {
+  const [ticket, actor] = await Promise.all([findOrganizerTicket(ticketCode, userId), findCheckInActor(userId)]);
+  if (!ticket || !canCheckInTicket(actor, ticket, userId)) throw new Error("TICKET_FORBIDDEN");
+  if (!ticket.order?.isPaid || ["CANCELLED", "EXPIRED", "REFUNDED", "DISPUTED", "REQUIRES_REVIEW"].includes(ticket.order?.status)) throw new Error("TICKET_NOT_DOWNLOADABLE");
+  return ticket;
+}
+export async function getOrganizerTicketSheet(userId, eventId, tierId) {
+  await getEventOperations(userId, eventId);
+  return findEventTicketSheet(eventId, tierId);
+}
 export function listAdminTickets(options) { return readAdminTickets(options); }
 export async function resendOwnedTicket(userId, ticketCode, origin) {
   const ticket = await findOwnedTicket(userId, ticketCode);

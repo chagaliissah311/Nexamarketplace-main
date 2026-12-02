@@ -5,18 +5,15 @@ import TicketDownloadButton from "@/components/TicketDownloadButton";
 
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-it("shows preparation, prevents repeat clicks, and stops polling after six checks", async () => {
-  vi.useFakeTimers();
-  const fetch = vi.fn().mockResolvedValue({ status: 202, json: async () => ({ status: "preparing" }) });
+it("downloads the authenticated PDF directly", async () => {
+  const fetch = vi.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(["pdf"]) });
   vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("URL", { ...URL, createObjectURL: vi.fn(() => "blob:ticket"), revokeObjectURL: vi.fn() });
   render(<TicketDownloadButton ticketCode="CODE" />);
   await act(async () => { fireEvent.click(screen.getByRole("button")); });
-  expect(screen.getByRole("status").textContent).toContain("being prepared");
-  expect(screen.getByRole("button").disabled).toBe(true);
-  await act(async () => { await vi.advanceTimersByTimeAsync(60000); });
-  expect(fetch).toHaveBeenCalledTimes(6);
+  expect(fetch).toHaveBeenCalledWith("/api/tickets/CODE?format=pdf", expect.objectContaining({ cache: "no-store" }));
   expect(screen.getByRole("button").disabled).toBe(false);
-  expect(screen.getByRole("status").textContent).toContain("try again shortly");
+  expect(screen.queryByRole("status")).toBeNull();
 });
 
 it("shows service failures and allows a manual retry", async () => {
