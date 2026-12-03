@@ -29,9 +29,18 @@ Status: complete
 - Root unit tests (excluding integration/E2E) report 172 passing files and 7 failing files; 807 tests pass and 20 fail. The same seven pre-existing failing root files are listed in `BASELINE.md`; the three new test files pass.
 - Newly added source and tests contain no prohibited venue string.
 
+## Phase C — PayHero payment flow
+
+Status: blocked before implementation
+
+- The existing PayHero client and official docs agree on the initiation request (`amount`, `phone_number`, `channel_id`, `provider`, `external_reference`, `callback_url`) and the queued response (`success`, `status`, `reference`, `CheckoutRequestID`).
+- The official transaction-status example documents `status`, `reference`, `provider_reference`, `third_party_reference`, and `CheckoutRequestID`, but does not show an amount or merchant external reference.
+- Existing callback parsing and mocked tests use status fields including `Amount` and `ExternalReference`. The docs and in-repo expectations therefore do not establish that the status response provides the amount and correlation needed to safely verify payment.
+- A client-supplied callback amount cannot be trusted to settle a ticket. No payment initiation, callback settlement, or other Phase C code has been added; the PayHero API was not called.
+- Resume only after the authoritative PayHero status/callback contract confirms how to independently verify transaction amount and merchant reference.
+
 ## Remaining phases
 
-- Phase C — PayHero payment flow: not started.
 - Phase D — Public pay page: not started.
 - Phase E — Organizer and admin operations: not started.
 - Phase F — Client-side ticket PDFs: not started.
