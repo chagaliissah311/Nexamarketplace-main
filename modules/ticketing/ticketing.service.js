@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { consumeTicket, createPhysicalTicketBatch, deleteOrganizerPhysicalTicketRecord, findCheckInActor, findEventForPhysicalIssuance, findEventOperations, findEventTicketSheet, findOrganizerTicket, findOwnedTicket, findPhysicalTicketBatch, findPhysicalTicketBatchByRequest, findTicketForCheckIn, findTicketRecipient, markPhysicalTicketBatchReady, markTicketResent, readAdminTickets, transferTicket } from "./ticketing.repository.js";
+import { consumeTicket, createPhysicalTicketBatch, deleteOrganizerPhysicalTicketRecord, findCheckInActor, findEventForPhysicalIssuance, findEventOperations, findEventTicketSheet, findOrganizerTicket, findOwnedTicket, findPhysicalTicketBatch, findPhysicalTicketBatchByRequest, findTicketForCheckIn, findTicketRecipient, markPhysicalTicketBatchReady, markPhysicalTicketCashPaidRecord, markTicketResent, readAdminTickets, transferTicket, voidPhysicalTicketBatchRecord, voidPhysicalTicketRecord } from "./ticketing.repository.js";
 import { sendTicketEmail } from "@/lib/ticketEmail";
 import { createTicketQrCode } from "@/lib/ticketQr";
 import { createPhysicalTicketShortCodes } from "./physical-ticket-codes.js";
@@ -113,6 +113,54 @@ export function deleteOrganizerPhysicalTicket(userId, ticketId) {
   const normalizedTicketId = String(ticketId || "").trim();
   if (!normalizedTicketId || normalizedTicketId.length > 128) throw new Error("TICKET_NOT_FOUND");
   return deleteOrganizerPhysicalTicketRecord(normalizedTicketId, userId);
+}
+
+async function getPhysicalTicketOperationActor(userId) {
+  if (process.env.PHYSICAL_TICKETS_ENABLED !== "true") throw new Error("PHYSICAL_TICKETS_DISABLED");
+  const actor = await findCheckInActor(userId);
+  if (!actor) throw new Error("TICKET_ISSUE_FORBIDDEN");
+  return actor;
+}
+
+function normalizePhysicalTicketOperationId(value) {
+  const id = String(value || "").trim();
+  if (!id || id.length > 128) throw new Error("TICKET_NOT_FOUND");
+  return id;
+}
+
+function normalizePhysicalTicketVoidReason(value) {
+  const reason = String(value || "").trim();
+  if (!reason || reason.length > 500) throw new Error("PHYSICAL_TICKET_VOID_REASON_REQUIRED");
+  return reason;
+}
+
+export async function markPhysicalTicketCashPaid(userId, ticketId) {
+  const actor = await getPhysicalTicketOperationActor(userId);
+  return markPhysicalTicketCashPaidRecord(
+    normalizePhysicalTicketOperationId(ticketId),
+    userId,
+    actor.role === "ADMIN",
+  );
+}
+
+export async function voidPhysicalTicket(userId, ticketId, reason) {
+  const actor = await getPhysicalTicketOperationActor(userId);
+  return voidPhysicalTicketRecord(
+    normalizePhysicalTicketOperationId(ticketId),
+    userId,
+    actor.role === "ADMIN",
+    normalizePhysicalTicketVoidReason(reason),
+  );
+}
+
+export async function voidPhysicalTicketBatch(userId, batchId, reason) {
+  const actor = await getPhysicalTicketOperationActor(userId);
+  return voidPhysicalTicketBatchRecord(
+    normalizePhysicalTicketOperationId(batchId),
+    userId,
+    actor.role === "ADMIN",
+    normalizePhysicalTicketVoidReason(reason),
+  );
 }
 
 export function getOwnedTicket(userId, ticketCode) { return findOwnedTicket(userId, ticketCode); }

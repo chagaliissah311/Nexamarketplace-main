@@ -87,6 +87,7 @@ describe("createPhysicalTicketBatch pay-first path", () => {
         type: "BATCH_CREATED",
         meta: {
           batchNumber: 5,
+          ticketCode: tickets.map((ticket) => ticket.ticketCode),
           shortCode: tickets.map((ticket) => ticket.shortCode),
           tierId: "tier1",
           quantity: 2,

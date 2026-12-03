@@ -45,6 +45,7 @@ import {
 
 const ticket = {
   id: "ticket-1",
+  ticketCode: "LEGACY-CODE",
   shortCode: "CGT-ABCD-EFGH",
   paymentStatus: "UNPAID",
   paymentMethod: null,
@@ -247,6 +248,15 @@ describe("physical ticket callback verification", () => {
       data: expect.objectContaining({ paymentStatus: "PAID", paymentMethod: "MPESA", mpesaReceipt: "receipt-1" }),
     }));
     expect(tx.physicalTicketAudit.create).toHaveBeenCalledTimes(2);
+    expect(tx.physicalTicketAudit.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        meta: expect.objectContaining({
+          ticketCode: "LEGACY-CODE",
+          shortCode: "CGT-ABCD-EFGH",
+          batchNumber: 3,
+        }),
+      }),
+    }));
   });
 
   it("does not settle when the callback amount differs from the saved ticket price", async () => {

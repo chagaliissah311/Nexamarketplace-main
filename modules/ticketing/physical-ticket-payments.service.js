@@ -91,6 +91,7 @@ export async function getPhysicalTicketPublicSummary(shortCode, { db = prisma } 
 
 function auditMeta(ticket, additions = {}) {
   return {
+    ticketCode: ticket.ticketCode,
     shortCode: ticket.shortCode,
     batchNumber: ticket.physicalBatch?.batchNumber ?? null,
     ...additions,

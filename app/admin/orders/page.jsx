@@ -42,6 +42,7 @@ export default function AdminOrdersManagement() {
     const [loadingMore, setLoadingMore] = useState(false)
     const [loadError, setLoadError] = useState("")
     const [adminView, setAdminView] = useState("all")
+    const [physicalTicketsEnabled, setPhysicalTicketsEnabled] = useState(false)
     const [selectedOrder, setSelectedOrder] = useState(null)
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [updatingStatus, setUpdatingStatus] = useState(false)
@@ -67,6 +68,7 @@ export default function AdminOrdersManagement() {
             const res = await fetch(`${endpoint}?${params}`, { cache: "no-store" })
             const data = await res.json()
             if (!res.ok) throw new Error(data.error || "Unable to load admin orders.")
+            setPhysicalTicketsEnabled(view === "ticket-records" && Boolean(data.physicalTicketsEnabled))
             const newOrders = view === "ticket-records" ? data.tickets || [] : data.orders || []
             setOrders(prev => cursor ? [...prev, ...newOrders] : newOrders)
             setNextCursor(data.nextCursor || null)
@@ -278,6 +280,8 @@ export default function AdminOrdersManagement() {
                                         <th className="px-4 py-4">Tier</th>
                                         <th className="px-4 py-4">Price</th>
                                         <th className="px-4 py-4">Status</th>
+                                        {physicalTicketsEnabled && <th className="px-4 py-4">Payment</th>}
+                                        {physicalTicketsEnabled && <th className="px-4 py-4">Batch</th>}
                                         <th className="px-4 py-4">Created</th>
                                         <th className="px-4 py-4">Order</th>
                                         <th className="px-4 py-4">Recovery</th>
@@ -286,7 +290,7 @@ export default function AdminOrdersManagement() {
                                 <tbody className="divide-y divide-gray-100">
                                     {orders.map((ticket) => (
                                         <tr key={ticket.id}>
-                                            <td className="px-4 py-4 font-mono text-xs font-semibold text-purple-700">{ticket.ticketCode}</td>
+                                            <td className="px-4 py-4 font-mono text-xs font-semibold text-purple-700">{physicalTicketsEnabled ? ticket.shortCode || ticket.ticketCode : ticket.ticketCode}</td>
                                             <td className="px-4 py-4">
                                                 <div className="font-medium text-slate-800">{ticket.event?.title || "Event unavailable"}</div>
                                                 <div className="text-xs text-gray-500">{ticket.event?.startsAt ? <ClientDate dateString={ticket.event.startsAt} /> : "Date unavailable"}</div>
@@ -296,8 +300,10 @@ export default function AdminOrdersManagement() {
                                                 <div className="text-xs text-gray-500">{ticket.attendeeEmail || ticket.order?.guestCheckout?.email || "No email recorded"}</div>
                                             </td>
                                             <td className="px-4 py-4">{ticket.tier?.name || "Standard"}</td>
-                                            <td className="px-4 py-4 font-medium">{formatAmount(ticket.price)}</td>
+                                            <td className="px-4 py-4 font-medium">{formatAmount(physicalTicketsEnabled && ticket.paymentStatus != null && ticket.physicalBatch?.tierPriceKes != null ? ticket.physicalBatch.tierPriceKes : ticket.price)}</td>
                                             <td className="px-4 py-4">{ticket.status}</td>
+                                            {physicalTicketsEnabled && <td className="px-4 py-4">{ticket.paymentStatus == null ? "LEGACY" : ticket.paymentMethod ? `${ticket.paymentStatus} · ${ticket.paymentMethod}` : ticket.paymentStatus}</td>}
+                                            {physicalTicketsEnabled && <td className="px-4 py-4">{ticket.physicalBatch?.batchNumber ?? "—"}</td>}
                                             <td className="px-4 py-4 whitespace-nowrap">{ticket.createdAt ? <ClientDate dateString={ticket.createdAt} /> : "N/A"}</td>
                                             <td className="px-4 py-4 font-mono text-xs">{ticket.order?.id ? `#${ticket.order.id.slice(-8)}` : "Not linked"}</td>
                                             <td className="px-4 py-4">

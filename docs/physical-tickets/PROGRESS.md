@@ -53,9 +53,20 @@ Status: complete
 - Focused payment-page and lookup tests passed, including an exact venue-string assertion.
 - Validation: 45 focused physical-ticket tests passed; typecheck, changed-file lint, and production build passed. Full Vitest run remains at the baseline 37 failing files / 89 failing tests, with 353 passing files / 1,684 passing tests. Full lint remains at the 8 baseline errors / 28 warnings.
 
+## Phase E — Organizer and admin operations
+
+Status: complete
+
+- The organizer manager shows saved batch price and payment method/status for pay-first tickets. It offers cash-paid marking only for an active UNPAID ticket with no payment attempt, ticket voiding for active pay-first tickets, and batch voiding with a required reason.
+- Cash, ticket-void, and batch-void operations are disabled behind `PHYSICAL_TICKETS_ENABLED`, restricted to an administrator or the event owner, and run in database transactions with row locks. Batch void cancels active attempts and audits each affected ticket.
+- The existing physical-ticket deletion path now refuses PENDING, PAID, VOID, or any ticket with a payment attempt. An eligible pay-first UNPAID deletion records traceable ticket and batch identifiers in physical audit metadata before deletion. Legacy `paymentStatus = NULL` deletion behavior is retained.
+- Organizer dashboard revenue and ticket counts exclude new unpaid pay-first tickets while retaining legacy NULL-status tickets. Admin ticket records display pay-first code, snapshot price, status/method, and batch number only when the feature flag is enabled.
+- Admission still uses the existing `EventCheckIn` relation; application code does not read or write `Ticket.usedBy`.
+- Focused operation and regression tests passed (56/56). Typecheck and changed-file ESLint passed. Full test baseline remained exactly 37 failing files / 89 failing tests: all names match `BASELINE.md`, and all newly added tests passed. The integration test refused to start because its isolated database variable was unset. Full lint remained at the 8 baseline errors / 28 warnings. Production build passed.
+- No production database operation, live payment request, or remote Git operation was performed.
+
 ## Remaining phases
 
-- Phase E — Organizer and admin operations: not started.
 - Phase F — Client-side ticket PDFs: not started.
 - Phase G — Payment-aware gate: not started.
 - Phase H — Hardening, operations documentation, and final audit: not started.
