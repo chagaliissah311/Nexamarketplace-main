@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { consumeTicket, createPhysicalTicketBatch, deleteOrganizerPhysicalTicketRecord, findCheckInActor, findEventForPhysicalIssuance, findEventOperations, findEventTicketSheet, findOrganizerTicket, findOwnedTicket, findPhysicalTicketBatch, findPhysicalTicketBatchByRequest, findTicketForCheckIn, findTicketRecipient, markPhysicalTicketBatchReady, markPhysicalTicketCashPaidRecord, markTicketResent, readAdminTickets, transferTicket, voidPhysicalTicketBatchRecord, voidPhysicalTicketRecord } from "./ticketing.repository.js";
+import { consumeTicket, createPhysicalTicketBatch, deleteOrganizerPhysicalTicketRecord, findCheckInActor, findEventForPhysicalIssuance, findEventOperations, findEventTicketSheet, findOrganizerTicket, findOwnedTicket, findPhysicalTicketBatch, findPhysicalTicketBatchByRequest, findTicketForCheckIn, findTicketRecipient, markPhysicalTicketBatchReady, markPhysicalTicketCashPaidRecord, markTicketResent, readAdminTickets, recordPhysicalTicketScanAudit, transferTicket, voidPhysicalTicketBatchRecord, voidPhysicalTicketRecord } from "./ticketing.repository.js";
 import { sendTicketEmail } from "@/lib/ticketEmail";
 import { createTicketQrCode } from "@/lib/ticketQr";
 import { createPhysicalTicketShortCodes } from "./physical-ticket-codes.js";
@@ -11,13 +11,57 @@ export function canCheckInTicket(actor, ticket, userId) {
 export async function checkInTicket(userId, ticketCode, expectedEventId) {
   const normalizedCode = String(ticketCode || "").trim();
   if (!normalizedCode) throw new Error("TICKET_CODE_REQUIRED");
+  let lookupCode = normalizedCode;
+  if (process.env.PHYSICAL_TICKETS_ENABLED === "true") {
+    try {
+      const url = /^https?:\/\//i.test(normalizedCode)
+        ? new URL(normalizedCode)
+        : normalizedCode.startsWith("/t/")
+          ? new URL(normalizedCode, "https://nexaafriqa.com")
+          : null;
+      if (url) {
+        const match = url.pathname.match(/^\/t\/([^/]+)\/?$/)
+          || url.pathname.match(/^\/check-in\/([^/]+)\/?$/);
+        lookupCode = match ? decodeURIComponent(match[1]) : "";
+      }
+    } catch {
+      lookupCode = "";
+    }
+    if (/^CGT[A-HJ-NP-Z2-9]{8}$/i.test(lookupCode.replace(/-/g, "").toUpperCase())) {
+      const compact = lookupCode.replace(/-/g, "").toUpperCase();
+      lookupCode = `CGT-${compact.slice(3, 7)}-${compact.slice(7)}`;
+    } else if (/^[A-HJ-NP-Z2-9]{8}$/i.test(lookupCode)) {
+      lookupCode = `CGT-${lookupCode.slice(0, 4).toUpperCase()}-${lookupCode.slice(4).toUpperCase()}`;
+    }
+  }
   const [ticket, actor] = await Promise.all([
-    findTicketForCheckIn(normalizedCode, userId),
+    findTicketForCheckIn(lookupCode || normalizedCode, userId),
     findCheckInActor(userId),
   ]);
-  if (!ticket) throw new Error("TICKET_NOT_FOUND");
+  if (!ticket) {
+    await recordPhysicalTicketScanAudit(lookupCode || normalizedCode, "SCAN_INVALID", userId);
+    throw new Error("TICKET_NOT_FOUND");
+  }
   if (!canCheckInTicket(actor, ticket, userId)) throw new Error("TICKET_FORBIDDEN");
   if (expectedEventId && ticket.eventId !== expectedEventId) throw new Error("TICKET_WRONG_EVENT");
+  if (process.env.PHYSICAL_TICKETS_ENABLED === "true" && ticket.paymentStatus != null) {
+    if (ticket.paymentStatus === "VOID" || ticket.voidedAt || ticket.physicalBatch?.voidedAt) {
+      await recordPhysicalTicketScanAudit(ticket.shortCode, "SCAN_VOIDED", userId);
+      throw new Error("TICKET_VOIDED");
+    }
+    if (ticket.checkIn) {
+      await recordPhysicalTicketScanAudit(ticket.shortCode, "SCAN_ALREADY_USED", userId);
+      return {
+        alreadyUsed: true,
+        checkedInAt: ticket.checkIn.checkedInAt,
+        ticket: { ...ticket, status: "USED" },
+      };
+    }
+    if (ticket.paymentStatus === "UNPAID" || ticket.paymentStatus === "PENDING") {
+      await recordPhysicalTicketScanAudit(ticket.shortCode, "SCAN_UNPAID", userId);
+      throw new Error("TICKET_UNPAID");
+    }
+  }
   if (ticket.status === "USED") throw new Error("TICKET_ALREADY_USED");
   if (ticket.status !== "ACTIVE") throw new Error("TICKET_NOT_ACTIVE");
   const checkIn = await consumeTicket(ticket, userId);

@@ -75,9 +75,18 @@ Status: complete
 - Public `/t/[code]`, public pay/status/callback routes are narrowly handled by the proxy. Ticket pages are noindex.
 - Focused PDF, QR, batch-code, status, public-page, and proxy tests pass. Full baseline comparison found no new failing test file. Full lint remains at the 8 baseline errors / 28 warnings. Typecheck and build pass.
 
+## Phase G — Payment-aware gate
+
+Status: complete
+
+- The existing gate preserves its legacy ticket path when `paymentStatus = NULL` and with the feature flag OFF.
+- Pay-first scans accept the `/t/<code>` URL, raw short codes with or without dashes, and the legacy check-in payload. UNPAID/PENDING tickets are rejected and VOID tickets are marked VOIDED; PAID tickets use the existing atomic check-in with payment-status and void guards.
+- Repeated paid-ticket scans report ALREADY USED with the existing check-in timestamp. Gate pages show admitted, already-used, unpaid, and voided result states and provide an unpaid-ticket staff payment prompt.
+- Scan audits record admitted, unpaid, already-used, invalid, and voided outcomes.
+- Focused gate tests passed (27/27). Full suite remains at the exact baseline 37 failing files / 89 failing tests, with no new failing file. Full lint remains at the baseline 8 errors / 28 warnings. Typecheck and production build pass.
+
 ## Remaining phases
 
-- Phase G — Payment-aware gate: not started.
 - Phase H — Hardening, operations documentation, and final audit: not started.
 
 ## Guardrails

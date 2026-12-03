@@ -45,9 +45,21 @@ export async function readAdminTickets({ cursor, take = 50 } = {}) {
 }
 
 export function findTicketForCheckIn(ticketCode, userId) {
-  return prisma.ticket.findUnique({
-    where: { ticketCode },
+  const normalized = String(ticketCode || "").trim();
+  const payFirstEnabled = process.env.PHYSICAL_TICKETS_ENABLED === "true";
+  const where = payFirstEnabled
+    ? {
+        OR: [
+          { ticketCode: normalized },
+          { shortCode: { equals: normalized, mode: "insensitive" } },
+        ],
+      }
+    : { ticketCode: normalized };
+  return prisma.ticket.findFirst({
+    where,
     include: {
+      physicalBatch: { select: { id: true, batchNumber: true, voidedAt: true } },
+      tier: { select: { id: true, name: true } },
       event: {
         select: {
           id: true, title: true, venue: true, startsAt: true,
@@ -55,6 +67,7 @@ export function findTicketForCheckIn(ticketCode, userId) {
           staff: { where: { userId, isActive: true }, select: { id: true } },
         },
       },
+      checkIn: { select: { checkedInAt: true, checkedInBy: true } },
     },
   });
 }
@@ -473,6 +486,53 @@ export function transferTicket(ticket, actorId, recipient, attendeeName) { retur
 
 export function consumeTicket(ticket, checkedInBy) {
   return prisma.$transaction(async (tx) => {
+    if (ticket.paymentStatus != null) {
+      if (ticket.paymentStatus === "PAID" && ticket.status === "ACTIVE" && !ticket.voidedAt && !ticket.physicalBatch?.voidedAt) {
+        const consumed = await tx.ticket.updateMany({
+          where: {
+            id: ticket.id,
+            status: "ACTIVE",
+            paymentStatus: "PAID",
+            voidedAt: null,
+          },
+          data: { status: "USED" },
+        });
+        if (consumed.count !== 1) throw new Error("TICKET_ALREADY_USED");
+        const checkIn = await tx.eventCheckIn.create({
+          data: { eventId: ticket.eventId, ticketId: ticket.id, checkedInBy },
+        });
+        await tx.eventAuditLog.create({
+          data: {
+            eventId: ticket.eventId,
+            ticketId: ticket.id,
+            actorId: checkedInBy,
+            action: "TICKET_CHECKED_IN",
+            details: { shortCode: ticket.shortCode, batchNumber: ticket.physicalBatch?.batchNumber ?? null },
+          },
+        });
+        await tx.physicalTicketAudit.create({
+          data: {
+            ticketId: ticket.id,
+            batchId: ticket.physicalBatchId,
+            actorId: checkedInBy,
+            type: "SCAN_ADMITTED",
+            meta: {
+              ticketCode: ticket.ticketCode,
+              shortCode: ticket.shortCode,
+              batchNumber: ticket.physicalBatch?.batchNumber ?? null,
+            },
+          },
+        });
+        return checkIn;
+      }
+
+      if (ticket.paymentStatus === "VOID" || ticket.voidedAt || ticket.physicalBatch?.voidedAt) {
+        throw new Error("TICKET_VOIDED");
+      }
+      if (ticket.paymentStatus === "UNPAID" || ticket.paymentStatus === "PENDING") {
+        throw new Error("TICKET_UNPAID");
+      }
+    }
     const consumed = await tx.ticket.updateMany({
       where: { id: ticket.id, status: "ACTIVE" },
       data: { status: "USED" },
@@ -481,5 +541,18 @@ export function consumeTicket(ticket, checkedInBy) {
     const checkIn = await tx.eventCheckIn.create({ data: { eventId: ticket.eventId, ticketId: ticket.id, checkedInBy } });
     await tx.eventAuditLog.create({ data: { eventId: ticket.eventId, ticketId: ticket.id, actorId: checkedInBy, action: "TICKET_CHECKED_IN" } });
     return checkIn;
+  });
+}
+
+export async function recordPhysicalTicketScanAudit(shortCode, type, actorId) {
+  if (process.env.PHYSICAL_TICKETS_ENABLED !== "true") return null;
+  return prisma.physicalTicketAudit.create({
+    data: {
+      ticketId: null,
+      batchId: null,
+      actorId,
+      type,
+      meta: { shortCode: String(shortCode || "").trim().toUpperCase() },
+    },
   });
 }
