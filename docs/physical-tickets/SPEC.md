@@ -10,7 +10,7 @@ Add a pay-by-QR flow for newly issued physical event tickets while preserving th
 - Existing tickets with `paymentStatus = NULL` are legacy tickets and continue through the existing check-in flow.
 - `Ticket.status` retains its existing meaning.
 - Existing `EventCheckIn.checkedInBy` and `checkedInAt` remain the source of truth for admission. `Ticket.usedBy` exists for schema compatibility but is unused.
-- The legacy server-side ticket PDF route remains unchanged; new-batch PDFs are generated in the browser.
+- The legacy server-side ticket PDF route remains unchanged; new-batch PDFs are generated in the browser. The separate pay-first batch endpoint redirects to the legacy route while the feature flag is OFF.
 - Event venue, event date/time, ticket tier, and batch price are read from saved database records, not hard-coded.
 
 ## Applied data model
@@ -20,8 +20,8 @@ Migration `20261203120000_add_physical_ticket_payments` adds payment and short-c
 ## Functional phases
 
 - **A — Verify and baseline:** confirm migration/schema consistency, preserve baseline results, and document operational rollback.
-- **B — Issuance (complete):** generate collision-safe short codes and pay-first batches transactionally, snapshot active tier prices, assign per-event/per-tier batch numbers, and audit creation. The existing issuance endpoint returns batch metadata for new batches and continues using its original PDF path for legacy batches.
-- **C — Payments (blocked):** the documented PayHero status example omits the amount and merchant external reference needed for safe independent settlement, conflicting with the status fields assumed in the existing callback handler/tests. Await the authoritative provider contract before implementation.
+- **B — Issuance (complete):** generate collision-safe short codes and pay-first batches transactionally, snapshot active tier prices, assign per-event/per-tier batch numbers, and audit creation. A separate organizer endpoint returns batch metadata; the unchanged legacy endpoint retains its PDF path.
+- **C — Payments (implementation complete):** initiate with the saved ticket price and a persisted attempt reference. Callback payloads are bounded and stored; callback amount/reference are checked after an independent PayHero status lookup before transactional settlement. Reconciliation is bounded and feature-gated.
 - **D — Public payment page:** expose a minimal ticket lookup and payment experience without revealing personal or check-in data.
 - **E — Organizer operations:** provide authorized batch, void, cash-payment, reporting, and deletion safeguards.
 - **F — Printing:** render new pay-first tickets entirely client-side using their saved short codes and event data.

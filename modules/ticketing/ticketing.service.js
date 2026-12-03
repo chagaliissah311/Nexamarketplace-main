@@ -31,15 +31,18 @@ export async function getEventOperations(userId, eventId) {
   return { event: { id: event.id, title: event.title, venue: event.venue, startsAt: event.startsAt }, canIssuePhysicalTickets: actor?.role === "ADMIN" || event.store?.userId === userId, ticketTiers: event.ticketTiers.map((tier) => ({ ...tier, price: Number(tier.price) })), counts: { issued: event._count.tickets, checkedIn: event._count.checkIns, remaining: Math.max(event._count.tickets - event._count.checkIns, 0) }, tickets };
 }
 
-export async function preparePhysicalTicketBatch(userId, { eventId, tierId, quantity, requestId, label = null, sellerId = null }) {
+export async function preparePhysicalTicketBatch(userId, { eventId, tierId, quantity, requestId, label = null, sellerId = null, payFirst = false }) {
   const [event, actor] = await Promise.all([findEventForPhysicalIssuance(eventId), findCheckInActor(userId)]);
   if (!event) throw new Error("EVENT_NOT_FOUND");
   if (actor?.role !== "ADMIN" && event.store?.userId !== userId) throw new Error("TICKET_ISSUE_FORBIDDEN");
-  const payFirst = process.env.PHYSICAL_TICKETS_ENABLED === "true";
+  if (payFirst && process.env.PHYSICAL_TICKETS_ENABLED !== "true") throw new Error("PHYSICAL_TICKETS_DISABLED");
   const existing = await findPhysicalTicketBatchByRequest(requestId);
   if (existing) {
     if (existing.createdById !== userId && actor?.role !== "ADMIN" && existing.event.store?.userId !== userId) throw new Error("TICKET_ISSUE_FORBIDDEN");
-    if (payFirst && (existing.tierPriceKes == null || !existing.tickets.length || existing.tickets.some((ticket) => !ticket.shortCode))) {
+    const existingPayFirst = existing.tierPriceKes != null
+      && existing.tickets.length > 0
+      && existing.tickets.every((ticket) => Boolean(ticket.shortCode));
+    if (existingPayFirst !== payFirst) {
       throw new Error("PHYSICAL_TICKET_BATCH_MODE_MISMATCH");
     }
     return existing;
@@ -53,7 +56,12 @@ export async function preparePhysicalTicketBatch(userId, { eventId, tierId, quan
     } catch (error) {
       if (error.code === "P2002") {
         const raced = await findPhysicalTicketBatchByRequest(requestId);
-        if (raced && (raced.createdById === userId || actor?.role === "ADMIN" || raced.event.store?.userId === userId)) return raced;
+        if (raced && (raced.createdById === userId || actor?.role === "ADMIN" || raced.event.store?.userId === userId)) {
+          if (raced.tierPriceKes != null || raced.tickets.some((ticket) => ticket.shortCode)) {
+            throw new Error("PHYSICAL_TICKET_BATCH_MODE_MISMATCH");
+          }
+          return raced;
+        }
       }
       throw error;
     }
@@ -76,7 +84,7 @@ export async function preparePhysicalTicketBatch(userId, { eventId, tierId, quan
       const raced = await findPhysicalTicketBatchByRequest(requestId);
       if (raced) {
         if (raced.createdById !== userId && actor?.role !== "ADMIN" && raced.event.store?.userId !== userId) throw new Error("TICKET_ISSUE_FORBIDDEN");
-        if (raced.tierPriceKes == null || raced.tickets.some((ticket) => !ticket.shortCode)) throw new Error("PHYSICAL_TICKET_BATCH_MODE_MISMATCH");
+        if (raced.tierPriceKes == null || !raced.tickets.length || raced.tickets.some((ticket) => !ticket.shortCode)) throw new Error("PHYSICAL_TICKET_BATCH_MODE_MISMATCH");
         return raced;
       }
       if (attempt === 3) throw new Error("PHYSICAL_TICKET_CODE_COLLISION");
@@ -85,10 +93,14 @@ export async function preparePhysicalTicketBatch(userId, { eventId, tierId, quan
   throw new Error("PHYSICAL_TICKET_CODE_COLLISION");
 }
 
-export async function getPhysicalTicketBatchForIssue(userId, batchId) {
+export async function getPhysicalTicketBatchForIssue(userId, batchId, { payFirst = false } = {}) {
   const [batch, actor] = await Promise.all([findPhysicalTicketBatch(batchId), findCheckInActor(userId)]);
   if (!batch) throw new Error("TICKET_BATCH_NOT_FOUND");
   if (actor?.role !== "ADMIN" && batch.createdBy.id !== userId && batch.event.store?.userId !== userId) throw new Error("TICKET_ISSUE_FORBIDDEN");
+  const isPayFirst = batch.tierPriceKes != null
+    && batch.tickets.length > 0
+    && batch.tickets.every((ticket) => Boolean(ticket.shortCode));
+  if (isPayFirst !== payFirst) throw new Error("PHYSICAL_TICKET_BATCH_MODE_MISMATCH");
   return batch;
 }
 

@@ -23,7 +23,8 @@ Status: complete
 - Added cryptographically random `CGT-XXXX-XXXX` short-code generation using the required alphabet, batch-local uniqueness, persisted-code collision checks, and transaction retry for a unique-key race.
 - With the flag ON, issuance requires an active tier with a valid saved price, snapshots that price, assigns the next per-event/per-tier batch number, and optionally stores label and seller ID. All ticket creation, inventory adjustment, batch creation, and audit creation occur in one transaction.
 - New pay-first tickets receive `paymentStatus = UNPAID`; a `BATCH_CREATED` audit stores the batch number and short codes. Existing event audit behavior remains in place.
-- The legacy path remains unchanged while the flag is OFF. The organizer issuance endpoint returns metadata instead of generating a server PDF for pay-first batches; server-side legacy PDF output remains for legacy batches only.
+- The legacy server-side PDF route remains unchanged. Pay-first batch creation and metadata use a separate organizer route; with the feature flag OFF, that route redirects to the existing legacy PDF endpoint.
+- Pay-first issuance rejects prices below KES 10 and fractional prices because the existing PayHero client sends whole KES amounts.
 - Validation: focused ticket tests passed (13/13); changed-file ESLint passed; `npx tsc --noEmit` passed; `npm run build` passed.
 - Repository lint still reports only the 8 pre-existing errors and 28 warnings from the ignored `.production-nexapay/` snapshot.
 - Root unit tests (excluding integration/E2E) report 172 passing files and 7 failing files; 807 tests pass and 20 fail. The same seven pre-existing failing root files are listed in `BASELINE.md`; the three new test files pass.
@@ -31,13 +32,17 @@ Status: complete
 
 ## Phase C — PayHero payment flow
 
-Status: blocked before implementation
+Status: complete
 
-- The existing PayHero client and official docs agree on the initiation request (`amount`, `phone_number`, `channel_id`, `provider`, `external_reference`, `callback_url`) and the queued response (`success`, `status`, `reference`, `CheckoutRequestID`).
-- The official transaction-status example documents `status`, `reference`, `provider_reference`, `third_party_reference`, and `CheckoutRequestID`, but does not show an amount or merchant external reference.
-- Existing callback parsing and mocked tests use status fields including `Amount` and `ExternalReference`. The docs and in-repo expectations therefore do not establish that the status response provides the amount and correlation needed to safely verify payment.
-- A client-supplied callback amount cannot be trusted to settle a ticket. No payment initiation, callback settlement, or other Phase C code has been added; the PayHero API was not called.
-- Resume only after the authoritative PayHero status/callback contract confirms how to independently verify transaction amount and merchant reference.
+- Payment initiation uses the saved batch price (tier-price fallback), the existing PayHero client, normalized Kenyan phone numbers, an attempt row created before the provider call, a 90-second active-attempt guard, and per-ticket/per-IP rate limits.
+- The callback endpoint stores bounded callback payloads, acknowledges unknown references, and queues verification. Settlement requires a PayHero transaction-status success plus matching callback external reference, amount, receipt, and available checkout/reference metadata; settlement is transactional and receipt-unique. Repeated callbacks and paid tickets are idempotent.
+- Bounded reconciliation checks at most 10 queued attempts per run; the admin recheck endpoint is feature-gated and authorized.
+- No live PayHero request was made. Service and route tests use mocks only.
+- The legacy ticket PDF route is restored to the pre-Phase-B contents. Pay-first batch metadata uses a separate organizer endpoint.
+- Validation: focused payment, batch, code-generation, and legacy-PDF tests passed (41/41); changed-file ESLint and `npx tsc --noEmit` passed; `npm run build` passed.
+- Repository lint has the same 8 baseline errors and 28 warnings, all in `.production-nexapay/`; no changed file is reported.
+- Full Vitest run has 37 failing files / 89 failing tests, matching `BASELINE.md`, and 352 passing files / 1,680 passing tests. The stay-concurrency integration test refused to start because its isolated test database variable was unset; it made no database connection.
+- `PHYSICAL_TICKETS_ENABLED` remains disabled. No live PayHero request or production database write was made.
 
 ## Remaining phases
 

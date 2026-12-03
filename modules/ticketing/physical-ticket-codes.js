@@ -25,7 +25,7 @@ export function getPayFirstTierPrice(tier) {
     throw new Error("TICKET_TIER_PRICE_REQUIRED");
   }
   const price = Number(tier.price);
-  if (!Number.isFinite(price) || price < 0) {
+  if (!Number.isInteger(price) || price < 10) {
     throw new Error("TICKET_TIER_PRICE_INVALID");
   }
   return price;

@@ -18,7 +18,7 @@ export default function TicketSheetDownloadButton({ eventId, tierId, eventTitle,
     try {
       requestId.current ||= localStorage.getItem(requestStorageKey) || crypto.randomUUID();
       localStorage.setItem(requestStorageKey, requestId.current);
-      const response = await fetch("/api/tickets/download", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventId, tierId, quantity: Number(quantity), requestId: requestId.current }) });
+      const response = await fetch("/api/organizer/physical-tickets/batches", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventId, tierId, quantity: Number(quantity), requestId: requestId.current }) });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
         if (response.status !== 503) { requestId.current = null; localStorage.removeItem(requestStorageKey); }

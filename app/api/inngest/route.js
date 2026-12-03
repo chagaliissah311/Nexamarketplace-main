@@ -26,6 +26,7 @@ import {
   expireStayPaymentHolds,
   confirmStayBookingEmail,
   reconcileStaleStayPayments,
+  reconcilePhysicalTicketPayments,
 } from "../../../inngest/functions"; 
 
 // Forces Next.js App Router to process every incoming Clerk/Inngest sync as dynamic execution
@@ -60,5 +61,6 @@ export const { GET, POST, PUT } = serve({
     expireStayPaymentHolds,
     confirmStayBookingEmail,
     reconcileStaleStayPayments,
+    ...(process.env.PHYSICAL_TICKETS_ENABLED === "true" ? [reconcilePhysicalTicketPayments] : []),
   ],
 });

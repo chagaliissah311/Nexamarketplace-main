@@ -33,5 +33,7 @@ describe("pay-first physical ticket codes", () => {
     expect(() => getPayFirstTierPrice({ isActive: false, price: 300 })).toThrow("TICKET_TIER_INACTIVE");
     expect(() => getPayFirstTierPrice({ isActive: true, price: null })).toThrow("TICKET_TIER_PRICE_REQUIRED");
     expect(() => getPayFirstTierPrice({ isActive: true, price: -1 })).toThrow("TICKET_TIER_PRICE_INVALID");
+    expect(() => getPayFirstTierPrice({ isActive: true, price: 0 })).toThrow("TICKET_TIER_PRICE_INVALID");
+    expect(() => getPayFirstTierPrice({ isActive: true, price: 10.5 })).toThrow("TICKET_TIER_PRICE_INVALID");
   });
 });

@@ -11,10 +11,10 @@ vi.mock("@/modules/ticketing", () => ({
   finalizePhysicalTicketBatch: mocks.finalize,
 }));
 vi.mock("@/lib/ticketPdf", () => ({ buildTicketSheetPdf: mocks.build }));
-import { GET, POST } from "@/app/api/tickets/download/route";
-
+import { GET, POST as legacyPost } from "@/app/api/tickets/download/route";
+import { POST as createBatch } from "@/app/api/organizer/physical-tickets/batches/route.js";
 const request = (query = "eventId=e1&tierId=t1") => new Request(`https://example.test/api/tickets/download?${query}`);
-const postRequest = (body) => new Request("https://example.test/api/tickets/download", {
+const postRequest = (body) => new Request("https://example.test/api/organizer/physical-tickets/batches", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(body),
@@ -59,7 +59,16 @@ it("supports 2,000 tickets and does not silently truncate larger requests", asyn
   expect(mocks.build).not.toHaveBeenCalled();
 });
 
-it("preserves the legacy PDF issuance response while the flag is off", async () => {
+it("preserves the legacy PDF route when pay-first mode is off", async () => {
+  const response = await createBatch(postRequest({
+    eventId: "e1", tierId: "t1", quantity: 1, requestId: "request-1234567890",
+  }));
+  expect(response.status).toBe(307);
+  expect(response.headers.get("location")).toBe("https://example.test/api/tickets/download");
+  expect(mocks.build).not.toHaveBeenCalled();
+});
+
+it("keeps the existing legacy batch POST PDF behavior intact", async () => {
   mocks.prepare.mockResolvedValue({
     id: "batch1",
     status: "READY",
@@ -67,11 +76,10 @@ it("preserves the legacy PDF issuance response while the flag is off", async () 
     event: { title: "Show" },
     tier: { name: "Student" },
   });
-  const response = await POST(postRequest({
-    eventId: "e1",
-    tierId: "t1",
-    quantity: 1,
-    requestId: "request-1234567890",
+  const response = await legacyPost(new Request("https://example.test/api/tickets/download", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ eventId: "e1", tierId: "t1", quantity: 1, requestId: "request-1234567890" }),
   }));
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toBe("application/pdf");
@@ -91,7 +99,7 @@ it("returns a saved pay-first batch without building a server-side PDF when enab
   mocks.prepare.mockResolvedValue(batch);
   mocks.finalize.mockResolvedValue({ ...batch, status: "READY" });
 
-  const response = await POST(postRequest({
+  const response = await createBatch(postRequest({
     eventId: "e1",
     tierId: "t1",
     quantity: 510,

@@ -76,6 +76,7 @@ describe("preparePhysicalTicketBatch", () => {
       requestId: "request-1234567890",
       label: "Desk",
       sellerId: "seller1",
+      payFirst: true,
     });
 
     const options = mocks.create.mock.calls[0][0];
@@ -83,5 +84,30 @@ describe("preparePhysicalTicketBatch", () => {
     const codes = options.tickets.map((ticket) => ticket.shortCode);
     expect(new Set(codes).size).toBe(3);
     expect(codes.every((code) => /^CGT-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/.test(code))).toBe(true);
+  });
+
+  it("keeps the legacy batch mode when called without the pay-first option, even when enabled", async () => {
+    vi.stubEnv("PHYSICAL_TICKETS_ENABLED", "true");
+
+    await preparePhysicalTicketBatch("organizer1", {
+      eventId: "event1",
+      tierId: "tier1",
+      quantity: 1,
+      requestId: "request-1234567890",
+    });
+
+    expect(mocks.create.mock.calls[0][0]).not.toHaveProperty("payFirst", true);
+    expect(mocks.create.mock.calls[0][0].tickets[0]).not.toHaveProperty("shortCode");
+  });
+
+  it("does not allow pay-first issuance when the feature flag is off", async () => {
+    await expect(preparePhysicalTicketBatch("organizer1", {
+      eventId: "event1",
+      tierId: "tier1",
+      quantity: 1,
+      requestId: "request-1234567890",
+      payFirst: true,
+    })).rejects.toThrow("PHYSICAL_TICKETS_DISABLED");
+    expect(mocks.create).not.toHaveBeenCalled();
   });
 });
