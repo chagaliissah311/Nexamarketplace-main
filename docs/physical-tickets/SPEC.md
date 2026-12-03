@@ -24,7 +24,7 @@ Migration `20261203120000_add_physical_ticket_payments` adds payment and short-c
 - **C — Payments (implementation complete):** initiate with the saved ticket price and a persisted attempt reference. Callback payloads are bounded and stored; callback amount/reference are checked after an independent PayHero status lookup before transactional settlement. Reconciliation is bounded and feature-gated.
 - **D — Public payment page (complete):** expose a minimal ticket lookup and payment experience without revealing personal or check-in data. The event venue is rendered directly from the saved Event record.
 - **E — Organizer operations (complete):** provide owner/admin-authorized cash payment and void actions, payment-aware organizer/admin reporting, and deletion safeguards for attempted or paid tickets. Every pay-first deletion and void audit stores traceable ticket and batch identifiers in metadata.
-- **F — Printing:** render new pay-first tickets entirely client-side using their saved short codes and event data.
+- **F — Printing (complete):** render new pay-first tickets entirely client-side using authorized saved short codes and event data. PDF generation uses 5-by-2 A4 ticket pages, the existing artwork, stored venue/date/tier/price, and public `/t/<shortCode>` QR payloads. Legacy server PDF remains unchanged.
 - **G — Gate:** admit paid tickets atomically, reject unpaid or void tickets, and retain legacy behavior.
 - **H — Hardening:** review authorization, rate limits, privacy, performance, documentation, and test coverage.
 

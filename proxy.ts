@@ -60,6 +60,7 @@ const GLOBAL_RATE_LIMIT_EXEMPT_PATHS = [
   '/api/metrics',
   '/api/mpesa-callback',
   '/api/pesapal/callback',
+  '/api/physical-tickets/payhero/callback',
   '/api/webhooks',
   '/api/inngest',
 ]
@@ -145,7 +146,12 @@ async function proxyHandler(auth: ClerkMiddlewareAuth | null, req: NextRequest) 
   }
 
   if (isApiRoutePath(req.nextUrl.pathname) && CSRF_PROTECTED_METHODS.includes(req.method)) {
-    const publicSafeEndpoints = ['/api/stkpush', '/api/mpesa-callback']
+    const publicSafeEndpoints = [
+      '/api/stkpush',
+      '/api/mpesa-callback',
+      '/api/physical-tickets/public/pay',
+      '/api/physical-tickets/payhero/callback',
+    ]
     const shouldSkipCsrf = !userId || publicSafeEndpoints.some((e) => req.nextUrl.pathname.includes(e))
 
     if (!shouldSkipCsrf && !validateCsrfToken(req)) {
@@ -207,6 +213,16 @@ const authenticatedProxy = hasClerkPublishableKey
 export default function proxy(req: NextRequest, event: NextFetchEvent) {
   // These exact read endpoints return public data and never consume Clerk auth.
   // Mutations and every other route retain Clerk context and existing checks.
+  if (req.nextUrl.pathname === '/t' || req.nextUrl.pathname.startsWith('/t/')) {
+    return proxyHandler(null, req)
+  }
+  if ([
+    '/api/physical-tickets/public/pay',
+    '/api/physical-tickets/public/status',
+    '/api/physical-tickets/payhero/callback',
+  ].includes(req.nextUrl.pathname)) {
+    return proxyHandler(null, req)
+  }
   if (['GET', 'HEAD'].includes(req.method) &&
       ['/api/products', '/api/homepage'].includes(req.nextUrl.pathname)) {
     return proxyHandler(null, req)

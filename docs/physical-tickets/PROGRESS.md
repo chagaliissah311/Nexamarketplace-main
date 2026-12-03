@@ -48,7 +48,7 @@ Status: complete
 
 Status: complete
 
-- Added the feature-gated `/physical-ticket/[shortCode]` page. Public lookup returns only the short code, payment status, saved tier/batch price, event title, stored venue, and event start time; legacy tickets and not-ready batches are not exposed.
+- Added the feature-gated `/t/[code]` page. Public lookup returns only the short code, payment status, saved tier/batch price, event title, stored venue, and event start time; legacy tickets and not-ready batches are not exposed.
 - The page renders `Event.venue` without modifying it and formats the saved event start in `Africa/Nairobi`. It accepts a phone only for the payment request, clears it after submission, and shows a manual refresh while payment is pending.
 - Focused payment-page and lookup tests passed, including an exact venue-string assertion.
 - Validation: 45 focused physical-ticket tests passed; typecheck, changed-file lint, and production build passed. Full Vitest run remains at the baseline 37 failing files / 89 failing tests, with 353 passing files / 1,684 passing tests. Full lint remains at the 8 baseline errors / 28 warnings.
@@ -65,9 +65,18 @@ Status: complete
 - Focused operation and regression tests passed (56/56). Typecheck and changed-file ESLint passed. Full test baseline remained exactly 37 failing files / 89 failing tests: all names match `BASELINE.md`, and all newly added tests passed. The integration test refused to start because its isolated database variable was unset. Full lint remained at the 8 baseline errors / 28 warnings. Production build passed.
 - No production database operation, live payment request, or remote Git operation was performed.
 
+## Phase F — Client-side physical ticket PDFs
+
+Status: complete
+
+- The organizer download control creates/finalizes a pay-first batch, fetches only authorized saved short codes, dynamically imports `pdf-lib` and `qrcode`, and renders A4 5-by-2 ticket pages entirely in the browser.
+- PDF pages use the existing gold arts artwork, the stored Event venue/date, tier name, batch snapshot price, and the public `/t/<shortCode>` QR payload. Batches larger than 500 tickets are split into separate PDF downloads of at most 500 tickets.
+- The legacy `/api/tickets/download` server PDF route remains unchanged and is still used while the feature flag is OFF.
+- Public `/t/[code]`, public pay/status/callback routes are narrowly handled by the proxy. Ticket pages are noindex.
+- Focused PDF, QR, batch-code, status, public-page, and proxy tests pass. Full baseline comparison found no new failing test file. Full lint remains at the 8 baseline errors / 28 warnings. Typecheck and build pass.
+
 ## Remaining phases
 
-- Phase F — Client-side ticket PDFs: not started.
 - Phase G — Payment-aware gate: not started.
 - Phase H — Hardening, operations documentation, and final audit: not started.
 

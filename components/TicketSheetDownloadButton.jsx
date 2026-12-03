@@ -7,6 +7,7 @@ export default function TicketSheetDownloadButton({ eventId, tierId, eventTitle,
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [progress, setProgress] = useState(null);
   const [quantity, setQuantity] = useState(10);
   const requestId = useRef(null);
   const requestStorageKey = `nexa-ticket-batch:${eventId}:${tierId}`;
@@ -29,7 +30,43 @@ export default function TicketSheetDownloadButton({ eventId, tierId, eventTitle,
         requestId.current = null;
         localStorage.removeItem(requestStorageKey);
         const warnings = Array.isArray(payload.warnings) ? ` ${payload.warnings.join(" ")}` : "";
-        setMessage(`Pay-first batch ${payload.batchNumber} created with ${payload.quantity} tickets.${warnings}`);
+        const codesResponse = await fetch(
+          `/api/organizer/physical-tickets/batches/${encodeURIComponent(payload.batchId)}/codes`,
+          { cache: "no-store" },
+        );
+        const codesPayload = await codesResponse.json().catch(() => ({}));
+        if (!codesResponse.ok) throw new Error(codesPayload.error || "Saved ticket codes could not be loaded.");
+        if (codesPayload.tickets.length === 0) throw new Error("No saved ticket codes are available.");
+
+        const {
+          splitPhysicalTicketPdfChunks,
+          buildPayFirstTicketPdf,
+          payFirstPdfFilename,
+        } = await import("@/lib/physicalTicketPdf");
+        const chunks = splitPhysicalTicketPdfChunks(codesPayload.tickets);
+        for (let partIndex = 0; partIndex < chunks.length; partIndex += 1) {
+          const partNumber = chunks.length > 1 ? partIndex + 1 : null;
+          setProgress({ part: partIndex + 1, parts: chunks.length, generated: 0, total: chunks[partIndex].length });
+          const bytes = await buildPayFirstTicketPdf({
+            tickets: chunks[partIndex],
+            event: codesPayload.event,
+            tierName: codesPayload.tier.name,
+            tierPriceKes: codesPayload.tierPriceKes,
+            siteUrl: codesPayload.siteUrl,
+            onProgress: (generated, total) => setProgress({ part: partIndex + 1, parts: chunks.length, generated, total }),
+          });
+          const blob = new Blob([bytes], { type: "application/pdf" });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = payFirstPdfFilename(codesPayload.tier.name, codesPayload.batchNumber, partNumber);
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          URL.revokeObjectURL(url);
+        }
+        setProgress(null);
+        setMessage(`Pay-first batch ${payload.batchNumber} PDF${chunks.length > 1 ? " parts" : ""} created with ${payload.quantity} tickets.${warnings}`);
         return;
       }
       const blob = await response.blob();
@@ -54,5 +91,8 @@ export default function TicketSheetDownloadButton({ eventId, tierId, eventTitle,
     </button>
     {error && <span role="status" className="mt-1 text-xs text-rose-700">{error}</span>}
     {message && <span role="status" className="mt-1 text-xs text-emerald-700">{message}</span>}
+    {progress && <span role="progressbar" aria-label="Ticket PDF generation progress" aria-valuemin={1} aria-valuemax={progress.total} aria-valuenow={progress.generated} className="mt-1 text-xs text-slate-600">
+      PDF part {progress.part}/{progress.parts}: {progress.generated}/{progress.total} tickets
+    </span>}
   </span>;
 }

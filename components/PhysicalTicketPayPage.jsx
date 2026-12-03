@@ -31,6 +31,30 @@ export default function PhysicalTicketPayPage({ ticket }) {
     setPaymentStatus(ticket.paymentStatus);
   }, [ticket.paymentStatus]);
 
+  useEffect(() => {
+    if (paymentStatus !== "PENDING") return undefined;
+    let elapsed = 0;
+    const timer = window.setInterval(async () => {
+      elapsed += 3_000;
+      try {
+        const response = await fetch(
+          `/api/physical-tickets/public/status?code=${encodeURIComponent(ticket.shortCode)}`,
+          { cache: "no-store" },
+        );
+        if (response.ok) {
+          const payload = await response.json();
+          if (["PAID", "VOID", "UNPAID"].includes(payload.status)) {
+            setPaymentStatus(payload.status);
+            if (payload.status === "PAID") setMessage("Payment confirmed.");
+            if (payload.status === "VOID") setMessage("This ticket is no longer valid.");
+          }
+        }
+      } catch {}
+      if (elapsed >= 90_000) window.clearInterval(timer);
+    }, 3_000);
+    return () => window.clearInterval(timer);
+  }, [paymentStatus, ticket.shortCode]);
+
   async function startPayment(event) {
     event.preventDefault();
     if (submitting) return;
