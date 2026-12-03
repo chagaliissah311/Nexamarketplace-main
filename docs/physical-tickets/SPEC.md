@@ -1,0 +1,36 @@
+# Pay-by-QR Physical Ticket System
+
+## Purpose
+
+Add a pay-by-QR flow for newly issued physical event tickets while preserving the existing online-ticket and legacy physical-ticket behavior.
+
+## Compatibility and rollout
+
+- All new routes, UI, issuance behavior, payment-aware gate rules, and background processing are disabled by default behind `PHYSICAL_TICKETS_ENABLED`.
+- Existing tickets with `paymentStatus = NULL` are legacy tickets and continue through the existing check-in flow.
+- `Ticket.status` retains its existing meaning.
+- Existing `EventCheckIn.checkedInBy` and `checkedInAt` remain the source of truth for admission. `Ticket.usedBy` exists for schema compatibility but is unused.
+- The legacy server-side ticket PDF route remains unchanged; new-batch PDFs are generated in the browser.
+- Event venue, event date/time, ticket tier, and batch price are read from saved database records, not hard-coded.
+
+## Applied data model
+
+Migration `20261203120000_add_physical_ticket_payments` adds payment and short-code fields to `Ticket`, snapshot and management fields to `TicketBatch`, payment-attempt and audit tables, and the associated enums and indexes. Its SQL is applied and immutable.
+
+## Functional phases
+
+- **A — Verify and baseline:** confirm migration/schema consistency, preserve baseline results, and document operational rollback.
+- **B — Issuance:** generate unique short codes and pay-first batches transactionally, snapshot active tier prices, and audit creation.
+- **C — Payments:** initiate PayHero requests, verify callbacks with PayHero status checks, and handle retries/timeouts idempotently.
+- **D — Public payment page:** expose a minimal ticket lookup and payment experience without revealing personal or check-in data.
+- **E — Organizer operations:** provide authorized batch, void, cash-payment, reporting, and deletion safeguards.
+- **F — Printing:** render new pay-first tickets entirely client-side using their saved short codes and event data.
+- **G — Gate:** admit paid tickets atomically, reject unpaid or void tickets, and retain legacy behavior.
+- **H — Hardening:** review authorization, rate limits, privacy, performance, documentation, and test coverage.
+
+## Source of truth and privacy
+
+- Payment status and receipt belong to the ticket and its payment attempts.
+- PayHero callback payloads are not sufficient proof of payment; the transaction must be independently verified.
+- Audit metadata contains ticket identifiers needed for traceability, but no phone numbers or other personal data.
+- Public lookup responses never disclose phone numbers, receipts, scan history, or whether a ticket was used.
