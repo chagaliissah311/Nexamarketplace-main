@@ -35,6 +35,7 @@ vi.mock("@/lib/payhero", () => ({
 }));
 import {
   createPhysicalTicketPaymentAttempt,
+  getPhysicalTicketPublicSummary,
   initiatePhysicalTicketPayment,
   readPhysicalTicketPayHeroPayload,
   reconcileStalePhysicalTicketPayments,
@@ -50,8 +51,9 @@ const ticket = {
   paidAt: null,
   mpesaReceipt: null,
   voidedAt: null,
+  status: "ACTIVE",
   physicalBatchId: "batch-1",
-  physicalBatch: { batchNumber: 3, tierPriceKes: "300.00" },
+  physicalBatch: { batchNumber: 3, tierPriceKes: "300.00", status: "READY" },
   tier: { id: "tier-1", price: "300.00" },
 };
 
@@ -121,6 +123,43 @@ describe("physical ticket PayHero payload parsing", () => {
       resultCode: 0,
       checkoutRequestId: "checkout-1",
     });
+  });
+});
+
+describe("physical ticket public lookup", () => {
+  it("returns only public ticket and event details with the saved venue unchanged", async () => {
+    const storedVenue = "Forestry Grounds, University of Eldoret Main Campus";
+    mocks.db.ticket.findUnique.mockResolvedValueOnce({
+      shortCode: ticket.shortCode,
+      paymentStatus: "UNPAID",
+      voidedAt: null,
+      physicalBatch: { tierPriceKes: "300.00", batchNumber: 3, voidedAt: null, status: "READY" },
+      status: "ACTIVE",
+      tier: { name: "Regular", price: "350.00" },
+      event: { title: "Campus Got Talent", venue: storedVenue, startsAt: new Date("2026-12-03T16:00:00.000Z") },
+    });
+
+    await expect(getPhysicalTicketPublicSummary(ticket.shortCode)).resolves.toMatchObject({
+      shortCode: ticket.shortCode,
+      paymentStatus: "UNPAID",
+      amountKes: 300,
+      tierName: "Regular",
+      event: { venue: storedVenue },
+    });
+    expect(mocks.db.ticket.findUnique).toHaveBeenCalledWith(expect.objectContaining({
+      where: { shortCode: ticket.shortCode },
+      select: expect.objectContaining({
+        shortCode: true,
+        paymentStatus: true,
+        event: { select: { title: true, venue: true, startsAt: true } },
+      }),
+    }));
+  });
+
+  it("does not expose legacy tickets through public payment lookup", async () => {
+    mocks.db.ticket.findUnique.mockResolvedValueOnce({ ...ticket, paymentStatus: null, physicalBatch: null });
+    await expect(getPhysicalTicketPublicSummary(ticket.shortCode)).resolves.toBeNull();
+    expect(mocks.db.ticket.findUnique.mock.calls[0][0].select).not.toHaveProperty("attendeeEmail");
   });
 });
 

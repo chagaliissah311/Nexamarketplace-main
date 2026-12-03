@@ -44,9 +44,17 @@ Status: complete
 - Full Vitest run has 37 failing files / 89 failing tests, matching `BASELINE.md`, and 352 passing files / 1,680 passing tests. The stay-concurrency integration test refused to start because its isolated test database variable was unset; it made no database connection.
 - `PHYSICAL_TICKETS_ENABLED` remains disabled. No live PayHero request or production database write was made.
 
+## Phase D — Public pay page
+
+Status: complete
+
+- Added the feature-gated `/physical-ticket/[shortCode]` page. Public lookup returns only the short code, payment status, saved tier/batch price, event title, stored venue, and event start time; legacy tickets and not-ready batches are not exposed.
+- The page renders `Event.venue` without modifying it and formats the saved event start in `Africa/Nairobi`. It accepts a phone only for the payment request, clears it after submission, and shows a manual refresh while payment is pending.
+- Focused payment-page and lookup tests passed, including an exact venue-string assertion.
+- Validation: 45 focused physical-ticket tests passed; typecheck, changed-file lint, and production build passed. Full Vitest run remains at the baseline 37 failing files / 89 failing tests, with 353 passing files / 1,684 passing tests. Full lint remains at the 8 baseline errors / 28 warnings.
+
 ## Remaining phases
 
-- Phase D — Public pay page: not started.
 - Phase E — Organizer and admin operations: not started.
 - Phase F — Client-side ticket PDFs: not started.
 - Phase G — Payment-aware gate: not started.

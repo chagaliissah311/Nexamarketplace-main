@@ -52,6 +52,7 @@ export async function POST(request) {
   } catch (error) {
     const statusByError = {
       PHYSICAL_TICKET_NOT_FOUND: 404,
+      PHYSICAL_TICKET_NOT_AVAILABLE: 404,
       PHYSICAL_TICKET_ALREADY_PAID: 409,
       PHYSICAL_TICKET_VOID: 409,
       PHYSICAL_TICKET_NOT_PAY_FIRST: 404,

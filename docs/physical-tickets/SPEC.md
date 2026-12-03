@@ -22,7 +22,7 @@ Migration `20261203120000_add_physical_ticket_payments` adds payment and short-c
 - **A — Verify and baseline:** confirm migration/schema consistency, preserve baseline results, and document operational rollback.
 - **B — Issuance (complete):** generate collision-safe short codes and pay-first batches transactionally, snapshot active tier prices, assign per-event/per-tier batch numbers, and audit creation. A separate organizer endpoint returns batch metadata; the unchanged legacy endpoint retains its PDF path.
 - **C — Payments (implementation complete):** initiate with the saved ticket price and a persisted attempt reference. Callback payloads are bounded and stored; callback amount/reference are checked after an independent PayHero status lookup before transactional settlement. Reconciliation is bounded and feature-gated.
-- **D — Public payment page:** expose a minimal ticket lookup and payment experience without revealing personal or check-in data.
+- **D — Public payment page (complete):** expose a minimal ticket lookup and payment experience without revealing personal or check-in data. The event venue is rendered directly from the saved Event record.
 - **E — Organizer operations:** provide authorized batch, void, cash-payment, reporting, and deletion safeguards.
 - **F — Printing:** render new pay-first tickets entirely client-side using their saved short codes and event data.
 - **G — Gate:** admit paid tickets atomically, reject unpaid or void tickets, and retain legacy behavior.

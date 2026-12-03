@@ -40,8 +40,53 @@ function numberEquals(left, right) {
 function ticketPrice(ticket) {
   const value = ticket.physicalBatch?.tierPriceKes ?? ticket.tier?.price;
   const amount = Number(value);
-  if (!Number.isFinite(amount) || amount < 10) throw new Error("PHYSICAL_TICKET_PRICE_INVALID");
+  if (!Number.isInteger(amount) || amount < 10) throw new Error("PHYSICAL_TICKET_PRICE_INVALID");
   return amount;
+}
+
+export async function getPhysicalTicketPublicSummary(shortCode, { db = prisma } = {}) {
+  const normalizedShortCode = String(shortCode || "").trim().toUpperCase();
+  if (!/^CGT-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/.test(normalizedShortCode)) return null;
+  const ticket = await db.ticket.findUnique({
+    where: { shortCode: normalizedShortCode },
+    select: {
+      shortCode: true,
+      paymentStatus: true,
+      voidedAt: true,
+      physicalBatch: {
+        select: {
+          tierPriceKes: true,
+          batchNumber: true,
+          voidedAt: true,
+          status: true,
+        },
+      },
+      status: true,
+      tier: { select: { name: true, price: true } },
+      event: { select: { title: true, venue: true, startsAt: true } },
+    },
+  });
+  if (
+    !ticket
+    || ticket.paymentStatus == null
+    || !ticket.physicalBatch
+    || ticket.physicalBatch.status !== "READY"
+    || ticket.status !== "ACTIVE"
+  ) return null;
+
+  const amountKes = Number(ticket.physicalBatch.tierPriceKes ?? ticket.tier?.price);
+  return {
+    shortCode: ticket.shortCode,
+    paymentStatus: ticket.paymentStatus,
+    isVoided: Boolean(ticket.voidedAt || ticket.physicalBatch.voidedAt || ticket.paymentStatus === "VOID"),
+    amountKes: Number.isFinite(amountKes) ? amountKes : null,
+    tierName: ticket.tier?.name || "",
+    event: {
+      title: ticket.event.title,
+      venue: ticket.event.venue,
+      startsAt: ticket.event.startsAt.toISOString(),
+    },
+  };
 }
 
 function auditMeta(ticket, additions = {}) {
@@ -79,6 +124,9 @@ export async function createPhysicalTicketPaymentAttempt({
       include: { physicalBatch: true, tier: { select: { id: true, price: true } } },
     });
     if (!ticket) throw new Error("PHYSICAL_TICKET_NOT_FOUND");
+    if (ticket.status !== "ACTIVE" || ticket.physicalBatch?.status !== "READY") {
+      throw new Error("PHYSICAL_TICKET_NOT_AVAILABLE");
+    }
     if (ticket.paymentStatus === "PAID") throw new Error("PHYSICAL_TICKET_ALREADY_PAID");
     if (ticket.paymentStatus === "VOID") throw new Error("PHYSICAL_TICKET_VOID");
     if (ticket.paymentStatus == null || !ticket.shortCode) throw new Error("PHYSICAL_TICKET_NOT_PAY_FIRST");
@@ -157,7 +205,7 @@ async function verifyAttempt(attemptId, { db = prisma, getStatus = getPayHeroTra
   const status = String(verifiedData.Status || verifiedData.status || "").toUpperCase();
   if (PAYHERO_FAILURE.has(status)) return failAttempt(attemptId, "FAILED", "PayHero confirmed payment failure.", { db, now });
   if (PAYHERO_CANCELLED.has(status)) return failAttempt(attemptId, "CANCELLED", "PayHero confirmed payment cancellation.", { db, now });
-  if (!PAYHERO_SUCCESS.has(status) || verifiedData.success === false) {
+  if (!isProviderSuccess(verified)) {
     return { handled: true, settled: false, status: status || "PENDING" };
   }
 
