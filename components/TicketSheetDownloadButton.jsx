@@ -6,6 +6,7 @@ import { DownloadIcon } from "lucide-react";
 export default function TicketSheetDownloadButton({ eventId, tierId, eventTitle, tierName }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [quantity, setQuantity] = useState(10);
   const requestId = useRef(null);
   const requestStorageKey = `nexa-ticket-batch:${eventId}:${tierId}`;
@@ -13,6 +14,7 @@ export default function TicketSheetDownloadButton({ eventId, tierId, eventTitle,
     if (busy) return;
     setBusy(true);
     setError("");
+    setMessage("");
     try {
       requestId.current ||= localStorage.getItem(requestStorageKey) || crypto.randomUUID();
       localStorage.setItem(requestStorageKey, requestId.current);
@@ -21,6 +23,14 @@ export default function TicketSheetDownloadButton({ eventId, tierId, eventTitle,
         const payload = await response.json().catch(() => ({}));
         if (response.status !== 503) { requestId.current = null; localStorage.removeItem(requestStorageKey); }
         throw new Error(payload.error || "Unable to prepare this ticket PDF.");
+      }
+      if (response.headers.get("content-type")?.includes("application/json")) {
+        const payload = await response.json();
+        requestId.current = null;
+        localStorage.removeItem(requestStorageKey);
+        const warnings = Array.isArray(payload.warnings) ? ` ${payload.warnings.join(" ")}` : "";
+        setMessage(`Pay-first batch ${payload.batchNumber} created with ${payload.quantity} tickets.${warnings}`);
+        return;
       }
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
@@ -43,5 +53,6 @@ export default function TicketSheetDownloadButton({ eventId, tierId, eventTitle,
       <DownloadIcon size={14} />{busy ? "Preparing PDF…" : `Generate ${tierName} tickets`}
     </button>
     {error && <span role="status" className="mt-1 text-xs text-rose-700">{error}</span>}
+    {message && <span role="status" className="mt-1 text-xs text-emerald-700">{message}</span>}
   </span>;
 }

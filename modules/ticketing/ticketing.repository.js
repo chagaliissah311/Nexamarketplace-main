@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { resolveTicketDetails } from "@/lib/ticketDetails.js";
+import { getPayFirstTierPrice } from "./physical-ticket-codes.js";
 
 export async function readAdminTickets({ cursor, take = 50 } = {}) {
   const resolvedTake = Math.min(Math.max(take, 1), 100);
@@ -97,9 +98,14 @@ export function findEventTicketSheet(eventId, tierId) {
   });
 }
 
-export async function createPhysicalTicketBatch({ eventId, tierId, actorId, requestId, quantity, tickets }) {
+export async function createPhysicalTicketBatch({ eventId, tierId, actorId, requestId, quantity, tickets, payFirst = false, label = null, sellerId = null }) {
   const existing = await prisma.ticketBatch.findUnique({ where: { requestId }, include: { event: { select: { title: true, startsAt: true, venue: true, store: { select: { userId: true } } } }, tier: { select: { name: true } }, tickets: { orderBy: { createdAt: "asc" } } } });
-  if (existing) return existing;
+  if (existing) {
+    if (payFirst && (existing.tierPriceKes == null || existing.tickets.some((ticket) => !ticket.shortCode))) {
+      throw new Error("PHYSICAL_TICKET_BATCH_MODE_MISMATCH");
+    }
+    return existing;
+  }
   return prisma.$transaction(async (tx) => {
     const [tier] = await tx.$queryRaw`SELECT "id", "eventId", "capacity", "soldCount", "price", "isActive", "saleStartsAt", "saleEndsAt" FROM "EventTicketTier" WHERE "id" = ${tierId} FOR UPDATE`;
     if (!tier || tier.eventId !== eventId) throw new Error("TICKET_TIER_NOT_FOUND");
@@ -111,10 +117,55 @@ export async function createPhysicalTicketBatch({ eventId, tierId, actorId, requ
     if (tier.saleStartsAt && now < tier.saleStartsAt) throw new Error("TICKET_SALE_NOT_STARTED");
     if (tier.saleEndsAt && now > tier.saleEndsAt) throw new Error("TICKET_SALE_ENDED");
     if (tier.capacity != null && tier.soldCount + quantity > tier.capacity) throw new Error("TICKET_CAPACITY_EXCEEDED");
+    let batchNumber = null;
+    let tierPriceKes = null;
+    if (payFirst) {
+      tierPriceKes = getPayFirstTierPrice(tier);
+      const shortCodes = tickets.map((ticket) => ticket.shortCode);
+      if (shortCodes.some((code) => typeof code !== "string" || !/^CGT-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/.test(code)) || new Set(shortCodes).size !== shortCodes.length) {
+        throw new Error("INVALID_PHYSICAL_TICKET_SHORT_CODE");
+      }
+      const collision = await tx.ticket.findFirst({
+        where: { shortCode: { in: shortCodes } },
+        select: { id: true },
+      });
+      if (collision) throw new Error("PHYSICAL_TICKET_CODE_COLLISION");
+      const latestBatch = await tx.ticketBatch.aggregate({
+        where: { eventId, tierId },
+        _max: { batchNumber: true },
+      });
+      batchNumber = (latestBatch._max.batchNumber || 0) + 1;
+    }
     await tx.eventTicketTier.update({ where: { id: tierId }, data: { soldCount: { increment: quantity } } });
-    const batch = await tx.ticketBatch.create({ data: { eventId, tierId, createdById: actorId, requestId, quantity }, select: { id: true } });
-    await tx.ticket.createMany({ data: tickets.map((ticket) => ({ ...ticket, eventId, tierId, physicalBatchId: batch.id, price: tier.price, status: "PENDING_ISSUANCE" })) });
+    const batch = await tx.ticketBatch.create({
+      data: {
+        eventId, tierId, createdById: actorId, requestId, quantity,
+        ...(payFirst ? { tierPriceKes, batchNumber, label, sellerId } : {}),
+      },
+      select: { id: true },
+    });
+    await tx.ticket.createMany({
+      data: tickets.map((ticket) => ({
+        ...ticket,
+        eventId,
+        tierId,
+        physicalBatchId: batch.id,
+        price: tier.price,
+        status: "PENDING_ISSUANCE",
+        ...(payFirst ? { paymentStatus: "UNPAID" } : {}),
+      })),
+    });
     await tx.eventAuditLog.create({ data: { eventId, actorId, action: "PHYSICAL_TICKET_BATCH_CREATED", details: { batchId: batch.id, tierId, quantity } } });
+    if (payFirst) {
+      await tx.physicalTicketAudit.create({
+        data: {
+          batchId: batch.id,
+          actorId,
+          type: "BATCH_CREATED",
+          meta: { batchNumber, shortCode: tickets.map((ticket) => ticket.shortCode), tierId, quantity },
+        },
+      });
+    }
     return tx.ticketBatch.findUnique({ where: { id: batch.id }, include: { event: { select: { title: true, startsAt: true, venue: true, store: { select: { userId: true } } } }, tier: { select: { name: true } }, tickets: { orderBy: { createdAt: "asc" } } } });
   }, { maxWait: 10000, timeout: 30000 });
 }

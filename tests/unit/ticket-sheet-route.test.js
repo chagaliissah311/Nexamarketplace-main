@@ -1,14 +1,33 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), find: vi.fn(), build: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  auth: vi.fn(), find: vi.fn(), build: vi.fn(), prepare: vi.fn(), getBatch: vi.fn(), finalize: vi.fn(),
+}));
 vi.mock("@clerk/nextjs/server", () => ({ auth: mocks.auth }));
-vi.mock("@/modules/ticketing", () => ({ getOrganizerTicketSheet: mocks.find }));
+vi.mock("@/modules/ticketing", () => ({
+  getOrganizerTicketSheet: mocks.find,
+  preparePhysicalTicketBatch: mocks.prepare,
+  getPhysicalTicketBatchForIssue: mocks.getBatch,
+  finalizePhysicalTicketBatch: mocks.finalize,
+}));
 vi.mock("@/lib/ticketPdf", () => ({ buildTicketSheetPdf: mocks.build }));
-import { GET } from "@/app/api/tickets/download/route";
+import { GET, POST } from "@/app/api/tickets/download/route";
 
 const request = (query = "eventId=e1&tierId=t1") => new Request(`https://example.test/api/tickets/download?${query}`);
+const postRequest = (body) => new Request("https://example.test/api/tickets/download", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
 const tickets = [{ ticketCode: "CODE", event: { title: "Show" }, tier: { name: "Student" } }];
-beforeEach(() => { vi.clearAllMocks(); mocks.auth.mockResolvedValue({ userId: "owner" }); mocks.find.mockResolvedValue(tickets); mocks.build.mockResolvedValue(new Uint8Array([37, 80, 68, 70])); });
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubEnv("PHYSICAL_TICKETS_ENABLED", "false");
+  mocks.auth.mockResolvedValue({ userId: "owner" });
+  mocks.find.mockResolvedValue(tickets);
+  mocks.build.mockResolvedValue(new Uint8Array([37, 80, 68, 70]));
+});
+afterEach(() => vi.unstubAllEnvs());
 
 it("requires authentication and valid event and tier selection", async () => {
   mocks.auth.mockResolvedValueOnce({ userId: null });
@@ -37,5 +56,57 @@ it("supports 2,000 tickets and does not silently truncate larger requests", asyn
   mocks.find.mockResolvedValue([...twoThousand, { ...tickets[0], ticketCode: "CODE-2000" }]);
   const response = await GET(request());
   expect(response.status).toBe(413);
+  expect(mocks.build).not.toHaveBeenCalled();
+});
+
+it("preserves the legacy PDF issuance response while the flag is off", async () => {
+  mocks.prepare.mockResolvedValue({
+    id: "batch1",
+    status: "READY",
+    tickets,
+    event: { title: "Show" },
+    tier: { name: "Student" },
+  });
+  const response = await POST(postRequest({
+    eventId: "e1",
+    tierId: "t1",
+    quantity: 1,
+    requestId: "request-1234567890",
+  }));
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toBe("application/pdf");
+  expect(mocks.build).toHaveBeenCalledOnce();
+});
+
+it("returns a saved pay-first batch without building a server-side PDF when enabled", async () => {
+  vi.stubEnv("PHYSICAL_TICKETS_ENABLED", "true");
+  const batch = {
+    id: "batch2",
+    batchNumber: 8,
+    quantity: 510,
+    status: "PREPARING",
+    tierPriceKes: 300,
+    tickets: [{ shortCode: "CGT-ABCD-EFGH" }],
+  };
+  mocks.prepare.mockResolvedValue(batch);
+  mocks.finalize.mockResolvedValue({ ...batch, status: "READY" });
+
+  const response = await POST(postRequest({
+    eventId: "e1",
+    tierId: "t1",
+    quantity: 510,
+    requestId: "request-1234567890",
+  }));
+  const payload = await response.json();
+
+  expect(response.status).toBe(200);
+  expect(payload).toEqual({
+    batchId: "batch2",
+    batchNumber: 8,
+    quantity: 510,
+    warnings: ["This batch will need to be split into smaller PDF files when downloaded."],
+  });
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  expect(mocks.finalize).toHaveBeenCalledWith("batch2");
   expect(mocks.build).not.toHaveBeenCalled();
 });

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { consumeTicket, createPhysicalTicketBatch, deleteOrganizerPhysicalTicketRecord, findCheckInActor, findEventForPhysicalIssuance, findEventOperations, findEventTicketSheet, findOrganizerTicket, findOwnedTicket, findPhysicalTicketBatch, findPhysicalTicketBatchByRequest, findTicketForCheckIn, findTicketRecipient, markPhysicalTicketBatchReady, markTicketResent, readAdminTickets, transferTicket } from "./ticketing.repository.js";
 import { sendTicketEmail } from "@/lib/ticketEmail";
 import { createTicketQrCode } from "@/lib/ticketQr";
+import { createPhysicalTicketShortCodes } from "./physical-ticket-codes.js";
 
 export function canCheckInTicket(actor, ticket, userId) {
   return actor?.role === "ADMIN" || ticket?.event?.store?.userId === userId || Boolean(ticket?.event?.staff?.length);
@@ -30,26 +31,58 @@ export async function getEventOperations(userId, eventId) {
   return { event: { id: event.id, title: event.title, venue: event.venue, startsAt: event.startsAt }, canIssuePhysicalTickets: actor?.role === "ADMIN" || event.store?.userId === userId, ticketTiers: event.ticketTiers.map((tier) => ({ ...tier, price: Number(tier.price) })), counts: { issued: event._count.tickets, checkedIn: event._count.checkIns, remaining: Math.max(event._count.tickets - event._count.checkIns, 0) }, tickets };
 }
 
-export async function preparePhysicalTicketBatch(userId, { eventId, tierId, quantity, requestId }) {
+export async function preparePhysicalTicketBatch(userId, { eventId, tierId, quantity, requestId, label = null, sellerId = null }) {
   const [event, actor] = await Promise.all([findEventForPhysicalIssuance(eventId), findCheckInActor(userId)]);
   if (!event) throw new Error("EVENT_NOT_FOUND");
   if (actor?.role !== "ADMIN" && event.store?.userId !== userId) throw new Error("TICKET_ISSUE_FORBIDDEN");
+  const payFirst = process.env.PHYSICAL_TICKETS_ENABLED === "true";
   const existing = await findPhysicalTicketBatchByRequest(requestId);
   if (existing) {
     if (existing.createdById !== userId && actor?.role !== "ADMIN" && existing.event.store?.userId !== userId) throw new Error("TICKET_ISSUE_FORBIDDEN");
+    if (payFirst && (existing.tierPriceKes == null || !existing.tickets.length || existing.tickets.some((ticket) => !ticket.shortCode))) {
+      throw new Error("PHYSICAL_TICKET_BATCH_MODE_MISMATCH");
+    }
     return existing;
   }
-  const codes = Array.from({ length: quantity }, () => randomUUID().replaceAll("-", "").toUpperCase());
-  const tickets = await Promise.all(codes.map(async (ticketCode) => ({ ticketCode, qrCode: await createTicketQrCode(ticketCode) })));
-  try {
-    return await createPhysicalTicketBatch({ eventId, tierId, actorId: userId, requestId, quantity, tickets });
-  } catch (error) {
-    if (error.code === "P2002") {
-      const raced = await findPhysicalTicketBatchByRequest(requestId);
-      if (raced && (raced.createdById === userId || actor?.role === "ADMIN" || raced.event.store?.userId === userId)) return raced;
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 2000) throw new Error("INVALID_PHYSICAL_TICKET_QUANTITY");
+  if (!payFirst) {
+    const codes = Array.from({ length: quantity }, () => randomUUID().replaceAll("-", "").toUpperCase());
+    const tickets = await Promise.all(codes.map(async (ticketCode) => ({ ticketCode, qrCode: await createTicketQrCode(ticketCode) })));
+    try {
+      return await createPhysicalTicketBatch({ eventId, tierId, actorId: userId, requestId, quantity, tickets });
+    } catch (error) {
+      if (error.code === "P2002") {
+        const raced = await findPhysicalTicketBatchByRequest(requestId);
+        if (raced && (raced.createdById === userId || actor?.role === "ADMIN" || raced.event.store?.userId === userId)) return raced;
+      }
+      throw error;
     }
-    throw error;
   }
+
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const ticketCodes = Array.from({ length: quantity }, () => randomUUID().replaceAll("-", "").toUpperCase());
+    const shortCodes = createPhysicalTicketShortCodes(quantity);
+    const tickets = await Promise.all(ticketCodes.map(async (ticketCode, index) => ({
+      ticketCode,
+      shortCode: shortCodes[index],
+      qrCode: await createTicketQrCode(ticketCode),
+    })));
+    try {
+      return await createPhysicalTicketBatch({
+        eventId, tierId, actorId: userId, requestId, quantity, tickets, payFirst: true, label, sellerId,
+      });
+    } catch (error) {
+      if (error.message !== "PHYSICAL_TICKET_CODE_COLLISION" && error.code !== "P2002") throw error;
+      const raced = await findPhysicalTicketBatchByRequest(requestId);
+      if (raced) {
+        if (raced.createdById !== userId && actor?.role !== "ADMIN" && raced.event.store?.userId !== userId) throw new Error("TICKET_ISSUE_FORBIDDEN");
+        if (raced.tierPriceKes == null || raced.tickets.some((ticket) => !ticket.shortCode)) throw new Error("PHYSICAL_TICKET_BATCH_MODE_MISMATCH");
+        return raced;
+      }
+      if (attempt === 3) throw new Error("PHYSICAL_TICKET_CODE_COLLISION");
+    }
+  }
+  throw new Error("PHYSICAL_TICKET_CODE_COLLISION");
 }
 
 export async function getPhysicalTicketBatchForIssue(userId, batchId) {
