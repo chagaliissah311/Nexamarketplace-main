@@ -388,10 +388,14 @@ export async function reconcileStalePhysicalTicketPayments({
   });
   let checked = 0;
   for (const attempt of attempts) {
-    if (attempt.createdAt <= new Date(now.getTime() - 30 * 60_000)) {
+    const verification = await verifyAttempt(attempt.id, { db, getStatus, now });
+    const unresolvedStatus = ["PENDING", "QUEUED", "UNKNOWN"].includes(String(verification.status || "").toUpperCase());
+    if (
+      !verification.settled
+      && unresolvedStatus
+      && attempt.createdAt <= new Date(now.getTime() - 30 * 60_000)
+    ) {
       await failAttempt(attempt.id, "TIMEOUT", "Payment attempt timed out.", { db, now });
-    } else {
-      await verifyAttempt(attempt.id, { db, getStatus, now });
     }
     checked += 1;
   }
