@@ -37,16 +37,19 @@ describe("pay-first browser PDF helpers", () => {
   });
 
   it("uses the required event and tier batch filename", () => {
-    expect(payFirstPdfFilename("Student", 3, null))
+    expect(payFirstPdfFilename("Campus Got Talent", "Student", 3, null))
       .toBe("CAMPUS-GOT-TALENT-STUDENT-batch3.pdf");
-    expect(payFirstPdfFilename("Student", 3, 2))
+    expect(payFirstPdfFilename("Campus Got Talent", "Student", 3, 2))
       .toBe("CAMPUS-GOT-TALENT-STUDENT-batch3-part2.pdf");
+    expect(payFirstPdfFilename("Eagles Drama Showcase", "Regular", 4))
+      .toBe("EAGLES-DRAMA-SHOWCASE-REGULAR-batch4.pdf");
   });
 
   it("generates A4 pages containing the saved venue and public QR payload", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
       ok: false,
     }));
+    const eventTitle = "Eagles Drama Showcase";
     const venue = "Forestry Grounds, University of Eldoret Main Campus";
     const bytes = await buildPayFirstTicketPdf({
       tickets: [
@@ -54,7 +57,7 @@ describe("pay-first browser PDF helpers", () => {
         { id: "ticket-2", shortCode: "CGT-JKLM-NPQR" },
       ],
       event: {
-        title: "Campus Got Talent",
+        title: eventTitle,
         venue,
         startsAt: "2026-12-03T16:00:00.000Z",
       },
@@ -66,6 +69,8 @@ describe("pay-first browser PDF helpers", () => {
 
     expect(pdf.getPageCount()).toBe(1);
     expect(pdf.getPage(0).getSize()).toMatchObject({ width: 595.28, height: 841.89 });
+    expect(pdf.getTitle()).toBe(eventTitle);
+    expect(pdf.getSubject()).toContain(eventTitle);
     expect(pdf.getSubject()).toContain(venue);
     expect(physicalTicketQrPayload("CGT-ABCD-EFGH", "https://nexaafriqa.com"))
       .toBe("https://nexaafriqa.com/t/CGT-ABCD-EFGH");
