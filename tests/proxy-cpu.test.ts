@@ -23,6 +23,11 @@ beforeEach(() => {
 })
 
 describe('public read proxy optimization', () => {
+  it('allows physical ticket public pages without Clerk middleware', async () => {
+    const res = await proxy(new NextRequest('https://nexaafriqa.com/t/CGT-ABCD-EFGH'), {} as any)
+    if (!(res instanceof Response)) throw new Error('Expected a proxy response')
+    expect(mocks.clerk).not.toHaveBeenCalled()
+  })
   it.each(['/api/products', '/api/homepage'])('skips Clerk for %s reads but retains rate limiting and CORS', async (path) => {
     const res = await proxy(new NextRequest(`https://nexaafriqa.com${path}`, {
       headers: { origin: 'https://nexaafriqa.com' },
