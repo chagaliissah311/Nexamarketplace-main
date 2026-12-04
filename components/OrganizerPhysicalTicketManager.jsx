@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Ban, CircleDollarSign, RefreshCw, Trash2 } from "lucide-react";
 
 function isPayFirstTicket(ticket) {
@@ -24,6 +24,15 @@ export default function OrganizerPhysicalTicketManager({ events, onChanged }) {
     physicalTickets: (event.tickets || []).filter((ticket) => ticket.physicalBatchId),
   }));
   const ticketCount = ticketEvents.reduce((total, event) => total + event.physicalTickets.length, 0);
+  const hasPendingPayFirstTickets = ticketEvents.some((event) =>
+    event.physicalTickets.some((ticket) => isPayFirstTicket(ticket) && ticket.paymentStatus === "PENDING")
+  );
+
+  useEffect(() => {
+    if (!hasPendingPayFirstTickets || !onChanged) return undefined;
+    const timer = window.setInterval(() => onChanged(), 15_000);
+    return () => window.clearInterval(timer);
+  }, [hasPendingPayFirstTickets, onChanged]);
 
   async function sendAction(action, data, successMessage) {
     const key = data.ticketId || data.batchId;

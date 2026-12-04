@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import OrganizerPhysicalTicketManager from "@/components/OrganizerPhysicalTicketManager.jsx";
 
@@ -28,6 +28,7 @@ const payFirstTicket = (overrides = {}) => ({
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -117,6 +118,21 @@ describe("OrganizerPhysicalTicketManager", () => {
       }),
     ));
     expect(await screen.findByText("Payment confirmed for CGT-ABCD-EFGH.")).toBeTruthy();
+    expect(onChanged).toHaveBeenCalledOnce();
+  });
+
+  it("refreshes organizer ticket data while pay-first tickets are pending", async () => {
+    vi.useFakeTimers();
+    const onChanged = vi.fn();
+    render(<OrganizerPhysicalTicketManager
+      events={eventWithTickets([payFirstTicket({ paymentStatus: "PENDING" })])}
+      onChanged={onChanged}
+    />);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_000);
+    });
+
     expect(onChanged).toHaveBeenCalledOnce();
   });
 });
