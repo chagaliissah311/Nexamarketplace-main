@@ -1,21 +1,18 @@
-name: 'Audit Fix'
+name: Dependency Audit
 
 on:
   pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  npm-audit-fix:
+  dependency-audit:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: true
 
       - name: Use Node.js
         uses: actions/setup-node@v4
@@ -25,22 +22,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run npm audit fix --force
+      - name: Report audit findings without changing dependencies
         run: |
-          set -e
-          npm audit fix --force || true
-
-      - name: Commit and push changes if any
-        run: |
-          set -e
-          git status --porcelain
-          if [ -n "$(git status --porcelain)" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add package.json package-lock.json || git add -A
-            git commit -m "chore(deps): npm audit fix --force [ci]" || echo "No changes to commit"
-            echo "Pushing changes to PR branch ${GITHUB_HEAD_REF}"
-            git push origin HEAD:${GITHUB_HEAD_REF}
-          else
-            echo "No dependency changes produced by npm audit fix"
-          fi
+          npm audit --json > "$RUNNER_TEMP/npm-audit.json" || true
+          node -e '
+            const report = require(process.env.RUNNER_TEMP + "/npm-audit.json");
+            const counts = report.metadata?.vulnerabilities || {};
+            for (const severity of ["critical", "high", "moderate", "low", "info"]) {
+              console.log(`${severity}: ${counts[severity] || 0}`);
+            }
+            console.log(`total: ${counts.total || 0}`);
+          '
