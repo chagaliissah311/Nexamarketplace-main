@@ -4,6 +4,7 @@ import {
   initiatePayHeroPayment,
   validatePayHeroPayment,
 } from "@/lib/payhero";
+import { captureMessage } from "@/lib/sentry";
 
 const PAYHERO_SUCCESS = new Set(["SUCCESS", "SUCCESSFUL", "COMPLETED"]);
 const PAYHERO_FAILURE = new Set(["FAILED", "FAILURE"]);
@@ -216,28 +217,16 @@ async function verifyAttempt(attemptId, { db = prisma, getStatus = getPayHeroTra
   }
 
   const callback = readPhysicalTicketPayHeroPayload(attempt.rawCallback);
-  if (callback.externalReference !== attempt.id) {
-    return { handled: true, settled: false, status: "CALLBACK_REFERENCE_MISMATCH" };
-  }
-  if (!PAYHERO_SUCCESS.has(callback.status) || (callback.resultCode != null && Number(callback.resultCode) !== 0)) {
-    return { handled: true, settled: false, status: "CALLBACK_NOT_SUCCESSFUL" };
-  }
   if (callback.providerReference && callback.providerReference !== attempt.payheroReference) {
     return { handled: true, settled: false, status: "CALLBACK_PROVIDER_REFERENCE_MISMATCH" };
   }
-  if (attempt.checkoutRequestId && callback.checkoutRequestId && attempt.checkoutRequestId !== callback.checkoutRequestId) {
-    return { handled: true, settled: false, status: "CHECKOUT_REQUEST_MISMATCH" };
-  }
-
-  const verifiedAmount = verifiedData.Amount ?? verifiedData.amount ?? callback.amount;
+  const verifiedAmount = verifiedData.Amount ?? verifiedData.amount;
   const amountKes = Number(attempt.amountKes);
-  if (!numberEquals(verifiedAmount, amountKes) || !numberEquals(amountKes, ticketPrice(attempt.ticket))) {
+  if ((verifiedAmount != null && !numberEquals(verifiedAmount, amountKes)) || !numberEquals(amountKes, ticketPrice(attempt.ticket))) {
     return { handled: true, settled: false, status: "AMOUNT_MISMATCH" };
   }
   const verifiedReceipt = verifiedData.MpesaReceiptNumber || verifiedData.provider_reference || callback.receipt;
-  if (!verifiedReceipt || (callback.receipt && verifiedData.provider_reference && callback.receipt !== verifiedData.provider_reference)) {
-    return { handled: true, settled: false, status: "RECEIPT_MISMATCH" };
-  }
+  if (!verifiedReceipt) return { handled: true, settled: false, status: "RECEIPT_MISSING" };
 
   try {
     return await db.$transaction(async (tx) => {
@@ -259,7 +248,10 @@ async function verifyAttempt(attemptId, { db = prisma, getStatus = getPayHeroTra
         where: { mpesaReceipt: verifiedReceipt, id: { not: attemptId } },
         select: { id: true },
       });
-      if (receiptUsed) return { handled: true, settled: false, status: "RECEIPT_ALREADY_USED" };
+      if (receiptUsed) {
+        captureMessage("Duplicate physical ticket payment receipt detected", "error", { source: "physical-ticket-payment-verification" });
+        return { handled: true, settled: false, status: "RECEIPT_ALREADY_USED" };
+      }
       const paid = await tx.ticket.updateMany({
         where: { id: fresh.ticketId, paymentStatus: "PENDING", voidedAt: null },
         data: {
@@ -272,7 +264,7 @@ async function verifyAttempt(attemptId, { db = prisma, getStatus = getPayHeroTra
       if (paid.count !== 1) return { handled: true, settled: false, status: "TICKET_STATE_CHANGED" };
       const attemptUpdated = await tx.physicalTicketPaymentAttempt.updateMany({
         where: { id: attemptId, status: { in: ACTIVE_ATTEMPT_STATUSES } },
-        data: { status: "SUCCESS", mpesaReceipt: verifiedReceipt, completedAt: now, resultDesc: callback.resultDesc },
+        data: { status: "SUCCESS", mpesaReceipt: verifiedReceipt, completedAt: now, resultDesc: null },
       });
       if (attemptUpdated.count !== 1) throw new Error("PHYSICAL_TICKET_ATTEMPT_STATE_CHANGED");
       await writeAudit(tx, fresh.ticket, "ATTEMPT_SUCCESS", { attemptId });
@@ -280,7 +272,10 @@ async function verifyAttempt(attemptId, { db = prisma, getStatus = getPayHeroTra
       return { handled: true, settled: true, status: "SUCCESS" };
     });
   } catch (error) {
-    if (error?.code === "P2002") return { handled: true, settled: false, status: "RECEIPT_ALREADY_USED" };
+    if (error?.code === "P2002") {
+      captureMessage("Duplicate physical ticket payment receipt constraint hit", "error", { source: "physical-ticket-payment-verification" });
+      return { handled: true, settled: false, status: "RECEIPT_ALREADY_USED" };
+    }
     throw error;
   }
 }
@@ -354,9 +349,12 @@ export async function storePhysicalTicketCallback(payload, { db = prisma } = {})
   }
   const attempt = await db.physicalTicketPaymentAttempt.findUnique({
     where: { id: String(callback.externalReference) },
-    select: { id: true, status: true, ticket: { select: { paymentStatus: true } } },
+    select: { id: true, status: true, payheroReference: true, ticket: { select: { paymentStatus: true } } },
   });
   if (!attempt) return { handled: false, reason: "UNKNOWN_REFERENCE" };
+  if (callback.providerReference && callback.providerReference !== attempt.payheroReference) {
+    return { handled: false, reason: "PAYHERO_REFERENCE_MISMATCH" };
+  }
   if (attempt.status === "SUCCESS" || attempt.ticket.paymentStatus === "PAID") {
     return { handled: true, attemptId: attempt.id, alreadyPaid: true };
   }

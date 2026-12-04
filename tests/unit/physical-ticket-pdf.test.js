@@ -4,6 +4,7 @@ import {
   buildPayFirstTicketPdf,
   payFirstPdfFilename,
   physicalTicketQrPayload,
+  validatePhysicalTicketQrBaseUrl,
   splitPhysicalTicketPdfChunks,
 } from "@/lib/physicalTicketPdf";
 
@@ -13,6 +14,15 @@ describe("pay-first browser PDF helpers", () => {
   it("creates the public ticket QR payload from the configured site URL", () => {
     expect(physicalTicketQrPayload("CGT-ABCD-EFGH", "https://nexaafriqa.com/"))
       .toBe("https://nexaafriqa.com/t/CGT-ABCD-EFGH");
+  });
+
+  it.each(["", "http://example.com", "https://localhost", "https://127.0.0.1", "https://nexa.vercel.app", "https://preview.example.com"])("rejects unsafe or empty QR bases: %s", (base) => {
+    expect(() => validatePhysicalTicketQrBaseUrl(base)).toThrow();
+  });
+
+  it("requires a configured valid QR base before PDF generation", async () => {
+    await expect(buildPayFirstTicketPdf({ tickets: [{ shortCode: "CGT-ABCD-EFGH" }], siteUrl: "" }))
+      .rejects.toThrow("NEXT_PUBLIC_BASE_URL");
   });
 
   it("splits saved codes into files of at most 500 tickets", () => {

@@ -28,9 +28,7 @@ export async function GET(request, context) {
       return NextResponse.json({ error: "This ticket batch is not available for printing." }, { status: 409 });
     }
 
-    const siteUrl = process.env.NEXT_PUBLIC_BASE_URL
-      || process.env.NEXT_PUBLIC_SITE_URL
-      || new URL(request.url).origin;
+    const siteUrl = process.env.NEXT_PUBLIC_BASE_URL?.trim() || "";
     return NextResponse.json({
       batchId: batch.id,
       batchNumber: batch.batchNumber,

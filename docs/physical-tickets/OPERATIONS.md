@@ -37,12 +37,15 @@
 2. Deletion refuses PENDING, PAID, VOID, and tickets with payment attempts.
 3. An UNPAID pay-first ticket with no attempts may be deleted; the trace audit stores the short code and batch number first.
 
-## Stuck payment
+## How a payment is verified
+
+PayHero's transaction-status endpoint is queried only with the `payheroReference` saved from our initiate response. A ticket becomes PAID only when that endpoint returns a success status. Callback data never proves success; a callback PayHero reference that differs from the saved reference is ignored. If status includes an amount, it must equal the saved server-computed ticket price. If status omits amount, the server-computed amount sent to PayHero is used. Callback amount, external reference, and receipt are cross-checks only. The status response receipt is preferred; callback receipt is used only when status has none. A receipt already used by another attempt leaves this ticket unpaid/pending and raises a Sentry alert without personal data.
+
+Residual risk: this relies on PayHero's status endpoint accurately reporting the transaction associated with the stored initiate reference. When the endpoint omits amount and receipt, the callback receipt is only a fallback identifier, not evidence of payment; reconciliation or an operator must resolve missing provider data.
 
 1. Use Re-check payment on the PENDING attempt.
-2. Check the attempt state after PayHero status verification; do not mark a ticket paid from callback text alone.
-3. QUEued attempts older than 2 minutes are reconciled in Inngest.
-4. Attempts older than 30 minutes time out and release the ticket to UNPAID if no other attempt succeeded.
+2. QUEUED attempts older than 2 minutes are reconciled in Inngest.
+3. Attempts older than 30 minutes time out and release the ticket to UNPAID if no other attempt succeeded.
 
 ## Rollback
 

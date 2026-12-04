@@ -59,6 +59,7 @@ describe("public physical ticket pay route", () => {
   });
 
   it("applies per-ticket and per-IP limits and never returns phone data", async () => {
+    vi.stubEnv("PAYHERO_CALLBACK_URL", "https://orders.example/api/payhero/callback");
     const response = await initiatePost(jsonRequest(
       "https://example.test/api/physical-tickets/public/pay",
       { shortCode: "cgt-abcd-efgh", phone: "0709099876" },

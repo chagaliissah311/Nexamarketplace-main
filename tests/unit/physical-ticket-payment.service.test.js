@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   },
   getStatus: vi.fn(),
   initiate: vi.fn(),
+  captureMessage: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({ default: mocks.db }));
@@ -33,6 +34,7 @@ vi.mock("@/lib/payhero", () => ({
     return { normalizedPhone };
   },
 }));
+vi.mock("@/lib/sentry", () => ({ captureMessage: mocks.captureMessage }));
 import {
   createPhysicalTicketPaymentAttempt,
   getPhysicalTicketPublicSummary,
@@ -111,6 +113,7 @@ beforeEach(() => {
     status: "SUCCESS",
     reference: "provider-ref-1",
     provider_reference: "receipt-1",
+    Amount: 300,
   });
 });
 
@@ -190,6 +193,7 @@ describe("physical ticket payment initiation", () => {
       amount: 300,
       phone: "254709099876",
       reference: "attempt-1",
+      callbackUrl: "https://example.test/api/physical-tickets/payhero/callback",
     }));
   });
 
@@ -236,6 +240,13 @@ describe("physical ticket callback verification", () => {
     expect(mocks.db.physicalTicketPaymentAttempt.update).not.toHaveBeenCalled();
   });
 
+  it("ignores a callback with a different PayHero reference", async () => {
+    mocks.db.physicalTicketPaymentAttempt.findUnique.mockResolvedValueOnce({ id: attempt.id, status: "QUEUED", payheroReference: attempt.payheroReference, ticket: { paymentStatus: "PENDING" } });
+    await expect(storePhysicalTicketCallback({ response: { ExternalReference: attempt.id, reference: "forged-ref" } }))
+      .resolves.toMatchObject({ handled: false, reason: "PAYHERO_REFERENCE_MISMATCH" });
+    expect(mocks.db.physicalTicketPaymentAttempt.update).not.toHaveBeenCalled();
+  });
+
   it("settles only after status success, matching amount, callback reference, and receipt", async () => {
     const tx = createTx();
     mocks.db.$transaction.mockImplementation((work) => work(tx));
@@ -259,18 +270,56 @@ describe("physical ticket callback verification", () => {
     }));
   });
 
-  it("does not settle when the callback amount differs from the saved ticket price", async () => {
-    mocks.db.physicalTicketPaymentAttempt.findUnique.mockResolvedValueOnce({
-      ...attempt,
-      rawCallback: {
-        response: { Amount: 100, ExternalReference: "attempt-1", MpesaReceiptNumber: "receipt-1", ResultCode: 0, Status: "Success" },
-      },
-    });
+  it("does not settle when status amount differs from the saved ticket price", async () => {
+    mocks.getStatus.mockResolvedValueOnce({ success: true, status: "SUCCESS", reference: "provider-ref-1", Amount: 100, provider_reference: "receipt-1" });
     await expect(verifyPhysicalTicketPaymentAttempt(attempt.id)).resolves.toMatchObject({
       settled: false,
       status: "AMOUNT_MISMATCH",
     });
     expect(mocks.db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("does not settle when a forged successful callback conflicts with a non-success status", async () => {
+    mocks.getStatus.mockResolvedValueOnce({ success: false, status: "PENDING", reference: "provider-ref-1" });
+    await expect(verifyPhysicalTicketPaymentAttempt(attempt.id)).resolves.toMatchObject({ settled: false, status: "PENDING" });
+    expect(mocks.db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("accepts status success with matching amount and prefers the status receipt", async () => {
+    const tx = createTx();
+    mocks.db.$transaction.mockImplementation((work) => work(tx));
+    mocks.getStatus.mockResolvedValueOnce({ success: true, status: "SUCCESS", reference: "provider-ref-1", Amount: 300, MpesaReceiptNumber: "status-receipt" });
+    await expect(verifyPhysicalTicketPaymentAttempt(attempt.id)).resolves.toMatchObject({ settled: true });
+    expect(mocks.getStatus).toHaveBeenCalledWith("provider-ref-1");
+    expect(tx.ticket.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ mpesaReceipt: "status-receipt" }) }));
+  });
+
+  it("accepts status success without amount using the server-computed price", async () => {
+    mocks.db.$transaction.mockImplementation((work) => work(createTx()));
+    mocks.db.physicalTicketPaymentAttempt.findUnique.mockResolvedValueOnce({
+      ...attempt,
+      rawCallback: { response: { Amount: 999, ExternalReference: "attempt-1", MpesaReceiptNumber: "callback-receipt", Status: "Failed" } },
+    });
+    mocks.getStatus.mockResolvedValueOnce({ success: true, status: "SUCCESS", reference: "provider-ref-1", provider_reference: "status-receipt" });
+    await expect(verifyPhysicalTicketPaymentAttempt(attempt.id)).resolves.toMatchObject({ settled: true });
+  });
+
+  it("does not pay a second ticket with a duplicate receipt and alerts without personal data", async () => {
+    const tx = createTx({ physicalTicketPaymentAttempt: {
+      ...createTx().physicalTicketPaymentAttempt,
+      findFirst: vi.fn().mockResolvedValue({ id: "another-attempt" }),
+    } });
+    mocks.db.$transaction.mockImplementation((work) => work(tx));
+    await expect(verifyPhysicalTicketPaymentAttempt(attempt.id)).resolves.toMatchObject({ settled: false, status: "RECEIPT_ALREADY_USED" });
+    expect(tx.ticket.updateMany).not.toHaveBeenCalled();
+    expect(mocks.captureMessage).toHaveBeenCalledWith("Duplicate physical ticket payment receipt detected", "error", { source: "physical-ticket-payment-verification" });
+  });
+
+  it("handles the unique receipt constraint race without paying", async () => {
+    const conflict = Object.assign(new Error("unique receipt"), { code: "P2002" });
+    mocks.db.$transaction.mockRejectedValueOnce(conflict);
+    await expect(verifyPhysicalTicketPaymentAttempt(attempt.id)).resolves.toMatchObject({ settled: false, status: "RECEIPT_ALREADY_USED" });
+    expect(mocks.captureMessage).toHaveBeenCalledWith("Duplicate physical ticket payment receipt constraint hit", "error", { source: "physical-ticket-payment-verification" });
   });
 
   it("does not settle unless PayHero independently confirms success", async () => {
