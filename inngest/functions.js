@@ -11,6 +11,7 @@ import { indexRentalAvailability, notifyAvailabilityWatchBatch, processRentalAva
 import { expireStayHolds, reconcileStaleMpesaStayAttempts, sendStayBookingConfirmation } from '../modules/stays/index.js'
 import { verifyStkPayment } from '../lib/mpesaStkQuery.js'
 import { releaseDueCommissions } from '../modules/ambassadors/index.js'
+import { reconcileStalePhysicalTicketPayments, verifyPhysicalTicketPaymentAttempt } from '../modules/ticketing/index.js'
 
 const log = logger.child({ area: 'inngest' });
 
@@ -38,6 +39,29 @@ export const reconcileStaleStayPayments = inngest.createFunction(
     const result = await step.run("reconcile-stale-mpesa-stay-attempts", () => reconcileStaleMpesaStayAttempts({ verifyPayment: verifyStkPayment, take: 10 }));
     if (result.hasMore) await step.sendEvent("queue-next-stay-payment-reconciliation-batch", { name: "stay/payments.reconcile" });
     return result;
+  },
+);
+
+export const reconcilePhysicalTicketPayments = inngest.createFunction(
+  {
+    id: "reconcile-physical-ticket-payments",
+    retries: 2,
+    triggers: [
+      { cron: "*/2 * * * *" },
+      { event: "physical-ticket/payment.verify" },
+    ],
+  },
+  async ({ event, step }) => {
+    if (process.env.PHYSICAL_TICKETS_ENABLED !== "true") return { disabled: true };
+    const attemptId = event.data?.attemptId;
+    if (typeof attemptId === "string" && attemptId.length <= 128) {
+      return step.run(`verify-physical-ticket-attempt-${attemptId}`, () =>
+        verifyPhysicalTicketPaymentAttempt(attemptId)
+      );
+    }
+    return step.run("reconcile-stale-physical-ticket-attempts", () =>
+      reconcileStalePhysicalTicketPayments({ take: 10 })
+    );
   },
 );
 

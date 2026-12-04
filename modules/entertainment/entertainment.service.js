@@ -22,13 +22,14 @@ export async function getOrganizerDashboard(userId) {
   if (!workspace) return { store: null, events: [], coupons: [], analytics: { salesByDay: [], salesByHour: [], customerLocations: [], funnel: [] }, summary: { views: 0, ticketsSold: 0, revenue: 0, conversion: 0, checkIns: 0, noShows: 0, refunds: 0, failedPayments: 0, returningAttendees: 0 } };
   const views = workspace.events.reduce((sum, event) => sum + event.viewCount, 0);
   const tickets = workspace.events.flatMap((event) => event.tickets);
-  const ticketsSold = tickets.length;
-  const revenue = tickets.reduce((sum, ticket) => sum + Number(ticket.price), 0);
-  const buyerCounts = tickets.reduce((counts, ticket) => counts.set(ticket.userId, (counts.get(ticket.userId) || 0) + 1), new Map());
+  const reportableTickets = tickets.filter((ticket) => ticket.paymentStatus == null || ticket.paymentStatus === "PAID");
+  const ticketsSold = reportableTickets.length;
+  const revenue = reportableTickets.reduce((sum, ticket) => sum + Number(ticket.price), 0);
+  const buyerCounts = reportableTickets.reduce((counts, ticket) => counts.set(ticket.userId, (counts.get(ticket.userId) || 0) + 1), new Map());
   const checkIns = workspace.events.reduce((sum, event) => sum + event.checkIns.length, 0);
   const group = (items, label) => Object.entries(items.reduce((result, item) => { const key = label(item); result[key] = (result[key] || 0) + 1; return result; }, {})).map(([name, value]) => ({ name, value })).sort((a, b) => a.name.localeCompare(b.name));
   const paidOrders = workspace.orders.filter((order) => order.isPaid).length;
-  return { ...workspace, analytics: { salesByDay: group(tickets, (ticket) => new Date(ticket.createdAt).toISOString().slice(0, 10)), salesByHour: group(tickets, (ticket) => `${String(new Date(ticket.createdAt).getHours()).padStart(2, "0")}:00`), customerLocations: group(tickets.filter((ticket) => ticket.customerLocation), (ticket) => ticket.customerLocation), funnel: [{ name: "Views", value: views }, { name: "Checkouts", value: workspace.orders.length }, { name: "Purchases", value: paidOrders }, { name: "Tickets", value: ticketsSold }] }, summary: { views, ticketsSold, revenue, conversion: views ? Math.round((ticketsSold / views) * 1000) / 10 : 0, checkIns, noShows: Math.max(ticketsSold - checkIns, 0), refunds: workspace.orders.filter((order) => order.status === "REFUNDED").length, failedPayments: workspace.orders.filter((order) => !order.isPaid && ["CANCELLED", "EXPIRED", "REQUIRES_REVIEW"].includes(order.status)).length, returningAttendees: [...buyerCounts.values()].filter((count) => count > 1).length } };
+  return { ...workspace, analytics: { salesByDay: group(reportableTickets, (ticket) => new Date(ticket.createdAt).toISOString().slice(0, 10)), salesByHour: group(reportableTickets, (ticket) => `${String(new Date(ticket.createdAt).getHours()).padStart(2, "0")}:00`), customerLocations: group(reportableTickets.filter((ticket) => ticket.customerLocation), (ticket) => ticket.customerLocation), funnel: [{ name: "Views", value: views }, { name: "Checkouts", value: workspace.orders.length }, { name: "Purchases", value: paidOrders }, { name: "Tickets", value: ticketsSold }] }, summary: { views, ticketsSold, revenue, conversion: views ? Math.round((ticketsSold / views) * 1000) / 10 : 0, checkIns, noShows: Math.max(ticketsSold - checkIns, 0), refunds: workspace.orders.filter((order) => order.status === "REFUNDED").length, failedPayments: workspace.orders.filter((order) => !order.isPaid && ["CANCELLED", "EXPIRED", "REQUIRES_REVIEW"].includes(order.status)).length, returningAttendees: [...buyerCounts.values()].filter((count) => count > 1).length } };
 }
 
 export async function addOrganizerCampaign(userId, input) {

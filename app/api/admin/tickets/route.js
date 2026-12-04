@@ -29,7 +29,10 @@ export async function GET(request) {
 
   try {
     const result = await listAdminTickets({ cursor, take });
-    return NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } });
+    const response = process.env.PHYSICAL_TICKETS_ENABLED === "true"
+      ? { ...result, physicalTicketsEnabled: true }
+      : result;
+    return NextResponse.json(response, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     log.error({ err: error, adminId: admin.userId }, "Admin ticket records query failed");
     return NextResponse.json({ error: "Unable to load ticket records." }, { status: 500 });

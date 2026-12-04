@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
@@ -21,6 +21,7 @@ function request(query = "") {
 describe("admin ticket records route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv("PHYSICAL_TICKETS_ENABLED", "false");
     mocks.requireAdmin.mockResolvedValue({ authorized: true, userId: "admin-1" });
     mocks.checkRateLimit.mockResolvedValue({ allowed: true });
     mocks.listAdminTickets.mockResolvedValue({
@@ -33,6 +34,8 @@ describe("admin ticket records route", () => {
       hasMore: false,
     });
   });
+
+  afterEach(() => vi.unstubAllEnvs());
 
   it("returns ticket rows, including rows that have no order relation", async () => {
     const response = await GET(request());
@@ -59,5 +62,13 @@ describe("admin ticket records route", () => {
 
     expect(response.status).toBe(401);
     expect(mocks.listAdminTickets).not.toHaveBeenCalled();
+  });
+
+  it("advertises physical payment reporting only when the feature is enabled", async () => {
+    vi.stubEnv("PHYSICAL_TICKETS_ENABLED", "true");
+
+    const response = await GET(request());
+
+    expect(await response.json()).toMatchObject({ physicalTicketsEnabled: true });
   });
 });

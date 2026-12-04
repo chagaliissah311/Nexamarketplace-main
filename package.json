@@ -34,6 +34,7 @@
     "test:ci": "npm run test:architecture && vitest run --pool=threads --maxWorkers=1",
     "test:stay-integration": "node scripts/run-stay-integration.mjs",
     "test:stay-e2e": "node scripts/run-stay-playwright.mjs",
+    "test:physical-tickets-e2e": "node scripts/run-physical-ticket-playwright.mjs",
     "db:stay-test-status": "node scripts/run-stay-integration.mjs status",
     "db:stay-test-deploy": "node scripts/run-stay-integration.mjs deploy",
     "db:stay-test-cleanup-check": "node scripts/run-stay-integration.mjs cleanup-check",

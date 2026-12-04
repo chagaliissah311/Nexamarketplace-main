@@ -41,12 +41,22 @@ export async function POST(request) {
     const body = await request.json();
     const ticketCode = body?.ticketCode?.toString().trim();
     const result = await checkInTicket(userId, ticketCode, body?.eventId);
+    if (result?.alreadyUsed) {
+      return NextResponse.json({
+        ok: false,
+        alreadyUsed: true,
+        checkedInAt: result.checkedInAt,
+        ticket: result.ticket,
+      }, { status: 409 });
+    }
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
     if (error?.message === "TICKET_ALREADY_USED" || error?.code === "P2002") {
       return NextResponse.json({ error: "Ticket already checked in" }, { status: 409 });
     }
     if (error?.message === "TICKET_NOT_ACTIVE") return NextResponse.json({ error: "Ticket is not active and cannot be checked in yet" }, { status: 409 });
+    if (error?.message === "TICKET_UNPAID") return NextResponse.json({ error: "UNPAID", status: "UNPAID" }, { status: 409 });
+    if (error?.message === "TICKET_VOIDED") return NextResponse.json({ error: "VOIDED", status: "VOID" }, { status: 409 });
 
     if (error?.message === "TICKET_CODE_REQUIRED") return NextResponse.json({ error: "Ticket code is required" }, { status: 400 });
     if (error?.message === "TICKET_NOT_FOUND") return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
