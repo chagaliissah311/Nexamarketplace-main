@@ -66,7 +66,7 @@ export default function TicketSheetDownloadButton({ eventId, tierId, eventTitle,
           const url = URL.createObjectURL(blob);
           const link = document.createElement("a");
           link.href = url;
-          link.download = payFirstPdfFilename(codesPayload.tier.name, codesPayload.batchNumber, partNumber);
+          link.download = payFirstPdfFilename(codesPayload.event.title, codesPayload.tier.name, codesPayload.batchNumber, partNumber);
           document.body.appendChild(link);
           link.click();
           link.remove();
