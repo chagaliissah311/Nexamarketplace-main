@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   initiate: vi.fn(),
   storeCallback: vi.fn(),
   verifyAttempt: vi.fn(),
+  after: vi.fn(),
   send: vi.fn(),
   requireAdmin: vi.fn(),
 }));
@@ -18,6 +19,10 @@ vi.mock("@/modules/ticketing", () => ({
   verifyPhysicalTicketPaymentAttempt: mocks.verifyAttempt,
 }));
 vi.mock("@/lib/adminAuth", () => ({ requireAdmin: mocks.requireAdmin }));
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal()),
+  after: mocks.after,
+}));
 import { POST as initiatePost } from "@/app/api/physical-tickets/public/pay/route.js";
 import { POST as callbackPost } from "@/app/api/physical-tickets/payhero/callback/route.js";
 import { POST as adminRecheckPost } from "@/app/api/admin/physical-tickets/recheck/route.js";
@@ -35,6 +40,7 @@ beforeEach(() => {
   mocks.initiate.mockResolvedValue({ attemptId: "attempt-1", status: "PENDING" });
   mocks.storeCallback.mockResolvedValue({ handled: true, attemptId: "attempt-1" });
   mocks.send.mockResolvedValue({});
+  mocks.after.mockReset();
   mocks.verifyAttempt.mockResolvedValue({ handled: true, settled: false, status: "PENDING" });
   mocks.requireAdmin.mockResolvedValue({ authorized: true, userId: "admin-1" });
 });
@@ -93,7 +99,7 @@ describe("PayHero callback route", () => {
     expect(response.status).toBe(404);
   });
 
-  it("stores callback data and queues verification without settling in the request", async () => {
+  it("stores callback data, queues Inngest, and schedules post-response verification", async () => {
     const payload = { response: { ExternalReference: "attempt-1" } };
     const response = await callbackPost(jsonRequest("https://example.test/api/physical-tickets/payhero/callback", payload));
     expect(response.status).toBe(200);
@@ -102,6 +108,10 @@ describe("PayHero callback route", () => {
       name: "physical-ticket/payment.verify",
       data: { attemptId: "attempt-1" },
     });
+    expect(mocks.verifyAttempt).not.toHaveBeenCalled();
+    expect(mocks.after).toHaveBeenCalledOnce();
+    await mocks.after.mock.calls[0][0]();
+    expect(mocks.verifyAttempt).toHaveBeenCalledWith("attempt-1");
   });
 
   it("returns 200 for unknown references and does not enqueue work", async () => {

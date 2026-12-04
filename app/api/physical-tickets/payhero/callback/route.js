@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { inngest } from "@/inngest/client";
 import logger from "@/lib/logger";
-import { storePhysicalTicketCallback } from "@/modules/ticketing";
+import { storePhysicalTicketCallback, verifyPhysicalTicketPaymentAttempt } from "@/modules/ticketing";
 
 export const dynamic = "force-dynamic";
 const log = logger.child({ route: "/api/physical-tickets/payhero/callback" });
@@ -31,6 +31,16 @@ export async function POST(request) {
       } catch {
         log.error({ action: "enqueue_verification" }, "Unable to queue physical ticket payment verification");
       }
+      after(async () => {
+        try {
+          const verification = await verifyPhysicalTicketPaymentAttempt(result.attemptId);
+          if (!verification.settled && !verification.alreadyPaid) {
+            log.warn({ action: "callback_verification", status: verification.status || "PENDING" }, "Physical ticket payment still needs reconciliation");
+          }
+        } catch {
+          log.error({ action: "callback_verification" }, "Unable to verify physical ticket payment after callback");
+        }
+      });
     }
     return NextResponse.json({ received: true }, { status: 200 });
   } catch {
