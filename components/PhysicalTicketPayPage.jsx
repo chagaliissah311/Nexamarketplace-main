@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+
+async function fetchPhysicalTicketStatus(shortCode) {
+  const response = await fetch(
+    `/api/physical-tickets/public/status?code=${encodeURIComponent(shortCode)}`,
+    { cache: "no-store" },
+  );
+  if (!response.ok) throw new Error("Payment status could not be refreshed.");
+  return response.json();
+}
 
 function formatEventStart(value) {
   return new Intl.DateTimeFormat("en-KE", {
@@ -21,10 +29,12 @@ function formatPrice(value) {
 }
 
 export default function PhysicalTicketPayPage({ ticket }) {
-  const router = useRouter();
   const [phone, setPhone] = useState("");
   const [paymentStatus, setPaymentStatus] = useState(ticket.paymentStatus);
   const [submitting, setSubmitting] = useState(false);
+  const [refreshingStatus, setRefreshingStatus] = useState(false);
+  const [pollTimedOut, setPollTimedOut] = useState(false);
+  const [lastAttemptFailed, setLastAttemptFailed] = useState(false);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -34,32 +44,72 @@ export default function PhysicalTicketPayPage({ ticket }) {
   useEffect(() => {
     if (paymentStatus !== "PENDING") return undefined;
     let elapsed = 0;
+    let active = true;
     const timer = window.setInterval(async () => {
       elapsed += 3_000;
       try {
-        const response = await fetch(
-          `/api/physical-tickets/public/status?code=${encodeURIComponent(ticket.shortCode)}`,
-          { cache: "no-store" },
-        );
-        if (response.ok) {
-          const payload = await response.json();
-          if (["PAID", "VOID", "UNPAID"].includes(payload.status)) {
-            setPaymentStatus(payload.status);
-            if (payload.status === "PAID") setMessage("Payment confirmed.");
-            if (payload.status === "VOID") setMessage("This ticket is no longer valid.");
+        const payload = await fetchPhysicalTicketStatus(ticket.shortCode);
+        if (!active) return;
+        if (["PAID", "VOID", "UNPAID"].includes(payload.status)) {
+          setPaymentStatus(payload.status);
+          setPollTimedOut(false);
+          if (payload.status === "PAID") {
+            setPhone("");
+            setMessage("Payment confirmed.");
+          }
+          if (payload.status === "VOID") setMessage("This ticket is no longer valid.");
+          if (payload.status === "UNPAID") {
+            setLastAttemptFailed(true);
+            setMessage("Payment was not completed or confirmed. You can send the M-Pesa prompt again.");
           }
         }
       } catch {}
-      if (elapsed >= 90_000) window.clearInterval(timer);
+      if (elapsed >= 90_000) {
+        window.clearInterval(timer);
+        if (active) setPollTimedOut(true);
+      }
     }, 3_000);
-    return () => window.clearInterval(timer);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, [paymentStatus, ticket.shortCode]);
+
+  async function refreshPaymentStatus() {
+    if (refreshingStatus) return;
+    setRefreshingStatus(true);
+    try {
+      const payload = await fetchPhysicalTicketStatus(ticket.shortCode);
+      if (payload.status === "PAID") {
+        setPaymentStatus("PAID");
+        setPhone("");
+        setPollTimedOut(false);
+        setMessage("Payment confirmed.");
+      } else if (payload.status === "VOID") {
+        setPaymentStatus("VOID");
+        setMessage("This ticket is no longer valid.");
+      } else if (payload.status === "UNPAID") {
+        setPaymentStatus("UNPAID");
+        setPollTimedOut(false);
+        setLastAttemptFailed(true);
+        setMessage("Payment was not completed or confirmed. You can send the M-Pesa prompt again.");
+      } else {
+        setMessage("Payment is still being confirmed. Check your phone to approve the request.");
+      }
+    } catch (error) {
+      setMessage(error.message || "Payment status could not be refreshed.");
+    } finally {
+      setRefreshingStatus(false);
+    }
+  }
 
   async function startPayment(event) {
     event.preventDefault();
     if (submitting) return;
     setSubmitting(true);
     setMessage("");
+    setLastAttemptFailed(false);
+    setPollTimedOut(false);
     try {
       const response = await fetch("/api/physical-tickets/public/pay", {
         method: "POST",
@@ -70,7 +120,6 @@ export default function PhysicalTicketPayPage({ ticket }) {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Payment could not be started.");
       setPaymentStatus("PENDING");
-      setPhone("");
       setMessage("Payment request sent. Check your phone to approve it.");
     } catch (error) {
       setMessage(error.message || "Payment could not be started. Try again.");
@@ -111,18 +160,26 @@ export default function PhysicalTicketPayPage({ ticket }) {
           placeholder="07XX XXX XXX"
         />
         <button type="submit" disabled={submitting || !phone.trim()} className="ui-button ui-button-primary w-full">
-          {submitting ? "Sending request…" : `Pay ${formatPrice(ticket.amountKes)} with M-Pesa`}
+          {submitting
+            ? "Sending request…"
+            : lastAttemptFailed
+              ? "Retry M-Pesa payment prompt"
+              : `Pay ${formatPrice(ticket.amountKes)} with M-Pesa`}
         </button>
       </form>}
 
       {!ticket.isVoided && paymentStatus === "PENDING" && <div className="mt-6 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
-        <p>Payment is being confirmed. Approve the request on your phone, then refresh this page.</p>
-        <button type="button" onClick={() => router.refresh()} className="mt-3 font-semibold underline">Refresh payment status</button>
+        <p>{pollTimedOut
+          ? "Payment is still awaiting confirmation. Approve it on your phone, or check the status again."
+          : "Payment is being confirmed. Approve the request on your phone."}</p>
+        <button type="button" onClick={refreshPaymentStatus} disabled={refreshingStatus} className="mt-3 font-semibold underline disabled:opacity-60">
+          {refreshingStatus ? "Checking…" : "Check payment status"}
+        </button>
       </div>}
       {!ticket.isVoided && paymentStatus === "PAID" && <p className="mt-6 rounded-xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">Payment confirmed. Keep this page and your ticket code for entry.</p>}
       {(ticket.isVoided || paymentStatus === "VOID") && <p className="mt-6 rounded-xl bg-rose-50 p-4 text-sm font-semibold text-rose-800">This ticket is no longer available for payment.</p>}
       {!ticket.isVoided && paymentStatus === "UNPAID" && !canPay && <p className="mt-6 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">Online payment is unavailable for this ticket. Contact the event organizer.</p>}
-      {message && <p role="status" className="mt-4 text-sm text-slate-700">{message}</p>}
+      {message && <p role={lastAttemptFailed ? "alert" : "status"} className={`mt-4 text-sm ${lastAttemptFailed ? "font-semibold text-rose-700" : "text-slate-700"}`}>{message}</p>}
     </section>
   </main>;
 }
