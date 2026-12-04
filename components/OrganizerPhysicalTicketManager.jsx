@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Ban, CircleDollarSign, Trash2 } from "lucide-react";
+import { Ban, CircleDollarSign, RefreshCw, Trash2 } from "lucide-react";
 
 function isPayFirstTicket(ticket) {
   return Boolean(ticket.shortCode && ticket.paymentStatus && ticket.physicalBatch?.tierPriceKes != null);
@@ -66,6 +66,32 @@ export default function OrganizerPhysicalTicketManager({ events, onChanged }) {
   async function markCashPaid(ticket) {
     if (!window.confirm(`Confirm that cash was received for ticket ${ticket.shortCode}?`)) return;
     await sendAction("cash-paid", { ticketId: ticket.id }, (result) => `Cash payment recorded for ${result.shortCode}.`);
+  }
+
+  async function recheckPayment(ticket) {
+    setBusyAction(ticket.id);
+    setMessage("");
+    try {
+      const response = await fetch("/api/organizer/physical-tickets/actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "recheck-payment", ticketId: ticket.id }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Unable to re-check this payment.");
+      if (result.settled || result.status === "SUCCESS") {
+        setMessage(`Payment confirmed for ${ticket.shortCode}.`);
+      } else if (["FAILED", "CANCELLED", "TIMEOUT"].includes(result.status)) {
+        setMessage(`Payment was not completed for ${ticket.shortCode}; the ticket is available to retry.`);
+      } else {
+        setMessage(`Payment for ${ticket.shortCode} is still being verified. Re-check shortly.`);
+      }
+      await onChanged?.();
+    } catch (error) {
+      setMessage(error.message || "Unable to re-check this payment.");
+    } finally {
+      setBusyAction("");
+    }
   }
 
   async function voidTicket(ticket) {
@@ -172,6 +198,9 @@ export default function OrganizerPhysicalTicketManager({ events, onChanged }) {
                     <td className="space-x-2 whitespace-nowrap p-3">
                       {cashPayable && <button type="button" disabled={busyAction === ticket.id} onClick={() => markCashPaid(ticket)} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-700 disabled:opacity-50">
                         <CircleDollarSign className="h-3.5 w-3.5" />{busyAction === ticket.id ? "Saving…" : "Cash paid"}
+                      </button>}
+                      {payFirst && ticket.paymentStatus === "PENDING" && <button type="button" disabled={busyAction === ticket.id} onClick={() => recheckPayment(ticket)} className="inline-flex items-center gap-1 rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-900 disabled:opacity-50">
+                        <RefreshCw className={`h-3.5 w-3.5 ${busyAction === ticket.id ? "animate-spin" : ""}`} />{busyAction === ticket.id ? "Checking…" : "Re-check payment"}
                       </button>}
                       {voidable && <button type="button" disabled={busyAction === ticket.id} onClick={() => voidTicket(ticket)} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 disabled:opacity-50">
                         <Ban className="h-3.5 w-3.5" />Void

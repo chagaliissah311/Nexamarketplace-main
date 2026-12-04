@@ -1,4 +1,4 @@
-export { canCheckInTicket, checkInTicket, deleteOrganizerPhysicalTicket, finalizePhysicalTicketBatch, getEventOperations, getOrganizerTicket, getOrganizerTicketSheet, getOwnedTicket, getPhysicalTicketBatchForIssue, getPhysicalTicketMoneyReport, listAdminTickets, markPhysicalTicketCashPaid, preparePhysicalTicketBatch, resendOwnedTicket, transferOwnedTicket, voidPhysicalTicket, voidPhysicalTicketBatch } from "./ticketing.service.js";
+export { canCheckInTicket, checkInTicket, deleteOrganizerPhysicalTicket, finalizePhysicalTicketBatch, getEventOperations, getOrganizerTicket, getOrganizerTicketSheet, getOwnedTicket, getPhysicalTicketBatchForIssue, getPhysicalTicketMoneyReport, listAdminTickets, markPhysicalTicketCashPaid, preparePhysicalTicketBatch, recheckPhysicalTicketPayment, resendOwnedTicket, transferOwnedTicket, voidPhysicalTicket, voidPhysicalTicketBatch } from "./ticketing.service.js";
 export {
   getPhysicalTicketPublicSummary,
   initiatePhysicalTicketPayment,

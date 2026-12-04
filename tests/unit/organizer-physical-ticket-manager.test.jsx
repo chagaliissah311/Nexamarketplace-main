@@ -93,4 +93,30 @@ describe("OrganizerPhysicalTicketManager", () => {
       }),
     ));
   });
+
+  it("rechecks payment for a pending pay-first ticket", async () => {
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ handled: true, settled: true, status: "SUCCESS" }),
+    });
+    const onChanged = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    render(<OrganizerPhysicalTicketManager
+      events={eventWithTickets([payFirstTicket({ paymentStatus: "PENDING", _count: { physicalPaymentAttempts: 1 } })])}
+      onChanged={onChanged}
+    />);
+
+    fireEvent.click(screen.getByText("Test event", { selector: "summary" }));
+    fireEvent.click(screen.getByRole("button", { name: /re-check payment/i }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(
+      "/api/organizer/physical-tickets/actions",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ action: "recheck-payment", ticketId: "ticket-1" }),
+      }),
+    ));
+    expect(await screen.findByText("Payment confirmed for CGT-ABCD-EFGH.")).toBeTruthy();
+    expect(onChanged).toHaveBeenCalledOnce();
+  });
 });
