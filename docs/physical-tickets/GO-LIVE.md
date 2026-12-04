@@ -1,39 +1,31 @@
 # Physical Ticket Go-Live Checklist
 
-## Before deployment
+Follow these steps in order. Do not turn on `PHYSICAL_TICKETS_ENABLED` until step f.
 
-- Confirm the live Campus Got Talent Event venue is exactly `Forestry Grounds, University of Eldoret Main Campus` and the stored start time is correct in Africa/Nairobi.
-- Confirm migration `20261203120000_add_physical_ticket_payments` is applied and `prisma migrate status` reports up to date.
-- Confirm the 33 existing physical tickets and 6 batches remain legacy, with `paymentStatus = NULL`.
-- Confirm only ACTIVE tiers with saved prices are used.
-- Configure Vercel environment variables by name: `PHYSICAL_TICKETS_ENABLED`, existing PayHero variables, `NEXT_PUBLIC_BASE_URL`, Clerk, Redis, and Sentry variables.
-- Keep `PHYSICAL_TICKETS_ENABLED=false` for the initial deployment.
-- Confirm callback URL is the public physical-ticket callback route and no secrets are in client code.
+## Launch order
 
-## Preview test
+a. In Vercel, set `NEXT_PUBLIC_BASE_URL` to the real production HTTPS domain, then redeploy so the URL is included in the build. This value is baked in at build time.
 
-1. Deploy the branch to preview without enabling the feature flag.
-2. Verify legacy batches and tickets still use the old server PDF and gate behavior.
-3. Set `PHYSICAL_TICKETS_ENABLED=true` only in the preview environment.
-4. Create the smallest possible pay-first batch.
-5. Open `/t/<shortCode>` and verify the event name, venue, date, tier, and saved price.
-6. Make one real small M-Pesa payment.
-7. Confirm callback verification, Paid status, and no duplicate receipt settlement.
-8. Scan the ticket once to admit it, then scan again to confirm Already Used.
-9. Test an unpaid ticket: the gate must refuse it without consuming it.
+b. Merge the pull request. In Vercel → Deployments, confirm that the new Production deployment is **Ready**. The GitHub deploy workflow may fail separately on pre-existing tests; verify the Vercel Production deployment itself.
 
-## Production rollout
+c. Keep `PHYSICAL_TICKETS_ENABLED=false`. Smoke-test an event page, organizer check-in, a legacy ticket download, and the admin orders page.
 
-1. Deploy with `PHYSICAL_TICKETS_ENABLED=false`.
-2. Run smoke checks against legacy, online, and physical legacy flows.
-3. Flip the preview flag only after real preview payment passes.
-4. Flip `PHYSICAL_TICKETS_ENABLED=true` in production.
-5. Monitor Sentry and PayHero attempts without exposing PII.
-6. Start with one small batch and reconcile the report immediately.
+d. Sync Inngest and confirm `reconcile-physical-ticket-payments` appears and is enabled. With the feature flag off, the function returns immediately without querying the database.
 
-## Rollback
+e. Check the real Campus Got Talent event record. Set the venue to exactly `Forestry Grounds, University of Eldoret Main Campus`. Compare its start time with the poster and confirm it is 9:30 AM Nairobi time.
 
-1. Set `PHYSICAL_TICKETS_ENABLED=false`.
-2. Legacy and online flows return to their existing behavior.
-3. Use a Neon restore branch before any data rollback SQL.
-4. Follow `ROLLBACK.md` only after backup and verification.
+f. Create a hidden, unpublished test event with one Student tier at the lowest allowed price. Set `PHYSICAL_TICKETS_ENABLED=true` in Vercel and redeploy. Create 10 tickets; download the PDF and confirm it shows the real domain. Scan and pay for one ticket. Confirm it becomes PAID, admits once, and a second scan says `ALREADY USED`. Void the other nine tickets.
+
+g. For that real payment, query PayHero's transaction-status endpoint with the saved `payheroReference`. Capture the actual response, blanking the phone and receipt, and record its fields and values (with personal data removed) in `OPERATIONS.md`. Do not infer the response shape from a mock.
+
+h. Print **one** real sheet. Scan it from a different phone and confirm the QR opens the production ticket page. Only then print the rest.
+
+i. The 33 legacy tickets have no pay-first payment status and continue to admit without a payment check. For an unused, unchecked legacy ticket, an authorized organizer can delete it from event operations, then issue a replacement through the existing legacy ticket generator. Deletion is refused for checked-in tickets. There is no supported legacy-ticket void action in this app; do not edit the database to void one. Keep checked-in records and coordinate any exceptional replacement with the event owner.
+
+j. To roll back, set `PHYSICAL_TICKETS_ENABLED=false` and redeploy. Restore a Neon backup only as a last resort. Never edit the applied migration.
+
+## Before enabling payments
+
+- Keep PayHero credentials server-side and confirm the physical callback URL is reachable over HTTPS.
+- Use the matching event, tier, and test price; do not use a real attendee list for the hidden test event.
+- Follow the payment verification instructions in `OPERATIONS.md` and watch Sentry for duplicate-receipt alerts.

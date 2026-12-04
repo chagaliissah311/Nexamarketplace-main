@@ -43,6 +43,10 @@ PayHero's transaction-status endpoint is queried only with the `payheroReference
 
 Residual risk: this relies on PayHero's status endpoint accurately reporting the transaction associated with the stored initiate reference. When the endpoint omits amount and receipt, the callback receipt is only a fallback identifier, not evidence of payment; reconciliation or an operator must resolve missing provider data.
 
+## Live PayHero response capture
+
+Not yet captured: no real physical-ticket payment has been made in this environment. During the hidden-event test, query PayHero with the attempt's saved `payheroReference`, remove the phone and receipt from the captured response, and replace this note with the actual response fields and which of `Amount` and `MpesaReceiptNumber` it includes. Do not fill this section from mocked test data or include credentials or personal data.
+
 1. Use Re-check payment on the PENDING attempt.
 2. QUEUED attempts older than 2 minutes are reconciled in Inngest.
 3. Attempts older than 30 minutes time out and release the ticket to UNPAID if no other attempt succeeded.

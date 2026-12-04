@@ -61,6 +61,6 @@ export const { GET, POST, PUT } = serve({
     expireStayPaymentHolds,
     confirmStayBookingEmail,
     reconcileStaleStayPayments,
-    ...(process.env.PHYSICAL_TICKETS_ENABLED === "true" ? [reconcilePhysicalTicketPayments] : []),
+    reconcilePhysicalTicketPayments,
   ],
 });

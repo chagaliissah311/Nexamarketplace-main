@@ -23,7 +23,6 @@ export default function TicketSheetDownloadButton({ eventId, tierId, eventTitle,
     setError("");
     setMessage("");
     try {
-      validatePhysicalTicketQrBaseUrl(process.env.NEXT_PUBLIC_BASE_URL);
       requestId.current ||= localStorage.getItem(requestStorageKey) || crypto.randomUUID();
       localStorage.setItem(requestStorageKey, requestId.current);
       const response = await fetch("/api/organizer/physical-tickets/batches", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventId, tierId, quantity: Number(quantity), requestId: requestId.current }) });
