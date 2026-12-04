@@ -89,6 +89,32 @@ export function findCheckInActor(userId) {
   return prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
 }
 
+export function findPhysicalTicketForRecheck(ticketId, userId) {
+  return prisma.ticket.findUnique({
+    where: { id: ticketId },
+    select: {
+      id: true,
+      shortCode: true,
+      paymentStatus: true,
+      voidedAt: true,
+      physicalBatchId: true,
+      event: {
+        select: {
+          store: { select: { userId: true } },
+          staff: { where: { userId, isActive: true }, select: { id: true } },
+        },
+      },
+      physicalBatch: { select: { tierPriceKes: true, status: true, voidedAt: true } },
+      physicalPaymentAttempts: {
+        where: { status: { in: ["INITIATED", "QUEUED"] } },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { id: true, status: true },
+      },
+    },
+  });
+}
+
 export async function readPhysicalTicketMoneyReport(eventId) {
   const event = await prisma.event.findUnique({
     where: { id: eventId },

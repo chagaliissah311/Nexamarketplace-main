@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { consumeTicket, createPhysicalTicketBatch, deleteOrganizerPhysicalTicketRecord, findCheckInActor, findEventForPhysicalIssuance, findEventOperations, findEventTicketSheet, findOrganizerTicket, findOwnedTicket, findPhysicalTicketBatch, findPhysicalTicketBatchByRequest, findTicketForCheckIn, findTicketRecipient, markPhysicalTicketBatchReady, markPhysicalTicketCashPaidRecord, markTicketResent, readAdminTickets, readPhysicalTicketMoneyReport, recordPhysicalTicketScanAudit, transferTicket, voidPhysicalTicketBatchRecord, voidPhysicalTicketRecord } from "./ticketing.repository.js";
+import { consumeTicket, createPhysicalTicketBatch, deleteOrganizerPhysicalTicketRecord, findCheckInActor, findEventForPhysicalIssuance, findEventOperations, findEventTicketSheet, findOrganizerTicket, findOwnedTicket, findPhysicalTicketBatch, findPhysicalTicketBatchByRequest, findPhysicalTicketForRecheck, findTicketForCheckIn, findTicketRecipient, markPhysicalTicketBatchReady, markPhysicalTicketCashPaidRecord, markTicketResent, readAdminTickets, readPhysicalTicketMoneyReport, recordPhysicalTicketScanAudit, transferTicket, voidPhysicalTicketBatchRecord, voidPhysicalTicketRecord } from "./ticketing.repository.js";
 import { sendTicketEmail } from "@/lib/ticketEmail";
 import { createTicketQrCode } from "@/lib/ticketQr";
 import { createPhysicalTicketShortCodes } from "./physical-ticket-codes.js";
+import { verifyPhysicalTicketPaymentAttempt } from "./physical-ticket-payments.service.js";
 
 export function canCheckInTicket(actor, ticket, userId) {
   return actor?.role === "ADMIN" || ticket?.event?.store?.userId === userId || Boolean(ticket?.event?.staff?.length);
@@ -194,6 +195,26 @@ export async function markPhysicalTicketCashPaid(userId, ticketId) {
     userId,
     actor.role === "ADMIN",
   );
+}
+
+export async function recheckPhysicalTicketPayment(userId, ticketId) {
+  if (process.env.PHYSICAL_TICKETS_ENABLED !== "true") throw new Error("PHYSICAL_TICKETS_DISABLED");
+  const normalizedTicketId = normalizePhysicalTicketOperationId(ticketId);
+  const [actor, ticket] = await Promise.all([
+    findCheckInActor(userId),
+    findPhysicalTicketForRecheck(normalizedTicketId, userId),
+  ]);
+  if (!ticket || !ticket.shortCode || ticket.paymentStatus == null || !ticket.physicalBatch?.tierPriceKes) {
+    throw new Error("TICKET_NOT_FOUND");
+  }
+  if (!canCheckInTicket(actor, { event: ticket.event }, userId)) throw new Error("TICKET_FORBIDDEN");
+  if (ticket.paymentStatus === "PAID") return { handled: true, settled: true, status: "SUCCESS" };
+  if (ticket.paymentStatus !== "PENDING" || ticket.voidedAt || ticket.physicalBatch.voidedAt) {
+    throw new Error("PHYSICAL_TICKET_NOT_PENDING");
+  }
+  const attempt = ticket.physicalPaymentAttempts[0];
+  if (!attempt) throw new Error("TICKET_PAYMENT_ATTEMPT_NOT_FOUND");
+  return verifyPhysicalTicketPaymentAttempt(attempt.id);
 }
 
 export async function voidPhysicalTicket(userId, ticketId, reason) {
