@@ -366,4 +366,29 @@ describe("physical ticket callback verification", () => {
     });
     expect(mocks.db.physicalTicketPaymentAttempt.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 10 }));
   });
+
+  it("settles an old queued attempt when PayHero confirms success before considering timeout", async () => {
+    const now = new Date();
+    const tx = createTx();
+    mocks.db.$transaction.mockImplementation((work) => work(tx));
+    mocks.db.physicalTicketPaymentAttempt.findMany.mockResolvedValueOnce([
+      { id: attempt.id, createdAt: new Date(now.getTime() - 45 * 60_000) },
+    ]);
+
+    await expect(reconcileStalePhysicalTicketPayments({ now })).resolves.toMatchObject({
+      checked: 1,
+      hasMore: false,
+    });
+
+    expect(mocks.getStatus).toHaveBeenCalledWith(attempt.payheroReference);
+    expect(tx.ticket.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ paymentStatus: "PAID", paymentMethod: "MPESA" }),
+    }));
+    expect(tx.physicalTicketPaymentAttempt.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ status: "SUCCESS" }),
+    }));
+    expect(tx.physicalTicketPaymentAttempt.updateMany).not.toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ status: "TIMEOUT" }),
+    }));
+  });
 });
