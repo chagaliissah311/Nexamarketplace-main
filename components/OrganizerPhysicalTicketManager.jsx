@@ -18,6 +18,7 @@ function formatKes(value) {
 export default function OrganizerPhysicalTicketManager({ events, onChanged }) {
   const [busyAction, setBusyAction] = useState("");
   const [message, setMessage] = useState("");
+  const [reportBusyEventId, setReportBusyEventId] = useState("");
   const ticketEvents = (events || []).map((event) => ({
     ...event,
     physicalTickets: (event.tickets || []).filter((ticket) => ticket.physicalBatchId),
@@ -83,6 +84,35 @@ export default function OrganizerPhysicalTicketManager({ events, onChanged }) {
     ));
   }
 
+  async function downloadReport(eventId) {
+    setReportBusyEventId(eventId);
+    setMessage("");
+    try {
+      const response = await fetch(
+        `/api/organizer/physical-tickets/report?eventId=${encodeURIComponent(eventId)}&format=csv`,
+        { cache: "no-store" },
+      );
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || "Unable to export the money report.");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `physical-ticket-report-${eventId}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setMessage("Money report downloaded.");
+    } catch (error) {
+      setMessage(error.message || "Unable to export the money report.");
+    } finally {
+      setReportBusyEventId("");
+    }
+  }
+
   return <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5">
     <h2 className="font-bold text-slate-900">Generated physical tickets</h2>
     <p className="mt-1 text-sm text-slate-500">Legacy physical tickets can be deleted only before use. Pay-first tickets can be marked paid in cash or voided; paid, pending, or attempted tickets cannot be deleted.</p>
@@ -105,6 +135,9 @@ export default function OrganizerPhysicalTicketManager({ events, onChanged }) {
         return <details key={event.id} className="overflow-hidden rounded-xl border border-slate-200">
           <summary className="cursor-pointer bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-900">{event.title} <span className="ml-2 text-xs font-normal text-slate-500">{event.physicalTickets.length} physical tickets</span></summary>
           <div className="space-y-3 p-3">
+          <button type="button" disabled={reportBusyEventId === event.id} onClick={() => downloadReport(event.id)} className="inline-flex items-center rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50">
+            {reportBusyEventId === event.id ? "Preparing report…" : "Download money report"}
+          </button>
             {[...batches.values()].map((batch) => {
               const voidable = !batch.voidedAt && batch.tickets.every((ticket) => ticket.status === "ACTIVE" && ticket.paymentStatus !== "VOID");
               return <div key={batch.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 p-3 text-sm">

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { consumeTicket, createPhysicalTicketBatch, deleteOrganizerPhysicalTicketRecord, findCheckInActor, findEventForPhysicalIssuance, findEventOperations, findEventTicketSheet, findOrganizerTicket, findOwnedTicket, findPhysicalTicketBatch, findPhysicalTicketBatchByRequest, findTicketForCheckIn, findTicketRecipient, markPhysicalTicketBatchReady, markPhysicalTicketCashPaidRecord, markTicketResent, readAdminTickets, recordPhysicalTicketScanAudit, transferTicket, voidPhysicalTicketBatchRecord, voidPhysicalTicketRecord } from "./ticketing.repository.js";
+import { consumeTicket, createPhysicalTicketBatch, deleteOrganizerPhysicalTicketRecord, findCheckInActor, findEventForPhysicalIssuance, findEventOperations, findEventTicketSheet, findOrganizerTicket, findOwnedTicket, findPhysicalTicketBatch, findPhysicalTicketBatchByRequest, findTicketForCheckIn, findTicketRecipient, markPhysicalTicketBatchReady, markPhysicalTicketCashPaidRecord, markTicketResent, readAdminTickets, readPhysicalTicketMoneyReport, recordPhysicalTicketScanAudit, transferTicket, voidPhysicalTicketBatchRecord, voidPhysicalTicketRecord } from "./ticketing.repository.js";
 import { sendTicketEmail } from "@/lib/ticketEmail";
 import { createTicketQrCode } from "@/lib/ticketQr";
 import { createPhysicalTicketShortCodes } from "./physical-ticket-codes.js";
@@ -73,6 +73,15 @@ export async function getEventOperations(userId, eventId) {
   if (!event) throw new Error("EVENT_NOT_FOUND");
   if (actor?.role !== "ADMIN" && event.store?.userId !== userId && !event.staff.length) throw new Error("TICKET_FORBIDDEN");
   return { event: { id: event.id, title: event.title, venue: event.venue, startsAt: event.startsAt }, canIssuePhysicalTickets: actor?.role === "ADMIN" || event.store?.userId === userId, ticketTiers: event.ticketTiers.map((tier) => ({ ...tier, price: Number(tier.price) })), counts: { issued: event._count.tickets, checkedIn: event._count.checkIns, remaining: Math.max(event._count.tickets - event._count.checkIns, 0) }, tickets };
+}
+
+export async function getPhysicalTicketMoneyReport(userId, eventId) {
+  const [actor, result] = await Promise.all([findCheckInActor(userId), readPhysicalTicketMoneyReport(eventId)]);
+  if (!result) throw new Error("EVENT_NOT_FOUND");
+  if (actor?.role !== "ADMIN" && result.event.store?.userId !== userId) {
+    throw new Error("ORGANIZER_PERMISSION_REQUIRED");
+  }
+  return { eventId: result.event.id, eventTitle: result.event.title, batches: result.report };
 }
 
 export async function preparePhysicalTicketBatch(userId, { eventId, tierId, quantity, requestId, label = null, sellerId = null, payFirst = false }) {

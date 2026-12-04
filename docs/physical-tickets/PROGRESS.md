@@ -85,9 +85,21 @@ Status: complete
 - Scan audits record admitted, unpaid, already-used, invalid, and voided outcomes.
 - Focused gate tests passed (27/27). Full suite remains at the exact baseline 37 failing files / 89 failing tests, with no new failing file. Full lint remains at the baseline 8 errors / 28 warnings. Typecheck and production build pass.
 
+## Phase H — Hardening and final audit
+
+Status: complete
+
+- Added names-only environment examples and a guarded test-database Playwright runner.
+- Added operations and go-live documentation, plus rollback instructions.
+- Added the test seed guard and disposable test fixture seed; test migration status is clean and Playwright passes against the distinct test database.
+- Final migration status: 92 migrations found and the application schema is up to date.
+- Final focused validation: 76 physical-ticket unit tests pass and 2 Playwright tests pass.
+- Full Vitest remains at the exact baseline: 37 failing files and 89 failing tests; no new failing test file was added.
+- Production Next.js build passed.
+
 ## Remaining phases
 
-- Phase H — Hardening, operations documentation, and final audit: not started.
+- None.
 
 ## Guardrails
 

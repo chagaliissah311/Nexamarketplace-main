@@ -89,6 +89,63 @@ export function findCheckInActor(userId) {
   return prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
 }
 
+export async function readPhysicalTicketMoneyReport(eventId) {
+  const event = await prisma.event.findUnique({
+    where: { id: eventId },
+    select: { id: true, title: true, store: { select: { userId: true } } },
+  });
+  if (!event) return null;
+
+  const batches = await prisma.ticketBatch.findMany({
+    where: { eventId, tierPriceKes: { not: null } },
+    include: {
+      tier: { select: { id: true, name: true } },
+      tickets: {
+        select: {
+          id: true,
+          status: true,
+          paymentStatus: true,
+          paymentMethod: true,
+          checkIn: { select: { id: true } },
+        },
+      },
+    },
+    orderBy: [{ batchNumber: "asc" }, { createdAt: "asc" }],
+  });
+
+  const report = batches.map((batch) => {
+    const tickets = batch.tickets;
+    const paid = tickets.filter((ticket) => ticket.paymentStatus === "PAID");
+    const mpesa = paid.filter((ticket) => ticket.paymentMethod === "MPESA");
+    const cash = paid.filter((ticket) => ticket.paymentMethod === "CASH");
+    const unpaid = tickets.filter((ticket) => ticket.paymentStatus === "UNPAID");
+    const pending = tickets.filter((ticket) => ticket.paymentStatus === "PENDING");
+    const voided = tickets.filter((ticket) => ticket.paymentStatus === "VOID");
+    const used = tickets.filter((ticket) => ticket.checkIn);
+    const price = Number(batch.tierPriceKes);
+    return {
+      batchId: batch.id,
+      batchNumber: batch.batchNumber,
+      tierId: batch.tier.id,
+      tierName: batch.tier.name,
+      tierPriceKes: price,
+      printed: tickets.length,
+      unpaid: unpaid.length,
+      pending: pending.length,
+      paid: paid.length,
+      mpesaCount: mpesa.length,
+      cashCount: cash.length,
+      used: used.length,
+      voided: voided.length,
+      mpesaTotalKes: mpesa.length * price,
+      cashTotalKes: cash.length * price,
+      paidTotalKes: paid.length * price,
+    };
+  });
+
+  return { event, report };
+}
+
 export function findEventOperations(eventId, userId) {
   return Promise.all([
     prisma.event.findUnique({ where: { id: eventId }, include: { store: { select: { userId: true } }, ticketTiers: { where: { isActive: true }, select: { id: true, name: true, price: true, capacity: true, soldCount: true } }, staff: { where: { userId, isActive: true }, select: { role: true } }, _count: { select: { tickets: true, checkIns: true } } } }),
