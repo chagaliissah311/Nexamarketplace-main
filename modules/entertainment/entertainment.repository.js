@@ -44,8 +44,20 @@ export function recordCampaignClick(eventId, campaign) { return prisma.eventCamp
 export async function findOrganizerWorkspace(userId) {
   const store = await prisma.store.findFirst({ where: { userId, status: "approved" }, select: { id: true, name: true, storeType: true } });
   if (!store) return null;
+  const ticketSelect = {
+    id: true, ticketCode: true, tierId: true, physicalBatchId: true, price: true, status: true, createdAt: true, userId: true, customerLocation: true,
+    ...(process.env.PHYSICAL_TICKETS_ENABLED === "true" ? {
+      shortCode: true,
+      paymentStatus: true,
+      paymentMethod: true,
+      paidAt: true,
+      voidedAt: true,
+      physicalBatch: { select: { tierPriceKes: true, batchNumber: true, label: true, sellerId: true, voidedAt: true } },
+      _count: { select: { physicalPaymentAttempts: true } },
+    } : {}),
+  };
   const [events, orders, coupons] = await Promise.all([
-    prisma.event.findMany({ where: { storeId: store.id }, orderBy: { startsAt: "desc" }, include: { sessions: { orderBy: { startsAt: "asc" } }, ticketTiers: true, tickets: { select: { id: true, ticketCode: true, tierId: true, physicalBatchId: true, price: true, status: true, createdAt: true, userId: true, customerLocation: true } }, checkIns: { select: { id: true } }, campaigns: true } }),
+    prisma.event.findMany({ where: { storeId: store.id }, orderBy: { startsAt: "desc" }, include: { sessions: { orderBy: { startsAt: "asc" } }, ticketTiers: true, tickets: { select: ticketSelect }, checkIns: { select: { id: true } }, campaigns: true } }),
     prisma.order.findMany({ where: { storeId: store.id }, select: { id: true, total: true, isPaid: true, status: true, createdAt: true, coupon: true } }),
     prisma.coupon.findMany({ where: { storeId: store.id }, orderBy: { createdAt: "desc" } }),
   ]);

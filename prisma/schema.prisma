@@ -1533,6 +1533,14 @@ model Ticket {
   physicalBatchId       String?
   userId                String?
   ticketCode            String    @unique
+  shortCode             String?   @unique
+  paymentStatus         PhysicalTicketPaymentStatus?
+  paymentMethod         PhysicalTicketPaymentMethod?
+  paidAt                DateTime?
+  markedPaidBy          String?
+  mpesaReceipt          String?
+  voidedAt              DateTime?
+  usedBy                String?
   price                 Decimal   @db.Decimal(10, 2)
   seatLabel             String?
   qrCode                String?
@@ -1553,8 +1561,11 @@ model Ticket {
   user      User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
   checkIn   EventCheckIn?
   auditLogs EventAuditLog[]
+  physicalPaymentAttempts PhysicalTicketPaymentAttempt[]
+  physicalAudits PhysicalTicketAudit[]
 
   @@index([eventId])
+  @@index([eventId, paymentStatus])
   @@index([tierId])
   @@index([orderId])
   @@index([physicalBatchId])
@@ -1569,6 +1580,12 @@ model TicketBatch {
   createdById String
   requestId   String   @unique
   quantity    Int
+  tierPriceKes Decimal? @db.Decimal(10, 2)
+  batchNumber Int?
+  sellerId    String?
+  label       String?
+  voidedAt    DateTime?
+  voidReason  String?
   status      String   @default("PREPARING")
   createdAt   DateTime @default(now())
   readyAt     DateTime?
@@ -1577,10 +1594,48 @@ model TicketBatch {
   tier      EventTicketTier @relation(fields: [tierId], references: [id], onDelete: Restrict)
   createdBy User           @relation("PhysicalTicketBatchCreator", fields: [createdById], references: [id], onDelete: Restrict)
   tickets   Ticket[]
+  physicalAudits PhysicalTicketAudit[]
 
   @@index([eventId, createdAt])
   @@index([tierId])
   @@index([createdById, createdAt])
+}
+
+model PhysicalTicketPaymentAttempt {
+  id                 String                     @id @default(cuid())
+  ticketId           String
+  phone              String
+  amountKes          Decimal                    @db.Decimal(10, 2)
+  status             PhysicalTicketAttemptStatus
+  payheroReference   String?                    @unique
+  checkoutRequestId  String?
+  resultDesc         String?
+  mpesaReceipt       String?                    @unique
+  rawCallback        Json?
+  createdAt          DateTime                   @default(now())
+  completedAt        DateTime?
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+
+  @@index([ticketId, createdAt])
+  @@index([status, createdAt])
+}
+
+model PhysicalTicketAudit {
+  id        String                 @id @default(cuid())
+  ticketId  String?
+  batchId   String?
+  type      PhysicalTicketAuditType
+  actorId   String?
+  meta      Json                   @default("{}")
+  createdAt DateTime               @default(now())
+
+  ticket Ticket?      @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  batch  TicketBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, createdAt])
+  @@index([batchId, createdAt])
+  @@index([type, createdAt])
 }
 
 model EventCheckIn {
@@ -1974,6 +2029,45 @@ enum ServiceBookingPaymentStatus {
 enum ServiceBookingPaymentResolution {
   CREDIT_SELLER
   REFUND_CONFIRMED
+}
+
+enum PhysicalTicketPaymentStatus {
+  UNPAID
+  PENDING
+  PAID
+  VOID
+}
+
+enum PhysicalTicketPaymentMethod {
+  MPESA
+  CASH
+}
+
+enum PhysicalTicketAttemptStatus {
+  INITIATED
+  QUEUED
+  SUCCESS
+  FAILED
+  CANCELLED
+  TIMEOUT
+}
+
+enum PhysicalTicketAuditType {
+  BATCH_CREATED
+  PAID_MPESA
+  PAID_CASH
+  VOIDED
+  SCAN_ADMITTED
+  SCAN_UNPAID
+  SCAN_ALREADY_USED
+  SCAN_INVALID
+  SCAN_VOIDED
+  ATTEMPT_INITIATED
+  ATTEMPT_QUEUED
+  ATTEMPT_SUCCESS
+  ATTEMPT_FAILED
+  ATTEMPT_CANCELLED
+  ATTEMPT_TIMEOUT
 }
 
 enum Role {
