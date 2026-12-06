@@ -2,11 +2,13 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { getEducationInstitutions } from '@/modules/education/index.js'
 import { educationInstitutions as staticEducationInstitutions } from '@/lib/educationInstitutions'
+import { createShareMetadata } from '@/lib/shareMetadata'
 
-export const metadata = {
+export const metadata = createShareMetadata({
   title: 'Education - NexaAfriqa',
   description: 'Education vertical for courses, institutions, and training.',
-}
+  path: '/education',
+})
 
 export default async function EducationPage() {
   let educationInstitutions = []

@@ -9,6 +9,7 @@ import {
   getInstitutionCourseUnitParams as getStaticUnitParams,
 } from '@/lib/educationInstitutions'
 import { buildPdfProxyUrl } from '@/lib/pdfProxy'
+import { createShareMetadata } from '@/lib/shareMetadata'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,6 +19,28 @@ export async function generateStaticParams() {
   } catch {
     return getStaticUnitParams()
   }
+}
+
+export async function generateMetadata({ params }) {
+  const { slug, course, unit } = await params
+  const path = `/education/institution/${encodeURIComponent(slug)}/courses/${encodeURIComponent(course)}/units/${encodeURIComponent(unit)}`
+  const unitItem = await getInstitutionCourseUnitBySlug(slug, course, unit).catch(() => null)
+  const content = unitItem || getStaticUnitBySlug(slug, course, unit)
+
+  if (!content) {
+    return createShareMetadata({
+      title: 'Course material not found | NexaAfriqa Education',
+      description: 'This course material is unavailable.',
+      path,
+    })
+  }
+
+  return createShareMetadata({
+    title: `${content.title} | NexaAfriqa Education`,
+    description: content.description || `Study ${content.title} with NexaAfriqa Education.`,
+    path,
+    type: 'article',
+  })
 }
 
 export default async function CourseUnitPage({ params }) {

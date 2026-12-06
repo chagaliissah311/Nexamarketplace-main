@@ -1,11 +1,13 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { getApprovedCreators } from '@/modules/creators/index.js'
+import { createShareMetadata } from '@/lib/shareMetadata'
 
-export const metadata = {
+export const metadata = createShareMetadata({
   title: 'Creators - NexaAfriqa',
-  description: 'Discover creators, artists and talent on NexaAfriqa.'
-}
+  description: 'Discover creators, artists and talent on NexaAfriqa.',
+  path: '/creators',
+})
 
 export const dynamic = 'force-dynamic'
 

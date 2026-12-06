@@ -1,7 +1,11 @@
-export const metadata = {
+import { createShareMetadata } from "@/lib/shareMetadata";
+
+export const metadata = createShareMetadata({
   title: "Terms of Service | NexaAfriqa",
-  description: "Terms of Service for NexaAfriqa.",
-};
+  description: "Review the terms for using NexaAfriqa's marketplace, services, and platform features.",
+  path: "/terms-of-service",
+  type: "article",
+});
 
 export default function TermsOfServicePage() {
   return (

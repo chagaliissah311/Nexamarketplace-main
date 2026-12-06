@@ -1,7 +1,10 @@
-export const metadata = {
+import { createShareMetadata } from '@/lib/shareMetadata'
+
+export const metadata = createShareMetadata({
   title: 'Agriculture - NexaAfriqa',
-  description: 'Agriculture vertical for produce, inputs, and services.'
-}
+  description: 'Explore agricultural produce, inputs, and services from local Kenyan providers.',
+  path: '/agriculture',
+})
 
 export default function AgriculturePage() {
   return (

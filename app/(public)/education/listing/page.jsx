@@ -1,11 +1,13 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { educationInstitutions } from '@/lib/educationInstitutions'
+import { createShareMetadata } from '@/lib/shareMetadata'
 
-export const metadata = {
+export const metadata = createShareMetadata({
   title: 'Education Institutions - NexaAfrica',
   description: 'Browse education institutions and view documents for each institution.',
-}
+  path: '/education/listing',
+})
 
 export default function EducationListingPage() {
   return (

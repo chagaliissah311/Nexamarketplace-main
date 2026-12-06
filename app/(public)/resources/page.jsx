@@ -1,7 +1,10 @@
-export const metadata = {
+import { createShareMetadata } from '@/lib/shareMetadata'
+
+export const metadata = createShareMetadata({
   title: 'Resources - NexaAfriqa',
-  description: 'Resources, guides, and support for sellers and creators.'
-}
+  description: 'Resources, guides, and support for sellers and creators.',
+  path: '/resources',
+})
 
 export default function ResourcesPage() {
   return (

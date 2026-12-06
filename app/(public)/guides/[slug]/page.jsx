@@ -3,6 +3,7 @@ import GuideAdminUpload from "@/components/GuideAdminUpload";
 import { notFound } from "next/navigation";
 import { findGuideBySlug } from "@/modules/content/index.js";
 import { buildPdfProxyUrl } from "@/lib/pdfProxy";
+import { createShareMetadata } from "@/lib/shareMetadata";
 
 export const dynamic = "force-dynamic";
 
@@ -151,5 +152,21 @@ const GuidePage = async ({ params }) => {
     </div>
   );
 };
+
+export async function generateMetadata({ params }) {
+  const { slug: rawSlug } = await params;
+  const slug = String(rawSlug || "").trim();
+  const details = guideInfo[slug];
+  const guide = await findGuideBySlug(slug);
+  const title = details?.title || guide?.title || slug.replace(/-/g, " ");
+  const description = details?.intro || guide?.content || "Explore this guide to improve your performance and increase your chances of winning.";
+
+  return createShareMetadata({
+    title: `${title} | NexaAfriqa Guides`,
+    description,
+    path: `/guides/${encodeURIComponent(slug)}`,
+    type: "article",
+  });
+}
 
 export default GuidePage;

@@ -2,12 +2,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { getHomepageConfig, getPublicProfile } from "@/modules/content";
 import { Globe2 } from "lucide-react";
+import { createShareMetadata } from "@/lib/shareMetadata";
 
-export const metadata = {
+export const metadata = createShareMetadata({
   title: "About NexaAfriqa",
-  description:
-    "NexaAfriqa is Africa's entertainment and creator ecosystem — events, stores, auditions, voting, education, and commerce in one trusted platform.",
-};
+  description: "NexaAfriqa is Africa's entertainment and creator ecosystem — events, stores, auditions, voting, education, and commerce in one trusted platform.",
+  path: "/about",
+  type: "article",
+});
 
 export const dynamic = "force-dynamic";
 

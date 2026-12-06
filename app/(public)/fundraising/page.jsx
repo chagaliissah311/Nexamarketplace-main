@@ -3,18 +3,15 @@ import { cookies } from "next/headers";
 import CampaignCard from "@/components/fundraising/CampaignCard";
 import { getFeaturedPublicCampaigns, getPublicCampaignPage, getPublicFundraisingCategories } from "@/modules/fundraising";
 import { getFundraisingMessages } from "@/lib/fundraisingMessages";
+import { createShareMetadata } from "@/lib/shareMetadata";
 
 export const revalidate = 300;
 
-export const metadata = {
+export const metadata = createShareMetadata({
   title: "Discover fundraisers | NexaAfriqa",
   description: "Discover and support community fundraisers across Kenya.",
-  openGraph: {
-    title: "Discover fundraisers | NexaAfriqa",
-    description: "Discover and support community fundraisers across Kenya.",
-    type: "website",
-  },
-};
+  path: "/fundraising",
+});
 
 function firstValue(value) {
   return Array.isArray(value) ? value[0] : value;

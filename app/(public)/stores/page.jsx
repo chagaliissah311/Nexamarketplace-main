@@ -3,13 +3,15 @@ import Link from 'next/link'
 import { findPublicStores } from '@/modules/stores/index.js'
 import { StoreVerifiedBadge } from '@/components/VerifiedBadge'
 import AsyncState from '@/components/ui/AsyncState'
+import { createShareMetadata } from '@/lib/shareMetadata'
 
 export const revalidate = 300
 
-export const metadata = {
+export const metadata = createShareMetadata({
   title: 'Stores - NexaAfriqa',
-  description: 'Business directory of verified stores and local businesses.'
-}
+  description: 'Browse verified stores and local businesses offering trusted products and services across Kenya.',
+  path: '/stores',
+})
 
 export default async function StoresPage() {
   const stores = await findPublicStores()

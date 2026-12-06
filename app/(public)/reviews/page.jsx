@@ -2,11 +2,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { BadgeCheck, MessageSquareText, Star } from "lucide-react";
 import { getMarketplaceReviews } from "@/modules/reviews/index.js";
+import { createShareMetadata } from "@/lib/shareMetadata";
 
-export const metadata = {
+export const metadata = createShareMetadata({
   title: "Marketplace Reviews — NexaAfriqa",
   description: "Read ratings and verified-purchase reviews from NexaAfriqa marketplace customers.",
-};
+  path: "/reviews",
+});
 
 export const dynamic = "force-dynamic";
 

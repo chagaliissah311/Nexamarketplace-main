@@ -4,8 +4,30 @@ import Link from 'next/link'
 import { StoreVerifiedBadge } from '@/components/VerifiedBadge'
 import { CalendarDays, CheckCircle2, MessageCircle, PackageCheck, Star, Play } from 'lucide-react'
 import ProductCard from '@/components/ProductCard'
+import { createShareMetadata } from '@/lib/shareMetadata'
 
 export const dynamic = 'force-dynamic'
+
+export async function generateMetadata({ params }) {
+  const { id } = await params
+  const store = await findPublicStoreById(id)
+  const path = `/stores/${encodeURIComponent(id)}`
+
+  if (!store) {
+    return createShareMetadata({
+      title: 'Store not found | NexaAfriqa',
+      description: 'This store is unavailable.',
+      path,
+    })
+  }
+
+  return createShareMetadata({
+    title: `${store.name} | NexaAfriqa Store`,
+    description: store.description || `Browse products and services from ${store.name} on NexaAfriqa.`,
+    path,
+    image: store.bannerImage || store.logo,
+  })
+}
 
 export default async function StorePage({ params }) {
   const { id } = await params

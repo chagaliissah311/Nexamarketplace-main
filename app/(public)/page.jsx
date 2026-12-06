@@ -9,8 +9,15 @@ import StoresSection from '@/components/StoresSection'
 import CreatorsSection from '@/components/CreatorsSection'
 import HowItWorks from '@/components/HowItWorks'
 import Newsletter from '@/components/Newsletter'
+import { createShareMetadata } from '@/lib/shareMetadata'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = createShareMetadata({
+  title: 'NexaAfriqa — Shop, Book, Learn and Connect Across Kenya',
+  description: 'Discover verified sellers, local services, rentals, creators, and learning resources in one trusted Kenyan marketplace.',
+  path: '/',
+})
 
 async function FeaturedProducts() {
   const featuredProducts = await listCatalog({

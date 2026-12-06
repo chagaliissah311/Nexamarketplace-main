@@ -3,8 +3,33 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { getApprovedCreatorById } from '@/modules/creators/index.js'
 import EntertainmentExperience from '@/components/EntertainmentExperience'
+import { createShareMetadata } from '@/lib/shareMetadata'
 
 export const dynamic = 'force-dynamic'
+
+export async function generateMetadata({ params }) {
+  const { id } = await params
+  const creator = await getApprovedCreatorById(id)
+  const path = `/creators/${encodeURIComponent(id)}`
+  const isPublicCreator = creator?.status === 'approved'
+    && creator.user?.store?.status === 'approved'
+    && creator.user.store.isActive
+
+  if (!isPublicCreator) {
+    return createShareMetadata({
+      title: 'Creator not found | NexaAfriqa',
+      description: 'This creator profile is unavailable.',
+      path,
+    })
+  }
+
+  return createShareMetadata({
+    title: `${creator.name} | NexaAfriqa Creator`,
+    description: creator.bio || `Meet ${creator.name}, an approved creator on NexaAfriqa.`,
+    path,
+    image: creator.user?.image || creator.portfolio?.[0],
+  })
+}
 
 function getImageUrls(portfolio) {
   if (!Array.isArray(portfolio)) return []

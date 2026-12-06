@@ -1,10 +1,15 @@
 import { getReceiptVerification } from "@/modules/orders";
+import { createShareMetadata } from "@/lib/shareMetadata";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }) {
   const { receiptCode } = await params;
-  return { title: `Verify receipt ${receiptCode} | Nexa Marketplace` };
+  return createShareMetadata({
+    title: "Verify a payment receipt | NexaAfriqa",
+    description: "Check payment status and receipt details for a NexaAfriqa marketplace purchase.",
+    path: `/verify/${encodeURIComponent(receiptCode)}`,
+  });
 }
 
 export default async function VerifyReceiptPage({ params }) {

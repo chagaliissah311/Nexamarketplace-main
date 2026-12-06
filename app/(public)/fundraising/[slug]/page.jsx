@@ -13,6 +13,7 @@ import { auth } from "@clerk/nextjs/server";
 import { cookies } from "next/headers";
 import { getFundraisingMessages } from "@/lib/fundraisingMessages";
 import { canOptimizeFundraisingImage } from "@/lib/fundraisingImages";
+import { createShareMetadata, siteBaseUrl } from "@/lib/shareMetadata";
 
 export const revalidate = 300;
 
@@ -24,30 +25,26 @@ function getDaysLeft(expiresAt) {
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const campaign = await getPublicCampaignBySlug(slug);
-  if (!campaign) return { title: "Campaign not found | NexaAfriqa" };
+  if (!campaign) {
+    return createShareMetadata({
+      title: "Campaign not found | NexaAfriqa",
+      description: "This fundraising campaign is unavailable.",
+      path: `/fundraising/${encodeURIComponent(slug)}`,
+    });
+  }
 
   const description = campaign.summary.slice(0, 160);
-  const siteBaseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com";
-  const shareImage = new URL(`/fundraising/${campaign.slug}/opengraph-image`, siteBaseUrl).toString();
-  return {
-    metadataBase: new URL(siteBaseUrl),
+  const shareImage = new URL(
+    `/fundraising/${encodeURIComponent(campaign.slug)}/opengraph-image`,
+    siteBaseUrl,
+  ).toString();
+  return createShareMetadata({
     title: `${campaign.title} | NexaAfriqa Fundraising`,
     description,
-    openGraph: {
-      title: campaign.title,
-      description,
-      type: "website",
-      siteName: "NexaAfriqa",
-      url: new URL(`/fundraising/${campaign.slug}`, siteBaseUrl).toString(),
-      images: [{ url: shareImage, alt: campaign.title }],
-    },
-    twitter: {
-      card: campaign.coverImageUrl ? "summary_large_image" : "summary",
-      title: campaign.title,
-      description,
-      images: [shareImage],
-    },
-  };
+    path: `/fundraising/${encodeURIComponent(campaign.slug)}`,
+    image: shareImage,
+    type: "article",
+  });
 }
 
 export default async function PublicCampaignPage({ params, searchParams }) {

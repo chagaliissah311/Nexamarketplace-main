@@ -1,7 +1,11 @@
-export const metadata = {
+import { createShareMetadata } from "@/lib/shareMetadata";
+
+export const metadata = createShareMetadata({
   title: "Privacy Policy | NexaAfriqa",
-  description: "Privacy Policy for NexaAfriqa - how we collect, use, and protect your personal information.",
-};
+  description: "Learn how NexaAfriqa collects, uses, and protects your personal information.",
+  path: "/privacy-policy",
+  type: "article",
+});
 
 export default function PrivacyPolicyPage() {
   return (

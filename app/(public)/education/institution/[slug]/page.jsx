@@ -2,6 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getInstitutionBySlug, getInstitutionSlugs } from '@/modules/education/index.js'
+import { createShareMetadata } from '@/lib/shareMetadata'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,13 +14,19 @@ export async function generateMetadata({ params }) {
   const { slug } = await params
   const institution = await getInstitutionBySlug(slug)
   if (!institution) {
-    return { title: 'Institution not found' }
+    return createShareMetadata({
+      title: 'Institution not found | NexaAfriqa Education',
+      description: 'This education institution is unavailable.',
+      path: `/education/institution/${encodeURIComponent(slug)}`,
+    })
   }
 
-  return {
+  return createShareMetadata({
     title: `${institution.name} - Documents`,
     description: `View documents and details for ${institution.name}`,
-  }
+    path: `/education/institution/${encodeURIComponent(slug)}`,
+    image: institution.image?.src || institution.image,
+  })
 }
 
 export default async function InstitutionPage({ params }) {

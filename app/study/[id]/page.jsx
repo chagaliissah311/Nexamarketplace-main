@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { getContributionById } from '@/modules/contributions/index.js'
 import { findCourseUnitStudyMaterial } from '@/modules/education'
 import StudyPaymentButton from '@/components/StudyPaymentButton'
+import { createShareMetadata } from '@/lib/shareMetadata'
 
 export const dynamic = 'force-dynamic'
 
@@ -44,12 +45,17 @@ export async function generateMetadata({ params }) {
   const { id } = await params
   const material = await getStudyMaterial(id)
   if (!material) {
-    return { title: 'Material not found' }
+    return createShareMetadata({
+      title: 'Material not found | NexaAfriqa Study Hub',
+      description: 'This study resource is unavailable.',
+      path: `/study/${encodeURIComponent(id)}`,
+    })
   }
-  return {
+  return createShareMetadata({
     title: `${material.title} - Study Hub`,
     description: material.description || material.title,
-  }
+    path: `/study/${encodeURIComponent(id)}`,
+  })
 }
 
 export default async function StudyMaterialPage({ params }) {

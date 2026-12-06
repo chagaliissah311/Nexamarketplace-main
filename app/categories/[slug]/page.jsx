@@ -2,6 +2,7 @@ import ProductCard from '@/components/ProductCard'
 import { findShopCategory, SHOP_CATEGORIES } from '@/lib/shopCategories'
 import { listCatalog } from '@/modules/catalog'
 import { notFound } from 'next/navigation'
+import { createShareMetadata } from '@/lib/shareMetadata'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -24,12 +25,19 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }) {
   const { slug } = await params
   const category = findShopCategory(slug)
-  if (!category) return { title: 'Category not found' }
+  if (!category) {
+    return createShareMetadata({
+      title: 'Category not found | NexaAfriqa',
+      description: 'This product category is unavailable.',
+      path: `/categories/${encodeURIComponent(slug)}`,
+    })
+  }
 
-  return {
+  return createShareMetadata({
     title: `${category.name} Products`,
     description: `Browse products in the ${category.name} category.`,
-  }
+    path: `/categories/${encodeURIComponent(slug)}`,
+  })
 }
 
 export default async function CategoryPage({ params }) {

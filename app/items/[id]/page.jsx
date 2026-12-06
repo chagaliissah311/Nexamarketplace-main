@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { findCatalogProductById } from '@/modules/catalog'
 import { assets } from '@/assets/assets'
+import { createShareMetadata } from '@/lib/shareMetadata'
 
 // ISR: revalidate this product page every 60 seconds
 export const revalidate = 60
@@ -58,22 +59,30 @@ export async function generateMetadata({ params }) {
   const idStr = String(resolvedParams.id)
 
   if (staticBanners[idStr]) {
-    return {
+    return createShareMetadata({
       title: staticBanners[idStr].name,
       description: staticBanners[idStr].description,
-    }
+      path: `/items/${encodeURIComponent(idStr)}`,
+      image: staticBanners[idStr].displayImage,
+    })
   }
   
   const product = await findCatalogProductById(resolvedParams.id)
   
   if (!product) {
-    return { title: 'Product Not Found' }
+    return createShareMetadata({
+      title: 'Product Not Found | NexaAfriqa',
+      description: 'This product listing is unavailable.',
+      path: `/items/${encodeURIComponent(idStr)}`,
+    })
   }
 
-  return {
+  return createShareMetadata({
     title: product.name,
-    description: product.description,
-  }
+    description: product.description || `Explore ${product.name} from a trusted NexaAfriqa seller.`,
+    path: `/items/${encodeURIComponent(idStr)}`,
+    image: Array.isArray(product.images) ? product.images[0] : undefined,
+  })
 }
 
 const ProductPage = async ({ params }) => {

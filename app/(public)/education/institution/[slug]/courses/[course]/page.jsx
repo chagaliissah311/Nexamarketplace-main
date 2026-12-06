@@ -1,11 +1,33 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getInstitutionCourseBySlug, getInstitutionCourseParams } from '@/modules/education/index.js'
+import { createShareMetadata } from '@/lib/shareMetadata'
 
 export const dynamic = 'force-dynamic'
 
 export async function generateStaticParams() {
   return getInstitutionCourseParams()
+}
+
+export async function generateMetadata({ params }) {
+  const { slug, course } = await params
+  const courseItem = await getInstitutionCourseBySlug(slug, course)
+  const path = `/education/institution/${encodeURIComponent(slug)}/courses/${encodeURIComponent(course)}`
+
+  if (!courseItem) {
+    return createShareMetadata({
+      title: 'Course not found | NexaAfriqa Education',
+      description: 'This education course is unavailable.',
+      path,
+    })
+  }
+
+  return createShareMetadata({
+    title: `${courseItem.title} | NexaAfriqa Education`,
+    description: courseItem.description || `Explore ${courseItem.title} and its available study materials.`,
+    path,
+    type: 'article',
+  })
 }
 
 export default async function InstitutionCoursePage({ params }) {

@@ -1,10 +1,12 @@
 import Link from 'next/link'
 import { SHOP_CATEGORIES } from '@/lib/shopCategories'
+import { createShareMetadata } from '@/lib/shareMetadata'
 
-export const metadata = {
+export const metadata = createShareMetadata({
   title: 'Shop - NexaAfriqa',
-  description: 'Shop fashion, home and living, and art and design products from trusted local sellers.'
-}
+  description: 'Shop fashion, home and living, and art and design products from trusted local sellers.',
+  path: '/shop',
+})
 
 export default function ShopPage() {
   return (
