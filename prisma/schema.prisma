@@ -2507,6 +2507,26 @@ model FundraisingTransfer {
   @@index([status, createdAt])
 }
 
+model BookingEmailNotification {
+  id                String   @id @default(cuid())
+  key               String   @unique
+  bookingType       String
+  bookingId         String
+  audience          String
+  recipient         String
+  status            String   @default("QUEUED")
+  providerMessageId String?
+  attempts          Int      @default(0)
+  sentAt            DateTime?
+  failedAt          DateTime?
+  error             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([bookingType, bookingId, audience])
+  @@index([status, updatedAt])
+}
+
 model FundraisingDispute {
   id String @id @default(cuid())
   donationId String @unique

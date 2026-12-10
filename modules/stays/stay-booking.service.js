@@ -1,7 +1,7 @@
 import prisma from "@/lib/prisma.js";
 import { getAvailableUnits, getAvailableUnitsForRange, quoteStay } from "./stay-inventory.service.js";
 import { inngest } from "@/inngest/client";
-import { sendFundraisingEmail } from "@/lib/fundraisingEmail";
+import { sendBookingNotifications } from "@/modules/notifications";
 import { randomUUID } from "node:crypto";
 import logger from "@/lib/logger";
 import { isDateWithinStay, isStayCancellationWithinPolicy, stayRefundAmountFromSnapshot } from "./stay-refund-policy.js";
@@ -485,10 +485,24 @@ export async function sendStayBookingConfirmation(bookingId) {
   if (!booking || booking.status !== "CONFIRMED") return { sent: 0, skipped: true };
   const property = booking.unit.accommodation.product;
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com";
-  const message = `${property.name}: ${booking.checkIn.toISOString().slice(0, 10)} to ${booking.checkOut.toISOString().slice(0, 10)} for ${booking.guests} guest(s). Total paid: KES ${booking.totalPriceSnapshot}.`;
-  const recipients = [...new Set([booking.guest.email, booking.unit.accommodation.product.store?.user?.email].filter(Boolean))];
-  const results = await Promise.all(recipients.map((to) => sendFundraisingEmail({ to, subject: `Stay booking confirmed: ${property.name}`, heading: "Your stay is confirmed", message, actionLabel: "View bookings", actionUrl: `${baseUrl}/rentals/bookings` })));
-  return { sent: results.length };
+  const results = await sendBookingNotifications({
+    bookingType: "stay",
+    bookingId: booking.id,
+    customerEmail: booking.guest?.email,
+    customerName: booking.guest?.name,
+    vendorEmail: property.store?.email || property.store?.user?.email,
+    title: property.name,
+    reference: booking.id,
+    typeLabel: "Stay booking",
+    dateLabel: `${booking.checkIn.toISOString().slice(0, 10)} to ${booking.checkOut.toISOString().slice(0, 10)} (${booking.nights} nights)`,
+    amountLabel: `KES ${booking.totalPriceSnapshot}`,
+    currency: booking.currency || "KES",
+    paymentStatus: booking.status,
+    customerUrl: `${baseUrl}/rentals/bookings`,
+    vendorUrl: `${baseUrl}/vendor/stays`,
+    adminUrl: `${baseUrl}/admin/orders`,
+  });
+  return { sent: results.filter((result) => result.sent).length, results };
 }
 
 export async function expireStayHolds({ db = prisma, now = new Date(), take = 50 } = {}) {

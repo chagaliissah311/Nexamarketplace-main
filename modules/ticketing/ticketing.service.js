@@ -4,6 +4,8 @@ import { sendTicketEmail } from "@/lib/ticketEmail";
 import { createTicketQrCode } from "@/lib/ticketQr";
 import { createPhysicalTicketShortCodes } from "./physical-ticket-codes.js";
 import { verifyPhysicalTicketPaymentAttempt } from "./physical-ticket-payments.service.js";
+import prisma from "@/lib/prisma";
+import { sendBookingNotifications } from "@/modules/notifications";
 
 export function canCheckInTicket(actor, ticket, userId) {
   return actor?.role === "ADMIN" || ticket?.event?.store?.userId === userId || Boolean(ticket?.event?.staff?.length);
@@ -189,12 +191,34 @@ function normalizePhysicalTicketVoidReason(value) {
 }
 
 export async function markPhysicalTicketCashPaid(userId, ticketId) {
+  const normalizedTicketId = normalizePhysicalTicketOperationId(ticketId);
   const actor = await getPhysicalTicketOperationActor(userId);
-  return markPhysicalTicketCashPaidRecord(
-    normalizePhysicalTicketOperationId(ticketId),
-    userId,
-    actor.role === "ADMIN",
-  );
+  const result = await markPhysicalTicketCashPaidRecord(normalizedTicketId, userId, actor.role === "ADMIN");
+  const ticket = await prisma.ticket.findUnique({
+    where: { id: result.id },
+    include: { event: { include: { store: { include: { user: true } } } }, tier: true, physicalBatch: true, user: true },
+  });
+  if (ticket) {
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com";
+    await sendBookingNotifications({
+      bookingType: "physical-ticket",
+      bookingId: ticket.ticketCode,
+      customerEmail: ticket.attendeeEmail || ticket.user?.email,
+      customerName: ticket.attendeeName || ticket.user?.name,
+      vendorEmail: ticket.event?.store?.email || ticket.event?.store?.user?.email,
+      title: ticket.event?.title || "Physical event ticket",
+      reference: ticket.ticketCode,
+      typeLabel: "Physical ticket",
+      dateLabel: ticket.event?.startsAt ? new Date(ticket.event.startsAt).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" }) : "To be confirmed",
+      amountLabel: ticket.physicalBatch?.tierPriceKes != null ? `KES ${ticket.physicalBatch.tierPriceKes}` : "Paid",
+      currency: "KES",
+      paymentStatus: "PAID",
+      customerUrl: `${baseUrl}/orders?ticket=${ticket.ticketCode}`,
+      vendorUrl: `${baseUrl}/organizer/dashboard`,
+      adminUrl: `${baseUrl}/admin/orders`,
+    });
+  }
+  return result;
 }
 
 export async function recheckPhysicalTicketPayment(userId, ticketId) {

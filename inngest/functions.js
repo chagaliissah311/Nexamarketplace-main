@@ -12,6 +12,7 @@ import { expireStayHolds, reconcileStaleMpesaStayAttempts, sendStayBookingConfir
 import { verifyStkPayment } from '../lib/mpesaStkQuery.js'
 import { releaseDueCommissions } from '../modules/ambassadors/index.js'
 import { reconcileStalePhysicalTicketPayments, verifyPhysicalTicketPaymentAttempt } from '../modules/ticketing/index.js'
+import { sendBookingNotifications } from '../modules/notifications/index.js'
 
 const log = logger.child({ area: 'inngest' });
 
@@ -166,7 +167,12 @@ export const fulfillPaidOrders = inngest.createFunction(
       await step.run(`email-tickets-${orderId}`, async () => {
         const activeTickets = await prisma.ticket.findMany({
           where: { orderId, status: "ACTIVE" },
-          include: { event: true, tier: true, user: true, order: { select: { guestCheckoutId: true } } },
+          include: {
+            event: { include: { store: { include: { user: true } } } },
+            tier: true,
+            user: true,
+            order: { select: { guestCheckoutId: true, store: { select: { email: true, user: { select: { email: true } } } } } },
+          },
         });
         for (const ticket of activeTickets) {
           const recipient = ticket.attendeeEmail || ticket.user?.email;
@@ -183,6 +189,24 @@ export const fulfillPaidOrders = inngest.createFunction(
               ? `${process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com"}/guest/tickets`
               : undefined,
             guestCheckout: Boolean(ticket.order?.guestCheckoutId),
+          });
+          const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com";
+          await sendBookingNotifications({
+            bookingType: "ticket",
+            bookingId: ticket.ticketCode,
+            customerEmail: recipient,
+            customerName: ticket.attendeeName || ticket.user?.name,
+            vendorEmail: ticket.event?.store?.email || ticket.event?.store?.user?.email || ticket.order?.store?.email || ticket.order?.store?.user?.email,
+            title: ticket.event?.title || "Event ticket",
+            reference: ticket.ticketCode,
+            typeLabel: "Event ticket",
+            dateLabel: ticket.event?.startsAt ? new Date(ticket.event.startsAt).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" }) : "To be confirmed",
+            amountLabel: ticket.tier?.price != null ? `KES ${ticket.tier.price}` : "Paid",
+            currency: "KES",
+            paymentStatus: "CONFIRMED",
+            customerUrl: ticket.order?.guestCheckoutId ? `${baseUrl}/guest/tickets` : `${baseUrl}/orders?ticket=${ticket.ticketCode}`,
+            vendorUrl: `${baseUrl}/organizer/dashboard`,
+            adminUrl: `${baseUrl}/admin/orders`,
           });
         }
       });

@@ -5,6 +5,7 @@ import {
   validatePayHeroPayment,
 } from "@/lib/payhero";
 import { captureMessage } from "@/lib/sentry";
+import { sendBookingNotifications } from "@/modules/notifications";
 
 const PAYHERO_SUCCESS = new Set(["SUCCESS", "SUCCESSFUL", "COMPLETED"]);
 const PAYHERO_FAILURE = new Set(["FAILED", "FAILURE"]);
@@ -229,7 +230,7 @@ async function verifyAttempt(attemptId, { db = prisma, getStatus = getPayHeroTra
   if (!verifiedReceipt) return { handled: true, settled: false, status: "RECEIPT_MISSING" };
 
   try {
-    return await db.$transaction(async (tx) => {
+    const result = await db.$transaction(async (tx) => {
       const locked = await tx.$queryRaw`
         SELECT "id" FROM "Ticket" WHERE "id" = ${attempt.ticketId} FOR UPDATE
       `;
@@ -271,6 +272,33 @@ async function verifyAttempt(attemptId, { db = prisma, getStatus = getPayHeroTra
       await writeAudit(tx, fresh.ticket, "PAID_MPESA", { attemptId });
       return { handled: true, settled: true, status: "SUCCESS" };
     });
+    if (result.settled) {
+      const ticket = await db.ticket.findUnique({
+        where: { id: attempt.ticketId },
+        include: { event: { include: { store: { include: { user: true } } } }, tier: true, physicalBatch: true, user: true },
+      });
+      if (ticket) {
+        const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com";
+        await sendBookingNotifications({
+          bookingType: "physical-ticket",
+          bookingId: ticket.ticketCode,
+          customerEmail: ticket.attendeeEmail || ticket.user?.email,
+          customerName: ticket.attendeeName || ticket.user?.name,
+          vendorEmail: ticket.event?.store?.email || ticket.event?.store?.user?.email,
+          title: ticket.event?.title || "Physical event ticket",
+          reference: ticket.ticketCode,
+          typeLabel: "Physical ticket",
+          dateLabel: ticket.event?.startsAt ? new Date(ticket.event.startsAt).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" }) : "To be confirmed",
+          amountLabel: ticket.physicalBatch?.tierPriceKes != null ? `KES ${ticket.physicalBatch.tierPriceKes}` : "Paid",
+          currency: "KES",
+          paymentStatus: "PAID",
+          customerUrl: `${baseUrl}/orders?ticket=${ticket.ticketCode}`,
+          vendorUrl: `${baseUrl}/organizer/dashboard`,
+          adminUrl: `${baseUrl}/admin/orders`,
+        });
+      }
+    }
+    return result;
   } catch (error) {
     if (error?.code === "P2002") {
       captureMessage("Duplicate physical ticket payment receipt constraint hit", "error", { source: "physical-ticket-payment-verification" });
