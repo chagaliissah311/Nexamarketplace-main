@@ -44,7 +44,7 @@ export default function OrganizerCheckInPage() {
       }
       if (payload.status === "UNPAID") {
         setCheckInResult({ status: "UNPAID", ticketCode: code });
-        setMessage("UNPAID");
+        setMessage("NOT PAID");
         return false;
       }
       if (payload.status === "VOID") {
