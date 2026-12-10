@@ -8,6 +8,7 @@ import { captureMessage } from "@/lib/sentry";
 import { sendBookingNotifications } from "@/modules/notifications";
 import { createTicketQrCode } from "@/lib/ticketQr";
 
+
 const PAYHERO_SUCCESS = new Set(["SUCCESS", "SUCCESSFUL", "COMPLETED"]);
 const PAYHERO_FAILURE = new Set(["FAILED", "FAILURE"]);
 const PAYHERO_CANCELLED = new Set(["CANCELLED", "CANCELED"]);
@@ -80,6 +81,7 @@ export async function getPhysicalTicketPublicSummary(shortCode, { db = prisma } 
   const amountKes = Number(ticket.physicalBatch.tierPriceKes ?? ticket.tier?.price);
   return {
     shortCode: ticket.shortCode,
+    qrCode: await createTicketQrCode(ticket.shortCode),
     paymentStatus: ticket.paymentStatus,
     isVoided: Boolean(ticket.voidedAt || ticket.physicalBatch.voidedAt || ticket.paymentStatus === "VOID"),
     amountKes: Number.isFinite(amountKes) ? amountKes : null,
@@ -293,8 +295,8 @@ async function verifyAttempt(attemptId, { db = prisma, getStatus = getPayHeroTra
           amountLabel: ticket.physicalBatch?.tierPriceKes != null ? `KES ${ticket.physicalBatch.tierPriceKes}` : "Paid",
           currency: "KES",
           paymentStatus: "PAID",
-          qrCodeUrl: ticket.qrCode || await createTicketQrCode(ticket.ticketCode),
-          customerUrl: ticket.userId ? `${baseUrl}/access` : `${baseUrl}/guest/tickets`,
+          qrCodeUrl: `${baseUrl}/api/tickets/qr/${encodeURIComponent(ticket.shortCode || ticket.ticketCode)}`,
+          customerUrl: ticket.shortCode ? `${baseUrl}/t/${encodeURIComponent(ticket.shortCode)}` : (ticket.userId ? `${baseUrl}/access?ticket=${encodeURIComponent(ticket.ticketCode)}` : `${baseUrl}/guest/tickets`),
           vendorUrl: `${baseUrl}/organizer/dashboard`,
           adminUrl: `${baseUrl}/admin/orders`,
         });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 
 async function fetchPhysicalTicketStatus(shortCode) {
   const response = await fetch(
@@ -137,6 +138,10 @@ export default function PhysicalTicketPayPage({ ticket }) {
     <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <p className="text-xs font-bold uppercase tracking-widest text-violet-700">Physical ticket payment</p>
       <h1 className="mt-2 text-2xl font-bold text-slate-900">{ticket.event.title}</h1>
+      {ticket.paymentStatus === "PAID" && ticket.qrCode && <div className="mt-5 flex justify-center rounded-xl border border-slate-200 bg-white p-4">
+        <Image src={ticket.qrCode} alt="Ticket QR code" width={220} height={220} unoptimized className="h-[220px] w-[220px]" />
+      </div>}
+
       <dl className="mt-5 space-y-3 text-sm text-slate-700">
         <div><dt className="font-semibold">Venue</dt><dd>{ticket.event.venue}</dd></div>
         <div><dt className="font-semibold">Date and time</dt><dd>{formatEventStart(ticket.event.startsAt)}</dd></div>

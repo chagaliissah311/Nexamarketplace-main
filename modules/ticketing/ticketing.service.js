@@ -213,8 +213,8 @@ export async function markPhysicalTicketCashPaid(userId, ticketId) {
       amountLabel: ticket.physicalBatch?.tierPriceKes != null ? `KES ${ticket.physicalBatch.tierPriceKes}` : "Paid",
       currency: "KES",
       paymentStatus: "PAID",
-      qrCodeUrl: ticket.qrCode || await createTicketQrCode(ticket.ticketCode),
-      customerUrl: ticket.userId ? `${baseUrl}/access` : `${baseUrl}/guest/tickets`,
+      qrCodeUrl: `${baseUrl}/api/tickets/qr/${encodeURIComponent(ticket.shortCode || ticket.ticketCode)}`,
+      customerUrl: ticket.shortCode ? `${baseUrl}/t/${encodeURIComponent(ticket.shortCode)}` : (ticket.userId ? `${baseUrl}/access?ticket=${encodeURIComponent(ticket.ticketCode)}` : `${baseUrl}/guest/tickets`),
       vendorUrl: `${baseUrl}/organizer/dashboard`,
       adminUrl: `${baseUrl}/admin/orders`,
     });

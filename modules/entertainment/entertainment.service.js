@@ -323,8 +323,8 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
               eventDate: event.startsAt ? new Date(event.startsAt).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" }) : product.eventDate ? new Date(product.eventDate).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" }) : "To be confirmed",
               venue: event.venue || product.location || "Venue to be confirmed",
               qrCodeUrl: ticket.qrCode || qrCode,
-              receiptUrl: userId ? `https://nexafriqa.com/orders?ticket=${ticket.ticketCode}` : `${process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com"}/guest/tickets`,
-              ticketAccessUrl: userId ? undefined : `${process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com"}/guest/tickets`,
+              receiptUrl: userId ? `${process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com"}/access?ticket=${ticket.ticketCode}` : `${process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com"}/guest/tickets`,
+              ticketAccessUrl: userId ? `${process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com"}/access?ticket=${ticket.ticketCode}` : `${process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com"}/guest/tickets`,
               guestCheckout: !userId,
             });
           } catch (error) {
