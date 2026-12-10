@@ -68,6 +68,7 @@ export async function sendBookingEmail({
   details,
   actionLabel,
   actionUrl,
+  qrCodeUrl,
   text,
 }) {
   const recipient = String(to || '').trim().toLowerCase();
@@ -86,7 +87,10 @@ export async function sendBookingEmail({
   const action = actionUrl && actionLabel
     ? `<p style="margin-top:24px"><a href="${escapeHtml(actionUrl)}" style="display:inline-block;padding:12px 18px;background:#047857;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:700">${escapeHtml(actionLabel)}</a></p>`
     : '';
-  const html = `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;color:#111827"><h1 style="font-size:22px">${safeHeading}</h1><table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0">${detailRows}</table>${action}<p style="margin-top:24px;color:#64748b;font-size:13px">NexaAfriqa marketplace</p></div>`;
+  const qrCode = qrCodeUrl
+    ? `<div style="margin:24px 0;text-align:center"><img src="${escapeHtml(qrCodeUrl)}" alt="Your ticket QR code" width="180" height="180" style="width:180px;height:180px;border:1px solid #e2e8f0;border-radius:12px;background:#ffffff;padding:8px" /></div>`
+    : '';
+  const html = `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;color:#111827"><h1 style="font-size:22px">${safeHeading}</h1><table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0">${detailRows}</table>${qrCode}${action}<p style="margin-top:24px;color:#64748b;font-size:13px">NexaAfriqa marketplace</p></div>`;
 
   try {
     const response = await fetch('https://api.resend.com/emails', {
@@ -118,7 +122,7 @@ export async function sendBookingEmail({
   }
 }
 
-export async function sendBookingNotifications({ bookingType, bookingId, customerEmail, customerName, vendorEmail, title, reference, typeLabel, dateLabel, amountLabel, currency, paymentStatus, customerUrl, vendorUrl, adminUrl }) {
+export async function sendBookingNotifications({ bookingType, bookingId, customerEmail, customerName, vendorEmail, title, reference, typeLabel, dateLabel, amountLabel, currency, paymentStatus, customerUrl, vendorUrl, adminUrl, qrCodeUrl }) {
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://nexaafriqa.com';
   const details = [
     { label: 'Booking type', value: typeLabel },
@@ -148,7 +152,8 @@ export async function sendBookingNotifications({ bookingType, bookingId, custome
       details,
       actionLabel: recipient.actionLabel,
       actionUrl: recipient.actionUrl,
-      text: `${recipient.audience === 'customer' ? `Hi ${customerName || 'there'}, your booking is confirmed.` : `A new booking requires attention.`}\nBooking: ${title}\nReference: ${reference}\nStatus: ${paymentStatus}\n${recipient.actionUrl}`,
+      qrCodeUrl: recipient.audience === 'customer' ? qrCodeUrl : null,
+      text: `${recipient.audience === 'customer' ? `Hi ${customerName || 'there'}, your booking is confirmed.` : `A new booking requires attention.`}\nBooking: ${title}\nReference: ${reference}\nStatus: ${paymentStatus}\n${recipient.actionUrl}${qrCodeUrl && recipient.audience === 'customer' ? '\nYour ticket QR code is included in this email.' : ''}`,
     }));
   }
   return results;

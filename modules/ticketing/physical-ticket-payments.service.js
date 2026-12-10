@@ -6,6 +6,7 @@ import {
 } from "@/lib/payhero";
 import { captureMessage } from "@/lib/sentry";
 import { sendBookingNotifications } from "@/modules/notifications";
+import { createTicketQrCode } from "@/lib/ticketQr";
 
 const PAYHERO_SUCCESS = new Set(["SUCCESS", "SUCCESSFUL", "COMPLETED"]);
 const PAYHERO_FAILURE = new Set(["FAILED", "FAILURE"]);
@@ -292,7 +293,8 @@ async function verifyAttempt(attemptId, { db = prisma, getStatus = getPayHeroTra
           amountLabel: ticket.physicalBatch?.tierPriceKes != null ? `KES ${ticket.physicalBatch.tierPriceKes}` : "Paid",
           currency: "KES",
           paymentStatus: "PAID",
-          customerUrl: `${baseUrl}/orders?ticket=${ticket.ticketCode}`,
+          qrCodeUrl: ticket.qrCode || await createTicketQrCode(ticket.ticketCode),
+          customerUrl: ticket.userId ? `${baseUrl}/access` : `${baseUrl}/guest/tickets`,
           vendorUrl: `${baseUrl}/organizer/dashboard`,
           adminUrl: `${baseUrl}/admin/orders`,
         });
