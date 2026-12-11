@@ -75,15 +75,14 @@ describe("ambassador management", () => {
         ticketingEnabled: true,
         storeId: { not: null },
         organizerName: { not: null },
-        store: { is: { isActive: true, status: "approved" } },
       }),
     }));
     expect(prisma.ambassadorAuditLog.create).toHaveBeenCalledOnce();
   });
 
-  it("returns all eligible upcoming organizer events for the application options", async () => {
+  it("returns all published ticket-enabled organizer events for application options", async () => {
     const events = [
-      { id: "event-1", title: "Concert", startsAt: new Date("2027-01-10T18:00:00Z") },
+      { id: "event-1", title: "Concert", startsAt: new Date("2025-01-10T18:00:00Z") },
       { id: "event-2", title: "Festival", startsAt: new Date("2027-02-10T18:00:00Z") },
     ];
     prisma.event.findMany.mockResolvedValue(events);
@@ -97,12 +96,11 @@ describe("ambassador management", () => {
         ticketingEnabled: true,
         storeId: { not: null },
         organizerName: { not: null },
-        startsAt: { gte: expect.any(Date) },
-        store: { is: { isActive: true, status: "approved" } },
       }),
       orderBy: { startsAt: "asc" },
     }));
     expect(prisma.event.findMany.mock.calls[0][0]).not.toHaveProperty("take");
+    expect(prisma.event.findMany.mock.calls[0][0].where).not.toHaveProperty("startsAt");
   });
 
   it("checks ambassador application status using only the signed-in user's profile", async () => {

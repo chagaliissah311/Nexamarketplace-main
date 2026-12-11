@@ -82,8 +82,6 @@ function eligibleAmbassadorEventWhere(eventIds) {
     ticketingEnabled: true,
     storeId: { not: null },
     organizerName: { not: null },
-    startsAt: { gte: new Date() },
-    store: { is: { isActive: true, status: "approved" } },
   };
 }
 
