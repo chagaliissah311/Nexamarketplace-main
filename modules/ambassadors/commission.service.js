@@ -45,7 +45,7 @@ export function isCancelledTicketOrder(order, events = new Map()) {
     (order?.orderItems || []).some((item) => {
       const eventId = item.product?.event?.id;
       const status = events.get(eventId)?.status || item.product?.event?.status;
-      return ["CANCELLED", "DELETED"].includes(String(status).toUpperCase());
+      return String(status).toUpperCase() === "CANCELLED";
     });
 }
 

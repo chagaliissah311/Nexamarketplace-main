@@ -3,7 +3,6 @@ import { createEventForProduct, createPurchaseEntitlements } from "@/services/en
 
 vi.mock("@/lib/prisma", () => ({
   default: {
-    $queryRaw: vi.fn().mockResolvedValue([{ id: "event_1", status: "PUBLISHED" }]),
     event: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
     eventTicketTier: { findFirst: vi.fn(), create: vi.fn() },
     ticket: { count: vi.fn(), create: vi.fn(), findMany: vi.fn() },

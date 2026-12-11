@@ -240,22 +240,6 @@ describe("physical ticket callback verification", () => {
     expect(mocks.db.physicalTicketPaymentAttempt.update).not.toHaveBeenCalled();
   });
 
-  it("retains callbacks for attempts detached from deleted tickets", async () => {
-    mocks.db.physicalTicketPaymentAttempt.findUnique.mockResolvedValueOnce({
-      id: attempt.id,
-      status: "QUEUED",
-      payheroReference: attempt.payheroReference,
-      ticket: null,
-    });
-
-    await expect(storePhysicalTicketCallback({ response: { ExternalReference: attempt.id } }))
-      .resolves.toMatchObject({ handled: true, attemptId: attempt.id });
-    expect(mocks.db.physicalTicketPaymentAttempt.update).toHaveBeenCalledWith({
-      where: { id: attempt.id },
-      data: { rawCallback: { response: { ExternalReference: attempt.id } } },
-    });
-  });
-
   it("ignores a callback with a different PayHero reference", async () => {
     mocks.db.physicalTicketPaymentAttempt.findUnique.mockResolvedValueOnce({ id: attempt.id, status: "QUEUED", payheroReference: attempt.payheroReference, ticket: { paymentStatus: "PENDING" } });
     await expect(storePhysicalTicketCallback({ response: { ExternalReference: attempt.id, reference: "forged-ref" } }))
@@ -284,22 +268,6 @@ describe("physical ticket callback verification", () => {
         }),
       }),
     }));
-  });
-
-  it("does not settle a retained payment attempt after its ticket was deleted", async () => {
-    mocks.db.physicalTicketPaymentAttempt.findUnique.mockResolvedValueOnce({
-      ...attempt,
-      ticketId: null,
-      ticket: null,
-    });
-
-    await expect(verifyPhysicalTicketPaymentAttempt(attempt.id)).resolves.toMatchObject({
-      handled: true,
-      settled: false,
-      status: "TICKET_MISSING",
-    });
-    expect(mocks.getStatus).not.toHaveBeenCalled();
-    expect(mocks.db.$transaction).not.toHaveBeenCalled();
   });
 
   it("does not settle when status amount differs from the saved ticket price", async () => {

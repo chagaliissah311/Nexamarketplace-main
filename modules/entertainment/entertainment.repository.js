@@ -57,7 +57,7 @@ export async function findOrganizerWorkspace(userId) {
     } : {}),
   };
   const [events, orders, coupons] = await Promise.all([
-    prisma.event.findMany({ where: { storeId: store.id, status: { not: "DELETED" } }, orderBy: { startsAt: "desc" }, include: { sessions: { orderBy: { startsAt: "asc" } }, ticketTiers: true, tickets: { select: ticketSelect }, checkIns: { select: { id: true } }, campaigns: true } }),
+    prisma.event.findMany({ where: { storeId: store.id }, orderBy: { startsAt: "desc" }, include: { sessions: { orderBy: { startsAt: "asc" } }, ticketTiers: true, tickets: { select: ticketSelect }, checkIns: { select: { id: true } }, campaigns: true } }),
     prisma.order.findMany({ where: { storeId: store.id }, select: { id: true, total: true, isPaid: true, status: true, createdAt: true, coupon: true } }),
     prisma.coupon.findMany({ where: { storeId: store.id }, orderBy: { createdAt: "desc" } }),
   ]);
@@ -66,7 +66,7 @@ export async function findOrganizerWorkspace(userId) {
 
 export function createOrganizerCampaign(data) { return prisma.eventCampaign.create({ data }); }
 export function createOrganizerCoupon(data) { return prisma.coupon.create({ data }); }
-export function findOrganizerEvent(eventId, userId) { return prisma.event.findFirst({ where: { id: eventId, status: { not: "DELETED" }, store: { userId } }, select: { id: true, storeId: true, productId: true, slug: true, title: true, status: true } }); }
+export function findOrganizerEvent(eventId, userId) { return prisma.event.findFirst({ where: { id: eventId, store: { userId } }, select: { id: true, storeId: true, productId: true, slug: true, title: true, status: true } }); }
 export function findEventPreference(userId, eventId, storeId) { return Promise.all([prisma.savedEvent.findUnique({ where: { userId_eventId: { userId, eventId } }, select: { id: true, reminderAt: true } }), storeId ? prisma.organizerFollow.findUnique({ where: { userId_storeId: { userId, storeId } }, select: { id: true } }) : null]); }
 export function saveEventPreference(userId, eventId, reminderAt) { return prisma.savedEvent.upsert({ where: { userId_eventId: { userId, eventId } }, update: { reminderAt, reminderSentAt: null }, create: { userId, eventId, reminderAt } }); }
 export function removeEventPreference(userId, eventId) { return prisma.savedEvent.deleteMany({ where: { userId, eventId } }); }
@@ -76,46 +76,16 @@ export function updateOrganizerEvent(eventId, storeId, data) { return prisma.eve
 export function createOrganizerTier(data) { return prisma.eventTicketTier.create({ data }); }
 export function updateOrganizerTier(id, eventId, data) { return prisma.eventTicketTier.update({ where: { id, eventId }, data }); }
 export function removeOrganizerTier(id, eventId) { return prisma.eventTicketTier.update({ where: { id, eventId }, data: { isActive: false } }); }
-export function deleteOrganizerEventRecord(eventId, userId) {
+export function deleteOrganizerEventRecord(eventId, storeId, productId) {
   return prisma.$transaction(async (tx) => {
-    const [event] = await tx.$queryRaw`
-      SELECT event."id", event."storeId", event."productId", event."title"
-      FROM "Event" event
-      JOIN "Store" store ON store."id" = event."storeId"
-      WHERE event."id" = ${eventId}
-        AND store."userId" = ${userId}
-        AND event."status" <> 'DELETED'
-      FOR UPDATE OF event
-    `;
-    if (!event) throw new Error("EVENT_FORBIDDEN");
-
-    const ticketCount = await tx.ticket.count({ where: { eventId: event.id } });
-    await tx.physicalTicketPaymentAttempt.updateMany({
-      where: { ticket: { is: { eventId: event.id } } },
-      data: { ticketId: null },
-    });
-    await tx.ticket.deleteMany({ where: { eventId: event.id } });
-    await tx.ticketBatch.deleteMany({ where: { eventId: event.id } });
-    await tx.eventTicketTier.deleteMany({ where: { eventId: event.id } });
-    await tx.event.update({
-      where: { id: event.id },
-      data: { status: "DELETED", ticketingEnabled: false },
-    });
-    if (event.productId) {
-      await tx.product.updateMany({
-        where: { id: event.productId, storeId: event.storeId },
-        data: { isAvailable: false, archivedAt: new Date() },
-      });
-    }
-    await tx.eventAuditLog.create({
-      data: {
-        eventId: event.id,
-        actorId: userId,
-        action: "EVENT_DELETED",
-        details: { ticketCount },
-      },
-    });
-    return { id: event.id, title: event.title, ticketCount };
+    const [tickets, orderItems] = await Promise.all([
+      tx.ticket.count({ where: { eventId } }),
+      productId ? tx.orderItem.count({ where: { productId } }) : 0,
+    ]);
+    if (tickets > 0 || orderItems > 0) throw new Error("EVENT_HAS_ACTIVITY");
+    await tx.event.delete({ where: { id: eventId, storeId } });
+    if (productId) await tx.product.delete({ where: { id: productId, storeId } });
+    return { id: eventId };
   });
 }
 export async function cancelOrganizerEventRecord(eventId, storeId, actorId, reason) {
