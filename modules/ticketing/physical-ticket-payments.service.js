@@ -173,6 +173,7 @@ async function failAttempt(attemptId, status, resultDesc, { db = prisma, now = n
       data: { status, resultDesc, completedAt: now },
     });
     if (!updated.count) return { handled: true, settled: false };
+    if (!attempt.ticket) return { handled: true, settled: false, status };
     const successfulAttempt = await tx.physicalTicketPaymentAttempt.findFirst({
       where: { ticketId: attempt.ticketId, status: "SUCCESS" },
       select: { id: true },
@@ -195,6 +196,7 @@ async function verifyAttempt(attemptId, { db = prisma, getStatus = getPayHeroTra
     include: { ticket: { include: { physicalBatch: true, tier: { select: { id: true, price: true } } } } },
   });
   if (!attempt) return { handled: false, settled: false, status: "UNKNOWN" };
+  if (!attempt.ticket) return { handled: true, settled: false, status: "TICKET_MISSING" };
   if (attempt.status === "SUCCESS" || attempt.ticket.paymentStatus === "PAID") {
     return { handled: true, settled: false, alreadyPaid: true };
   }
@@ -387,7 +389,7 @@ export async function storePhysicalTicketCallback(payload, { db = prisma } = {})
   if (callback.providerReference && callback.providerReference !== attempt.payheroReference) {
     return { handled: false, reason: "PAYHERO_REFERENCE_MISMATCH" };
   }
-  if (attempt.status === "SUCCESS" || attempt.ticket.paymentStatus === "PAID") {
+  if (attempt.status === "SUCCESS" || attempt.ticket?.paymentStatus === "PAID") {
     return { handled: true, attemptId: attempt.id, alreadyPaid: true };
   }
   await db.physicalTicketPaymentAttempt.update({

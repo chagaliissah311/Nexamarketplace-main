@@ -1603,7 +1603,7 @@ model TicketBatch {
 
 model PhysicalTicketPaymentAttempt {
   id                 String                     @id @default(cuid())
-  ticketId           String
+  ticketId           String?
   phone              String
   amountKes          Decimal                    @db.Decimal(10, 2)
   status             PhysicalTicketAttemptStatus
@@ -1615,7 +1615,7 @@ model PhysicalTicketPaymentAttempt {
   createdAt          DateTime                   @default(now())
   completedAt        DateTime?
 
-  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  ticket Ticket? @relation(fields: [ticketId], references: [id], onDelete: SetNull)
 
   @@index([ticketId, createdAt])
   @@index([status, createdAt])
@@ -1641,12 +1641,12 @@ model PhysicalTicketAudit {
 model EventCheckIn {
   id          String   @id @default(cuid())
   eventId     String
-  ticketId    String   @unique
+  ticketId    String?  @unique
   checkedInBy String?
   checkedInAt DateTime @default(now())
 
   event  Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticket Ticket? @relation(fields: [ticketId], references: [id], onDelete: SetNull)
 
   @@index([eventId])
   @@index([ticketId])

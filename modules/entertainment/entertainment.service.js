@@ -69,9 +69,7 @@ export async function createOrganizerEvent(userId, input) {
 }
 
 export async function deleteOrganizerEvent(userId, eventId) {
-  const event = await findOrganizerEvent(String(eventId || ""), userId);
-  if (!event) throw new Error("EVENT_FORBIDDEN");
-  return deleteOrganizerEventRecord(event.id, event.storeId, event.productId);
+  return deleteOrganizerEventRecord(String(eventId || ""), userId);
 }
 
 export async function cancelOrganizerEvent(userId, eventId, reason) {
@@ -164,6 +162,10 @@ export async function createEventForProduct(product, extra = {}, db = prisma) {
 
   const existing = await db.event.findFirst({ where: { productId: product.id } });
   if (existing) {
+    const [lockedEvent] = await db.$queryRaw`
+      SELECT "id", "status" FROM "Event" WHERE "id" = ${existing.id} FOR SHARE
+    `;
+    if (!lockedEvent || lockedEvent.status === "DELETED") throw new Error("EVENT_DELETED");
     return db.event.update({
       where: { id: existing.id },
       data: {
@@ -242,6 +244,7 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
     }, db);
 
     if (event) {
+      if (event.status === "DELETED") throw new Error("EVENT_DELETED");
       // Honor the purchased tier even if its sales have since been disabled.
       let tier = ticketTierId ? await db.eventTicketTier.findFirst({ where: { id: ticketTierId, eventId: event.id } }) : await db.eventTicketTier.findFirst({ where: { eventId: event.id, name: "Standard Admission" } });
       if (ticketTierId && !tier) throw new Error("Purchased ticket tier could not be found");

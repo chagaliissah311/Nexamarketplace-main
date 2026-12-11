@@ -3,6 +3,7 @@ import {
   adjustCommissionForRefund,
   calculateCommissionAmount,
   createTicketCommissionsForPaidOrders,
+  isCancelledTicketOrder,
   reverseEventCommissions,
   toMinorUnits,
 } from "@/modules/ambassadors/index.js";
@@ -39,6 +40,15 @@ function makeAdjustmentTransaction(commission) {
 }
 
 describe("ambassador commission ledger", () => {
+  it("blocks ticket fulfillment for deleted events", () => {
+    const order = {
+      status: "CONFIRMED",
+      orderItems: [{ product: { event: { id: "event-1", status: "DELETED" } } }],
+    };
+
+    expect(isCancelledTicketOrder(order)).toBe(true);
+  });
+
   it("converts amounts to minor units and rounds commission half up", () => {
     expect(toMinorUnits("100.05")).toBe(10_005n);
     expect(calculateCommissionAmount(10_005n, "10.00")).toBe(1_001n);

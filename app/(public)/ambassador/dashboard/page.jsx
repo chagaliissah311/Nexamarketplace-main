@@ -78,7 +78,8 @@ export default function AmbassadorDashboardPage() {
     return <main className="mx-auto max-w-6xl px-4 py-12"><p className="text-slate-600">Loading ambassador dashboard…</p></main>;
   }
   if (error && !data) {
-    return <main className="mx-auto max-w-6xl px-4 py-12"><div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-rose-800">{error}<div className="mt-4"><button onClick={() => router.push("/sign-in?redirect_url=/ambassador/dashboard")} className="ui-button ui-button-primary">Sign in</button></div></div></main>;
+    const needsSignIn = error.includes("Please sign in");
+    return <main className="mx-auto max-w-6xl px-4 py-12"><div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-rose-800">{error}<div className="mt-4"><button onClick={() => needsSignIn ? router.push("/sign-in?redirect_url=/ambassador/dashboard") : load(1)} className="ui-button ui-button-primary">{needsSignIn ? "Sign in" : "Retry"}</button></div></div></main>;
   }
   if (!data?.profile) {
     return <main className="mx-auto max-w-3xl px-4 py-12 text-slate-700">

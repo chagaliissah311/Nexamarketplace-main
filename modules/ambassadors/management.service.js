@@ -75,18 +75,29 @@ async function getCommissionRollups({ ambassadorId, eventId, status, startDate, 
   `;
 }
 
+function eligibleAmbassadorEventWhere(eventIds) {
+  return {
+    ...(eventIds ? { id: { in: eventIds } } : {}),
+    status: "PUBLISHED",
+    ticketingEnabled: true,
+    storeId: { not: null },
+    organizerName: { not: null },
+    startsAt: { gte: new Date() },
+    store: { is: { isActive: true, status: "approved" } },
+  };
+}
+
 async function getApplicantEvents() {
   return prisma.event.findMany({
-    where: { status: "PUBLISHED", ticketingEnabled: true, startsAt: { gte: new Date() } },
+    where: eligibleAmbassadorEventWhere(),
     select: { id: true, title: true, slug: true, startsAt: true, venue: true },
     orderBy: { startsAt: "asc" },
-    take: 100,
   });
 }
 
 export async function getOrganizerAmbassadorEvents(userId) {
   return prisma.event.findMany({
-    where: { store: { is: { userId } } },
+    where: { status: { not: "DELETED" }, store: { is: { userId } } },
     select: { id: true, title: true, slug: true, startsAt: true, status: true },
     orderBy: { startsAt: "desc" },
     take: 100,
@@ -107,7 +118,7 @@ export async function applyForAmbassador(userId, { displayName, eventIds = [] })
   if (existing) throw new Error("AMBASSADOR_APPLICATION_EXISTS");
   const events = eventIds.length
     ? await prisma.event.findMany({
-      where: { id: { in: eventIds }, status: "PUBLISHED", ticketingEnabled: true },
+      where: eligibleAmbassadorEventWhere(eventIds),
       select: { id: true },
     })
     : [];
@@ -146,7 +157,7 @@ export async function requestAmbassadorEventAssignments(userId, eventIds = []) {
   if (ambassador.status !== "ACTIVE") throw new Error("AMBASSADOR_NOT_ACTIVE");
   const events = eventIds.length
     ? await prisma.event.findMany({
-      where: { id: { in: eventIds }, status: "PUBLISHED", ticketingEnabled: true },
+      where: eligibleAmbassadorEventWhere(eventIds),
       select: { id: true },
     })
     : [];

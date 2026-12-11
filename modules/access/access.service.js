@@ -25,9 +25,18 @@ async function repairMissingEventEntitlements(userId) {
 
     for (const order of paidOrders) {
       for (const item of order.orderItems) {
-        if (item.product) {
-          await createPurchaseEntitlements({ userId, orderId: order.id, product: item.product, quantity: item.quantity, ticketTierId: item.ticketTierId, attendeeData: item.attendeeData });
-        }
+        if (!item.product) continue;
+        await prisma.$transaction((tx) => createPurchaseEntitlements({
+          userId,
+          orderId: order.id,
+          product: item.product,
+          quantity: item.quantity,
+          ticketTierId: item.ticketTierId,
+          attendeeData: item.attendeeData,
+          db: tx,
+        })).catch((error) => {
+          if (error?.message !== "EVENT_DELETED") throw error;
+        });
       }
     }
   } catch (error) {

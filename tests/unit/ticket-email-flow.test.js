@@ -13,6 +13,7 @@ vi.mock("@/modules/identity", () => ({
 
 vi.mock("@/lib/prisma", () => ({
   default: {
+    $queryRaw: vi.fn().mockResolvedValue([{ id: "event_1", status: "PUBLISHED" }]),
     event: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
     eventTicketTier: { findFirst: vi.fn(), create: vi.fn() },
     ticket: { count: vi.fn(), create: vi.fn(), findMany: vi.fn() },
@@ -107,6 +108,20 @@ describe("ticket email flow", () => {
     await createPurchaseEntitlements({ userId: "user_1", orderId: "order_1", ticketTierId: "vip", product: { id: "prod_live", type: "IN_PERSON_SESSION", price: 100 } });
     expect(prisma.eventTicketTier.findFirst).toHaveBeenCalledWith({ where: { id: "vip", eventId: "event_1" } });
     expect(prisma.ticket.create).toHaveBeenCalledWith({ data: expect.objectContaining({ tierId: "vip", price: 300, seatLabel: null }) });
+  });
+
+  it("does not revive a deleted event or issue replacement tickets", async () => {
+    prisma.event.findFirst.mockResolvedValueOnce({ id: "event_1", status: "DELETED" });
+    prisma.$queryRaw.mockResolvedValueOnce([{ id: "event_1", status: "DELETED" }]);
+
+    await expect(createPurchaseEntitlements({
+      userId: "user_1",
+      orderId: "order_1",
+      product: { id: "prod_live", type: "IN_PERSON_SESSION", price: 100 },
+    })).rejects.toThrow("EVENT_DELETED");
+
+    expect(prisma.event.update).not.toHaveBeenCalled();
+    expect(prisma.ticket.create).not.toHaveBeenCalled();
   });
 
   it("does not issue another entry code when an older ticket has the wrong tier", async () => {

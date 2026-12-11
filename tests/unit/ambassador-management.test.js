@@ -39,7 +39,7 @@ describe("ambassador management", () => {
   });
 
   it("creates a pending profile and event requests with a random non-guessable referral code", async () => {
-    prisma.event.findMany.mockResolvedValue([{ id: "event-1" }]);
+    prisma.event.findMany.mockResolvedValue([{ id: "event-1" }, { id: "event-2" }]);
     prisma.ambassador.findUnique
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(null);
@@ -53,7 +53,7 @@ describe("ambassador management", () => {
 
     const result = await applyForAmbassador("user-1", {
       displayName: "Taylor",
-      eventIds: ["event-1"],
+      eventIds: ["event-1", "event-2"],
     });
 
     expect(result).toMatchObject({
@@ -62,10 +62,47 @@ describe("ambassador management", () => {
     });
     expect(result.referralCode).toMatch(/^AMB_[A-F0-9]{16}$/);
     expect(prisma.eventAmbassador.createMany).toHaveBeenCalledWith({
-      data: [{ ambassadorId: "ambassador-1", eventId: "event-1", status: "PENDING" }],
+      data: [
+        { ambassadorId: "ambassador-1", eventId: "event-1", status: "PENDING" },
+        { ambassadorId: "ambassador-1", eventId: "event-2", status: "PENDING" },
+      ],
       skipDuplicates: true,
     });
+    expect(prisma.event.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        id: { in: ["event-1", "event-2"] },
+        status: "PUBLISHED",
+        ticketingEnabled: true,
+        storeId: { not: null },
+        organizerName: { not: null },
+        store: { is: { isActive: true, status: "approved" } },
+      }),
+    }));
     expect(prisma.ambassadorAuditLog.create).toHaveBeenCalledOnce();
+  });
+
+  it("returns all eligible upcoming organizer events for the application options", async () => {
+    const events = [
+      { id: "event-1", title: "Concert", startsAt: new Date("2027-01-10T18:00:00Z") },
+      { id: "event-2", title: "Festival", startsAt: new Date("2027-02-10T18:00:00Z") },
+    ];
+    prisma.event.findMany.mockResolvedValue(events);
+
+    const result = await getAmbassadorDashboard("user-1");
+
+    expect(result.applicantEvents).toEqual(events);
+    expect(prisma.event.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        status: "PUBLISHED",
+        ticketingEnabled: true,
+        storeId: { not: null },
+        organizerName: { not: null },
+        startsAt: { gte: expect.any(Date) },
+        store: { is: { isActive: true, status: "approved" } },
+      }),
+      orderBy: { startsAt: "asc" },
+    }));
+    expect(prisma.event.findMany.mock.calls[0][0]).not.toHaveProperty("take");
   });
 
   it("checks ambassador application status using only the signed-in user's profile", async () => {
