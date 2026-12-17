@@ -230,6 +230,8 @@ model Order {
   referralCodeUsed           String?
   attributionSource          AttributionSource?
   commissionRateSnapshot     Decimal?           @db.Decimal(5, 2)
+  eventContestantId          String?
+  contestantReferralCodeUsed String?
   deliveryType             String?
   pickupLocation           String?
   eventLocation            String?
@@ -248,6 +250,7 @@ model Order {
   refunds      Refund[]
   tickets      Ticket[]
   ambassador   Ambassador?   @relation(fields: [ambassadorId], references: [id], onDelete: SetNull)
+  eventContestant EventContestant? @relation(fields: [eventContestantId], references: [id], onDelete: SetNull)
   commissions  Commission[]
 
   @@index([userId])
@@ -262,6 +265,7 @@ model Order {
   @@index([payheroMerchantReference])
   @@index([nexaPayReference])
   @@index([ambassadorId])
+  @@index([eventContestantId])
 }
 
 model GuestCheckout {
@@ -1463,6 +1467,7 @@ model Event {
   audition        Audition?
   auditionApplications AuditionApplication[]
   ambassadorAssignments EventAmbassador[]
+  contestants EventContestant[]
   commissions           Commission[]
   referralClicks        ReferralClick[]
   ambassadorAuditLogs   AmbassadorAuditLog[]
@@ -1747,6 +1752,27 @@ model EventAmbassador {
   @@index([eventId, status])
 }
 
+model EventContestant {
+  id                    String   @id @default(cuid())
+  eventId               String
+  auditionApplicationId String?  @unique
+  name                  String
+  email                 String
+  phone                 String?
+  referralCode          String   @unique
+  isActive              Boolean  @default(true)
+  createdByUserId       String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  event               Event                @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  auditionApplication AuditionApplication? @relation(fields: [auditionApplicationId], references: [id], onDelete: SetNull)
+  orders              Order[]
+
+  @@index([eventId, isActive, createdAt])
+  @@index([email])
+}
+
 model Commission {
   id               String           @id @default(cuid())
   ambassadorId     String
@@ -1881,6 +1907,7 @@ model AuditionApplication {
   reviewedAt       DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime @updatedAt
+  eventContestant  EventContestant?
 
   audition Audition      @relation(fields: [auditionId], references: [id], onDelete: Cascade)
   event    Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)

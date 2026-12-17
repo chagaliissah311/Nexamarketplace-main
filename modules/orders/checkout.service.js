@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
 import { isPaymentProviderEnabled } from "@/lib/paymentProviderAvailability";
 import { resolveAmbassadorAttribution } from "@/modules/ambassadors/index.js";
+import { resolveContestantAttribution } from "@/modules/contestants";
 import {
   findGuestCheckoutByRequestId,
   getGuestTicketAccessExpiry,
@@ -19,7 +20,7 @@ function isValidItem(item) {
   return true;
 }
 
-export async function placeOrder(userId, { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, shippingAddress, couponCode, checkoutRequestId, marketingSource, marketingMedium, marketingCampaign, ambassadorPromoCode, referralTokens = [], guestCheckout = null }) {
+export async function placeOrder(userId, { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, shippingAddress, couponCode, checkoutRequestId, marketingSource, marketingMedium, marketingCampaign, ambassadorPromoCode, referralTokens = [], contestantReferralTokens = [], guestCheckout = null }) {
   const requestedPaymentMethod = String(paymentMethod || "").trim().toUpperCase();
   const selectedPaymentMethod = requestedPaymentMethod;
   if (!Array.isArray(items) || items.length === 0) {
@@ -207,8 +208,16 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
     }
   }
   const attributionByEvent = new Map();
+  const contestantAttributionByEvent = new Map();
   for (const [eventId, event] of eventProducts) {
     if (event.status !== "PUBLISHED" || !event.ticketingEnabled) continue;
+    const contestantAttribution = await resolveContestantAttribution({
+      eventId,
+      referralTokens: contestantReferralTokens,
+    });
+    if (contestantAttribution) {
+      contestantAttributionByEvent.set(eventId, contestantAttribution);
+    }
     const attribution = await resolveAmbassadorAttribution({
       eventId,
       promoCode: ambassadorPromoCode,
@@ -237,6 +246,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
         storeId,
         lines: storeGroup,
         attribution: eventId ? attributionByEvent.get(eventId) || null : null,
+        contestantAttribution: eventId ? contestantAttributionByEvent.get(eventId) || null : null,
       });
       continue;
     }
@@ -246,9 +256,10 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
         storeId,
         lines: [line],
         attribution: attributionByEvent.get(line.product.event.id) || null,
+        contestantAttribution: contestantAttributionByEvent.get(line.product.event.id) || null,
       });
     }
-    if (otherLines.length) orderGroups.push({ storeId, lines: otherLines, attribution: null });
+    if (otherLines.length) orderGroups.push({ storeId, lines: otherLines, attribution: null, contestantAttribution: null });
   }
 
   const transactionActions = [];
@@ -278,7 +289,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
     }));
   }
 
-  for (const { storeId, lines, attribution } of orderGroups) {
+  for (const { storeId, lines, attribution, contestantAttribution } of orderGroups) {
     let storeTotal = 0;
     const orderItemsCreate = [];
 
@@ -340,6 +351,8 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
           referralCodeUsed: attribution?.referralCode,
           attributionSource: attribution?.source,
           commissionRateSnapshot: attribution?.commissionRate,
+          eventContestantId: contestantAttribution?.id,
+          contestantReferralCodeUsed: contestantAttribution?.referralCode,
           paymentInitiatedAt: selectedPaymentMethod === "PESAPAL" ? now : undefined,
           paymentExpiresAt: selectedPaymentMethod === "PESAPAL" ? paymentExpiresAt : undefined,
           orderItems: { create: orderItemsCreate },

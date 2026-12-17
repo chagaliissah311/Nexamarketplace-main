@@ -21,7 +21,7 @@ const sections = [
     ['Fundraising Console', '/fundraising-admin', ClipboardCheck],
   ] },
   { label: 'Programs', links: [
-    ['Contributors', '/admin/contributors', Users], ['Creators', '/admin/creators', ShieldCheck], ['Audition Applications', '/admin/auditions', CalendarDays],
+    ['Contributors', '/admin/contributors', Users], ['Creators', '/admin/creators', ShieldCheck], ['Audition Applications', '/admin/auditions', CalendarDays], ['Contestant Referrals', '/admin/contestants', Users],
     ['Education', '/admin/education', BookOpen], ['About & leadership', '/admin/about', Users], ['Event Staff', '/admin/event-staff', CalendarDays],
     ['Brand Ambassadors', '/admin/ambassadors', Users],
     ['Newsletter', '/admin/newsletter', Mail],

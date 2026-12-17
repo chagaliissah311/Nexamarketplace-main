@@ -65,7 +65,10 @@ describe("order route buyer synchronization", () => {
 
   it("passes the signed cookie token before the localStorage fallback", async () => {
     cookiesMock.mockResolvedValue({
-      get: vi.fn().mockReturnValue({ value: "signed-cookie-token" }),
+      get: vi.fn((name) => ({
+        ambassador_referral: { value: "signed-cookie-token" },
+        contestant_referral: { value: "signed-contestant-token" },
+      })[name]),
     });
     const request = new Request("http://localhost/api/order", {
       method: "POST",
@@ -84,6 +87,7 @@ describe("order route buyer synchronization", () => {
     expect(placeOrderMock).toHaveBeenCalledWith("buyer-1", expect.objectContaining({
       ambassadorPromoCode: "SARAH10",
       referralTokens: ["signed-cookie-token", "signed-fallback-token"],
+      contestantReferralTokens: ["signed-contestant-token"],
     }));
   });
 

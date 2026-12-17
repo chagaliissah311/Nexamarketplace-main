@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
     $transaction: vi.fn(),
   },
   resolveAttribution: vi.fn(),
+  resolveContestantAttribution: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({ default: mocks.prisma }));
@@ -17,6 +18,9 @@ vi.mock("@/lib/paymentProviderAvailability", () => ({ isPaymentProviderEnabled: 
 vi.mock("@/modules/entertainment/index.js", () => ({ createPurchaseEntitlements: vi.fn() }));
 vi.mock("@/modules/ambassadors/index.js", () => ({
   resolveAmbassadorAttribution: mocks.resolveAttribution,
+}));
+vi.mock("@/modules/contestants", () => ({
+  resolveContestantAttribution: mocks.resolveContestantAttribution,
 }));
 
 import { placeOrder } from "@/modules/orders/index.js";
@@ -64,6 +68,7 @@ describe("ambassador ticket checkout", () => {
       commissionRate: 10,
       discountPercent: 0,
     });
+    mocks.resolveContestantAttribution.mockResolvedValue(null);
   });
 
   it("stores each ticket tier as a separate order within the same checkout", async () => {
@@ -85,5 +90,56 @@ describe("ambassador ticket checkout", () => {
     expect(orderCreates.map((order) => order.ambassadorId)).toEqual(["ambassador-1", "ambassador-1"]);
     expect(orderCreates.map((order) => order.attributionSource)).toEqual(["PROMO_CODE", "PROMO_CODE"]);
     expect(mocks.resolveAttribution).toHaveBeenCalledTimes(1);
+  });
+
+  it("stores contestant attribution without changing ticket price or creating ambassador credit", async () => {
+    mocks.resolveAttribution.mockResolvedValue(null);
+    mocks.resolveContestantAttribution.mockResolvedValue({
+      id: "contestant-1",
+      referralCode: "TALENT-AMINA-1234ABCD",
+    });
+
+    await placeOrder("buyer-1", {
+      items: [{ productId: "event-product", quantity: 1, ticketTierId: "tier-regular", attendeeData: { name: "Buyer", email: "buyer@example.com", phone: "0712345678" } }],
+      paymentMethod: "MPESA",
+      contestantReferralTokens: ["signed-contestant-token"],
+    });
+
+    const order = mocks.prisma.order.create.mock.calls[0][0].data;
+    expect(order.eventContestantId).toBe("contestant-1");
+    expect(order.contestantReferralCodeUsed).toBe("TALENT-AMINA-1234ABCD");
+    expect(order.ambassadorId).toBeUndefined();
+    expect(order.total).toBe(100);
+    expect(mocks.resolveContestantAttribution).toHaveBeenCalledWith({
+      eventId: "event-1",
+      referralTokens: ["signed-contestant-token"],
+    });
+    expect(mocks.resolveAttribution).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps contestant tracking alongside a valid ambassador discount", async () => {
+    mocks.resolveContestantAttribution.mockResolvedValue({
+      id: "contestant-1",
+      referralCode: "TALENT-AMINA-1234ABCD",
+    });
+    mocks.resolveAttribution.mockResolvedValue({
+      ambassadorId: "ambassador-1",
+      referralCode: "SARAH10",
+      source: "PROMO_CODE",
+      commissionRate: 10,
+      discountPercent: 10,
+    });
+
+    await placeOrder("buyer-1", {
+      items: [{ productId: "event-product", quantity: 1, ticketTierId: "tier-regular", attendeeData: { name: "Buyer", email: "buyer@example.com", phone: "0712345678" } }],
+      paymentMethod: "MPESA",
+      ambassadorPromoCode: "SARAH10",
+      contestantReferralTokens: ["signed-contestant-token"],
+    });
+
+    const order = mocks.prisma.order.create.mock.calls[0][0].data;
+    expect(order.eventContestantId).toBe("contestant-1");
+    expect(order.ambassadorId).toBe("ambassador-1");
+    expect(order.total).toBe(90);
   });
 });

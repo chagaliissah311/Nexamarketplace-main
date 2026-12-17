@@ -18,6 +18,7 @@ import { sanitizeErrorMessage } from "@/lib/sanitize";
 import { createAuditLog } from "@/modules/administration";
 import { ensureAuthenticatedUser } from "@/lib/ensureAuthenticatedUser";
 import { AMBASSADOR_REFERRAL_COOKIE } from "@/lib/ambassadorAttribution";
+import { CONTESTANT_REFERRAL_COOKIE } from "@/lib/contestantAttribution";
 import { sendGuestTicketAccessEmail } from "@/lib/ticketEmail";
 
 const log = logger.child({ route: "/api/order" });
@@ -35,6 +36,7 @@ const checkoutValidationMessages = new Set([
 const attributionInputSchema = z.object({
   ambassadorPromoCode: z.string().trim().max(32).optional(),
   referralTokenFallback: z.string().max(2048).optional(),
+  contestantReferralTokenFallback: z.string().max(2048).optional(),
 });
 const guestContactSchema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -95,9 +97,10 @@ export async function POST(request) {
     const attributionInput = attributionInputSchema.safeParse({
       ambassadorPromoCode: body.ambassadorPromoCode,
       referralTokenFallback: body.referralTokenFallback,
+      contestantReferralTokenFallback: body.contestantReferralTokenFallback,
     });
     if (!attributionInput.success) {
-      return NextResponse.json({ error: "Invalid ambassador attribution data" }, { status: 400 });
+      return NextResponse.json({ error: "Invalid referral attribution data" }, { status: 400 });
     }
     let ambassadorPromoCode = attributionInput.data.ambassadorPromoCode;
     let ambassadorPromoIgnored = false;
@@ -121,6 +124,7 @@ export async function POST(request) {
 
     const cookieStore = await cookies();
     const cookieReferralToken = cookieStore.get(AMBASSADOR_REFERRAL_COOKIE)?.value;
+    const cookieContestantReferralToken = cookieStore.get(CONTESTANT_REFERRAL_COOKIE)?.value;
     let guestToken = null;
     let guestContact = null;
     if (!userId) {
@@ -158,6 +162,7 @@ export async function POST(request) {
       marketingCampaign,
       ambassadorPromoCode,
       referralTokens: [cookieReferralToken, attributionInput.data.referralTokenFallback].filter(Boolean),
+      contestantReferralTokens: [cookieContestantReferralToken, attributionInput.data.contestantReferralTokenFallback].filter(Boolean),
       ...(!userId ? {
         guestCheckout: {
           requestId: checkoutRequestId,

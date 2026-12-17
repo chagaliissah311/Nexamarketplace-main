@@ -11,6 +11,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { format } from "date-fns";
 import { buildEventCheckoutUrl, buildEventPurchaseUrl } from "@/lib/eventPurchase";
 import { captureAmbassadorReferral } from "@/lib/ambassadorReferralClient";
+import { captureContestantReferral } from "@/lib/contestantReferralClient";
 import { getYouTubeEmbedUrl, getYouTubeThumbnailUrl } from "@/lib/youtube";
 import { BadgeCheck, CalendarDays, CheckCircle2, CircleDollarSign, Clock3, Download, Ear, Heart, Map, MapPin, Play, Share2, ShieldCheck, Sparkles, Ticket, UserRoundCheck, Accessibility, CalendarPlus, ChevronRight } from "lucide-react";
 
@@ -47,9 +48,10 @@ function EventDetailContent() {
       referralCapturePromise.current = Promise.resolve();
       return;
     }
-    referralCapturePromise.current = captureAmbassadorReferral(String(slug), referralCode).catch((error) => {
-      console.warn("Ambassador referral capture failed", error);
-    });
+    referralCapturePromise.current = Promise.all([
+      captureAmbassadorReferral(String(slug), referralCode),
+      captureContestantReferral(String(slug), referralCode),
+    ]).catch((error) => console.warn("Referral capture failed", error));
   }, [slug, referralCode]);
 
   useEffect(() => {

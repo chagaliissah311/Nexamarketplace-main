@@ -14,6 +14,7 @@ import { signInHref } from "@/lib/authReturn";
 import { PAYMENT_PROVIDER_LABELS } from "@/lib/paymentProviders";
 import { usePaymentProviders } from "@/lib/usePaymentProviders";
 import { captureAmbassadorReferral, getStoredAmbassadorReferral } from "@/lib/ambassadorReferralClient";
+import { captureContestantReferral, getStoredContestantReferral } from "@/lib/contestantReferralClient";
 import { buildEventCheckoutQuery, readEventCheckoutSelection } from "@/lib/eventPurchase";
 
 function EventCheckoutContent() {
@@ -33,6 +34,8 @@ function EventCheckoutContent() {
   const [ambassadorPromoCode, setAmbassadorPromoCode] = useState("");
   const [ambassadorDiscount, setAmbassadorDiscount] = useState(0);
   const [ambassadorPromoValid, setAmbassadorPromoValid] = useState(false);
+  const [contestantReferralCode, setContestantReferralCode] = useState("");
+  const [contestantReferralValid, setContestantReferralValid] = useState(false);
   const [processing, setProcessing] = useState(false);
   const referralCapturePromise = useRef(Promise.resolve());
   const attendeeFormRef = useRef(null);
@@ -47,9 +50,10 @@ function EventCheckoutContent() {
       referralCapturePromise.current = Promise.resolve();
       return;
     }
-    referralCapturePromise.current = captureAmbassadorReferral(String(slug), referralCode).catch((error) => {
-      console.warn("Ambassador referral capture failed", error);
-    });
+    referralCapturePromise.current = Promise.all([
+      captureAmbassadorReferral(String(slug), referralCode),
+      captureContestantReferral(String(slug), referralCode),
+    ]).catch((error) => console.warn("Referral capture failed", error));
   }, [slug, referralCode]);
 
   useEffect(() => {
@@ -159,6 +163,14 @@ function EventCheckoutContent() {
     toast.success(payload.discountPercent ? "Ambassador code applied." : "Ambassador code recognized.");
   }
 
+  async function applyContestantReferralCode() {
+    if (!contestantReferralCode.trim()) return toast.error("Enter a contestant code.");
+    const valid = await captureContestantReferral(String(slug), contestantReferralCode);
+    setContestantReferralValid(valid);
+    if (valid) toast.success("Contestant code recorded. It does not change your ticket price.");
+    else toast.error("Contestant code is invalid or inactive for this event.");
+  }
+
   async function pay() {
     if (!tier || !ticketAvailability(tier).available) return toast.error("Choose an available ticket type.");
     if (!quantityValid) return toast.error("Choose a valid available ticket quantity.");
@@ -185,6 +197,7 @@ function EventCheckoutContent() {
           couponCode: couponCode || undefined,
           ambassadorPromoCode: ambassadorPromoCode || undefined,
           referralTokenFallback: getStoredAmbassadorReferral() || undefined,
+          contestantReferralTokenFallback: getStoredContestantReferral() || undefined,
           marketingSource: tracking.get("utm_source"),
           marketingMedium: tracking.get("utm_medium"),
           marketingCampaign: tracking.get("utm_campaign"),
@@ -276,6 +289,19 @@ function EventCheckoutContent() {
               <button onClick={applyAmbassadorPromoCode} className="rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold">Apply</button>
             </div>
             {ambassadorPromoValid && <p className="mt-1 text-xs text-emerald-700">{ambassadorDiscount ? "Ambassador discount applied." : "Ambassador attribution code recognized."}</p>}
+          </div>
+          <div>
+            <label htmlFor="contestant-referral-code" className="mb-1 block text-sm font-semibold">Contestant referral code</label>
+            <div className="flex gap-2">
+              <input
+                id="contestant-referral-code"
+                className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                value={contestantReferralCode}
+                onChange={(e) => { setContestantReferralCode(e.target.value.toUpperCase()); setContestantReferralValid(false); }}
+              />
+              <button onClick={applyContestantReferralCode} className="rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold">Apply</button>
+            </div>
+            {contestantReferralValid && <p className="mt-1 text-xs text-emerald-700">Contestant referral recorded. Ticket price is unchanged.</p>}
           </div>
         </div>
         <p className="mt-4 flex gap-2 text-xs text-slate-500"><LockKeyhole className="h-4 w-4 shrink-0" />Your tickets are issued once payment is confirmed and sent to your email.</p>
