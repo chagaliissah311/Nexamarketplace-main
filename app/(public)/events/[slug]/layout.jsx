@@ -18,7 +18,7 @@ export async function generateMetadata({ params }) {
     title: `${event.title} | NexaAfriqa Events`,
     description: event.description || `Discover ${event.title} on NexaAfriqa.`,
     path,
-    image: event.heroImage || event.product?.images?.[0],
+    image: `/api/events/share-image?slug=${encodeURIComponent(slug)}`,
     type: "article",
   });
 }
