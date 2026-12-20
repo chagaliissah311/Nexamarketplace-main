@@ -91,6 +91,8 @@ async function handle(request) {
       callbackAmount: amount,
       callbackPhone: phone,
       expectedMerchantReference: verified.externalReference,
+      expectedProviderReference: verified.providerReference,
+      providerVerified: true,
       gatewayResponse: { provider: "PAYHERO", callback: payload, transaction: verified },
     });
     return NextResponse.json({ received: true, ...result });

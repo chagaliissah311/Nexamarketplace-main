@@ -113,6 +113,7 @@ describe("PayHero callback compatibility", () => {
       callbackPhone: "254712345678",
       mpesaReceipt: "receipt-1",
       expectedMerchantReference: "VOTE-vote_1-123",
+      expectedProviderReference: "provider-1",
     }));
   });
 

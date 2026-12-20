@@ -11,6 +11,7 @@ import {
   getPollById,
   listPolls,
   getVoteCatalog,
+  reconcilePendingPayHeroVotesForUser,
 } from "@/modules/voting/index.js";
 
 const log = logger.child({ route: "/api/votes" });
@@ -70,6 +71,7 @@ export async function GET(request) {
         return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
       }
 
+      await reconcilePendingPayHeroVotesForUser(userId);
       const historyItems = await getUserVoteHistory(userId);
       return NextResponse.json({ success: true, data: historyItems, formatKes });
     }

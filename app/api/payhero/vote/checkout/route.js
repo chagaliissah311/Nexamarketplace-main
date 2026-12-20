@@ -26,7 +26,7 @@ export async function POST(request) {
       reference,
       callbackUrl: process.env.PAYHERO_CALLBACK_URL?.trim() || `${new URL(request.url).origin}/api/payhero/callback`,
     });
-    await attachVotePayHeroTracking(vote.id, reference, result.CheckoutRequestID);
+    await attachVotePayHeroTracking(vote.id, reference, result.CheckoutRequestID, result.reference);
     return NextResponse.json({ success: true, reference, checkoutRequestId: result.CheckoutRequestID, redirectUrl: `${new URL(request.url).origin}/votes?payment=processing` });
   } catch (error) {
     return NextResponse.json({ error: error.message || "PayHero vote checkout failed" }, { status: 500 });

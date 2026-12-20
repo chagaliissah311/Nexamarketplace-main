@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { isPaymentProviderEnabled } from "@/lib/paymentProviderAvailability";
 import logger from "@/lib/logger";
 import { verifyStkPayment } from "@/lib/mpesaStkQuery";
+import { getPayHeroTransactionStatus } from "@/lib/payhero";
 import cache from "@/lib/cache";
 import { randomUUID } from "node:crypto";
 
@@ -480,7 +481,7 @@ async function ensureCompletedVoteCounted(voteId, { receipt, gatewayResponse = {
   });
 }
 
-export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt, gatewayResponse = {}, callbackAmount, callbackPhone, expectedMerchantReference }) {
+export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt, gatewayResponse = {}, callbackAmount, callbackPhone, expectedMerchantReference, expectedProviderReference, providerVerified = false }) {
   const now = new Date();
   logger.info({
     checkpoint: "handleVotePaymentSuccess_start",
@@ -557,11 +558,13 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
   }
 
   const vote = matchedVotes[0];
-  if (expectedMerchantReference) {
-    const referenceMatches = vote.paymentStatus === "COMPLETED"
-      ? expectedMerchantReference.startsWith(`VOTE-${vote.id}-`)
-      : vote.paymentRef === expectedMerchantReference;
-    if (!referenceMatches) return { success: false, reason: "Payment reference did not match the vote" };
+  if (expectedMerchantReference && !expectedMerchantReference.startsWith(`VOTE-${vote.id}-`)) {
+    return { success: false, reason: "Payment reference did not match the vote" };
+  }
+  if (vote.paymentStatus !== "COMPLETED" && expectedProviderReference && vote.paymentMethod === "PAYHERO") {
+    const storedReferenceMatches = vote.paymentRef === expectedProviderReference
+      || vote.paymentRef === expectedMerchantReference;
+    if (!storedReferenceMatches) return { success: false, reason: "Provider reference did not match the vote" };
   }
 
   if (!Number.isSafeInteger(callbackAmountCents) || callbackAmountCents !== vote.totalPrice || normalizedCallbackPhone !== vote.phoneNumber) {
@@ -580,7 +583,7 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
     return { success: true, alreadyProcessed: result.alreadyCounted, voteCountAdded: result.voteCountAdded || 0 };
   }
 
-  if (!vote.paymentExpiresAt || vote.paymentExpiresAt < now) {
+  if ((!vote.paymentExpiresAt || vote.paymentExpiresAt < now) && !providerVerified) {
     return { success: false, reason: "Vote payment has expired" };
   }
 
@@ -652,7 +655,8 @@ export async function handleVotePaymentSuccess({ checkoutRequestId, mpesaReceipt
   return { success: true, alreadyProcessed: result.alreadyProcessed, voteCountAdded: result.alreadyProcessed ? 0 : vote.voteCount };
 }
 
-export async function handleVotePaymentFailure({ checkoutRequestId, reason }) {
+export async function handleVotePaymentFailure({ checkoutRequestId, reason, paymentStatus = "FAILED" }) {
+  const failureStatus = paymentStatus === "EXPIRED" ? "EXPIRED" : "FAILED";
   const vote = await prisma.vote.findUnique({
     where: { checkoutRequestId },
     include: { transaction: true },
@@ -666,13 +670,13 @@ export async function handleVotePaymentFailure({ checkoutRequestId, reason }) {
   await prisma.$transaction(async (tx) => {
     const failed = await tx.vote.updateMany({
       where: { id: vote.id, paymentStatus: { in: ["PENDING", "PROCESSING"] } },
-      data: { paymentStatus: "FAILED" },
+      data: { paymentStatus: failureStatus },
     });
     if (failed.count === 0) return;
     if (vote.transactionId) {
       await tx.voteTransaction.update({
         where: { id: vote.transactionId },
-        data: { status: "FAILED", failureReason: reason || "Payment failed" },
+        data: { status: failureStatus, failureReason: reason || "Payment failed" },
       });
     }
     await tx.voteAuditLog.create({
@@ -681,8 +685,8 @@ export async function handleVotePaymentFailure({ checkoutRequestId, reason }) {
         userId: vote.userId,
         optionId: vote.optionId,
         pollId: vote.pollId,
-        action: "PAYMENT_FAILED",
-        paymentStatus: "FAILED",
+        action: failureStatus === "EXPIRED" ? "PAYMENT_EXPIRED" : "PAYMENT_FAILED",
+        paymentStatus: failureStatus,
         amount: vote.totalPrice,
         voteCount: vote.voteCount,
         metadata: { reason },
@@ -791,6 +795,85 @@ export async function reconcilePendingVoteStatusForUser(userId) {
   }
 
   return reconciled;
+}
+
+export async function reconcilePendingPayHeroVotesForUser(userId) {
+  const pendingVotes = await prisma.vote.findMany({
+    where: {
+      userId,
+      paymentMethod: "PAYHERO",
+      paymentStatus: { in: ["PENDING", "PROCESSING"] },
+      checkoutRequestId: { not: null },
+      paymentRef: { not: null },
+    },
+    select: {
+      id: true,
+      phoneNumber: true,
+      paymentRef: true,
+      totalPrice: true,
+      checkoutRequestId: true,
+    },
+    orderBy: { createdAt: "desc" },
+    take: 5,
+  });
+
+  const results = await Promise.allSettled(pendingVotes.map(async (vote) => {
+    let payload = null;
+    for (const reference of [vote.paymentRef, vote.checkoutRequestId]) {
+      if (!reference) continue;
+      try {
+        payload = await getPayHeroTransactionStatus(reference);
+        break;
+      } catch (error) {
+        if (error.status !== 404) throw error;
+      }
+    }
+    if (!payload) return null;
+
+    const response = payload?.response || payload?.data || payload || {};
+    const externalReference = response.ExternalReference || response.external_reference;
+    const providerReference = response.reference || response.Reference;
+    const status = String(response.Status || response.status || "").toUpperCase();
+    const amount = response.Amount ?? response.amount;
+    const receipt = response.MpesaReceiptNumber || response.provider_reference || response.ProviderReference;
+    const phone = response.Phone || response.phone_number;
+    const checkoutRequestId = response.CheckoutRequestID || response.checkout_request_id;
+
+    if (!externalReference?.startsWith(`VOTE-${vote.id}-`)) return null;
+    const storedMerchantReference = vote.paymentRef === externalReference;
+    if (providerReference && providerReference !== vote.paymentRef && !storedMerchantReference) return null;
+    if (checkoutRequestId && checkoutRequestId !== vote.checkoutRequestId) return null;
+    if (["FAILED", "CANCELLED", "EXPIRED"].includes(status)) {
+      return handleVotePaymentFailure({
+        checkoutRequestId: vote.checkoutRequestId,
+        reason: `PayHero verified payment status: ${status}`,
+        paymentStatus: status === "EXPIRED" ? "EXPIRED" : "FAILED",
+      });
+    }
+    if (!["SUCCESS", "SUCCESSFUL", "COMPLETED"].includes(status)) return null;
+    if (amount == null || !receipt || !phone) return null;
+
+    return handleVotePaymentSuccess({
+      checkoutRequestId: vote.checkoutRequestId,
+      mpesaReceipt: receipt,
+      callbackAmount: amount,
+      callbackPhone: phone,
+      expectedMerchantReference: externalReference,
+      expectedProviderReference: providerReference,
+      providerVerified: true,
+      gatewayResponse: { provider: "PAYHERO", transaction: payload, source: "vote-history-reconciliation" },
+    });
+  }));
+
+  for (const result of results) {
+    if (result.status === "rejected") {
+      logger.warn({ err: result.reason, userId }, "Failed to reconcile a pending PayHero vote");
+    }
+  }
+
+  return results
+    .filter((result) => result.status === "fulfilled" && result.value?.success)
+    .map((result) => result.value);
 }
 
 export async function getVoteTransaction(voteId) {
@@ -1151,6 +1234,9 @@ export function findPendingPayHeroVote(voteId, userId) {
 export function attachVotePesapalTracking(id, pesapalTrackingId, pesapalMerchantReference) {
   return prisma.vote.update({ where: { id }, data: { pesapalTrackingId, pesapalMerchantReference } });
 }
-export function attachVotePayHeroTracking(id, reference, checkoutRequestId) {
-  return prisma.vote.update({ where: { id }, data: { paymentRef: reference, checkoutRequestId } });
+export function attachVotePayHeroTracking(id, merchantReference, checkoutRequestId, providerReference) {
+  return prisma.vote.update({
+    where: { id },
+    data: { paymentRef: providerReference || merchantReference, checkoutRequestId },
+  });
 }
