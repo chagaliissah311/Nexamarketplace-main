@@ -1,6 +1,18 @@
 import { findPublishedEventBySlug } from "@/modules/entertainment/entertainment.repository.js";
 import { createShareMetadata } from "@/lib/shareMetadata";
 
+function getTrustedEventImage(event) {
+  const image = event.heroImage || event.product?.images?.[0];
+  if (typeof image !== "string") return undefined;
+
+  try {
+    const url = new URL(image);
+    return url.protocol === "https:" && url.hostname === "ik.imagekit.io" ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const event = await findPublishedEventBySlug(slug);
@@ -18,7 +30,7 @@ export async function generateMetadata({ params }) {
     title: `${event.title} | NexaAfriqa Events`,
     description: event.description || `Discover ${event.title} on NexaAfriqa.`,
     path,
-    image: `/api/events/share-image?slug=${encodeURIComponent(slug)}`,
+    image: getTrustedEventImage(event),
     type: "article",
   });
 }

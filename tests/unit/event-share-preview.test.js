@@ -1,24 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { defaultShareImageUrl } from "@/lib/shareMetadata";
 
-const mocks = vi.hoisted(() => ({
-  findPublishedEventBySlug: vi.fn(),
-  captureImage: vi.fn(),
-}));
+const mocks = vi.hoisted(() => ({ findPublishedEventBySlug: vi.fn() }));
 
 vi.mock("@/modules/entertainment/entertainment.repository.js", () => ({
   findPublishedEventBySlug: mocks.findPublishedEventBySlug,
 }));
-vi.mock("next/og", () => ({
-  ImageResponse: class extends Response {
-    constructor(element, options) {
-      mocks.captureImage(element, options);
-      super("preview-image", { status: 200, headers: { "Content-Type": "image/png", ...options.headers } });
-    }
-  },
-}));
-
 import { generateMetadata } from "@/app/(public)/events/[slug]/layout.jsx";
-import { GET } from "@/app/api/events/share-image/route.js";
 
 const event = {
   title: "Campus Got Talent",
@@ -30,20 +18,16 @@ const event = {
 };
 
 describe("event share preview", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
     mocks.findPublishedEventBySlug.mockResolvedValue(event);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("image-bytes", {
-      status: 200,
-      headers: { "Content-Type": "image/jpeg", "Content-Length": "12" },
-    })));
   });
 
-  it("points WhatsApp/Open Graph and Twitter metadata at the generated event card", async () => {
+  it("uses the event poster directly for Open Graph and Twitter previews", async () => {
     const metadata = await generateMetadata({ params: Promise.resolve({ slug: "campus-got-talent" }) });
 
     expect(metadata.openGraph.images[0]).toEqual(expect.objectContaining({
-      url: "https://nexaafriqa.com/api/events/share-image?slug=campus-got-talent",
+      url: event.heroImage,
       width: 1200,
       height: 630,
     }));
@@ -53,23 +37,21 @@ describe("event share preview", () => {
     expect(metadata.openGraph.description).toContain("campus talent competition");
   });
 
-  it("renders an event card using the trusted ImageKit poster", async () => {
-    const response = await GET(new Request("https://nexaafriqa.com/api/events/share-image?slug=campus-got-talent"));
+  it("uses the working branded image when an event has no poster", async () => {
+    mocks.findPublishedEventBySlug.mockResolvedValue({ ...event, heroImage: null, product: { images: [] } });
 
-    expect(response.status).toBe(200);
-    expect(response.headers.get("content-type")).toBe("image/png");
-    const [imageUrl, imageOptions] = globalThis.fetch.mock.calls[0];
-    expect(String(imageUrl)).toBe(event.heroImage);
-    expect(imageOptions.headers).toEqual({ Accept: "image/jpeg,image/png,image/webp" });
-    expect(mocks.captureImage).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ width: 1200, height: 630 }));
+    const metadata = await generateMetadata({ params: Promise.resolve({ slug: "campus-got-talent" }) });
+
+    expect(metadata.openGraph.images[0].url).toBe(defaultShareImageUrl);
+    expect(metadata.twitter.images).toEqual([defaultShareImageUrl]);
   });
 
-  it("does not fetch an untrusted external poster URL", async () => {
+  it("does not publish untrusted poster URLs in social metadata", async () => {
     mocks.findPublishedEventBySlug.mockResolvedValue({ ...event, heroImage: "https://attacker.example/poster.jpg" });
 
-    const response = await GET(new Request("https://nexaafriqa.com/api/events/share-image?slug=campus-got-talent"));
+    const metadata = await generateMetadata({ params: Promise.resolve({ slug: "campus-got-talent" }) });
 
-    expect(response.status).toBe(200);
-    expect(globalThis.fetch).not.toHaveBeenCalled();
+    expect(metadata.openGraph.images[0].url).toBe(defaultShareImageUrl);
+    expect(metadata.twitter.images).toEqual([defaultShareImageUrl]);
   });
 });
