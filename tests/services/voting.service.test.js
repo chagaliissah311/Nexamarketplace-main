@@ -12,6 +12,7 @@ vi.mock("@/lib/prisma", () => ({
       update: vi.fn(),
     },
     voteOption: {
+      findFirst: vi.fn(),
       update: vi.fn(),
     },
     voteAuditLog: {
@@ -39,7 +40,7 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
-import { calculateVoteTotal, finalizeCompletedVotes, handleVotePaymentSuccess } from "@/services/voting.service";
+import { calculateVoteTotal, finalizeCompletedVotes, getNomineeForShare, handleVotePaymentSuccess } from "@/services/voting.service";
 const prisma = (await import("@/lib/prisma")).default;
 
 describe("voting service payment safeguards", () => {
@@ -50,6 +51,17 @@ describe("voting service payment safeguards", () => {
     await expect(calculateVoteTotal(1.5)).rejects.toThrow("positive whole number");
     await expect(calculateVoteTotal(1001)).rejects.toThrow("Maximum 1000");
     await expect(calculateVoteTotal(2)).resolves.toBe(2000);
+  });
+
+  it("loads only public nominee fields for share metadata", async () => {
+    const nominee = { name: "Amina Otieno", category: "MUSIC", bio: "Singer", imageUrl: "https://example.com/amina.jpg" };
+    prisma.voteOption.findFirst.mockResolvedValue(nominee);
+
+    await expect(getNomineeForShare("amina-otieno")).resolves.toEqual(nominee);
+    expect(prisma.voteOption.findFirst).toHaveBeenCalledWith({
+      where: { OR: [{ votingSlug: "amina-otieno" }, { id: "amina-otieno" }] },
+      select: { name: true, category: true, bio: true, imageUrl: true },
+    });
   });
 
   it("does not count a callback whose amount or phone differs from the vote", async () => {

@@ -5,7 +5,8 @@ import { getContributorProfile } from "@/modules/contributions/index.js";
 
 export const metadata = {
   title: "Contributor Portal - NexaAfriqa",
-  description: "NexaAfriqa Contributor Portal",
+  description: "NexaAfriqa contributor management portal.",
+  robots: { index: false, follow: false, nocache: true },
 };
 
 // Serialize Decimal and Date objects for client component

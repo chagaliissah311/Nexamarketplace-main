@@ -1,10 +1,12 @@
 import CreatorForm from '../../../../components/CreatorForm'
 import Link from 'next/link'
+import { createShareMetadata } from '@/lib/shareMetadata'
 
-export const metadata = {
-  title: 'Join as Creator - NexaAfriqa',
-  description: 'Apply to join Nexa as a verified creator.'
-}
+export const metadata = createShareMetadata({
+  title: 'Join as a Creator | NexaAfriqa',
+  description: 'Apply to join NexaAfriqa as a verified creator and showcase your work to a growing community across Kenya.',
+  path: '/creators/join',
+})
 
 export default function CreatorJoin() {
   return (

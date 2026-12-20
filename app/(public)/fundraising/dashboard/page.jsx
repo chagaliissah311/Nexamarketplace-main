@@ -7,6 +7,7 @@ import { BadgeCheck, Download, HeartHandshake, Repeat2 } from "lucide-react";
 import RecurringPlanControls from "@/components/fundraising/RecurringPlanControls";
 import { getFundraisingDonorDashboard } from "@/modules/fundraising";
 import { getFundraisingMessages } from "@/lib/fundraisingMessages";
+import { createShareMetadata } from "@/lib/shareMetadata";
 
 export const dynamic = "force-dynamic";
 
@@ -14,10 +15,12 @@ function formatKes(cents, locale) {
   return new Intl.NumberFormat(locale === "sw" ? "sw-KE" : "en-KE", { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Number(cents || 0) / 100);
 }
 
-export const metadata = {
+export const metadata = createShareMetadata({
   title: "My giving | NexaAfriqa",
   description: "View your fundraising donation history, receipts, and monthly plans.",
-};
+  path: "/fundraising/dashboard",
+  noindex: true,
+});
 
 export default async function FundraisingDonorDashboardPage() {
   const locale = (await cookies()).get("fundraising_locale")?.value === "sw" ? "sw" : "en";

@@ -37,4 +37,19 @@ describe("createShareMetadata", () => {
     expect(metadata.alternates.canonical.startsWith("https://")).toBe(true);
     expect(metadata.openGraph.images[0].url.startsWith("https://")).toBe(true);
   });
+
+  it("marks private pages noindex while keeping their preview URLs absolute", () => {
+    const metadata = createShareMetadata({
+      title: "Private page",
+      description: "A private account page.",
+      path: "/account/private",
+      noindex: true,
+    });
+
+    expect(metadata.robots).toEqual({ index: false, follow: false });
+    expect(metadata.alternates.canonical).toBe("https://nexaafriqa.com/account/private");
+    expect(metadata.openGraph.url).toBe(metadata.alternates.canonical);
+    expect(metadata.openGraph.images[0].url).toBe(defaultShareImageUrl);
+    expect(metadata.twitter.images).toEqual([defaultShareImageUrl]);
+  });
 });

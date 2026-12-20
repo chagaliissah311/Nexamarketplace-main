@@ -1,9 +1,12 @@
 import GuestTicketRecoveryForm from "@/components/GuestTicketRecoveryForm";
+import { createShareMetadata } from "@/lib/shareMetadata";
 
-export const metadata = {
+export const metadata = createShareMetadata({
   title: "Recover your tickets | NexaAfriqa",
   description: "Request a fresh private link to retrieve tickets purchased as a guest.",
-};
+  path: "/recover-tickets",
+  noindex: true,
+});
 
 export default function RecoverTicketsPage() {
   return (

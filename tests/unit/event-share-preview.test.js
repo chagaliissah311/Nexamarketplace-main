@@ -42,8 +42,13 @@ describe("event share preview", () => {
   it("points WhatsApp/Open Graph and Twitter metadata at the generated event card", async () => {
     const metadata = await generateMetadata({ params: Promise.resolve({ slug: "campus-got-talent" }) });
 
-    expect(metadata.openGraph.images[0].url).toBe("https://nexaafriqa.com/api/events/share-image?slug=campus-got-talent");
+    expect(metadata.openGraph.images[0]).toEqual(expect.objectContaining({
+      url: "https://nexaafriqa.com/api/events/share-image?slug=campus-got-talent",
+      width: 1200,
+      height: 630,
+    }));
     expect(metadata.twitter.images).toEqual([metadata.openGraph.images[0].url]);
+    expect(metadata.other["twitter:image:alt"]).toBe(metadata.openGraph.images[0].alt);
     expect(metadata.openGraph.title).toContain("Campus Got Talent");
     expect(metadata.openGraph.description).toContain("campus talent competition");
   });

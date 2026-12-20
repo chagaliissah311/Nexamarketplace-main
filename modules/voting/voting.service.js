@@ -832,6 +832,13 @@ export function formatKes(cents) {
   return `KES ${(Number(cents || 0) / 100).toFixed(2)}`;
 }
 
+export function getNomineeForShare(identifier) {
+  return prisma.voteOption.findFirst({
+    where: { OR: [{ votingSlug: identifier }, { id: identifier }] },
+    select: { name: true, category: true, bio: true, imageUrl: true },
+  });
+}
+
 export async function getNomineeAnalytics(optionId) {
   const option = await prisma.voteOption.findFirst({
     where: { OR: [{ votingSlug: optionId }, { id: optionId }] },
