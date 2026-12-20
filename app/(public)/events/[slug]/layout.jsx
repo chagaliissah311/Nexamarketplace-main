@@ -7,7 +7,9 @@ function getTrustedEventImage(event) {
 
   try {
     const url = new URL(image);
-    return url.protocol === "https:" && url.hostname === "ik.imagekit.io" ? url.toString() : undefined;
+    if (url.protocol !== "https:" || url.hostname !== "ik.imagekit.io") return undefined;
+    url.searchParams.set("tr", "w-1200,h-630,c-at_least,fo-auto");
+    return url.toString();
   } catch {
     return undefined;
   }

@@ -27,7 +27,7 @@ describe("event share preview", () => {
     const metadata = await generateMetadata({ params: Promise.resolve({ slug: "campus-got-talent" }) });
 
     expect(metadata.openGraph.images[0]).toEqual(expect.objectContaining({
-      url: event.heroImage,
+      url: `${event.heroImage}?tr=w-1200%2Ch-630%2Cc-at_least%2Cfo-auto`,
       width: 1200,
       height: 630,
     }));
