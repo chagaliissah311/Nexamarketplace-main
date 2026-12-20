@@ -110,6 +110,34 @@ describe("voting service payment safeguards", () => {
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
   });
 
+  it("does not count a duplicate success callback twice", async () => {
+    const completedVote = {
+      id: "vote_duplicate", userId: "user_1", optionId: "option_1", pollId: "poll_1",
+      phoneNumber: "254712345678", totalPrice: 1000, voteCount: 1,
+      paymentStatus: "COMPLETED", paymentRef: "receipt_1", paymentMethod: "PAYHERO",
+      confirmedAt: new Date(), checkoutRequestId: "checkout_duplicate",
+    };
+    prisma.vote.findMany.mockResolvedValue([completedVote]);
+    const optionUpdate = vi.fn();
+    prisma.$transaction.mockImplementationOnce((fn) => fn({
+      $queryRaw: vi.fn(),
+      vote: { findUnique: vi.fn().mockResolvedValue(completedVote), update: vi.fn() },
+      voteAuditLog: { findFirst: vi.fn().mockResolvedValue({ id: "success_audit" }), create: vi.fn() },
+      voteOption: { update: optionUpdate },
+      voteTransaction: { upsert: vi.fn() },
+    }));
+
+    const result = await handleVotePaymentSuccess({
+      checkoutRequestId: "checkout_duplicate",
+      mpesaReceipt: "receipt_1",
+      callbackAmount: 10,
+      callbackPhone: "254712345678",
+    });
+
+    expect(result).toMatchObject({ success: true, alreadyProcessed: true, voteCountAdded: 0 });
+    expect(optionUpdate).not.toHaveBeenCalled();
+  });
+
   it("reconciles a completed paid vote whose count marker is missing exactly once", async () => {
     const completedVote = {
       id: "vote_3", userId: "user_3", optionId: "option_3", pollId: "poll_3",

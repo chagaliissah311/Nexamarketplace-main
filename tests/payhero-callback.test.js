@@ -116,6 +116,24 @@ describe("PayHero callback compatibility", () => {
     }));
   });
 
+  it("settles a vote when PayHero returns lowercase status inside its response envelope", async () => {
+    mocks.getPayHeroTransactionStatus.mockResolvedValue({
+      response: { external_reference: "VOTE-vote_1-123", reference: "provider-1", status: "SUCCESS" },
+    });
+    mocks.handleVotePaymentSuccess.mockResolvedValue({ success: true, voteCountAdded: 1 });
+
+    const response = await POST(callbackRequest("VOTE-vote_1-123", "provider-1", "PENDING"));
+
+    expect(response.status).toBe(200);
+    expect(mocks.handleVotePaymentSuccess).toHaveBeenCalledWith(expect.objectContaining({
+      checkoutRequestId: "checkout-1",
+      callbackAmount: 750,
+      callbackPhone: "254712345678",
+      mpesaReceipt: "receipt-1",
+      expectedMerchantReference: "VOTE-vote_1-123",
+    }));
+  });
+
   it("does not settle a successful-looking callback when PayHero reports pending", async () => {
     mocks.getPayHeroTransactionStatus.mockResolvedValue({
       response: { ExternalReference: "VOTE-vote_1-123", reference: "provider-1", Status: "PENDING" },

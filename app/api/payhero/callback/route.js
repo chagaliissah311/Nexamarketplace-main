@@ -27,6 +27,11 @@ function readCallback(payload) {
   };
 }
 
+function readVerifiedVoteStatus(payload) {
+  const response = payload?.response || payload?.data || payload || {};
+  return String(response.Status || response.status || payload?.status || "").toUpperCase();
+}
+
 async function handle(request) {
   let payload = {};
   if (request.method === "GET") payload = Object.fromEntries(new URL(request.url).searchParams.entries());
@@ -51,7 +56,8 @@ async function handle(request) {
   if (callbackVoteReference) {
     let verified;
     try {
-      verified = readCallback(await getPayHeroTransactionStatus(callback.providerReference || callbackVoteReference));
+      const verifiedPayload = await getPayHeroTransactionStatus(callback.providerReference || callbackVoteReference);
+      verified = { ...readCallback(verifiedPayload), status: readVerifiedVoteStatus(verifiedPayload) };
     } catch (error) {
       if (error?.status === 404) return NextResponse.json({ received: true, settled: false, status: "PENDING" });
       throw error;
