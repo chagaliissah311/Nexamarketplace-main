@@ -68,7 +68,7 @@ function toReceiptData(donation) {
     confirmedAt: donation.confirmedAt?.toISOString() || null,
     receiptEmailedAt: donation.receiptEmailedAt?.toISOString() || null,
     donorName: donation.isAnonymous ? "Anonymous donor" : donation.donor?.name || "Donor",
-    donorEmail: donation.donor?.email || null,
+    donorEmail: donation.donor?.email || donation.donorEmail || null,
     campaign: donation.campaign,
   };
 }

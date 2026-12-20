@@ -14,7 +14,7 @@ vi.mock("@/modules/fundraising/donor.repository.js", () => ({
   findConfirmedFundraisingDonationForReceipt: mocks.findEmailReceipt,
 }));
 
-import { getFundraisingDonorDashboard, getFundraisingDonationReceipt } from "../../modules/fundraising/donor.service.js";
+import { getConfirmedDonationReceiptForEmail, getFundraisingDonorDashboard, getFundraisingDonationReceipt } from "../../modules/fundraising/donor.service.js";
 
 describe("fundraising donor dashboard", () => {
   beforeEach(() => {
@@ -75,5 +75,17 @@ describe("fundraising donor dashboard", () => {
 
     expect(mocks.findReceipt).toHaveBeenCalledWith("donation-1", "donor-1");
     expect(receipt).toMatchObject({ id: "donation-1", donorName: "Anonymous donor", amountCents: "100000" });
+  });
+
+  it("uses the donor-entered email when no linked donor email exists", async () => {
+    mocks.findEmailReceipt.mockResolvedValue({
+      id: "donation-2", amountCents: 10_000n, currency: "KES", isAnonymous: false,
+      donorEmail: "guest-donor@example.test", donor: { name: "Guest Donor", email: null },
+      campaign: { title: "Community Clinic", slug: "clinic" },
+    });
+
+    const receipt = await getConfirmedDonationReceiptForEmail("donation-2");
+
+    expect(receipt.donorEmail).toBe("guest-donor@example.test");
   });
 });
