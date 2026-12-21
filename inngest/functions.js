@@ -17,7 +17,7 @@ import { sendBookingNotifications } from '../modules/notifications/index.js'
 const log = logger.child({ area: 'inngest' });
 
 export const expireStayPaymentHolds = inngest.createFunction(
-  { id: "expire-stay-payment-holds", retries: 3, triggers: [{ cron: "* * * * *" }, { event: "stay/holds.expire" }] },
+  { id: "expire-stay-payment-holds", retries: 3, triggers: [{ cron: "*/30 * * * *" }, { event: "stay/holds.expire" }] },
   async ({ step }) => {
     const result = await step.run("expire-stay-holds-batch", () => expireStayHolds({ take: 50 }));
     if (result.hasMore) await step.sendEvent("queue-next-stay-expiry-batch", { name: "stay/holds.expire" });
@@ -35,7 +35,7 @@ export const confirmStayBookingEmail = inngest.createFunction(
 );
 
 export const reconcileStaleStayPayments = inngest.createFunction(
-  { id: "reconcile-stale-mpesa-stay-payments", retries: 2, triggers: [{ cron: "*/3 * * * *" }, { event: "stay/payments.reconcile" }] },
+  { id: "reconcile-stale-mpesa-stay-payments", retries: 2, triggers: [{ cron: "*/30 * * * *" }, { event: "stay/payments.reconcile" }] },
   async ({ step }) => {
     const result = await step.run("reconcile-stale-mpesa-stay-attempts", () => reconcileStaleMpesaStayAttempts({ verifyPayment: verifyStkPayment, take: 10 }));
     if (result.hasMore) await step.sendEvent("queue-next-stay-payment-reconciliation-batch", { name: "stay/payments.reconcile" });
@@ -48,7 +48,7 @@ export const reconcilePhysicalTicketPayments = inngest.createFunction(
     id: "reconcile-physical-ticket-payments",
     retries: 2,
     triggers: [
-      { cron: "*/2 * * * *" },
+      { cron: "*/30 * * * *" },
       { event: "physical-ticket/payment.verify" },
     ],
   },
@@ -486,7 +486,7 @@ export const releaseDueAmbassadorCommissions = inngest.createFunction(
     id: "release-due-ambassador-commissions",
     name: "Approve commissions after event end",
     retries: 3,
-    triggers: [{ cron: "*/15 * * * *" }],
+    triggers: [{ cron: "*/30 * * * *" }],
   },
   async ({ step }) => step.run("approve-due-ambassador-commissions", () => releaseDueCommissions()),
 );
@@ -495,7 +495,7 @@ export const expireStaleVotes = inngest.createFunction(
   {
     id: "expire-stale-votes",
     name: "Expire stale pending votes",
-    triggers: [{ cron: "*/5 * * * *" }],
+    triggers: [{ cron: "*/30 * * * *" }],
   },
   async ({ step }) => {
     const result = await step.run("expire-stale-votes", async () => {
@@ -546,7 +546,7 @@ export const reconcileStaleFundraisingDonations = inngest.createFunction(
     id: "reconcile-stale-fundraising-donations",
     name: "Reconcile stale fundraising donations",
     retries: 5,
-    triggers: [{ cron: "* * * * *" }],
+    triggers: [{ cron: "*/30 * * * *" }],
   },
   async ({ step }) => {
     return runStaleMpesaDonationReconciliation({ step });
@@ -554,7 +554,7 @@ export const reconcileStaleFundraisingDonations = inngest.createFunction(
 );
 
 export const eventJourneyAutomation = inngest.createFunction(
-  { id: "event-journey-automation", name: "Event reminders and campaign announcements", triggers: [{ cron: "*/15 * * * *" }] },
+  { id: "event-journey-automation", name: "Event reminders and campaign announcements", triggers: [{ cron: "*/30 * * * *" }] },
   async ({ step }) => step.run("process-event-journey", async () => {
     const now = new Date();
     const reminderEnd = new Date(now.getTime() + 24 * 60 * 60 * 1000);
