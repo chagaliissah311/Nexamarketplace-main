@@ -172,8 +172,11 @@ function EventCheckoutContent() {
       return toast.error(payload.error || "Ambassador code is invalid for this event");
     }
     setAmbassadorPromoValid(true);
-    setAmbassadorDiscount(Number(payload.discountPercent || 0));
-    toast.success(payload.discountPercent ? "Ambassador code applied." : "Ambassador code recognized.");
+    const discountPercent = isGroupBundle ? 0 : Number(payload.discountPercent || 0);
+    setAmbassadorDiscount(discountPercent);
+    toast.success(isGroupBundle
+      ? "Ambassador code recognized for commission attribution; bundle price is unchanged."
+      : payload.discountPercent ? "Ambassador code applied." : "Ambassador code recognized.");
   }
 
   async function applyContestantReferralCode() {
@@ -295,18 +298,17 @@ function EventCheckoutContent() {
                 id="ambassador-promo-code"
                 className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm"
                 value={ambassadorPromoCode}
-                disabled={isGroupBundle}
                 onChange={(e) => {
                   setAmbassadorPromoCode(e.target.value.toUpperCase());
                   setAmbassadorDiscount(0);
                   setAmbassadorPromoValid(false);
                 }}
               />
-              <button disabled={isGroupBundle} onClick={applyAmbassadorPromoCode} className="rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold disabled:opacity-50">Apply</button>
+              <button onClick={applyAmbassadorPromoCode} className="rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold">Apply</button>
             </div>
             {ambassadorPromoValid && <p className="mt-1 text-xs text-emerald-700">{ambassadorDiscount ? "Ambassador discount applied." : "Ambassador attribution code recognized."}</p>}
           </div>
-          {isGroupBundle && <p className="text-xs font-medium text-amber-800">Discounts can’t be applied to group bundles.</p>}
+          {isGroupBundle && <p className="text-xs font-medium text-amber-800">Coupon discounts can’t be applied to group bundles. Ambassador codes still record commission attribution without changing the bundle price.</p>}
           <div>
             <label htmlFor="contestant-referral-code" className="mb-1 block text-sm font-semibold">Contestant referral code</label>
             <div className="flex gap-2">

@@ -164,7 +164,6 @@ export async function POST(request) {
       marketingMedium,
       marketingCampaign,
       ambassadorPromoCode,
-      ambassadorPromoAttempted: Boolean(attributionInput.data.ambassadorPromoCode),
       referralTokens: [cookieReferralToken, attributionInput.data.referralTokenFallback].filter(Boolean),
       contestantReferralTokens: [cookieContestantReferralToken, attributionInput.data.contestantReferralTokenFallback].filter(Boolean),
       ...(!userId ? {

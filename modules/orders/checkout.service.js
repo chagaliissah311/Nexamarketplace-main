@@ -23,7 +23,7 @@ function isValidItem(item) {
   return true;
 }
 
-export async function placeOrder(userId, { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, shippingAddress, couponCode, checkoutRequestId, marketingSource, marketingMedium, marketingCampaign, ambassadorPromoCode, ambassadorPromoAttempted = false, referralTokens = [], contestantReferralTokens = [], guestCheckout = null }) {
+export async function placeOrder(userId, { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, shippingAddress, couponCode, checkoutRequestId, marketingSource, marketingMedium, marketingCampaign, ambassadorPromoCode, referralTokens = [], contestantReferralTokens = [], guestCheckout = null }) {
   const requestedPaymentMethod = String(paymentMethod || "").trim().toUpperCase();
   const selectedPaymentMethod = requestedPaymentMethod;
   if (!Array.isArray(items) || items.length === 0) {
@@ -190,7 +190,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
       unitPrice = Number(tier.price);
     }
     const isGroupBundle = Boolean(tier?.isGroupBundle);
-    if (isGroupBundle && (coupon || ambassadorPromoCode || ambassadorPromoAttempted)) {
+    if (isGroupBundle && coupon) {
       throw new Error("GROUP_BUNDLE_DISCOUNT_NOT_ALLOWED");
     }
     if (!isGroupBundle && tier) {
@@ -326,6 +326,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
 
   for (const { storeId, lines, attribution, contestantAttribution } of orderGroups) {
     let storeTotal = 0;
+    const hasGroupBundle = lines.some((line) => line.isGroupBundle);
     const orderItemsCreate = [];
 
     for (const entry of lines) {
@@ -363,7 +364,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
 
     const discountRate = coupon ? Number(coupon.discount) / 100 : 0;
     const couponDiscount = coupon && grandTotal > 0 ? storeTotal * discountRate : 0;
-    const ambassadorDiscountRate = attribution?.source === "PROMO_CODE"
+    const ambassadorDiscountRate = !hasGroupBundle && attribution?.source === "PROMO_CODE"
       ? Number(attribution.discountPercent) / 100
       : 0;
     const ambassadorDiscount = ambassadorDiscountRate > 0 ? storeTotal * ambassadorDiscountRate : 0;

@@ -144,11 +144,26 @@ describe("group bundle order creation", () => {
     })).rejects.toThrow("GROUP_BUNDLE_DISCOUNT_NOT_ALLOWED");
   });
 
-  it("rejects an ambassador code attempt even if its value was rate limited upstream", async () => {
-    await expect(placeOrder("buyer-1", {
+  it("accepts ambassador attribution on bundles at 10% without discounting the bundle price", async () => {
+    mocks.resolveAttribution.mockResolvedValue({
+      ambassadorId: "ambassador-1",
+      referralCode: "SARAH10",
+      source: "PROMO_CODE",
+      commissionRate: 4,
+      discountPercent: 15,
+    });
+
+    await placeOrder("buyer-1", {
       items: [item(1)],
       paymentMethod: "MPESA",
-      ambassadorPromoAttempted: true,
-    })).rejects.toThrow("GROUP_BUNDLE_DISCOUNT_NOT_ALLOWED");
+      ambassadorPromoCode: "SARAH10",
+    });
+
+    const order = mocks.prisma.order.create.mock.calls[0][0].data;
+    expect(order.ambassadorId).toBe("ambassador-1");
+    expect(order.commissionRateSnapshot).toBe(10);
+    expect(order.total).toBe(4000);
+    expect(order.orderItems.create[0].bundles.create).toHaveLength(1);
+    expect(order.orderItems.create[0].bundles.create[0].paidAmountCents).toBe(400000n);
   });
 });
