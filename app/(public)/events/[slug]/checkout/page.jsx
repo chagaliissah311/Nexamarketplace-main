@@ -308,7 +308,6 @@ function EventCheckoutContent() {
             </div>
             {ambassadorPromoValid && <p className="mt-1 text-xs text-emerald-700">{ambassadorDiscount ? "Ambassador discount applied." : "Ambassador attribution code recognized."}</p>}
           </div>
-          {isGroupBundle && <p className="text-xs font-medium text-amber-800">Coupon discounts can’t be applied to group bundles. Ambassador codes still record commission attribution without changing the bundle price.</p>}
           <div>
             <label htmlFor="contestant-referral-code" className="mb-1 block text-sm font-semibold">Contestant referral code</label>
             <div className="flex gap-2">
