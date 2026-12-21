@@ -12,6 +12,8 @@ import {
   isGuestTicketCheckoutEnabled,
 } from "./guest-checkout.service.js";
 
+const EVENT_TICKET_COMMISSION_RATE = 10;
+
 function isValidItem(item) {
   if (!item || typeof item !== "object") return false;
   const { productId, quantity } = item;
@@ -392,7 +394,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
           ambassadorId: attribution?.ambassadorId,
           referralCodeUsed: attribution?.referralCode,
           attributionSource: attribution?.source,
-          commissionRateSnapshot: attribution?.commissionRate,
+          commissionRateSnapshot: attribution?.ambassadorId ? EVENT_TICKET_COMMISSION_RATE : undefined,
           eventContestantId: contestantAttribution?.id,
           contestantReferralCodeUsed: contestantAttribution?.referralCode,
           paymentInitiatedAt: selectedPaymentMethod === "PESAPAL" ? now : undefined,

@@ -62,19 +62,12 @@ export default function OrganizerAmbassadorsPage() {
 
   async function updateAssignment(assignment) {
     const statusValue = assignment.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
-    const rateInput = window.prompt("Event commission rate (%)", String(assignment.commissionRate ?? 10));
-    if (rateInput === null) return;
-    const commissionRate = Number(rateInput);
-    if (!Number.isFinite(commissionRate) || commissionRate < 0 || commissionRate > 100) {
-      setError("Enter a commission rate between 0 and 100.");
-      return;
-    }
     setError("");
     setNotice("");
     const response = await fetch("/api/organizer/ambassadors", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ eventId, ambassadorId: assignment.ambassadorId, status: statusValue, commissionRate }),
+      body: JSON.stringify({ eventId, ambassadorId: assignment.ambassadorId, status: statusValue }),
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
@@ -113,12 +106,12 @@ export default function OrganizerAmbassadorsPage() {
     </section>
     {isLoading && <p className="mt-5 text-sm text-slate-500">Loading report…</p>}
     {report && <section className="mt-6 space-y-6">
-      <div className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="text-xl font-bold text-slate-900">{selectedEvent?.title || report.event.title}</h2><p className="mt-1 text-sm text-slate-500">Approve or suspend event-specific participation and set its rate. The ambassador account must be globally active before an event assignment can be approved.</p>
+      <div className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="text-xl font-bold text-slate-900">{selectedEvent?.title || report.event.title}</h2><p className="mt-1 text-sm text-slate-500">New online event ticket orders earn a fixed 10% commission. Existing orders keep their commission rate snapshot. Approve or suspend event-specific participation; the ambassador account must be globally active before an event assignment can be approved.</p>
         <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b text-xs uppercase tracking-wider text-slate-500"><tr><th className="py-3">Ambassador</th><th>Referral code</th><th>Account</th><th>Assignment</th><th>Rate</th><th>Clicks</th><th>Paid tickets</th><th>Pending / approved / paid</th><th></th></tr></thead><tbody>{report.assignments.map((assignment) => {
           const earnings = assignment.commissions || {};
           const totals = ["PENDING", "APPROVED", "PAID"].map((key) => money(earnings[key]?.commissionAmount));
           const tickets = ["PENDING", "APPROVED", "PAID"].reduce((sum, key) => sum + Number(earnings[key]?.ticketCount || 0), 0);
-          return <tr key={assignment.id} className="border-b border-slate-100"><td className="py-3 font-semibold text-slate-900">{assignment.displayName}</td><td>{assignment.referralCode}</td><td>{assignment.ambassadorStatus}</td><td>{assignment.status}</td><td>{assignment.commissionRate ?? "default"}%</td><td>{assignment.clicks}</td><td>{tickets}</td><td className="text-xs">{totals.join(" / ")}</td><td><button onClick={() => updateAssignment(assignment)} className="ui-button ui-button-secondary">{assignment.status === "ACTIVE" ? "Suspend" : "Approve"}</button></td></tr>;
+          return <tr key={assignment.id} className="border-b border-slate-100"><td className="py-3 font-semibold text-slate-900">{assignment.displayName}</td><td>{assignment.referralCode}</td><td>{assignment.ambassadorStatus}</td><td>{assignment.status}</td><td>10% fixed</td><td>{assignment.clicks}</td><td>{tickets}</td><td className="text-xs">{totals.join(" / ")}</td><td><button onClick={() => updateAssignment(assignment)} className="ui-button ui-button-secondary">{assignment.status === "ACTIVE" ? "Suspend" : "Approve"}</button></td></tr>;
         })}{!report.assignments.length && <tr><td colSpan="9" className="py-6 text-center text-slate-500">No ambassador requests for this event yet.</td></tr>}</tbody></table></div>
       </div>
       <div className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="text-lg font-bold text-slate-900">Commission ledger</h2><div className="mt-4 space-y-2">{report.commissions.items.map((commission) => <article key={commission.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3"><div><p className="font-semibold text-slate-900">{commission.ambassadorName}</p><p className="text-xs text-slate-500">{commission.referralCode} · {commission.ticketCount} tickets · {commission.status}</p></div><div className="text-right"><p className="font-bold text-slate-900">{money(commission.commissionAmount)}</p><p className="text-xs text-slate-500">{new Date(commission.createdAt).toLocaleDateString()}</p></div></article>)}{!report.commissions.items.length && <p className="py-4 text-sm text-slate-500">No matching commissions.</p>}</div>

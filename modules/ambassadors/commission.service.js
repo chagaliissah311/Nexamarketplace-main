@@ -131,7 +131,7 @@ export async function createTicketCommissionsForPaidOrders(tx, orderIds, now = n
       id: { in: uniqueIds },
       isPaid: true,
       ambassadorId: { not: null },
-      status: { notIn: ["CANCELLED", "REFUNDED", "REQUIRES_REVIEW"] },
+      status: { notIn: ["CANCELLED", "REFUNDED", "REQUIRES_REVIEW", "EXPIRED"] },
     },
     include: {
       orderItems: {

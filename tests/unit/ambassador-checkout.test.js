@@ -72,6 +72,13 @@ describe("ambassador ticket checkout", () => {
   });
 
   it("stores each ticket tier as a separate order within the same checkout", async () => {
+    mocks.resolveAttribution.mockResolvedValue({
+      ambassadorId: "ambassador-1",
+      referralCode: "SARAH10",
+      source: "PROMO_CODE",
+      commissionRate: 4,
+      discountPercent: 0,
+    });
     await placeOrder("buyer-1", {
       items: [
         { productId: "event-product", quantity: 1, ticketTierId: "tier-regular", attendeeData: { name: "Buyer", email: "buyer@example.com", phone: "0712345678" } },
@@ -89,7 +96,60 @@ describe("ambassador ticket checkout", () => {
     expect(orderCreates.map((order) => order.checkoutRequestId)).toEqual(["checkout-1", "checkout-1"]);
     expect(orderCreates.map((order) => order.ambassadorId)).toEqual(["ambassador-1", "ambassador-1"]);
     expect(orderCreates.map((order) => order.attributionSource)).toEqual(["PROMO_CODE", "PROMO_CODE"]);
+    expect(orderCreates.map((order) => order.commissionRateSnapshot)).toEqual([10, 10]);
     expect(mocks.resolveAttribution).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the fixed 10% rate for attributed group-bundle orders", async () => {
+    mocks.prisma.product.findMany.mockResolvedValue([{
+      id: "event-product",
+      price: 100,
+      type: "IN_PERSON_SESSION",
+      isCustomService: false,
+      maxCapacity: 100,
+      name: "Festival",
+      storeId: "store-1",
+      ticketsSold: 0,
+      event: {
+        id: "event-1",
+        status: "PUBLISHED",
+        ticketingEnabled: true,
+        ambassadorDiscountRate: 0,
+        ticketTiers: [{
+          id: "tier-bundle",
+          name: "Group bundle",
+          price: 4000,
+          capacity: 100,
+          soldCount: 0,
+          isActive: true,
+          isGroupBundle: true,
+        }],
+      },
+    }]);
+    mocks.resolveAttribution.mockResolvedValue({
+      ambassadorId: "ambassador-1",
+      referralCode: "SARAH10",
+      source: "LINK",
+      commissionRate: 4,
+      discountPercent: 0,
+    });
+
+    await placeOrder("buyer-1", {
+      items: [{
+        productId: "event-product",
+        quantity: 1,
+        ticketTierId: "tier-bundle",
+        attendeeData: { name: "Buyer", email: "buyer@example.com", phone: "0712345678" },
+      }],
+      paymentMethod: "MPESA",
+      referralTokens: ["signed-referral-token"],
+    });
+
+    const order = mocks.prisma.order.create.mock.calls[0][0].data;
+    expect(order.total).toBe(4000);
+    expect(order.commissionRateSnapshot).toBe(10);
+    expect(order.orderItems.create[0].bundles.create).toHaveLength(1);
+    expect(order.orderItems.create[0].bundles.create[0].paidAmountCents).toBe(400000n);
   });
 
   it("stores contestant attribution without changing ticket price or creating ambassador credit", async () => {

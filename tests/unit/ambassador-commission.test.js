@@ -38,6 +38,45 @@ function makeAdjustmentTransaction(commission) {
   };
 }
 
+function makePaidOrderCommissionTransaction(overrides = {}) {
+  const future = new Date("2035-01-01T00:00:00Z");
+  const order = {
+    id: "order-1",
+    isPaid: true,
+    ambassadorId: "ambassador-1",
+    commissionRateSnapshot: "10.00",
+    total: "100.00",
+    platformFee: "0.00",
+    status: "CONFIRMED",
+    orderItems: [{
+      quantity: 1,
+      bundles: [],
+      product: { event: { id: "event-1", status: "PUBLISHED", startsAt: future, endsAt: future } },
+    }],
+    ...overrides.order,
+  };
+  const tx = {
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    event: {
+      findMany: vi.fn().mockResolvedValue([{
+        id: "event-1",
+        status: "PUBLISHED",
+        startsAt: future,
+        endsAt: future,
+      }]),
+    },
+    order: { findMany: vi.fn().mockResolvedValue(overrides.orders || [order]) },
+    ambassador: {
+      findMany: vi.fn().mockResolvedValue(overrides.ambassadors || [{ id: "ambassador-1", status: "ACTIVE" }]),
+    },
+    eventAmbassador: {
+      findMany: vi.fn().mockResolvedValue(overrides.assignments || [{ ambassadorId: "ambassador-1", eventId: "event-1" }]),
+    },
+    commission: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
+  };
+  return { tx, order };
+}
+
 describe("ambassador commission ledger", () => {
   it("converts amounts to minor units and rounds commission half up", () => {
     expect(toMinorUnits("100.05")).toBe(10_005n);
@@ -60,6 +99,7 @@ describe("ambassador commission ledger", () => {
       order: {
         findMany: vi.fn().mockResolvedValue([{
           id: "order-1",
+          isPaid: true,
           ambassadorId: "ambassador-1",
           commissionRateSnapshot: "10.00",
           total: "100.05",
@@ -88,6 +128,100 @@ describe("ambassador commission ledger", () => {
         commissionAmount: 1_000n,
         status: "PENDING",
       }],
+      skipDuplicates: true,
+    });
+
+  });
+
+  it("calculates individual-ticket commission from the discounted ticket amount after platform fees", async () => {
+    const { tx } = makePaidOrderCommissionTransaction({
+      order: {
+        total: "90.50",
+        platformFee: "0.50",
+        orderItems: [{
+          quantity: 2,
+          bundles: [],
+          product: { event: { id: "event-1", status: "PUBLISHED" } },
+        }],
+      },
+    });
+
+    await createTicketCommissionsForPaidOrders(tx, ["order-1"]);
+
+    expect(tx.commission.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({
+        ticketCount: 2,
+        grossAmount: 9_000n,
+        commissionAmount: 900n,
+      })],
+      skipDuplicates: true,
+    });
+  });
+
+  it("calculates group-bundle commission once from paid bundle amounts, excluding free passes", async () => {
+    const { tx } = makePaidOrderCommissionTransaction({
+      order: {
+        total: "80.00",
+        orderItems: [{
+          quantity: 2,
+          bundles: [
+            { paidAmountCents: 4_000n, status: "PAID" },
+            { paidAmountCents: 4_000n, status: "PAID" },
+          ],
+          product: { event: { id: "event-1", status: "PUBLISHED" } },
+        }],
+      },
+    });
+
+    await createTicketCommissionsForPaidOrders(tx, ["order-1"]);
+
+    expect(tx.commission.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({
+        ticketCount: 8,
+        grossAmount: 8_000n,
+        commissionAmount: 800n,
+      })],
+      skipDuplicates: true,
+    });
+  });
+
+  it("does not create commission without ambassador attribution", async () => {
+    const { tx } = makePaidOrderCommissionTransaction({ orders: [] });
+
+    await expect(createTicketCommissionsForPaidOrders(tx, ["order-1"])).resolves.toBe(0);
+
+    expect(tx.order.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ ambassadorId: { not: null } }),
+    }));
+    expect(tx.commission.createMany).not.toHaveBeenCalled();
+  });
+
+  it("filters unpaid, failed, cancelled, refunded, review, and expired orders", async () => {
+    const { tx } = makePaidOrderCommissionTransaction({ orders: [] });
+
+    await expect(createTicketCommissionsForPaidOrders(tx, ["order-1"])).resolves.toBe(0);
+
+    expect(tx.order.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        isPaid: true,
+        status: { notIn: ["CANCELLED", "REFUNDED", "REQUIRES_REVIEW", "EXPIRED"] },
+      }),
+    }));
+    expect(tx.commission.createMany).not.toHaveBeenCalled();
+  });
+
+  it("remains idempotent when a paid-order callback is delivered more than once", async () => {
+    const { tx } = makePaidOrderCommissionTransaction();
+    tx.commission.createMany
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
+
+    await expect(createTicketCommissionsForPaidOrders(tx, ["order-1"])).resolves.toBe(1);
+    await expect(createTicketCommissionsForPaidOrders(tx, ["order-1"])).resolves.toBe(0);
+
+    expect(tx.commission.createMany).toHaveBeenCalledTimes(2);
+    expect(tx.commission.createMany).toHaveBeenNthCalledWith(2, {
+      data: [expect.any(Object)],
       skipDuplicates: true,
     });
   });
@@ -162,6 +296,22 @@ describe("ambassador commission ledger", () => {
       }),
     });
     expect(tx.commission.update).not.toHaveBeenCalled();
+  });
+
+  it("does not apply the same refund adjustment twice", async () => {
+    const commission = makeCommission();
+    const tx = makeAdjustmentTransaction(commission);
+    tx.commission.findUnique
+      .mockResolvedValueOnce(commission)
+      .mockResolvedValueOnce({ ...commission, adjustments: [{ refundId: "refund-1" }] });
+
+    await expect(adjustCommissionForRefund(tx, {
+      order: { id: "order-1", total: "100.00" },
+      refund: { id: "refund-1", amount: "25.00" },
+      reason: "Partial ticket refund",
+    })).resolves.toBeNull();
+
+    expect(tx.commissionAdjustment.create).not.toHaveBeenCalled();
   });
 
   it("reverses unissued commissions when an event is cancelled", async () => {
