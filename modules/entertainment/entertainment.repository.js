@@ -73,7 +73,22 @@ export function saveEventPreference(userId, eventId, reminderAt) { return prisma
 export function removeEventPreference(userId, eventId) { return prisma.savedEvent.deleteMany({ where: { userId, eventId } }); }
 export function followOrganizer(userId, storeId) { return prisma.organizerFollow.upsert({ where: { userId_storeId: { userId, storeId } }, update: {}, create: { userId, storeId } }); }
 export function unfollowOrganizer(userId, storeId) { return prisma.organizerFollow.deleteMany({ where: { userId, storeId } }); }
-export function updateOrganizerEvent(eventId, storeId, data) { return prisma.event.update({ where: { id: eventId, storeId }, data }); }
+export function updateOrganizerEvent(eventId, storeId, productId, data) {
+  return prisma.$transaction(async (tx) => {
+    const event = await tx.event.update({ where: { id: eventId, storeId }, data });
+    if (productId) {
+      const productData = {};
+      if ("title" in data) productData.name = data.title;
+      if ("description" in data) productData.description = data.description || "";
+      if ("startsAt" in data) productData.eventDate = data.startsAt;
+      if ("venue" in data) productData.location = data.venue;
+      if (Object.keys(productData).length) {
+        await tx.product.update({ where: { id: productId, storeId }, data: productData });
+      }
+    }
+    return event;
+  });
+}
 export function createOrganizerTier(data) { return prisma.eventTicketTier.create({ data }); }
 export function updateOrganizerTier(id, eventId, data) { return prisma.eventTicketTier.update({ where: { id, eventId }, data }); }
 export function removeOrganizerTier(id, eventId) { return prisma.eventTicketTier.update({ where: { id, eventId }, data: { isActive: false } }); }

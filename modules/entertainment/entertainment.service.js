@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import prisma from "@/lib/prisma";
+import { parseEventDateTimeLocal } from "@/lib/eventDateTime";
 import { sendTicketEmail } from "@/lib/ticketEmail";
 import { createTicketQrCode } from "@/lib/ticketQr";
 import { buildAccessMetadata } from "./purchase-experience.js";
@@ -77,8 +78,8 @@ export async function createOrganizerEvent(userId, input) {
   const title = cleanText(input.title, 160);
   const description = cleanText(input.description, 10000);
   const venue = cleanText(input.venue, 500);
-  const startsAt = new Date(input.startsAt);
-  const endsAt = input.endsAt ? new Date(input.endsAt) : null;
+  const startsAt = parseEventDateTimeLocal(input.startsAt);
+  const endsAt = input.endsAt ? parseEventDateTimeLocal(input.endsAt) : null;
   const price = Number(input.price);
   const capacity = Number(input.capacity);
   if (!title || !description || !venue || Number.isNaN(startsAt.getTime()) || startsAt <= new Date() || (endsAt && (Number.isNaN(endsAt.getTime()) || endsAt <= startsAt))) throw new Error("INVALID_EVENT_DETAILS");
@@ -130,8 +131,8 @@ export async function editOrganizerEvent(userId, eventId, input) {
   const data = {};
   for (const field of ["title", "description", "venue", "category", "heroImage", "promoVideoUrl", "organizerName", "ageRestriction", "accessibility", "venueRules", "venueInstructions", "supportEmail", "refundPolicy", "cancellationPolicy"]) if (field in input) data[field] = cleanText(input[field], field === "description" ? 10000 : 2000);
   if (Array.isArray(input.performers)) data.performers = input.performers.map((item) => cleanText(item, 120)).filter(Boolean).slice(0, 50);
-  for (const field of ["startsAt", "endsAt"]) if (input[field]) { const value = new Date(input[field]); if (Number.isNaN(value.getTime())) throw new Error("INVALID_EVENT_DATE"); data[field] = value; }
-  return updateOrganizerEvent(event.id, event.storeId, data);
+  for (const field of ["startsAt", "endsAt"]) if (input[field]) { const value = parseEventDateTimeLocal(input[field]); if (Number.isNaN(value.getTime())) throw new Error("INVALID_EVENT_DATE"); data[field] = value; }
+  return updateOrganizerEvent(event.id, event.storeId, event.productId, data);
 }
 
 export async function manageOrganizerTier(userId, input) {
