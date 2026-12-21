@@ -56,7 +56,7 @@ it("builds checkout navigation only with the explicitly selected ticket and pres
     slug: "campus-talent",
     ticketTierId: "vip",
     search: "?ref=ambassador&utm_source=tiktok",
-  })).toBe("/events/campus-talent/checkout?utm_source=tiktok&tier=vip");
+  })).toBe("/events/campus-talent/checkout?ref=ambassador&utm_source=tiktok&tier=vip");
   expect(() => buildEventCheckoutUrl({ slug: "campus-talent" })).toThrow(/selected ticket tier/);
 });
 

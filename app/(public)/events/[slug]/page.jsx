@@ -180,7 +180,6 @@ function EventDetailContent() {
     if (!requestedTier || !ticketAvailability(requestedTier).available) return;
     await ensureReferralCaptured(slug, referralCode, referralCaptureKey, referralCapturePromise);
     const query = new URLSearchParams(window.location.search);
-    query.delete("ref");
     query.set("tier", requestedTierId);
     window.history.replaceState(null, "", `${window.location.pathname}?${query.toString()}${window.location.hash}`);
     const destination = event.productId

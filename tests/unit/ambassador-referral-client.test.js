@@ -48,6 +48,16 @@ describe("ambassador referral client capture", () => {
     await Promise.all([firstCapture, secondCapture]);
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    await expect(secondCapture).resolves.toBe("AMB_SECOND");
     expect(getStoredAmbassadorReferral()).toBe("second-token");
+  });
+
+  it("returns no referral code when the link is not a valid ambassador assignment", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ valid: false }),
+    }));
+
+    await expect(captureAmbassadorReferral("event-1", "NOT_AN_AMBASSADOR")).resolves.toBeNull();
   });
 });

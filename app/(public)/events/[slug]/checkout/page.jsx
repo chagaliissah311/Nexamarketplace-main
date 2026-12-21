@@ -31,6 +31,7 @@ function EventCheckoutContent() {
   const [paymentMethod, setPaymentMethod] = useState("");
   const [couponCode, setCouponCode] = useState("");
   const [discount, setDiscount] = useState(0);
+  const [ambassadorReferralCode, setAmbassadorReferralCode] = useState("");
   const [ambassadorPromoCode, setAmbassadorPromoCode] = useState("");
   const [ambassadorDiscount, setAmbassadorDiscount] = useState(0);
   const [ambassadorPromoValid, setAmbassadorPromoValid] = useState(false);
@@ -47,13 +48,27 @@ function EventCheckoutContent() {
   const guestCheckoutRequestId = useRef(null);
   useEffect(() => {
     if (!slug || !referralCode) {
+      setAmbassadorReferralCode("");
+      setAmbassadorPromoCode("");
+      setAmbassadorPromoValid(false);
       referralCapturePromise.current = Promise.resolve();
       return;
     }
+    let cancelled = false;
+    setAmbassadorReferralCode("");
+    setAmbassadorPromoCode("");
+    setAmbassadorPromoValid(false);
+    const ambassadorCapture = captureAmbassadorReferral(String(slug), referralCode).then((code) => {
+      if (cancelled || !code) return;
+      setAmbassadorReferralCode(code);
+      setAmbassadorPromoCode(code);
+      setAmbassadorPromoValid(true);
+    });
     referralCapturePromise.current = Promise.all([
-      captureAmbassadorReferral(String(slug), referralCode),
+      ambassadorCapture,
       captureContestantReferral(String(slug), referralCode),
     ]).catch((error) => console.warn("Referral capture failed", error));
+    return () => { cancelled = true; };
   }, [slug, referralCode]);
 
   useEffect(() => {
@@ -123,9 +138,9 @@ function EventCheckoutContent() {
     if (nextTier.isGroupBundle) {
       setCouponCode("");
       setDiscount(0);
-      setAmbassadorPromoCode("");
+      setAmbassadorPromoCode(ambassadorReferralCode);
       setAmbassadorDiscount(0);
-      setAmbassadorPromoValid(false);
+      setAmbassadorPromoValid(Boolean(ambassadorReferralCode));
     }
     setTierId(id);
     updateCheckoutQuery(id, quantity);
@@ -153,6 +168,11 @@ function EventCheckoutContent() {
 
   async function applyAmbassadorPromoCode() {
     if (!ambassadorPromoCode.trim()) return toast.error("Enter an ambassador code.");
+    if (ambassadorReferralCode && ambassadorPromoCode.trim().toUpperCase() === ambassadorReferralCode) {
+      setAmbassadorPromoValid(true);
+      setAmbassadorDiscount(0);
+      return toast.success("Ambassador referral recognized. Ticket price is unchanged.");
+    }
     if (discount > 0) return toast.error("Choose either the coupon or ambassador discount; they cannot be combined.");
     const response = await fetch("/api/ambassadors/promo/validate", {
       method: "POST",
@@ -211,7 +231,9 @@ function EventCheckoutContent() {
           checkoutRequestId: checkoutRequestId,
           guestContact: attendee,
           couponCode: couponCode || undefined,
-          ambassadorPromoCode: ambassadorPromoCode || undefined,
+          ambassadorPromoCode: ambassadorPromoCode && ambassadorPromoCode.trim().toUpperCase() !== ambassadorReferralCode
+            ? ambassadorPromoCode
+            : undefined,
           referralTokenFallback: getStoredAmbassadorReferral() || undefined,
           contestantReferralTokenFallback: getStoredContestantReferral() || undefined,
           marketingSource: tracking.get("utm_source"),
