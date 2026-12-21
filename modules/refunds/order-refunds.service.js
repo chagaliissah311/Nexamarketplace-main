@@ -2,6 +2,7 @@ import prisma from "@/lib/prisma";
 import { adjustCommissionForRefund, lockTicketOrderEvents, toMinorUnits } from "@/modules/ambassadors";
 import { compensateFailedRefund } from "@/modules/ambassadors/index.js";
 import { recordRefundDebit } from "@/modules/earnings";
+import { getOrderItemIssuedQuantity, GROUP_BUNDLE_ISSUED_PASSES } from "@/modules/orders/group-bundle.js";
 
 function formatMinorUnits(value) {
   const major = value / 100n;
@@ -12,7 +13,7 @@ function formatMinorUnits(value) {
 function orderTicketRefundAmount(order, selectedIds) {
   const tickets = [...order.tickets].sort((left, right) =>
     left.createdAt.getTime() - right.createdAt.getTime() || left.id.localeCompare(right.id));
-  const itemQuantity = order.orderItems.reduce((sum, item) => sum + item.quantity, 0);
+  const itemQuantity = order.orderItems.reduce((sum, item) => sum + getOrderItemIssuedQuantity(item), 0);
   if (!tickets.length || tickets.length !== itemQuantity) throw new Error("ORDER_TICKETS_NOT_READY");
 
   const totalMinor = toMinorUnits(order.total);
@@ -44,11 +45,14 @@ function orderTicketRefundAmount(order, selectedIds) {
 }
 
 async function restoreTicketsAfterFailedRefund(tx, refund, order, now) {
-  if (!refund.ticketIds.length) return 0;
-
-  const selectedIds = new Set(refund.ticketIds);
-  const tickets = order.tickets.filter((ticket) => selectedIds.has(ticket.id));
-  if (tickets.length !== selectedIds.size || tickets.some((ticket) => ticket.status !== "CANCELLED")) return 0;
+  const selectedIds = new Set(refund.ticketIds || []);
+  const tickets = refund.bundleGroupId
+    ? order.tickets.filter((ticket) => ticket.bundleGroupId === refund.bundleGroupId)
+    : order.tickets.filter((ticket) => selectedIds.has(ticket.id));
+  if (!tickets.length ||
+    (refund.bundleGroupId && tickets.length !== GROUP_BUNDLE_ISSUED_PASSES) ||
+    (!refund.bundleGroupId && tickets.length !== selectedIds.size) ||
+    tickets.some((ticket) => ticket.status !== "CANCELLED")) return 0;
 
   const events = new Map(order.orderItems
     .map((item) => item.product?.event)
@@ -130,10 +134,14 @@ async function restoreTicketsAfterFailedRefund(tx, refund, order, now) {
   }
 
   const updatedTickets = await tx.ticket.updateMany({
-    where: { id: { in: refund.ticketIds }, orderId: order.id, status: "CANCELLED" },
+    where: { id: { in: tickets.map((ticket) => ticket.id) }, orderId: order.id, status: "CANCELLED" },
     data: { status: "ACTIVE" },
   });
   if (updatedTickets.count !== tickets.length) throw new Error("TICKET_RESTORATION_STATE_CHANGED");
+
+  if (refund.bundleGroupId) {
+    await tx.orderBundle.updateMany({ where: { bundleGroupId: refund.bundleGroupId, status: "REFUND_FAILED" }, data: { status: "ISSUED" } });
+  }
 
   if (order.status === "CANCELLED") {
     await tx.order.update({ where: { id: order.id }, data: { status: "CONFIRMED" } });
@@ -162,14 +170,27 @@ function refundInclude() {
             ticketCode: true,
             attendeeName: true,
             price: true,
+            bundleGroupId: true,
+            bundleIndex: true,
+            isBundleFreePass: true,
             createdAt: true,
             tier: { select: { name: true } },
           },
           orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         },
-        orderItems: { select: { quantity: true } },
+        orderItems: { select: { quantity: true, bundles: true } },
       },
     },
+  };
+}
+
+function serializeBundleAmounts(order) {
+  return {
+    ...order,
+    orderItems: (order.orderItems || []).map((item) => ({
+      ...item,
+      bundles: (item.bundles || []).map((bundle) => ({ ...bundle, paidAmountCents: Number(bundle.paidAmountCents) })),
+    })),
   };
 }
 
@@ -186,7 +207,7 @@ export async function listOrderRefunds({ status, page = 1, pageSize = 25 } = {})
     prisma.refund.count({ where }),
   ]);
   return {
-    items: items.slice(0, pageSize),
+    items: items.slice(0, pageSize).map((refund) => ({ ...refund, order: serializeBundleAmounts(refund.order) })),
     page,
     pageSize,
     total,
@@ -212,13 +233,16 @@ export async function listTicketRefundEligibleOrders({ page = 1, pageSize = 25 }
       mpesaPhone: true,
       user: { select: { email: true, phoneNumber: true } },
       guestCheckout: { select: { email: true, phone: true } },
-      orderItems: { select: { quantity: true } },
+      orderItems: { select: { quantity: true, bundles: { select: { id: true, bundleGroupId: true, paidAmountCents: true, status: true } } } },
       tickets: {
         select: {
           id: true,
           status: true,
           ticketCode: true,
           attendeeName: true,
+          bundleGroupId: true,
+          bundleIndex: true,
+          isBundleFreePass: true,
           tierId: true,
           eventId: true,
           createdAt: true,
@@ -226,7 +250,7 @@ export async function listTicketRefundEligibleOrders({ page = 1, pageSize = 25 }
         },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       },
-      refunds: { where: { status: "FAILED" }, select: { id: true, ticketIds: true } },
+      refunds: { where: { status: "FAILED" }, select: { id: true, ticketIds: true, bundleGroupId: true } },
     },
     orderBy: { createdAt: "desc" },
     skip: (page - 1) * pageSize,
@@ -234,18 +258,18 @@ export async function listTicketRefundEligibleOrders({ page = 1, pageSize = 25 }
   });
   const hasMore = orders.length > pageSize;
   return {
-    items: orders.slice(0, pageSize),
+    items: orders.slice(0, pageSize).map(serializeBundleAmounts),
     page,
     pageSize,
     hasMore,
   };
 }
 
-export async function createTicketRefund({ orderId, ticketIds, reason, actorId }) {
+export async function createTicketRefund({ orderId, ticketIds = [], bundleGroupId = null, reason, actorId }) {
   return prisma.$transaction(async (tx) => {
     const initialOrder = await tx.order.findUnique({
       where: { id: orderId },
-      include: { orderItems: { include: { product: { include: { event: true } } } } },
+      include: { orderItems: { include: { bundles: true, product: { include: { event: true } } } } },
     });
     if (!initialOrder) throw new Error("ORDER_NOT_FOUND");
 
@@ -254,7 +278,7 @@ export async function createTicketRefund({ orderId, ticketIds, reason, actorId }
     const order = await tx.order.findUnique({
       where: { id: orderId },
       include: {
-        orderItems: { include: { product: { include: { event: true } } } },
+        orderItems: { include: { bundles: true, product: { include: { event: true } } } },
         tickets: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
         refunds: true,
         store: { select: { userId: true } },
@@ -263,29 +287,46 @@ export async function createTicketRefund({ orderId, ticketIds, reason, actorId }
     if (!order.isPaid || ["REFUNDED", "REQUIRES_REVIEW"].includes(order.status)) {
       throw new Error("ORDER_NOT_REFUNDABLE");
     }
+    if (bundleGroupId && ticketIds.length) throw new Error("GROUP_BUNDLE_REFUND_REQUIRES_BUNDLE_ID");
     if (new Set(ticketIds).size !== ticketIds.length) throw new Error("DUPLICATE_TICKETS");
-
-    const selectedIds = new Set(ticketIds);
-    const selectedTickets = order.tickets.filter((ticket) => selectedIds.has(ticket.id));
-    if (selectedTickets.length !== selectedIds.size) throw new Error("TICKET_NOT_IN_ORDER");
+    const bundle = bundleGroupId
+      ? order.orderItems.flatMap((item) => item.bundles || []).find((item) => item.bundleGroupId === bundleGroupId)
+      : null;
+    if (bundleGroupId && !bundle) throw new Error("BUNDLE_NOT_IN_ORDER");
+    const selectedTickets = bundleGroupId
+      ? order.tickets.filter((ticket) => ticket.bundleGroupId === bundleGroupId)
+      : order.tickets.filter((ticket) => ticketIds.includes(ticket.id));
+    if (bundleGroupId && selectedTickets.length !== GROUP_BUNDLE_ISSUED_PASSES) throw new Error("ORDER_TICKETS_NOT_READY");
+    if (!bundleGroupId && selectedTickets.length !== ticketIds.length) throw new Error("TICKET_NOT_IN_ORDER");
+    if (!bundleGroupId && selectedTickets.some((ticket) => ticket.bundleGroupId)) throw new Error("GROUP_BUNDLE_REFUND_REQUIRES_BUNDLE_ID");
+    const selectedIds = new Set(selectedTickets.map((ticket) => ticket.id));
 
     const unresolvedRefunds = order.refunds.filter((refund) => ["PENDING", "PROCESSING"].includes(refund.status));
     if (unresolvedRefunds.some((refund) => refund.ticketIds.some((ticketId) => selectedIds.has(ticketId)))) {
       throw new Error("TICKET_REFUND_ALREADY_PENDING");
     }
-    if (unresolvedRefunds.some((refund) => refund.ticketIds.length === 0)) {
+    if (unresolvedRefunds.some((refund) => refund.bundleGroupId === bundleGroupId && bundleGroupId)) {
+      throw new Error("BUNDLE_REFUND_ALREADY_PENDING");
+    }
+    if (unresolvedRefunds.some((refund) => refund.ticketIds.length === 0 && !refund.bundleGroupId)) {
       throw new Error("ORDER_REFUND_ALREADY_PENDING");
     }
 
     const previouslyFailedTicketIds = new Set(order.refunds
       .filter((refund) => refund.status === "FAILED")
       .flatMap((refund) => refund.ticketIds));
+    const previouslyFailedBundleIds = new Set(order.refunds
+      .filter((refund) => refund.status === "FAILED")
+      .map((refund) => refund.bundleGroupId).filter(Boolean));
     if (selectedTickets.some((ticket) =>
-      ticket.status !== "ACTIVE" && !(ticket.status === "CANCELLED" && previouslyFailedTicketIds.has(ticket.id)))) {
+      ticket.status !== "ACTIVE" && !(ticket.status === "CANCELLED" && (
+        previouslyFailedTicketIds.has(ticket.id) || (bundleGroupId && previouslyFailedBundleIds.has(bundleGroupId))
+      )))) {
       throw new Error("TICKET_NOT_REFUNDABLE");
     }
 
-    const amountMinor = orderTicketRefundAmount(order, selectedIds);
+    if (bundleGroupId && bundle.status !== "ISSUED" && !previouslyFailedBundleIds.has(bundleGroupId)) throw new Error("TICKET_NOT_REFUNDABLE");
+    const amountMinor = bundleGroupId ? BigInt(bundle.paidAmountCents) : orderTicketRefundAmount(order, selectedIds);
     if (amountMinor <= 0n) throw new Error("REFUND_AMOUNT_INVALID");
     const outstandingMinor = toMinorUnits(order.total) - order.refunds
       .filter((refund) => ["PENDING", "PROCESSING", "PROCESSED"].includes(refund.status))
@@ -298,7 +339,8 @@ export async function createTicketRefund({ orderId, ticketIds, reason, actorId }
         userId: order.userId,
         amount: formatMinorUnits(amountMinor),
         reason,
-        ticketIds,
+        ticketIds: bundleGroupId ? [] : ticketIds,
+        ...(bundleGroupId ? { bundleGroupId } : {}),
         status: "PENDING",
       },
     });
@@ -332,6 +374,10 @@ export async function createTicketRefund({ orderId, ticketIds, reason, actorId }
       }
     }
 
+    if (bundleGroupId) {
+      await tx.orderBundle.update({ where: { id: bundle.id }, data: { status: "REFUND_PENDING" } });
+    }
+
     const allTicketsCancelled = order.tickets.every((ticket) =>
       selectedIds.has(ticket.id) || ticket.status === "CANCELLED");
     if (allTicketsCancelled) {
@@ -345,7 +391,7 @@ export async function createTicketRefund({ orderId, ticketIds, reason, actorId }
         entityType: "REFUND",
         entityId: refund.id,
         action: "TICKET_REFUND_REQUESTED",
-        details: { orderId, ticketIds, amount: refund.amount, reason },
+        details: { orderId, ...(bundleGroupId ? { bundleGroupId } : { ticketIds }), amount: refund.amount, reason },
       },
     });
     return refund;
@@ -369,7 +415,7 @@ export async function retryFailedOrderRefund({ refundId, actorId }) {
     await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${initial.orderId} FOR UPDATE`;
     await tx.$queryRaw`SELECT "id" FROM "Refund" WHERE "id" = ${refundId} FOR UPDATE`;
     const failedRefund = await tx.refund.findUnique({ where: { id: refundId } });
-    if (failedRefund.status !== "FAILED" || failedRefund.ticketIds.length) {
+    if (failedRefund.status !== "FAILED" || failedRefund.ticketIds.length || failedRefund.bundleGroupId) {
       throw new Error("FULL_REFUND_RETRY_NOT_AVAILABLE");
     }
     const order = await tx.order.findUnique({
@@ -433,7 +479,7 @@ export async function transitionOrderRefund({ refundId, action, providerReferenc
       include: {
         orderItems: { include: { product: { include: { event: true } } } },
         refunds: true,
-        tickets: { select: { id: true, eventId: true, tierId: true, status: true } },
+        tickets: { select: { id: true, eventId: true, tierId: true, status: true, bundleGroupId: true } },
       },
     });
     if (action === "processing") {
@@ -453,6 +499,9 @@ export async function transitionOrderRefund({ refundId, action, providerReferenc
         where: { id: refundId },
         data: { status: "PROCESSED", providerReference, processedBy: actorId, processedAt: now, failureReason: null },
       });
+      if (refund.bundleGroupId) {
+        await tx.orderBundle.updateMany({ where: { bundleGroupId: refund.bundleGroupId, status: "REFUND_PENDING" }, data: { status: "REFUNDED" } });
+      }
       const processedTotal = order.refunds
         .filter((item) => item.id !== refundId && item.status === "PROCESSED")
         .reduce((sum, item) => sum + toMinorUnits(item.amount), toMinorUnits(refund.amount));
@@ -477,8 +526,11 @@ export async function transitionOrderRefund({ refundId, action, providerReferenc
         where: { id: refundId },
         data: { status: "FAILED", failureReason, processedBy: actorId },
       });
+      if (refund.bundleGroupId) {
+        await tx.orderBundle.updateMany({ where: { bundleGroupId: refund.bundleGroupId, status: "REFUND_PENDING" }, data: { status: "REFUND_FAILED" } });
+      }
       await compensateFailedRefund(tx, { refund, order, actorId, reason: failureReason });
-      const ticketsReactivated = refund.ticketIds.length
+      const ticketsReactivated = refund.ticketIds.length || refund.bundleGroupId
         ? await restoreTicketsAfterFailedRefund(tx, refund, order, now)
         : null;
       await tx.auditLog.create({

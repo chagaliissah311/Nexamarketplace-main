@@ -5,6 +5,7 @@ import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
 import { isPaymentProviderEnabled } from "@/lib/paymentProviderAvailability";
 import { resolveAmbassadorAttribution } from "@/modules/ambassadors/index.js";
 import { resolveContestantAttribution } from "@/modules/contestants";
+import { aggregateGroupBundleLines, GROUP_BUNDLE_ISSUED_PASSES } from "./group-bundle.js";
 import {
   findGuestCheckoutByRequestId,
   getGuestTicketAccessExpiry,
@@ -20,7 +21,7 @@ function isValidItem(item) {
   return true;
 }
 
-export async function placeOrder(userId, { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, shippingAddress, couponCode, checkoutRequestId, marketingSource, marketingMedium, marketingCampaign, ambassadorPromoCode, referralTokens = [], contestantReferralTokens = [], guestCheckout = null }) {
+export async function placeOrder(userId, { items, paymentMethod, paymentPhone, deliveryType, pickupLocation, eventLocation, eventDate, buyerNotes, shippingAddress, couponCode, checkoutRequestId, marketingSource, marketingMedium, marketingCampaign, ambassadorPromoCode, ambassadorPromoAttempted = false, referralTokens = [], contestantReferralTokens = [], guestCheckout = null }) {
   const requestedPaymentMethod = String(paymentMethod || "").trim().toUpperCase();
   const selectedPaymentMethod = requestedPaymentMethod;
   if (!Array.isArray(items) || items.length === 0) {
@@ -144,7 +145,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
   });
   const storeOwnerMap = Object.fromEntries(storeOwners.map((s) => [s.id, s]));
 
-  const itemsByStore = {};
+  const validatedLines = [];
   for (const item of sanitizedItems) {
     const product = products.find((p) => p.id === item.productId);
     if (!product) throw new Error("Product not found");
@@ -162,6 +163,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
     }
 
     let unitPrice = Number(product.price) || 0;
+    let tier = null;
     if (product.event?.ticketingEnabled) {
       if (!item.ticketTierId) {
         throw new Error(`Ticket tier is required for "${product.name}"`);
@@ -178,19 +180,50 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
       }
     }
     if (item.ticketTierId) {
-      const tier = product.event?.ticketTiers?.find((candidate) => candidate.id === item.ticketTierId && candidate.isActive);
-      if (!tier) throw new Error(`Ticket tier is unavailable for "${product.name}"`);
+      tier = product.event?.ticketTiers?.find((candidate) => candidate.id === item.ticketTierId && candidate.isActive);
+      if (!tier || (tier.eventId && tier.eventId !== product.event?.id)) throw new Error(`Ticket tier is unavailable for "${product.name}"`);
       const now = new Date();
       if (tier.saleStartsAt && new Date(tier.saleStartsAt) > now) throw new Error(`Ticket sales have not started for "${tier.name}"`);
       if (tier.saleEndsAt && new Date(tier.saleEndsAt) <= now) throw new Error(`Ticket sales have ended for "${tier.name}"`);
+      unitPrice = Number(tier.price);
+    }
+    const isGroupBundle = Boolean(tier?.isGroupBundle);
+    if (isGroupBundle && (coupon || ambassadorPromoCode || ambassadorPromoAttempted)) {
+      throw new Error("GROUP_BUNDLE_DISCOUNT_NOT_ALLOWED");
+    }
+    if (!isGroupBundle && tier) {
       const remaining = tier.capacity == null ? Number.MAX_SAFE_INTEGER : Number(tier.capacity) - Number(tier.soldCount || 0);
       if (remaining < item.quantity) throw new Error(`Not enough ${tier.name} tickets available. Only ${Math.max(remaining, 0)} left.`);
-      unitPrice = Number(tier.price);
+    }
+    validatedLines.push({
+      eventId: product.event?.id || "",
+      ticketTierId: item.ticketTierId || "",
+      isGroupBundle,
+      item,
+      product,
+      unitPrice,
+    });
+  }
+
+  const aggregatedLines = aggregateGroupBundleLines(validatedLines);
+  const itemsByStore = {};
+  for (const entry of aggregatedLines) {
+    const { item, product } = entry;
+    if (entry.isGroupBundle) {
+      const tier = product.event?.ticketTiers?.find((candidate) => candidate.id === item.ticketTierId);
+      const remaining = tier?.capacity == null ? Number.MAX_SAFE_INTEGER : Number(tier.capacity) - Number(tier.soldCount || 0);
+      if (remaining < entry.issuedQuantity) {
+        throw new Error(`Not enough ${tier?.name || "group bundle"} admissions available. Only ${Math.max(remaining, 0)} left.`);
+      }
+      entry.bundleGroupIds = Array.from({ length: entry.bundleCount }, () => randomUUID());
+    } else {
+      entry.issuedQuantity = item.quantity;
+      entry.bundleGroupIds = [];
     }
     if (!itemsByStore[product.storeId]) {
       itemsByStore[product.storeId] = [];
     }
-    itemsByStore[product.storeId].push({ item, product, unitPrice });
+    itemsByStore[product.storeId].push(entry);
   }
 
   const buyer = {
@@ -293,7 +326,8 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
     let storeTotal = 0;
     const orderItemsCreate = [];
 
-    for (const { item, product, unitPrice } of lines) {
+    for (const entry of lines) {
+      const { item, product, unitPrice } = entry;
       if (product.type === "IN_PERSON_SESSION") {
         const maxCapacity = Number(product.maxCapacity) || 0;
         const ticketsSold = Number(product.ticketsSold) || 0;
@@ -302,7 +336,7 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
         if (maxCapacity <= 0) {
           throw new Error(`Product "${product.name}" is not configured for ticket sales`);
         }
-        if (availableTickets < item.quantity) {
+        if (availableTickets < entry.issuedQuantity) {
           throw new Error(`Not enough tickets available for "${product.name}". Only ${availableTickets} left.`);
         }
       }
@@ -314,6 +348,14 @@ export async function placeOrder(userId, { items, paymentMethod, paymentPhone, d
         price: unitPrice,
         ticketTierId: item.ticketTierId,
         attendeeData: item.attendeeData,
+        ...(entry.bundleGroupIds.length ? {
+          bundles: {
+            create: entry.bundleGroupIds.map((bundleGroupId) => ({
+              bundleGroupId,
+              paidAmountCents: BigInt(Math.round(unitPrice * 100)),
+            })),
+          },
+        } : {}),
       });
     }
 

@@ -1,7 +1,7 @@
 import { inngest } from './client'
 import prisma from '../lib/prisma'
 import logger from '../lib/logger'
-import { sendTicketEmail } from '../lib/ticketEmail.js'
+import { sendGroupBundleTicketEmail, sendTicketEmail } from '../lib/ticketEmail.js'
 import { fulfillPaidOrder } from '../modules/orders/order-fulfillment.js'
 import { runStaleMpesaDonationReconciliation } from '../modules/fundraising/index.js'
 import { emailFundraisingDonationReceipt as sendFundraisingReceipt, processDueRecurringDonationPlans, sendRecurringDonationReminders,
@@ -174,7 +174,17 @@ export const fulfillPaidOrders = inngest.createFunction(
             order: { select: { guestCheckoutId: true, store: { select: { email: true, user: { select: { email: true } } } } } },
           },
         });
+        const bundleTickets = new Map();
+        const ordinaryTickets = [];
         for (const ticket of activeTickets) {
+          if (!ticket.bundleGroupId) {
+            ordinaryTickets.push(ticket);
+            continue;
+          }
+          if (!bundleTickets.has(ticket.bundleGroupId)) bundleTickets.set(ticket.bundleGroupId, []);
+          bundleTickets.get(ticket.bundleGroupId).push(ticket);
+        }
+        for (const ticket of ordinaryTickets) {
           const recipient = ticket.attendeeEmail || ticket.user?.email;
           if (!recipient) continue;
           await sendTicketEmail({
@@ -205,6 +215,47 @@ export const fulfillPaidOrders = inngest.createFunction(
             currency: "KES",
             paymentStatus: "CONFIRMED",
             customerUrl: ticket.order?.guestCheckoutId ? `${baseUrl}/guest/tickets` : `${baseUrl}/orders?ticket=${ticket.ticketCode}`,
+            vendorUrl: `${baseUrl}/organizer/dashboard`,
+            adminUrl: `${baseUrl}/admin/orders`,
+          });
+        }
+        const groupsByRecipient = new Map();
+        for (const [bundleGroupId, tickets] of bundleTickets) {
+          const first = tickets[0];
+          const recipient = first.attendeeEmail || first.user?.email;
+          if (!recipient) continue;
+          const key = `${recipient.toLowerCase()}:${first.eventId}`;
+          if (!groupsByRecipient.has(key)) groupsByRecipient.set(key, { recipient, first, groups: [] });
+          groupsByRecipient.get(key).groups.push({ bundleGroupId, tickets });
+        }
+        for (const { recipient, first, groups } of groupsByRecipient.values()) {
+          const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com";
+          const ticketAccessUrl = first.order?.guestCheckoutId
+            ? `${baseUrl}/guest/tickets`
+            : `${baseUrl}/orders?ticket=${first.ticketCode}`;
+          await sendGroupBundleTicketEmail({
+            to: recipient,
+            attendeeName: first.attendeeName || first.user?.name || "Guest",
+            eventTitle: first.event?.title || "Event ticket",
+            eventDate: first.event?.startsAt ? new Date(first.event.startsAt).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" }) : "To be confirmed",
+            venue: first.event?.venue || "Venue to be confirmed",
+            bundleGroups: groups,
+            ticketAccessUrl,
+          });
+          await sendBookingNotifications({
+            bookingType: "ticket-bundle",
+            bookingId: orderId,
+            customerEmail: null,
+            customerName: first.attendeeName || first.user?.name,
+            vendorEmail: first.event?.store?.email || first.event?.store?.user?.email || first.order?.store?.email || first.order?.store?.user?.email,
+            title: first.event?.title || "Event ticket bundle",
+            reference: orderId,
+            typeLabel: "Event ticket bundle",
+            dateLabel: first.event?.startsAt ? new Date(first.event.startsAt).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" }) : "To be confirmed",
+            amountLabel: `${groups.length} group bundle${groups.length === 1 ? "" : "s"}`,
+            currency: "KES",
+            paymentStatus: "CONFIRMED",
+            customerUrl: ticketAccessUrl,
             vendorUrl: `${baseUrl}/organizer/dashboard`,
             adminUrl: `${baseUrl}/admin/orders`,
           });

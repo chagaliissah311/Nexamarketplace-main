@@ -80,5 +80,7 @@ it("enforces sale windows, activity, and bounded capacity", () => {
   expect(ticketAvailability({ saleEndsAt: "2026-09-20" }, now).label).toBe("Sales ended");
   expect(ticketAvailability({ isActive: false }, now).available).toBe(false);
   expect(ticketAvailability({ capacity: 5, soldCount: 7 }, now)).toMatchObject({ remaining: 0, filled: 100, available: false });
+  expect(ticketAvailability({ isGroupBundle: true, capacity: 24, soldCount: 20 }, now)).toMatchObject({ remaining: 4, available: false, label: "Not enough passes for a bundle" });
+  expect(ticketAvailability({ isGroupBundle: true, capacity: 25, soldCount: 20 }, now)).toMatchObject({ remaining: 5, available: true });
   expect(ticketAvailability({ capacity: null }, now)).toMatchObject({ remaining: null, filled: null, available: true });
 });

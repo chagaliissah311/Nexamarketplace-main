@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { getOrderItemPaidQuantity } from "@/modules/orders/group-bundle.js";
 
 function toScaledInteger(value, scale) {
   const stringValue = String(value ?? "").trim();
@@ -135,6 +136,7 @@ export async function createTicketCommissionsForPaidOrders(tx, orderIds, now = n
     include: {
       orderItems: {
         include: {
+          bundles: true,
           product: {
             select: {
               event: { select: { id: true, status: true, startsAt: true, endsAt: true } },
@@ -190,7 +192,7 @@ export async function createTicketCommissionsForPaidOrders(tx, orderIds, now = n
     if (!activeAmbassadorIds.has(order.ambassadorId) || !activeAssignmentKeys.has(JSON.stringify([order.ambassadorId, event.id]))) continue;
     if (order.commissionRateSnapshot == null) throw new Error("ATTRIBUTED_ORDER_RATE_SNAPSHOT_REQUIRED");
 
-    const ticketCount = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+    const ticketCount = items.reduce((sum, item) => sum + getOrderItemPaidQuantity(item), 0);
     const totalMinor = toMinorUnits(order.total);
     const platformFeeMinor = toMinorUnits(order.platformFee || 0);
     const grossAmount = totalMinor > platformFeeMinor ? totalMinor - platformFeeMinor : 0n;

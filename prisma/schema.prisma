@@ -293,8 +293,27 @@ model OrderItem {
   attendeeData Json?
   order        Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product      Product @relation(fields: [productId], references: [id])
+  bundles      OrderBundle[]
 
   @@id([orderId, productId])
+}
+
+model OrderBundle {
+  id              String   @id @default(cuid())
+  bundleGroupId   String   @unique @db.Uuid
+  orderId         String
+  productId       String
+  paidAmountCents BigInt
+  status          String   @default("PENDING")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  orderItem OrderItem @relation(fields: [orderId, productId], references: [orderId, productId], onDelete: Cascade)
+  tickets   Ticket[]
+  refunds   Refund[]
+
+  @@index([orderId, status])
+  @@index([productId])
 }
 
 model Rating {
@@ -665,6 +684,7 @@ model Refund {
   reason            String?
   status            RefundStatus @default(PENDING)
   ticketIds         String[]     @default([])
+  bundleGroupId     String?      @db.Uuid
   providerReference String?
   processedBy       String?
   processedAt       DateTime?
@@ -673,6 +693,7 @@ model Refund {
   updatedAt         DateTime     @updatedAt
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  bundleGroup           OrderBundle?          @relation(fields: [bundleGroupId], references: [bundleGroupId], onDelete: SetNull)
   user                  User?                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   commissionAdjustments CommissionAdjustment[]
 
@@ -1440,6 +1461,7 @@ model Event {
   startsAt            DateTime
   endsAt              DateTime?
   status              String    @default("DRAFT")
+  archivedAt          DateTime?
   ambassadorDiscountRate Decimal   @default(0.00) @db.Decimal(5, 2)
   ticketingEnabled    Boolean   @default(true)
   allowWaitlist       Boolean   @default(false)
@@ -1517,6 +1539,10 @@ model EventTicketTier {
   capacity     Int?
   soldCount    Int       @default(0)
   isActive     Boolean   @default(true)
+  isGroupBundle Boolean  @default(false)
+  bundlePaidPasses Int?
+  bundleIssuedPasses Int?
+  bundleMaxPerOrder Int?
   saleStartsAt DateTime?
   saleEndsAt   DateTime?
   createdAt    DateTime  @default(now())
@@ -1556,6 +1582,9 @@ model Ticket {
   transferredAt         DateTime?
   resentAt              DateTime?
   status                String    @default("ACTIVE")
+  bundleGroupId         String?   @db.Uuid
+  bundleIndex           Int?
+  isBundleFreePass       Boolean   @default(false)
   createdAt             DateTime  @default(now())
   updatedAt             DateTime?
 
@@ -1568,12 +1597,14 @@ model Ticket {
   auditLogs EventAuditLog[]
   physicalPaymentAttempts PhysicalTicketPaymentAttempt[]
   physicalAudits PhysicalTicketAudit[]
+  bundleGroup OrderBundle? @relation(fields: [bundleGroupId], references: [bundleGroupId], onDelete: Cascade)
 
   @@index([eventId])
   @@index([eventId, paymentStatus])
   @@index([tierId])
   @@index([orderId])
   @@index([physicalBatchId])
+  @@unique([bundleGroupId, bundleIndex])
   @@index([userId])
   @@index([status])
 }

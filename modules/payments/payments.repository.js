@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { getSellerNetAmount, recordOrderEarnings, recordRefundDebit } from "@/modules/earnings";
+import { getOrderItemIssuedQuantity } from "@/modules/orders/group-bundle.js";
 import {
   adjustCommissionForRefund,
   createLatePaymentRefundRequest,
@@ -112,7 +113,7 @@ export async function reserveTicketTierInventory(tx, orders) {
   const quantities = new Map();
   for (const order of orders) {
     for (const item of order.orderItems || []) {
-      if (item.ticketTierId) quantities.set(item.ticketTierId, (quantities.get(item.ticketTierId) || 0) + item.quantity);
+      if (item.ticketTierId) quantities.set(item.ticketTierId, (quantities.get(item.ticketTierId) || 0) + getOrderItemIssuedQuantity(item));
     }
   }
   if (!quantities.size) return true;
@@ -174,7 +175,7 @@ export async function settleVerifiedPayHeroOrders(references, amount, receipt, p
     const orders = await tx.order.findMany({
       where: { OR: [{ payheroReference: { in: referenceList } }, { payheroMerchantReference: { in: referenceList } }] },
       include: {
-        orderItems: { include: { product: { include: { event: { select: { id: true, status: true } } } } } },
+        orderItems: { include: { bundles: true, product: { include: { event: { select: { id: true, status: true } } } } } },
         store: { select: { userId: true } },
         refunds: true,
       },
@@ -216,7 +217,7 @@ export async function settleVerifiedPayHeroOrders(references, amount, receipt, p
     const fulfillableOrders = claimedOrders.filter((order) => !order.lateCancelledPayment);
     const lateCancelledOrderIds = claimedOrders.filter((order) => order.lateCancelledPayment).map((order) => order.id);
     const quantities = new Map();
-    for (const order of fulfillableOrders) for (const item of order.orderItems) quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
+    for (const order of fulfillableOrders) for (const item of order.orderItems) quantities.set(item.productId, (quantities.get(item.productId) || 0) + getOrderItemIssuedQuantity(item));
     let capacityExceeded = false;
     for (const productId of [...quantities.keys()].sort()) {
       const rows = await tx.$queryRaw`SELECT "ticketsSold", "maxCapacity" FROM "Product" WHERE "id" = ${productId} FOR UPDATE`;
@@ -226,11 +227,15 @@ export async function settleVerifiedPayHeroOrders(references, amount, receipt, p
     if (!capacityExceeded && !await reserveTicketTierInventory(tx, fulfillableOrders)) capacityExceeded = true;
     for (const order of fulfillableOrders) {
       if (capacityExceeded) await tx.order.update({ where: { id: order.id }, data: { status: "REQUIRES_REVIEW" } });
+      if (!capacityExceeded) {
+        const bundleIds = order.orderItems.flatMap((item) => (item.bundles || []).map((bundle) => bundle.id));
+        if (bundleIds.length) await tx.orderBundle.updateMany({ where: { id: { in: bundleIds }, status: "PENDING" }, data: { status: "PAID" } });
+      }
       if (order.store?.userId) {
         await tx.vendorBalance.upsert({ where: { userId: order.store.userId }, create: { userId: order.store.userId, balance: getSellerNetAmount(order), heldAmount: 0 }, update: { balance: { increment: getSellerNetAmount(order) } } });
         await recordOrderEarnings(tx, order);
       }
-      if (!capacityExceeded) for (const item of order.orderItems) await tx.product.update({ where: { id: item.productId }, data: { ticketsSold: { increment: item.quantity } } });
+      if (!capacityExceeded) for (const item of order.orderItems) await tx.product.update({ where: { id: item.productId }, data: { ticketsSold: { increment: getOrderItemIssuedQuantity(item) } } });
     }
     await createTicketCommissionsForPaidOrders(tx, fulfillableOrders.map((order) => order.id), now);
     return { settled: true, capacityExceeded, orderIds: fulfillableOrders.map((order) => order.id), lateCancelledOrderIds };

@@ -28,6 +28,7 @@ export async function fulfillPaidOrder(orderId) {
     include: {
       orderItems: {
         include: {
+          bundles: true,
           product: { include: { event: { select: { id: true, status: true } } } },
         },
       },
@@ -36,7 +37,8 @@ export async function fulfillPaidOrder(orderId) {
   if (!order || !order.isPaid || ["CANCELLED", "EXPIRED", "REFUNDED", "DISPUTED", "REQUIRES_REVIEW"].includes(order.status)) return [];
 
   let shouldReturnTickets = false;
-  await prisma.$transaction(async (tx) => {
+  try {
+    await prisma.$transaction(async (tx) => {
     const eventStatuses = await lockTicketOrderEvents(tx, [order]);
     await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${orderId} FOR UPDATE`;
     const currentOrder = await tx.order.findUnique({
@@ -44,6 +46,7 @@ export async function fulfillPaidOrder(orderId) {
       include: {
         orderItems: {
           include: {
+            bundles: true,
             product: { include: { event: { select: { id: true, status: true } } } },
           },
         },
@@ -65,13 +68,23 @@ export async function fulfillPaidOrder(orderId) {
         quantity: item.quantity,
         ticketTierId: item.ticketTierId,
         attendeeData: item.attendeeData,
+        bundles: item.bundles,
         db: tx,
         sendEmail: false,
         capacityReserved: Boolean(item.ticketTierId),
       });
     }
     shouldReturnTickets = true;
-  });
+    });
+  } catch (error) {
+    if (["GROUP_BUNDLE_PARTIAL_ISSUANCE", "GROUP_BUNDLE_RECORDS_MISSING", "GROUP_BUNDLE_NOT_PAID"].includes(error?.message)) {
+      await prisma.order.updateMany({
+        where: { id: orderId, isPaid: true, status: { notIn: ["CANCELLED", "REFUNDED"] } },
+        data: { status: "REQUIRES_REVIEW" },
+      });
+    }
+    throw error;
+  }
 
   if (!shouldReturnTickets) return [];
   return prisma.ticket.findMany({

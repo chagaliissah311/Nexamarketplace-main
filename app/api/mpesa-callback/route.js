@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { runPaymentTransaction } from "@/modules/payments";
+import { reserveTicketTierInventory, runPaymentTransaction } from "@/modules/payments";
 import { v4 as uuidv4 } from "uuid";
 import logger from "@/lib/logger";
 import { invalidateCacheTag } from '@/lib/cache';
@@ -24,6 +24,7 @@ import { createAuditLog } from "@/modules/administration";
 import { settleMpesaContribution } from "@/lib/mpesaContributionSettlement";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
 import { queueOrderFulfillment } from "@/modules/orders";
+import { getOrderItemIssuedQuantity } from "@/modules/orders/group-bundle.js";
 import { getSellerNetAmount, recordOrderEarnings } from "@/modules/earnings";
 import { reconcileMpesaServiceBookingCallback } from "@/modules/service-bookings";
 import { recordUnmatchedMpesaPayment, settleMpesaStayPayment } from "@/modules/stays/index.js";
@@ -65,6 +66,7 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
     include: {
       orderItems: {
         include: {
+          bundles: true,
           product: { include: { event: { select: { id: true, status: true } } } },
         },
       },
@@ -148,7 +150,7 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
     const quantities = new Map();
     for (const order of payableOrders) {
       for (const item of order.orderItems) {
-        quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
+        quantities.set(item.productId, (quantities.get(item.productId) || 0) + getOrderItemIssuedQuantity(item));
       }
     }
     let capacityExceeded = false;
@@ -163,6 +165,13 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
         capacityExceeded = true;
       }
     }
+    const bundleOrders = payableOrders.map((order) => ({
+      ...order,
+      orderItems: order.orderItems.filter((item) => item.bundles?.length),
+    })).filter((order) => order.orderItems.length);
+    if (!capacityExceeded && bundleOrders.length && !await reserveTicketTierInventory(tx, bundleOrders)) {
+      capacityExceeded = true;
+    }
     if (capacityExceeded) {
       await tx.order.updateMany({
         where: { id: { in: payableOrders.map((order) => order.id) } },
@@ -173,6 +182,11 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
         },
       });
       return { handled: true, flaggedForReview: true, reason: "capacity_exceeded" };
+    }
+
+    for (const order of payableOrders) {
+      const bundleIds = order.orderItems.flatMap((item) => (item.bundles || []).map((bundle) => bundle.id));
+      if (bundleIds.length) await tx.orderBundle.updateMany({ where: { id: { in: bundleIds }, status: "PENDING" }, data: { status: "PAID" } });
     }
 
     const year = now.getFullYear();
@@ -220,7 +234,7 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
       for (const item of order.orderItems) {
         await tx.product.update({
           where: { id: item.productId },
-          data: { ticketsSold: { increment: item.quantity } },
+          data: { ticketsSold: { increment: getOrderItemIssuedQuantity(item) } },
         });
       }
     }
@@ -229,12 +243,12 @@ async function processOrderCallback(tx, checkoutId, callbackAmount, isSuccess, r
 
     const confirmedOrders = await tx.order.findMany({
       where: { id: { in: payableOrders.map((order) => order.id) } },
-      include: { orderItems: { include: { product: true } } },
+      include: { orderItems: { include: { bundles: true, product: true } } },
     });
     for (const order of confirmedOrders) {
       for (const item of order.orderItems) {
         if (!item.product) continue;
-        await createPurchaseEntitlements({ userId: order.userId, orderId: order.id, product: item.product, quantity: item.quantity, ticketTierId: item.ticketTierId, attendeeData: item.attendeeData, db: tx, sendEmail: false });
+        await createPurchaseEntitlements({ userId: order.userId, orderId: order.id, product: item.product, quantity: item.quantity, ticketTierId: item.ticketTierId, attendeeData: item.attendeeData, bundles: item.bundles, capacityReserved: Boolean(item.bundles?.length), db: tx, sendEmail: false });
       }
     }
   } else {

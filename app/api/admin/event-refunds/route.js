@@ -15,9 +15,10 @@ const mutationSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("request"),
     orderId: z.string().trim().min(1).max(128),
-    ticketIds: z.array(z.string().trim().min(1).max(128)).min(1).max(30),
+    ticketIds: z.array(z.string().trim().min(1).max(128)).min(1).max(30).optional(),
+    bundleGroupId: z.string().uuid().optional(),
     reason: z.string().trim().min(5).max(500),
-  }),
+  }).refine((value) => Boolean(value.bundleGroupId) !== Boolean(value.ticketIds?.length), "Choose either a bundle or ordinary tickets"),
   z.object({
     action: z.literal("retry"),
     refundId: z.string().trim().min(1).max(128),
@@ -82,6 +83,9 @@ export async function POST(request) {
       REFUND_NOT_FOUND: [404, "Refund not found"],
       ORDER_NOT_REFUNDABLE: [409, "This order is not eligible for a refund"],
       ORDER_TICKETS_NOT_READY: [409, "Ticket issuance is incomplete; try again later"],
+      BUNDLE_NOT_IN_ORDER: [400, "That bundle does not belong to this order"],
+      GROUP_BUNDLE_REFUND_REQUIRES_BUNDLE_ID: [400, "Group bundles must be refunded as a complete bundle"],
+      BUNDLE_REFUND_ALREADY_PENDING: [409, "A refund for this bundle is already in progress"],
       TICKET_PRICES_NOT_READY: [409, "Ticket prices are unavailable; this order cannot be safely refunded"],
       DUPLICATE_TICKETS: [400, "Select each ticket only once"],
       TICKET_NOT_IN_ORDER: [400, "One or more selected tickets do not belong to this order"],

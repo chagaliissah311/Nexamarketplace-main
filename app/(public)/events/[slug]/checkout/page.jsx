@@ -78,8 +78,14 @@ function EventCheckoutContent() {
     return () => { cancelled = true; };
   }, [slug, router]);
   const tier = event?.ticketTiers?.find((item) => item.id === tierId);
+  const isGroupBundle = Boolean(tier?.isGroupBundle);
   const availability = tier ? ticketAvailability(tier) : null;
-  const remaining = availability?.available ? Math.min(10, availability.remaining ?? 10) : 0;
+  const remainingAdmissions = availability?.remaining ?? 50;
+  const remaining = availability?.available
+    ? isGroupBundle
+      ? Math.min(5, Math.floor(remainingAdmissions / 5))
+      : Math.min(10, remainingAdmissions)
+    : 0;
   const quantityValid = Number.isInteger(quantity) && quantity >= 1 && quantity <= remaining;
   const subtotal = Number(tier?.price || 0) * (quantityValid ? quantity : 0);
   const total = Math.max(0, Math.round(subtotal * (1 - (discount + ambassadorDiscount) / 100) * 100) / 100);
@@ -114,6 +120,13 @@ function EventCheckoutContent() {
   function selectTier(id) {
     const nextTier = event?.ticketTiers?.find((item) => item.id === id);
     if (!nextTier || !ticketAvailability(nextTier).available) return;
+    if (nextTier.isGroupBundle) {
+      setCouponCode("");
+      setDiscount(0);
+      setAmbassadorPromoCode("");
+      setAmbassadorDiscount(0);
+      setAmbassadorPromoValid(false);
+    }
     setTierId(id);
     updateCheckoutQuery(id, quantity);
   }
@@ -235,8 +248,9 @@ function EventCheckoutContent() {
         <div><p className="text-xs font-semibold uppercase tracking-widest text-violet-600">Secure checkout</p><h1 className="mt-2 text-2xl font-bold text-slate-900">{event.title}</h1><p className="mt-1 text-sm text-slate-500">1. Ticket & quantity -&gt; 2. Attendee -&gt; 3. Payment -&gt; 4. Confirmation</p></div>
         {!isSignedIn && <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">You can check out as a guest. <Link className="font-semibold underline" href={signInHref(`/events/${encodeURIComponent(slug)}/checkout`)}>Sign in instead</Link></p>}
         <div><h2 className="font-semibold text-slate-900">1. Ticket quantity</h2>
-          <label className="mt-3 block text-sm font-semibold">Quantity <select aria-label="Ticket quantity" value={quantityValid ? quantity : ""} onChange={(e) => selectQuantity(e.target.value)} className="ml-3 rounded-lg border border-slate-200 px-3 py-2"><option value="" disabled>Choose quantity</option>{Array.from({ length: remaining }, (_, i) => i + 1).map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-          {tier && availability?.available && !quantityValid && <p role="alert" className="mt-2 text-sm text-rose-700">Choose a quantity between 1 and {remaining} for this ticket.</p>}
+          <label className="mt-3 block text-sm font-semibold">{isGroupBundle ? "Bundles" : "Quantity"} <select aria-label={isGroupBundle ? "Bundle quantity" : "Ticket quantity"} value={quantityValid ? quantity : ""} onChange={(e) => selectQuantity(e.target.value)} className="ml-3 rounded-lg border border-slate-200 px-3 py-2"><option value="" disabled>Choose quantity</option>{Array.from({ length: remaining }, (_, i) => i + 1).map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+          {isGroupBundle && <p className="mt-2 text-sm text-slate-600">Group Bundle — Buy 4 Get 1 Free. Each bundle includes 5 separate passes; total passes: {quantityValid ? quantity * 5 : 0}.</p>}
+          {tier && availability?.available && !quantityValid && <p role="alert" className="mt-2 text-sm text-rose-700">Choose a quantity between 1 and {remaining} {isGroupBundle ? "bundles" : "tickets"} for this ticket.</p>}
         </div>
         <div ref={attendeeFormRef} aria-labelledby="attendee-information-heading" className="scroll-mt-6">
           <h2 id="attendee-information-heading" className="font-semibold text-slate-900">2. Attendee information</h2>
@@ -269,9 +283,10 @@ function EventCheckoutContent() {
               className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm"
               placeholder="Coupon code"
               value={couponCode}
+              disabled={isGroupBundle}
               onChange={(e) => { setCouponCode(e.target.value.toUpperCase()); setDiscount(0); }}
             />
-            <button onClick={applyCoupon} className="rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold">Apply</button>
+            <button disabled={isGroupBundle} onClick={applyCoupon} className="rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold disabled:opacity-50">Apply</button>
           </div>
           <div>
             <label htmlFor="ambassador-promo-code" className="mb-1 block text-sm font-semibold">Ambassador / promo code</label>
@@ -280,16 +295,18 @@ function EventCheckoutContent() {
                 id="ambassador-promo-code"
                 className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm"
                 value={ambassadorPromoCode}
+                disabled={isGroupBundle}
                 onChange={(e) => {
                   setAmbassadorPromoCode(e.target.value.toUpperCase());
                   setAmbassadorDiscount(0);
                   setAmbassadorPromoValid(false);
                 }}
               />
-              <button onClick={applyAmbassadorPromoCode} className="rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold">Apply</button>
+              <button disabled={isGroupBundle} onClick={applyAmbassadorPromoCode} className="rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold disabled:opacity-50">Apply</button>
             </div>
             {ambassadorPromoValid && <p className="mt-1 text-xs text-emerald-700">{ambassadorDiscount ? "Ambassador discount applied." : "Ambassador attribution code recognized."}</p>}
           </div>
+          {isGroupBundle && <p className="text-xs font-medium text-amber-800">Discounts can’t be applied to group bundles.</p>}
           <div>
             <label htmlFor="contestant-referral-code" className="mb-1 block text-sm font-semibold">Contestant referral code</label>
             <div className="flex gap-2">

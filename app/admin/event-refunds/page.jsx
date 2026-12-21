@@ -12,6 +12,7 @@ export default function AdminEventRefundsPage() {
   const [orders, setOrders] = useState([]);
   const [refunds, setRefunds] = useState([]);
   const [selectedTickets, setSelectedTickets] = useState({});
+  const [selectedBundles, setSelectedBundles] = useState({});
   const [reason, setReason] = useState({});
   const [references, setReferences] = useState({});
   const [loading, setLoading] = useState(true);
@@ -83,6 +84,16 @@ export default function AdminEventRefundsPage() {
     await post({ action: "request", orderId: order.id, ticketIds, reason: orderReason });
   }
 
+  async function requestBundleRefund(order, bundleGroupId) {
+    const orderReason = (reason[order.id] || "").trim();
+    if (orderReason.length < 5) {
+      setError("Enter a refund reason of at least 5 characters.");
+      return;
+    }
+    if (!window.confirm("Refund this complete five-pass bundle and void all five QR passes?")) return;
+    await post({ action: "request", orderId: order.id, bundleGroupId, reason: orderReason });
+  }
+
   async function transition(refund, action) {
     if (action === "processed") {
       const reference = (references[refund.id] || "").trim();
@@ -116,29 +127,32 @@ export default function AdminEventRefundsPage() {
       {!refunds.length && <p className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">No pending, processing, or failed event refunds.</p>}
       {refunds.map((refund) => <article key={refund.id} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
         <div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-semibold text-slate-900">Order {refund.orderId}</h2><p className="text-xs text-slate-500">Refund {refund.id} · {new Date(refund.createdAt).toLocaleString()}</p></div><div className="text-right"><p className="text-lg font-bold text-slate-900">{money(refund.amount)}</p><p className="text-sm">{refund.status}</p></div></div>
-        <dl className="grid gap-3 text-sm sm:grid-cols-2"><div><dt className="text-xs uppercase text-slate-500">Refund destination</dt><dd>{refund.order.paymentPhone || refund.order.mpesaPhone || refund.order.user?.phoneNumber || refund.order.guestCheckout?.phone || "No phone on order"}</dd></div><div><dt className="text-xs uppercase text-slate-500">Buyer contact (admin only)</dt><dd>{refund.order.user?.email || refund.order.guestCheckout?.email || "No email"}</dd></div><div><dt className="text-xs uppercase text-slate-500">Reason</dt><dd>{refund.reason || "Not provided"}</dd></div><div><dt className="text-xs uppercase text-slate-500">Tickets</dt><dd>{refund.ticketIds.length ? refund.order.tickets.filter((ticket) => refund.ticketIds.includes(ticket.id)).map((ticket) => `${ticket.ticketCode} (${ticket.tier?.name || "Ticket"})`).join(", ") : "Full order refund"}</dd></div></dl>
+        <dl className="grid gap-3 text-sm sm:grid-cols-2"><div><dt className="text-xs uppercase text-slate-500">Refund destination</dt><dd>{refund.order.paymentPhone || refund.order.mpesaPhone || refund.order.user?.phoneNumber || refund.order.guestCheckout?.phone || "No phone on order"}</dd></div><div><dt className="text-xs uppercase text-slate-500">Buyer contact (admin only)</dt><dd>{refund.order.user?.email || refund.order.guestCheckout?.email || "No email"}</dd></div><div><dt className="text-xs uppercase text-slate-500">Reason</dt><dd>{refund.reason || "Not provided"}</dd></div><div><dt className="text-xs uppercase text-slate-500">Items</dt><dd>{refund.bundleGroupId ? `Complete group bundle ${refund.bundleGroupId}` : refund.ticketIds.length ? refund.order.tickets.filter((ticket) => refund.ticketIds.includes(ticket.id)).map((ticket) => `${ticket.ticketCode} (${ticket.tier?.name || "Ticket"})`).join(", ") : "Full order refund"}</dd></div></dl>
         {refund.failureReason && <p className="rounded bg-rose-50 p-3 text-sm text-rose-800">Failure: {refund.failureReason}</p>}
         {refund.status === "PENDING" && <button disabled={busy === refund.id} onClick={() => transition(refund, "processing")} className="ui-button ui-button-secondary">Start manual refund</button>}
         {refund.status === "PROCESSING" && <div className="flex flex-wrap items-end gap-3"><label className="ui-label min-w-64 flex-1">Completed M-Pesa reference<input className="ui-input mt-1" value={references[refund.id] || ""} onChange={(event) => setReferences((current) => ({ ...current, [refund.id]: event.target.value }))} maxLength={128} /></label><button disabled={busy === refund.id} onClick={() => transition(refund, "processed")} className="ui-button ui-button-primary">Record completed refund</button><button disabled={busy === refund.id} onClick={() => transition(refund, "failed")} className="ui-button ui-button-secondary">Mark failed</button></div>}
         {refund.status === "FAILED" && <p className="text-sm text-amber-800">Seller and commission balances were restored. Tickets are reactivated when the event is still upcoming and inventory capacity permits; otherwise they stay void. Select eligible tickets again to start another manual refund attempt.</p>}
-        {refund.status === "FAILED" && refund.ticketIds.length === 0 && <button disabled={busy === refund.id} onClick={() => post({ action: "retry", refundId: refund.id })} className="ui-button ui-button-secondary">Retry full-order refund</button>}
+        {refund.status === "FAILED" && refund.ticketIds.length === 0 && !refund.bundleGroupId && <button disabled={busy === refund.id} onClick={() => post({ action: "retry", refundId: refund.id })} className="ui-button ui-button-secondary">Retry full-order refund</button>}
         {refund.providerReference && <p className="text-sm text-slate-500">Provider reference: {refund.providerReference}</p>}
       </article>)}
     </section>}
     {!loading && view === "eligible" && <section className="space-y-4">
       <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">Selecting a ticket immediately voids it and creates a pending manual refund. A failed refund restores seller and commission balances but does not reactivate the ticket.</p>
-      {failedFullRefund && <button disabled={busy === order.id} onClick={() => post({ action: "retry", refundId: failedFullRefund.id })} className="ui-button ui-button-secondary">Retry failed full-order refund</button>}
       {!orders.length && <p className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">No paid event tickets are eligible for a refund.</p>}
       {orders.map((order) => {
         const failedTicketIds = new Set(order.refunds.flatMap((refund) => refund.ticketIds));
-        const failedFullRefund = order.refunds.find((refund) => refund.ticketIds.length === 0);
-        const choices = order.tickets.filter((ticket) => ticket.status === "ACTIVE" || (ticket.status === "CANCELLED" && failedTicketIds.has(ticket.id)));
+        const failedFullRefund = order.refunds.find((refund) => refund.ticketIds.length === 0 && !refund.bundleGroupId);
+        const failedBundleIds = new Set(order.refunds.map((refund) => refund.bundleGroupId).filter(Boolean));
+        const bundleGroups = order.orderItems.flatMap((item) => item.bundles || []).filter((bundle) => bundle.status === "ISSUED" || failedBundleIds.has(bundle.bundleGroupId));
+        const choices = order.tickets.filter((ticket) => !ticket.bundleGroupId && (ticket.status === "ACTIVE" || (ticket.status === "CANCELLED" && failedTicketIds.has(ticket.id))));
         const selected = selectedTickets[order.id] || [];
         return <article key={order.id} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
           <div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-semibold text-slate-900">Order {order.id}</h2><p className="text-sm text-slate-500">{order.status} · {order.paymentPhone || order.mpesaPhone || order.user?.phoneNumber || order.guestCheckout?.phone || "No payment phone"} · {order.user?.email || order.guestCheckout?.email || "No email"}</p></div><p className="font-bold text-slate-900">Paid {money(order.total)}</p></div>
-          <fieldset className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"><legend className="mb-2 text-sm font-semibold text-slate-800">Select ticket(s) to refund</legend>{choices.map((ticket) => <label key={ticket.id} className="flex items-start gap-2 rounded-lg border border-slate-200 p-3 text-sm"><input type="checkbox" checked={selected.includes(ticket.id)} onChange={(event) => setSelectedTickets((current) => ({ ...current, [order.id]: event.target.checked ? [...selected, ticket.id] : selected.filter((id) => id !== ticket.id) }))} /><span><span className="block font-medium">{ticket.ticketCode} · {ticket.tier?.name || "Ticket"}</span><span className="text-slate-500">{ticket.status === "CANCELLED" ? "Retry after failed refund" : ticket.attendeeName || "Attendee"} · {money(ticket.price)}</span></span></label>)}</fieldset>
+          {bundleGroups.length > 0 && <fieldset className="grid gap-2 sm:grid-cols-2"><legend className="mb-2 text-sm font-semibold text-slate-800">Refund complete group bundles</legend>{bundleGroups.map((bundle, index) => <label key={bundle.bundleGroupId} className="flex items-start gap-2 rounded-lg border border-slate-200 p-3 text-sm"><input type="radio" name={`bundle-${order.id}`} checked={selectedBundles[order.id] === bundle.bundleGroupId} onChange={() => { setSelectedBundles((current) => ({ ...current, [order.id]: bundle.bundleGroupId })); setSelectedTickets((current) => ({ ...current, [order.id]: [] })); }} /><span><span className="block font-medium">Group bundle {index + 1} · 5 passes</span><span className="text-slate-500">{bundle.status === "ISSUED" ? "Issued" : "Retry after failed refund"} · {money(Number(bundle.paidAmountCents) / 100)}</span></span></label>)}</fieldset>}
+          {choices.length > 0 && <fieldset className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"><legend className="mb-2 text-sm font-semibold text-slate-800">Select ordinary ticket(s) to refund</legend>{choices.map((ticket) => <label key={ticket.id} className="flex items-start gap-2 rounded-lg border border-slate-200 p-3 text-sm"><input type="checkbox" checked={selected.includes(ticket.id)} onChange={(event) => { setSelectedBundles((current) => ({ ...current, [order.id]: "" })); setSelectedTickets((current) => ({ ...current, [order.id]: event.target.checked ? [...selected, ticket.id] : selected.filter((id) => id !== ticket.id) })); }} /><span><span className="block font-medium">{ticket.ticketCode} · {ticket.tier?.name || "Ticket"}</span><span className="text-slate-500">{ticket.status === "CANCELLED" ? "Retry after failed refund" : ticket.attendeeName || "Attendee"} · {money(ticket.price)}</span></span></label>)}</fieldset>}
+          {failedFullRefund && <button disabled={busy === order.id} onClick={() => post({ action: "retry", refundId: failedFullRefund.id })} className="ui-button ui-button-secondary">Retry failed full-order refund</button>}
           <label className="ui-label block">Reason<input className="ui-input mt-1" value={reason[order.id] || ""} onChange={(event) => setReason((current) => ({ ...current, [order.id]: event.target.value }))} maxLength={500} /></label>
-          <button disabled={busy === order.id || !selected.length} onClick={() => requestTicketRefund(order)} className="ui-button ui-button-primary"><RotateCcw className="h-4 w-4" />Request selected ticket refund</button>
+          <div className="flex flex-wrap gap-2"><button disabled={busy === order.id || !selected.length || Boolean(selectedBundles[order.id])} onClick={() => requestTicketRefund(order)} className="ui-button ui-button-primary"><RotateCcw className="h-4 w-4" />Request selected ticket refund</button>{selectedBundles[order.id] && <button disabled={busy === order.id} onClick={() => requestBundleRefund(order, selectedBundles[order.id])} className="ui-button ui-button-primary"><RotateCcw className="h-4 w-4" />Request whole-bundle refund</button>}</div>
         </article>;
       })}
     </section>}

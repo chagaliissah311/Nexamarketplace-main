@@ -6,6 +6,7 @@ import logger from "@/lib/logger";
 import { amountsMatch, getPesapalAmount, normalizePesapalStatus, PAYMENT_RESULT } from "./payment-state.js";
 import { findPendingPesapalTrackingIds, findPesapalOrders, findPesapalTrackingIdByMerchantReference, reserveTicketTierInventory, runPaymentTransaction } from "./payments.repository.js";
 import { queueOrderFulfillment } from "@/modules/orders";
+import { getOrderItemIssuedQuantity } from "@/modules/orders/group-bundle.js";
 import { isTicketPurchase } from "@/lib/checkoutDestination";
 import {
   createLatePaymentRefundRequest,
@@ -58,6 +59,7 @@ export async function settlePesapalPayment(trackingId, merchantReference) {
       include: {
         orderItems: {
           include: {
+            bundles: true,
             product: { include: { event: { select: { id: true, status: true } } } },
           },
         },
@@ -94,7 +96,7 @@ export async function settlePesapalPayment(trackingId, merchantReference) {
     const lateCancelledOrderIds = claimedOrders.filter((order) => order.lateCancelledPayment).map((order) => order.id);
 
     const quantities = new Map();
-    for (const order of fulfillableOrders) for (const item of order.orderItems) quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
+    for (const order of fulfillableOrders) for (const item of order.orderItems) quantities.set(item.productId, (quantities.get(item.productId) || 0) + getOrderItemIssuedQuantity(item));
     const listingKinds = new Map();
     let capacityExceeded = false;
     for (const productId of [...quantities.keys()].sort()) {
@@ -111,12 +113,16 @@ export async function settlePesapalPayment(trackingId, merchantReference) {
 
     for (const order of fulfillableOrders) {
       if (capacityExceeded) await tx.order.update({ where: { id: order.id }, data: { status: "REQUIRES_REVIEW" } });
+      if (!capacityExceeded) {
+        const bundleIds = order.orderItems.flatMap((item) => (item.bundles || []).map((bundle) => bundle.id));
+        if (bundleIds.length) await tx.orderBundle.updateMany({ where: { id: { in: bundleIds }, status: "PENDING" }, data: { status: "PAID" } });
+      }
       if (order.store?.userId) {
         const net = getSellerNetAmount(order);
         await tx.vendorBalance.upsert({ where: { userId: order.store.userId }, create: { userId: order.store.userId, balance: net, heldAmount: 0 }, update: { balance: { increment: net } } });
         await recordOrderEarnings(tx, order);
       }
-      for (const item of order.orderItems) if (!capacityExceeded && listingKinds.get(item.productId) === LISTING_KIND.EVENT) await tx.product.update({ where: { id: item.productId }, data: { ticketsSold: { increment: item.quantity } } });
+      for (const item of order.orderItems) if (!capacityExceeded && listingKinds.get(item.productId) === LISTING_KIND.EVENT) await tx.product.update({ where: { id: item.productId }, data: { ticketsSold: { increment: getOrderItemIssuedQuantity(item) } } });
     }
     await createTicketCommissionsForPaidOrders(tx, fulfillableOrders.map((order) => order.id), now);
     return { capacityExceeded, orderIds: fulfillableOrders.map((order) => order.id), lateCancelledOrderIds, ticketPurchase };

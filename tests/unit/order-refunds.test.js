@@ -56,6 +56,7 @@ function transactionMock(order) {
       findUnique: vi.fn().mockResolvedValue({ id: "product-1", ticketsSold: 8, maxCapacity: 10 }),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
+    orderBundle: { update: vi.fn().mockResolvedValue({}), updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     auditLog: { create: vi.fn().mockResolvedValue({}) },
   };
   return tx;
@@ -104,6 +105,77 @@ describe("event ticket order refunds", () => {
       actorId: "admin-1",
     }));
     expect(tx.order.update).not.toHaveBeenCalled();
+  });
+
+  it("refunds one bundle at its canonical amount and voids all five passes", async () => {
+    const bundleGroupId = "00000000-0000-4000-8000-000000000010";
+    const order = fixtureOrder({
+      total: "40.00",
+      tickets: Array.from({ length: 5 }, (_, index) => ({
+        id: `bundle-ticket-${index + 1}`,
+        eventId: "event-1",
+        tierId: "tier-1",
+        bundleGroupId,
+        bundleIndex: index + 1,
+        isBundleFreePass: index === 4,
+        status: "ACTIVE",
+        price: index === 4 ? "0.00" : "10.00",
+        createdAt: new Date(`2026-10-0${index + 1}T00:00:00Z`),
+      })),
+      orderItems: [{
+        productId: "product-1",
+        quantity: 1,
+        bundles: [{ id: "order-bundle-1", bundleGroupId, paidAmountCents: 4000, status: "ISSUED" }],
+        product: { event: { id: "event-1", status: "PUBLISHED" } },
+      }],
+    });
+    const tx = transactionMock(order);
+    tx.order.findUnique.mockResolvedValueOnce(order).mockResolvedValueOnce(order);
+    tx.ticket.updateMany.mockResolvedValue({ count: 5 });
+    prisma.$transaction.mockImplementation((callback) => callback(tx));
+
+    const result = await createTicketRefund({
+      orderId: "order-1",
+      bundleGroupId,
+      reason: "Group cannot attend",
+      actorId: "admin-1",
+    });
+
+    expect(result.amount).toBe("40.00");
+    expect(result.bundleGroupId).toBe(bundleGroupId);
+    expect(result.ticketIds).toEqual([]);
+    expect(tx.ticket.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: order.tickets.map((ticket) => ticket.id) }, status: "ACTIVE" },
+      data: { status: "CANCELLED" },
+    });
+    expect(tx.eventTicketTier.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: "tier-1", soldCount: { gte: 5 } },
+    }));
+    expect(tx.product.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: "product-1", ticketsSold: { gte: 5 } },
+    }));
+    expect(tx.orderBundle.update).toHaveBeenCalledWith({ where: { id: "order-bundle-1" }, data: { status: "REFUND_PENDING" } });
+  });
+
+  it("rejects a partial ticket-ID refund for a bundle before voiding anything", async () => {
+    const bundleGroupId = "00000000-0000-4000-8000-000000000011";
+    const order = fixtureOrder({
+      tickets: [{ id: "bundle-ticket-1", eventId: "event-1", tierId: "tier-1", bundleGroupId, status: "ACTIVE", price: "10.00", createdAt: new Date() }],
+      orderItems: [{ productId: "product-1", quantity: 1, bundles: [{ id: "order-bundle-1", bundleGroupId, paidAmountCents: 4000, status: "ISSUED" }], product: { event: { id: "event-1", status: "PUBLISHED" } } }],
+    });
+    const tx = transactionMock(order);
+    tx.order.findUnique.mockResolvedValueOnce(order).mockResolvedValueOnce(order);
+    prisma.$transaction.mockImplementation((callback) => callback(tx));
+
+    await expect(createTicketRefund({
+      orderId: "order-1",
+      ticketIds: ["bundle-ticket-1"],
+      reason: "Partial bundle refund",
+      actorId: "admin-1",
+    })).rejects.toThrow("GROUP_BUNDLE_REFUND_REQUIRES_BUNDLE_ID");
+
+    expect(tx.refund.create).not.toHaveBeenCalled();
+    expect(tx.ticket.updateMany).not.toHaveBeenCalled();
   });
 
   it("rejects overlap with a pending refund before issuing another debit", async () => {

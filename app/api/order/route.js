@@ -32,6 +32,9 @@ const checkoutValidationMessages = new Set([
   "Guest checkout is only available for tickets and requires valid contact details",
   "Guest ticket quantity cannot exceed 10",
   "Guest ticket checkout only supports PayHero payments",
+  "GROUP_BUNDLE_DISCOUNT_NOT_ALLOWED",
+  "GROUP_BUNDLE_LIMIT_EXCEEDED",
+  "INVALID_GROUP_BUNDLE_QUANTITY",
 ]);
 const attributionInputSchema = z.object({
   ambassadorPromoCode: z.string().trim().max(32).optional(),
@@ -161,6 +164,7 @@ export async function POST(request) {
       marketingMedium,
       marketingCampaign,
       ambassadorPromoCode,
+      ambassadorPromoAttempted: Boolean(attributionInput.data.ambassadorPromoCode),
       referralTokens: [cookieReferralToken, attributionInput.data.referralTokenFallback].filter(Boolean),
       contestantReferralTokens: [cookieContestantReferralToken, attributionInput.data.contestantReferralTokenFallback].filter(Boolean),
       ...(!userId ? {
@@ -226,6 +230,12 @@ export async function POST(request) {
     }
     if (error.message === "AMBASSADOR_COUPON_STACKING_NOT_ALLOWED") {
       return NextResponse.json({ error: "Choose either the existing coupon or the ambassador discount; discounts cannot be combined." }, { status: 400 });
+    }
+    if (error.message === "GROUP_BUNDLE_DISCOUNT_NOT_ALLOWED") {
+      return NextResponse.json({ error: "Discounts can’t be applied to group bundles." }, { status: 400 });
+    }
+    if (error.message === "GROUP_BUNDLE_LIMIT_EXCEEDED" || error.message === "INVALID_GROUP_BUNDLE_QUANTITY") {
+      return NextResponse.json({ error: "Choose between 1 and 5 group bundles for this ticket tier." }, { status: 400 });
     }
     if (error.message === "COUPON_MEMBERSHIP_UNAVAILABLE") {
       return NextResponse.json({ error: "Member-only coupons are temporarily unavailable. Please use another coupon or continue without one." }, { status: 503 });

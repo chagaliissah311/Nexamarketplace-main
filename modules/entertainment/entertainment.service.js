@@ -3,8 +3,9 @@ import prisma from "@/lib/prisma";
 import { sendTicketEmail } from "@/lib/ticketEmail";
 import { createTicketQrCode } from "@/lib/ticketQr";
 import { buildAccessMetadata } from "./purchase-experience.js";
+import { allocateBundlePassPrices, GROUP_BUNDLE_ISSUED_PASSES, summarizeGroupBundles } from "@/modules/orders/group-bundle.js";
 import { findUser } from "@/modules/identity";
-import { cancelOrganizerEventRecord, createOrganizerCampaign, createOrganizerCoupon, createOrganizerEventWithProduct, createOrganizerTier, deleteOrganizerEventRecord, disableEventStaff, findEvent, findEventBySlug, findEventPreference, findEventStaff, findOrganizerEvent, findOrganizerWorkspace, findPublishedEventBySlug, findPublishedEvents, findRecentEvents, followOrganizer, insertEvent, recordCampaignClick, recordEventView, removeEventPreference, removeOrganizerTier, saveEventPreference, unfollowOrganizer, updateOrganizerEvent, updateOrganizerTier, upsertEventStaff } from "./entertainment.repository.js";
+import { cancelOrganizerEventRecord, createOrganizerCampaign, createOrganizerCoupon, createOrganizerEventWithProduct, createOrganizerTier, deleteOrganizerEventRecord, disableEventStaff, findEvent, findEventBySlug, findEventPreference, findEventStaff, findOrganizerEvent, findOrganizerTier, findOrganizerWorkspace, findPublishedEventBySlug, findPublishedEvents, findRecentEvents, followOrganizer, insertEvent, recordCampaignClick, recordEventView, removeEventPreference, removeOrganizerTier, saveEventPreference, unfollowOrganizer, updateOrganizerEvent, updateOrganizerTier, upsertEventStaff } from "./entertainment.repository.js";
 
 export function listEvents({ status = "PUBLISHED", limit = 20 } = {}) {
   return findPublishedEvents(status, Math.min(50, Math.max(1, Number(limit) || 20)));
@@ -22,14 +23,36 @@ export async function getOrganizerDashboard(userId) {
   if (!workspace) return { store: null, events: [], coupons: [], analytics: { salesByDay: [], salesByHour: [], customerLocations: [], funnel: [] }, summary: { views: 0, ticketsSold: 0, revenue: 0, conversion: 0, checkIns: 0, noShows: 0, refunds: 0, failedPayments: 0, returningAttendees: 0 } };
   const views = workspace.events.reduce((sum, event) => sum + event.viewCount, 0);
   const tickets = workspace.events.flatMap((event) => event.tickets);
-  const reportableTickets = tickets.filter((ticket) => ticket.paymentStatus == null || ticket.paymentStatus === "PAID");
-  const ticketsSold = reportableTickets.length;
-  const revenue = reportableTickets.reduce((sum, ticket) => sum + Number(ticket.price), 0);
+  const reportableTickets = tickets.filter((ticket) =>
+    (ticket.paymentStatus == null || ticket.paymentStatus === "PAID") && !ticket.bundleGroupId
+  );
+  const groupBundles = summarizeGroupBundles(workspace.orders, tickets);
+  const serializableOrders = workspace.orders.map((order) => ({
+    ...order,
+    orderItems: (order.orderItems || []).map((item) => ({
+      ...item,
+      bundles: (item.bundles || []).map((bundle) => ({ ...bundle, paidAmountCents: Number(bundle.paidAmountCents) })),
+    })),
+  }));
+  const bundleGroupsByTier = new Map();
+  for (const order of serializableOrders) {
+    if (!order.isPaid) continue;
+    for (const item of order.orderItems || []) {
+      const bundles = (item.bundles || []).filter((bundle) => bundle.status !== "PENDING" && bundle.status !== "REFUNDED");
+      if (!bundles.length || !item.ticketTierId) continue;
+      const current = bundleGroupsByTier.get(item.ticketTierId) || { bundleCount: 0, revenue: 0 };
+      current.bundleCount += bundles.length;
+      current.revenue += bundles.reduce((sum, bundle) => sum + Number(bundle.paidAmountCents || 0), 0) / 100;
+      bundleGroupsByTier.set(item.ticketTierId, current);
+    }
+  }
+  const ticketsSold = reportableTickets.length + groupBundles.passesIssued;
+  const revenue = reportableTickets.reduce((sum, ticket) => sum + Number(ticket.price), 0) + groupBundles.revenue;
   const buyerCounts = reportableTickets.reduce((counts, ticket) => counts.set(ticket.userId, (counts.get(ticket.userId) || 0) + 1), new Map());
   const checkIns = workspace.events.reduce((sum, event) => sum + event.checkIns.length, 0);
   const group = (items, label) => Object.entries(items.reduce((result, item) => { const key = label(item); result[key] = (result[key] || 0) + 1; return result; }, {})).map(([name, value]) => ({ name, value })).sort((a, b) => a.name.localeCompare(b.name));
   const paidOrders = workspace.orders.filter((order) => order.isPaid).length;
-  return { ...workspace, analytics: { salesByDay: group(reportableTickets, (ticket) => new Date(ticket.createdAt).toISOString().slice(0, 10)), salesByHour: group(reportableTickets, (ticket) => `${String(new Date(ticket.createdAt).getHours()).padStart(2, "0")}:00`), customerLocations: group(reportableTickets.filter((ticket) => ticket.customerLocation), (ticket) => ticket.customerLocation), funnel: [{ name: "Views", value: views }, { name: "Checkouts", value: workspace.orders.length }, { name: "Purchases", value: paidOrders }, { name: "Tickets", value: ticketsSold }] }, summary: { views, ticketsSold, revenue, conversion: views ? Math.round((ticketsSold / views) * 1000) / 10 : 0, checkIns, noShows: Math.max(ticketsSold - checkIns, 0), refunds: workspace.orders.filter((order) => order.status === "REFUNDED").length, failedPayments: workspace.orders.filter((order) => !order.isPaid && ["CANCELLED", "EXPIRED", "REQUIRES_REVIEW"].includes(order.status)).length, returningAttendees: [...buyerCounts.values()].filter((count) => count > 1).length } };
+  return { ...workspace, orders: serializableOrders, bundleGroupsByTier: Object.fromEntries(bundleGroupsByTier), analytics: { salesByDay: group(reportableTickets, (ticket) => new Date(ticket.createdAt).toISOString().slice(0, 10)), salesByHour: group(reportableTickets, (ticket) => `${String(new Date(ticket.createdAt).getHours()).padStart(2, "0")}:00`), customerLocations: group(reportableTickets.filter((ticket) => ticket.customerLocation), (ticket) => ticket.customerLocation), funnel: [{ name: "Views", value: views }, { name: "Checkouts", value: workspace.orders.length }, { name: "Purchases", value: paidOrders }, { name: "Tickets", value: ticketsSold }] }, summary: { views, ticketsSold, revenue, groupBundles, conversion: views ? Math.round((ticketsSold / views) * 1000) / 10 : 0, checkIns, noShows: Math.max(ticketsSold - checkIns, 0), refunds: workspace.orders.filter((order) => order.status === "REFUNDED").length, failedPayments: workspace.orders.filter((order) => !order.isPaid && ["CANCELLED", "EXPIRED", "REQUIRES_REVIEW"].includes(order.status)).length, returningAttendees: [...buyerCounts.values()].filter((count) => count > 1).length } };
 }
 
 export async function addOrganizerCampaign(userId, input) {
@@ -71,7 +94,8 @@ export async function createOrganizerEvent(userId, input) {
 export async function deleteOrganizerEvent(userId, eventId) {
   const event = await findOrganizerEvent(String(eventId || ""), userId);
   if (!event) throw new Error("EVENT_FORBIDDEN");
-  return deleteOrganizerEventRecord(event.id, event.storeId, event.productId);
+  if (event.archivedAt) return { id: event.id, archived: true, alreadyArchived: true };
+  return deleteOrganizerEventRecord(event.id, event.storeId, event.productId, userId);
 }
 
 export async function cancelOrganizerEvent(userId, eventId, reason) {
@@ -115,8 +139,27 @@ export async function manageOrganizerTier(userId, input) {
   if (!event) throw new Error("EVENT_FORBIDDEN");
   if (input.action === "delete") return removeOrganizerTier(String(input.tierId || ""), event.id);
   const price = Number(input.price); const capacity = input.capacity === "" || input.capacity == null ? null : Number(input.capacity);
-  if (!String(input.name || "").trim() || !Number.isFinite(price) || price < 0 || (capacity != null && (!Number.isInteger(capacity) || capacity < 0))) throw new Error("INVALID_TIER");
-  const data = { name: cleanText(input.name, 80), description: cleanText(input.description, 500), benefits: Array.isArray(input.benefits) ? input.benefits.map((item) => cleanText(item, 120)).filter(Boolean) : [], price, capacity, saleStartsAt: input.saleStartsAt ? new Date(input.saleStartsAt) : null, saleEndsAt: input.saleEndsAt ? new Date(input.saleEndsAt) : null, isActive: true };
+  const isGroupBundle = input.isGroupBundle === true;
+  if (input.tierId) {
+    const existingTier = await findOrganizerTier(String(input.tierId), event.id);
+    if (!existingTier) throw new Error("EVENT_FORBIDDEN");
+    if (Boolean(existingTier.isGroupBundle) !== isGroupBundle) throw new Error("TICKET_TIER_TYPE_IMMUTABLE");
+  }
+  if ((!isGroupBundle && !String(input.name || "").trim()) || !Number.isFinite(price) || price < (isGroupBundle ? Number.EPSILON : 0) || (capacity != null && (!Number.isInteger(capacity) || capacity < 0))) throw new Error("INVALID_TIER");
+  const data = {
+    name: isGroupBundle ? "Group Bundle - Buy 4 Get 1 Free" : cleanText(input.name, 80),
+    description: isGroupBundle ? "One bundle includes 5 event passes; pay for 4." : cleanText(input.description, 500),
+    benefits: Array.isArray(input.benefits) ? input.benefits.map((item) => cleanText(item, 120)).filter(Boolean) : [],
+    price,
+    capacity,
+    saleStartsAt: input.saleStartsAt ? new Date(input.saleStartsAt) : null,
+    saleEndsAt: input.saleEndsAt ? new Date(input.saleEndsAt) : null,
+    isActive: isGroupBundle ? input.isActive === true : true,
+    isGroupBundle,
+    bundlePaidPasses: isGroupBundle ? 4 : null,
+    bundleIssuedPasses: isGroupBundle ? 5 : null,
+    bundleMaxPerOrder: isGroupBundle ? 5 : null,
+  };
   return input.tierId ? updateOrganizerTier(input.tierId, event.id, data) : createOrganizerTier({ ...data, eventId: event.id });
 }
 
@@ -220,7 +263,7 @@ export async function createEventForProduct(product, extra = {}, db = prisma) {
   return event;
 }
 
-export async function createPurchaseEntitlements({ userId, orderId, product, quantity = 1, ticketTierId = null, attendeeData = null, db = prisma, capacityReserved = false, sendEmail = true }) {
+export async function createPurchaseEntitlements({ userId, orderId, product, quantity = 1, ticketTierId = null, attendeeData = null, bundles = [], db = prisma, capacityReserved = false, sendEmail = true }) {
   if (!product?.id || !orderId) return [];
 
   const metadata = buildAccessMetadata(product, quantity);
@@ -255,6 +298,66 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
             capacity: product.maxCapacity ?? null,
           },
         });
+      }
+
+      if (tier.isGroupBundle) {
+        if (!Array.isArray(bundles) || bundles.length !== quantity) throw new Error("GROUP_BUNDLE_RECORDS_MISSING");
+        const buyer = await findUser(userId, { select: { id: true, name: true, email: true } }).catch(() => null);
+        const issued = [];
+        for (const bundle of bundles) {
+          if (bundle.status !== "PAID" && bundle.status !== "ISSUED") throw new Error("GROUP_BUNDLE_NOT_PAID");
+          const existingTickets = await db.ticket.findMany({
+            where: { bundleGroupId: bundle.bundleGroupId },
+            orderBy: { bundleIndex: "asc" },
+          });
+          if (existingTickets.length === GROUP_BUNDLE_ISSUED_PASSES) {
+            issued.push(...existingTickets);
+            continue;
+          }
+          if (existingTickets.length > 0) throw new Error("GROUP_BUNDLE_PARTIAL_ISSUANCE");
+
+          const passPrices = allocateBundlePassPrices(bundle.paidAmountCents);
+          for (let index = 0; index < GROUP_BUNDLE_ISSUED_PASSES; index += 1) {
+            const ticketCode = randomUUID().replaceAll("-", "").toUpperCase();
+            const qrCode = await createTicketQrCode(ticketCode);
+            const ticket = await db.ticket.create({
+              data: {
+                eventId: event.id,
+                tierId: tier.id,
+                orderId,
+                userId,
+                ticketCode,
+                price: (passPrices[index] / 100).toFixed(2),
+                seatLabel: null,
+                qrCode,
+                attendeeName: attendeeData?.name || buyer?.name || "Guest",
+                attendeeEmail: attendeeData?.email || buyer?.email || null,
+                customerLocation: attendeeData?.location ? String(attendeeData.location).trim().slice(0, 120) : null,
+                status: "ACTIVE",
+                bundleGroupId: bundle.bundleGroupId,
+                bundleIndex: index + 1,
+                isBundleFreePass: index === GROUP_BUNDLE_ISSUED_PASSES - 1,
+              },
+            });
+            issued.push(ticket);
+            if (db.eventAuditLog?.create) {
+              await db.eventAuditLog.create({
+                data: {
+                  eventId: event.id,
+                  ticketId: ticket.id,
+                  actorId: userId,
+                  action: "TICKET_ISSUED",
+                  details: { orderId, tier: tier.name, bundleGroupId: bundle.bundleGroupId, bundleIndex: index + 1 },
+                },
+              });
+            }
+          }
+          if (!capacityReserved && db.eventTicketTier.update) {
+            await db.eventTicketTier.update({ where: { id: tier.id }, data: { soldCount: { increment: GROUP_BUNDLE_ISSUED_PASSES } } });
+          }
+          await db.orderBundle.update({ where: { id: bundle.id }, data: { status: "ISSUED" } });
+        }
+        return issued;
       }
 
       const existingTickets = await db.ticket.findMany({
