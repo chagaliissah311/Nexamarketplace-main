@@ -15,6 +15,19 @@ import { captureContestantReferral } from "@/lib/contestantReferralClient";
 import { getYouTubeEmbedUrl, getYouTubeThumbnailUrl } from "@/lib/youtube";
 import { BadgeCheck, CalendarDays, CheckCircle2, CircleDollarSign, Clock3, Download, Ear, Heart, Map, MapPin, Play, Share2, ShieldCheck, Sparkles, Ticket, UserRoundCheck, Accessibility, CalendarPlus, ChevronRight } from "lucide-react";
 
+function ensureReferralCaptured(slug, referralCode, captureKey, capturePromise) {
+  if (!slug || !referralCode) return Promise.resolve();
+  const key = `${slug}:${referralCode}`;
+  if (captureKey.current !== key) {
+    captureKey.current = key;
+    capturePromise.current = Promise.all([
+      captureAmbassadorReferral(String(slug), referralCode),
+      captureContestantReferral(String(slug), referralCode),
+    ]).catch((error) => console.warn("Referral capture failed", error));
+  }
+  return capturePromise.current;
+}
+
 function EventDetailContent() {
   const { slug } = useParams();
   const router = useRouter();
@@ -36,6 +49,7 @@ function EventDetailContent() {
   const [eventQr, setEventQr] = useState(null);
   const [shareStatus, setShareStatus] = useState("");
   const referralCapturePromise = useRef(Promise.resolve());
+  const referralCaptureKey = useRef("");
 
   useEffect(() => {
     if (!loading && event && isLoaded && window.location.hash === "#audition-application") {
@@ -45,13 +59,11 @@ function EventDetailContent() {
 
   useEffect(() => {
     if (!slug || !referralCode) {
+      referralCaptureKey.current = "";
       referralCapturePromise.current = Promise.resolve();
       return;
     }
-    referralCapturePromise.current = Promise.all([
-      captureAmbassadorReferral(String(slug), referralCode),
-      captureContestantReferral(String(slug), referralCode),
-    ]).catch((error) => console.warn("Referral capture failed", error));
+    void ensureReferralCaptured(slug, referralCode, referralCaptureKey, referralCapturePromise);
   }, [slug, referralCode]);
 
   useEffect(() => {
@@ -166,7 +178,7 @@ function EventDetailContent() {
     }
     const requestedTier = admissionTiers(event).find((tier) => tier.id === requestedTierId);
     if (!requestedTier || !ticketAvailability(requestedTier).available) return;
-    await referralCapturePromise.current;
+    await ensureReferralCaptured(slug, referralCode, referralCaptureKey, referralCapturePromise);
     const query = new URLSearchParams(window.location.search);
     query.delete("ref");
     query.set("tier", requestedTierId);
