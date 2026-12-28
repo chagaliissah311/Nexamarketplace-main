@@ -37,5 +37,5 @@ jobs:
             docker compose --env-file deploy/production.env build --pull app
             docker compose --env-file deploy/production.env run --rm --no-deps app npm run validate:production-env
             docker compose --env-file deploy/production.env run --rm --no-deps app npm run db:deploy
-            docker compose --env-file deploy/production.env up -d --no-build --force-recreate app
+            docker compose --env-file deploy/production.env up -d --no-deps --no-build --force-recreate app
             docker image prune -f
