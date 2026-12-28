@@ -4,7 +4,7 @@ import { parseEventDateTimeLocal } from "@/lib/eventDateTime";
 import { sendTicketEmail } from "@/lib/ticketEmail";
 import { createTicketQrCode } from "@/lib/ticketQr";
 import { buildAccessMetadata } from "./purchase-experience.js";
-import { allocateBundlePassPrices, GROUP_BUNDLE_ISSUED_PASSES, summarizeGroupBundles } from "@/modules/orders/group-bundle.js";
+import { allocateBundlePassPrices, GROUP_BUNDLE_ISSUED_PASSES, summarizeGroupBundles } from "@/modules/orders";
 import { findUser } from "@/modules/identity";
 import { cancelOrganizerEventRecord, createOrganizerCampaign, createOrganizerCoupon, createOrganizerEventWithProduct, createOrganizerTier, deleteOrganizerEventRecord, disableEventStaff, findEvent, findEventBySlug, findEventPreference, findEventStaff, findOrganizerEvent, findOrganizerTier, findOrganizerWorkspace, findPublishedEventBySlug, findPublishedEvents, findRecentEvents, followOrganizer, insertEvent, recordCampaignClick, recordEventView, removeEventPreference, removeOrganizerTier, saveEventPreference, unfollowOrganizer, updateOrganizerEvent, updateOrganizerTier, upsertEventStaff } from "./entertainment.repository.js";
 

@@ -51,14 +51,14 @@ describe("host stay listings and calendar", () => {
     expect(() => validateStayListing({ ...listing, minNights: 91 })).toThrow(/Minimum nights/);
   });
 
-  it("derives the host store from the authenticated Clerk user and stores whole-place unit quantity", async () => {
+  it("uses the authenticated host store and stores whole-place unit quantity", async () => {
     db.store.findUnique.mockResolvedValue({ id: "host-store" });
     db.product.create.mockResolvedValue({ id: "stay-product" });
     db.accommodation.create.mockResolvedValue({ id: "accommodation" });
     db.accommodationUnit.create.mockResolvedValue({ id: "whole-place-unit" });
     db.ratePlan.create.mockResolvedValue({ id: "rate" });
     await createHostStay("clerk-host-id", listing);
-    expect(db.store.findUnique).toHaveBeenCalledWith({ where: { userId: "clerk-host-id" }, select: { id: true } });
+    expect(db.store.findUnique).toHaveBeenCalledWith({ where: { id: "clerk-host-id" }, select: { id: true } });
     expect(db.product.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ storeId: "host-store", price: "5000.00" }) }));
     expect(db.accommodation.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ type: "SHORT_STAY", beds: 3, amenities: ["Wi-Fi", "Kitchen"], houseRules: "No smoking" }) }));
     expect(db.accommodationUnit.create).toHaveBeenCalledWith({ data: { accommodationId: "accommodation", name: "Entire place", quantity: 4 } });
@@ -78,7 +78,7 @@ describe("host stay listings and calendar", () => {
     db.accommodationUnit.create.mockResolvedValue({ id: "room-type-1", quantity: 8 });
     db.ratePlan.create.mockResolvedValue({ id: "room-rate-1" });
     await createHostRoomType("clerk-host", "hotel-product", { name: "Twin room", quantity: 8, nightlyPrice: "3200", cleaningFee: "100", minNights: 1 });
-    expect(db.product.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ store: { userId: "clerk-host" }, accommodation: { type: "HOTEL" } }) }));
+    expect(db.product.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ storeId: "clerk-host", accommodation: { type: "HOTEL" } }) }));
     expect(db.accommodationUnit.create).toHaveBeenCalledWith({ data: { accommodationId: "hotel-accommodation", name: "Twin room", quantity: 8 } });
     expect(db.ratePlan.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ unitId: "room-type-1", nightlyPrice: "3200.00" }) }));
     expect(invalidateStaySearchCacheMock).toHaveBeenCalledOnce();

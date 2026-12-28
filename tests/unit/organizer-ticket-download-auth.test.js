@@ -15,7 +15,7 @@ import { getOrganizerTicket, getOrganizerTicketSheet } from "@/modules/ticketing
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.findCheckInActor.mockResolvedValue({ role: "ORGANIZER" });
-  mocks.findEventOperations.mockResolvedValue([{ id: "e1", store: { userId: "organizer" }, staff: [], _count: { tickets: 1, checkIns: 0 } }, { role: "ORGANIZER" }, []]);
+  mocks.findEventOperations.mockResolvedValue([{ id: "e1", store: { userId: "organizer" }, staff: [], ticketTiers: [], _count: { tickets: 1, checkIns: 0 } }, { role: "ORGANIZER" }, []]);
   mocks.findEventTicketSheet.mockResolvedValue([{ ticketCode: "CODE" }]);
   mocks.findOrganizerTicket.mockResolvedValue({ ticketCode: "CODE", event: { store: { userId: "organizer" }, staff: [] }, order: { isPaid: true, status: "PAID" } });
 });
@@ -31,7 +31,7 @@ it("allows event owners to download a tier sheet and paid individual ticket", as
 });
 
 it("allows active event staff but denies refunded individual tickets", async () => {
-  mocks.findEventOperations.mockResolvedValue([{ id: "e1", store: { userId: "organizer" }, staff: [{ id: "staff" }], _count: { tickets: 1, checkIns: 0 } }, { role: "STAFF" }, []]);
+  mocks.findEventOperations.mockResolvedValue([{ id: "e1", store: { userId: "organizer" }, staff: [{ id: "staff" }], ticketTiers: [], _count: { tickets: 1, checkIns: 0 } }, { role: "STAFF" }, []]);
   expect(await getOrganizerTicketSheet("staff-user", "e1", "tier1")).toEqual([{ ticketCode: "CODE" }]);
   mocks.findOrganizerTicket.mockResolvedValueOnce({ ticketCode: "CODE", event: { store: { userId: "organizer" }, staff: [] }, order: { isPaid: true, status: "REFUNDED" } });
   await expect(getOrganizerTicket("organizer", "CODE")).rejects.toThrow("TICKET_NOT_DOWNLOADABLE");

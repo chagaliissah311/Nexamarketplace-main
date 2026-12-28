@@ -6,7 +6,7 @@ import logger from "@/lib/logger";
 import { amountsMatch, getPesapalAmount, normalizePesapalStatus, PAYMENT_RESULT } from "./payment-state.js";
 import { findPendingPesapalTrackingIds, findPesapalOrders, findPesapalTrackingIdByMerchantReference, reserveTicketTierInventory, runPaymentTransaction } from "./payments.repository.js";
 import { queueOrderFulfillment } from "@/modules/orders";
-import { getOrderItemIssuedQuantity } from "@/modules/orders/group-bundle.js";
+import { getOrderItemIssuedQuantity } from "@/modules/orders";
 import { isTicketPurchase } from "@/lib/checkoutDestination";
 import {
   createLatePaymentRefundRequest,

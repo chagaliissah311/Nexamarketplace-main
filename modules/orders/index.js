@@ -28,3 +28,4 @@ export {
 export * from "./order-query.service.js";
 export { findAdminOrders, findAdminServiceBookings, updateOrderStatus } from './admin-orders.service.js'
 export { fulfillPaidOrder, queueOrderFulfillment } from "./order-fulfillment.js";
+export * from "./group-bundle.js";

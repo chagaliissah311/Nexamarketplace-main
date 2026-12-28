@@ -1,5 +1,5 @@
 import prisma from "@/lib/prisma";
-import { getOrderItemPaidQuantity } from "@/modules/orders/group-bundle.js";
+import { getOrderItemPaidQuantity } from "@/modules/orders";
 
 function toScaledInteger(value, scale) {
   const stringValue = String(value ?? "").trim();

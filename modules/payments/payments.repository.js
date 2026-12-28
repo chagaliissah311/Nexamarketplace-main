@@ -1,6 +1,6 @@
 import prisma from "@/lib/prisma";
 import { getSellerNetAmount, recordOrderEarnings, recordRefundDebit } from "@/modules/earnings";
-import { getOrderItemIssuedQuantity } from "@/modules/orders/group-bundle.js";
+import { getOrderItemIssuedQuantity } from "@/modules/orders";
 import {
   adjustCommissionForRefund,
   createLatePaymentRefundRequest,

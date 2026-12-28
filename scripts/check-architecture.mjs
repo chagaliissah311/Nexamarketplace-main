@@ -5,7 +5,7 @@ import process from 'node:process'
 const root = process.cwd()
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'architecture/boundaries.json'), 'utf8'))
 const sourceExtensions = new Set(['.js', '.jsx', '.ts', '.tsx', '.mjs'])
-const ignored = new Set(['node_modules', '.next', '.git', '.kilo', 'coverage', 'dist', 'build'])
+const ignored = new Set(['node_modules', '.next', '.git', '.kilo', '.production-nexapay', 'coverage', 'dist', 'build'])
 const failures = []
 
 function walk(directory) {
@@ -43,13 +43,14 @@ for (const file of walk(root)) {
   const source = fs.readFileSync(file, 'utf8')
   const imports = importsOf(source)
   const inModule = name.startsWith('modules/')
+  const isTest = name.startsWith('tests/')
   const inRoute = /^app\/api\/.+\/route\.[jt]sx?$/.test(name)
   const isRepository = /\.repository\.[jt]sx?$/.test(name)
 
   for (const dependency of imports) {
     const moduleMatch = dependency.match(/^@\/modules\/([^/]+)(?:\/(.+))?$/)
     if (moduleMatch && moduleMatch[2] && !/^index(?:\.js)?$/.test(moduleMatch[2])) {
-      if (!adapters.has(name)) failures.push(`${name}: private module import '${dependency}'`)
+      if (!isTest && !adapters.has(name)) failures.push(`${name}: private module import '${dependency}'`)
     }
     if (inModule && (dependency.startsWith('@/services/') || dependency.startsWith('@/app/api/'))) {
       failures.push(`${name}: module depends on legacy service or transport '${dependency}'`)

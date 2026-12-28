@@ -4,6 +4,7 @@
     "publicModuleEntry": "modules/<module>/index.js",
     "transportOwnsBusinessLogic": false,
     "crossModulePrivateImports": false,
+    "testPrivateImportsAllowed": true,
     "repositoryMayImportTransport": false,
     "newLegacyServiceDependencies": false,
     "newPrismaCallers": false

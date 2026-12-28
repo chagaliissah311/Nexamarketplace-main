@@ -24,7 +24,7 @@ import { createAuditLog } from "@/modules/administration";
 import { settleMpesaContribution } from "@/lib/mpesaContributionSettlement";
 import { createPurchaseEntitlements } from "@/modules/entertainment/index.js";
 import { queueOrderFulfillment } from "@/modules/orders";
-import { getOrderItemIssuedQuantity } from "@/modules/orders/group-bundle.js";
+import { getOrderItemIssuedQuantity } from "@/modules/orders";
 import { getSellerNetAmount, recordOrderEarnings } from "@/modules/earnings";
 import { reconcileMpesaServiceBookingCallback } from "@/modules/service-bookings";
 import { recordUnmatchedMpesaPayment, settleMpesaStayPayment } from "@/modules/stays/index.js";

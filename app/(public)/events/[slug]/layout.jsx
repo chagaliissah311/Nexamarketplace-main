@@ -1,4 +1,4 @@
-import { findPublishedEventBySlug } from "@/modules/entertainment/entertainment.repository.js";
+import { findPublishedEventBySlug } from "@/modules/entertainment";
 import { createShareMetadata } from "@/lib/shareMetadata";
 
 function getTrustedEventImage(event) {

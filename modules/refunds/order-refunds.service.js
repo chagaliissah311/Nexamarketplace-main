@@ -2,7 +2,7 @@ import prisma from "@/lib/prisma";
 import { adjustCommissionForRefund, lockTicketOrderEvents, toMinorUnits } from "@/modules/ambassadors";
 import { compensateFailedRefund } from "@/modules/ambassadors/index.js";
 import { recordRefundDebit } from "@/modules/earnings";
-import { getOrderItemIssuedQuantity, GROUP_BUNDLE_ISSUED_PASSES } from "@/modules/orders/group-bundle.js";
+import { getOrderItemIssuedQuantity, GROUP_BUNDLE_ISSUED_PASSES } from "@/modules/orders";
 
 function formatMinorUnits(value) {
   const major = value / 100n;
