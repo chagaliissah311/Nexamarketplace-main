@@ -199,6 +199,7 @@ export const fulfillPaidOrders = inngest.createFunction(
               ? `${process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com"}/guest/tickets`
               : undefined,
             guestCheckout: Boolean(ticket.order?.guestCheckoutId),
+            event: ticket.event,
           });
           const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com";
           await sendBookingNotifications({
@@ -241,6 +242,7 @@ export const fulfillPaidOrders = inngest.createFunction(
             venue: first.event?.venue || "Venue to be confirmed",
             bundleGroups: groups,
             ticketAccessUrl,
+            event: first.event,
           });
           await sendBookingNotifications({
             bookingType: "ticket-bundle",

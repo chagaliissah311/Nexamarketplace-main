@@ -80,7 +80,7 @@ export function findOrganizerTicket(ticketCode, userId) {
       tier: true,
       order: { select: { id: true, isPaid: true, status: true, mpesaReceipt: true, pesapalTrackingId: true, invoiceCode: true } },
       physicalBatch: { select: { status: true } },
-      event: { include: { store: { select: { userId: true } }, staff: { where: { userId, isActive: true }, select: { id: true } } } },
+      event: { include: { store: { select: { userId: true, name: true, logo: true } }, staff: { where: { userId, isActive: true }, select: { id: true } } } },
     },
   });
 }
@@ -185,7 +185,7 @@ export function findEventForPhysicalIssuance(eventId) {
 }
 
 export async function findOwnedTicket(userId, ticketCode) {
-  const ticket = await prisma.ticket.findFirst({ where: { ticketCode, userId }, include: { user: { select: { name: true, email: true } }, tier: true, order: { include: { orderItems: true } }, event: true } });
+  const ticket = await prisma.ticket.findFirst({ where: { ticketCode, userId }, include: { user: { select: { name: true, email: true } }, tier: true, order: { include: { orderItems: true } }, event: { include: { store: { select: { name: true, logo: true } } } } } });
   return resolveTicketDetails(ticket, prisma);
 }
 export function findEventTicketSheet(eventId, tierId) {
@@ -197,12 +197,12 @@ export function findEventTicketSheet(eventId, tierId) {
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     take: 2001,
-    include: { event: { select: { title: true, startsAt: true, venue: true } }, tier: { select: { name: true } } },
+    include: { event: { select: { title: true, organizerName: true, startsAt: true, venue: true, store: { select: { name: true, logo: true } } } }, tier: { select: { name: true } } },
   });
 }
 
 export async function createPhysicalTicketBatch({ eventId, tierId, actorId, requestId, quantity, tickets, payFirst = false, label = null, sellerId = null }) {
-  const existing = await prisma.ticketBatch.findUnique({ where: { requestId }, include: { event: { select: { title: true, startsAt: true, venue: true, store: { select: { userId: true } } } }, tier: { select: { name: true } }, tickets: { orderBy: { createdAt: "asc" } } } });
+  const existing = await prisma.ticketBatch.findUnique({ where: { requestId }, include: { event: { select: { title: true, organizerName: true, startsAt: true, venue: true, store: { select: { userId: true, name: true, logo: true } } } }, tier: { select: { name: true } }, tickets: { orderBy: { createdAt: "asc" } } } });
   if (existing) {
     if (payFirst && (existing.tierPriceKes == null || existing.tickets.some((ticket) => !ticket.shortCode))) {
       throw new Error("PHYSICAL_TICKET_BATCH_MODE_MISMATCH");
@@ -275,16 +275,16 @@ export async function createPhysicalTicketBatch({ eventId, tierId, actorId, requ
         },
       });
     }
-    return tx.ticketBatch.findUnique({ where: { id: batch.id }, include: { event: { select: { title: true, startsAt: true, venue: true, store: { select: { userId: true } } } }, tier: { select: { name: true } }, tickets: { orderBy: { createdAt: "asc" } } } });
+    return tx.ticketBatch.findUnique({ where: { id: batch.id }, include: { event: { select: { title: true, organizerName: true, startsAt: true, venue: true, store: { select: { userId: true, name: true, logo: true } } } }, tier: { select: { name: true } }, tickets: { orderBy: { createdAt: "asc" } } } });
   }, { maxWait: 10000, timeout: 30000 });
 }
 
 export function findPhysicalTicketBatch(batchId) {
-  return prisma.ticketBatch.findUnique({ where: { id: batchId }, include: { event: { select: { id: true, title: true, startsAt: true, venue: true, store: { select: { userId: true } } } }, tier: { select: { id: true, name: true } }, createdBy: { select: { id: true } }, tickets: { orderBy: { createdAt: "asc" } } } });
+  return prisma.ticketBatch.findUnique({ where: { id: batchId }, include: { event: { select: { id: true, title: true, organizerName: true, startsAt: true, venue: true, store: { select: { userId: true, name: true, logo: true } } } }, tier: { select: { id: true, name: true } }, createdBy: { select: { id: true } }, tickets: { orderBy: { createdAt: "asc" } } } });
 }
 
 export function findPhysicalTicketBatchByRequest(requestId) {
-  return prisma.ticketBatch.findUnique({ where: { requestId }, include: { event: { select: { id: true, title: true, startsAt: true, venue: true, store: { select: { userId: true } } } }, tier: { select: { id: true, name: true } }, createdBy: { select: { id: true } }, tickets: { orderBy: { createdAt: "asc" } } } });
+  return prisma.ticketBatch.findUnique({ where: { requestId }, include: { event: { select: { id: true, title: true, organizerName: true, startsAt: true, venue: true, store: { select: { userId: true, name: true, logo: true } } } }, tier: { select: { id: true, name: true } }, createdBy: { select: { id: true } }, tickets: { orderBy: { createdAt: "asc" } } } });
 }
 
 export function markPhysicalTicketBatchReady(batchId) {

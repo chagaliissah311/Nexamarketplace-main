@@ -430,6 +430,7 @@ export async function createPurchaseEntitlements({ userId, orderId, product, qua
               receiptUrl: userId ? `${process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com"}/access?ticket=${ticket.ticketCode}` : `${process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com"}/guest/tickets`,
               ticketAccessUrl: userId ? `${process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com"}/access?ticket=${ticket.ticketCode}` : `${process.env.NEXT_PUBLIC_BASE_URL || "https://nexaafriqa.com"}/guest/tickets`,
               guestCheckout: !userId,
+              event,
             });
           } catch (error) {
             if (db.eventAuditLog?.create) await db.eventAuditLog.create({ data: { eventId: event.id, ticketId: ticket.id, actorId: userId, action: "TICKET_EMAIL_FAILED", details: { message: String(error?.message || "Delivery failed").slice(0, 300) } } });

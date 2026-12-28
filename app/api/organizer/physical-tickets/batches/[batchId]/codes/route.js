@@ -37,8 +37,10 @@ export async function GET(request, context) {
       siteUrl,
       event: {
         title: batch.event.title,
+        organizerName: batch.event.organizerName,
         venue: batch.event.venue,
         startsAt: batch.event.startsAt,
+        store: batch.event.store ? { name: batch.event.store.name, logo: batch.event.store.logo } : null,
       },
       tier: {
         id: batch.tier.id,
