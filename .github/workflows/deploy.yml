@@ -34,8 +34,8 @@ jobs:
             cd "$DEPLOY_DIR"
             test -s deploy/production.env || { echo 'Missing deploy/production.env on VPS'; exit 1; }
             export NEXA_IMAGE='nexamarketplace:${{ github.sha }}'
-            docker compose --env-file deploy/production.env build --pull app
-            docker compose --env-file deploy/production.env run --rm --no-deps app npm run validate:production-env
-            docker compose --env-file deploy/production.env run --rm --no-deps app npm run db:deploy
-            docker compose --env-file deploy/production.env up -d --no-deps --no-build --force-recreate app
+            docker compose --project-name app --env-file deploy/production.env build --pull app
+            docker compose --project-name app --env-file deploy/production.env run --rm --no-deps app npm run validate:production-env
+            docker compose --project-name app --env-file deploy/production.env run --rm --no-deps app npm run db:deploy
+            docker compose --project-name app --env-file deploy/production.env up -d --no-deps --no-build --force-recreate app
             docker image prune -f
