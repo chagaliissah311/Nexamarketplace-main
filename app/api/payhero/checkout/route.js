@@ -39,14 +39,13 @@ export async function POST(request) {
     if (!limit.allowed) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     const requestOrigin = new URL(request.url).origin;
     const configuredSiteUrl = process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXT_PUBLIC_SITE_URL;
+    const checkoutOrigin = configuredSiteUrl ? new URL(configuredSiteUrl).origin : requestOrigin;
     const result = await createPayHeroCheckout({
       userId,
       guestCheckoutId,
       orderIds,
       paymentPhone: phone,
-      origin: guestCheckoutId
-        ? configuredSiteUrl ? new URL(configuredSiteUrl).origin : requestOrigin
-        : requestOrigin,
+      origin: checkoutOrigin,
     });
     return NextResponse.json(result);
   } catch (error) {
