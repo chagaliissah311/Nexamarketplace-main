@@ -1,18 +1,31 @@
 version: '3.9'
 services:
   app:
-    build: .
+    image: ${NEXA_IMAGE:-nexamarketplace:latest}
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_BASE_URL: ${NEXT_PUBLIC_BASE_URL:-}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
+        NEXT_PUBLIC_CDN_URL: ${NEXT_PUBLIC_CDN_URL:-}
+        NEXT_PUBLIC_CURRENCY_SYMBOL: ${NEXT_PUBLIC_CURRENCY_SYMBOL:-}
+        NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${CLERK_PUBLISHABLE_KEY:-${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:-}}
+        NEXT_PUBLIC_ALGOLIA_APP_ID: ${NEXT_PUBLIC_ALGOLIA_APP_ID:-}
+        NEXT_PUBLIC_ALGOLIA_SEARCH_KEY: ${NEXT_PUBLIC_ALGOLIA_SEARCH_KEY:-}
+        NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT: ${NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT:-}
+    stop_grace_period: 30s
     ports:
       - '3000:3000'
+    env_file:
+      - path: ./deploy/production.env
+        required: false
     environment:
       NODE_ENV: production
-      DATABASE_URL: 'postgresql://postgres:postgres@db:5432/nexamarketplace?schema=public'
-      NEXT_PUBLIC_BASE_URL: 'http://localhost:3000'
-      REDIS_URL: 'redis://redis:6379'
-      UPSTASH_REDIS_REST_URL: ''
-      UPSTASH_REDIS_REST_TOKEN: ''
-      MPESA_CALLBACK_SECRET: 'replace-with-secure-secret'
-      NEXTAUTH_URL: 'http://localhost:3000'
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:postgres@db:5432/nexamarketplace?schema=public}
+      NEXT_PUBLIC_BASE_URL: ${NEXT_PUBLIC_BASE_URL:-http://localhost:3000}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
     depends_on:
       - db
       - redis
