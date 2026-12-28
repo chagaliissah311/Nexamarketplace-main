@@ -21,7 +21,17 @@ jobs:
           command_timeout: 30m
           script: |
             set -eu
-            git pull --ff-only origin main
+            DEPLOY_DIR="$HOME/Nexamarketplace-main"
+            if [ -d "$DEPLOY_DIR/.git" ]; then
+              git -C "$DEPLOY_DIR" pull --ff-only origin main
+            else
+              if [ -e "$DEPLOY_DIR" ]; then
+                echo "Deployment directory exists but is not a Git checkout: $DEPLOY_DIR"
+                exit 1
+              fi
+              git clone --depth 1 --branch main https://github.com/chagaliissah311/Nexamarketplace-main.git "$DEPLOY_DIR"
+            fi
+            cd "$DEPLOY_DIR"
             test -s deploy/production.env || { echo 'Missing deploy/production.env on VPS'; exit 1; }
             export NEXA_IMAGE='nexamarketplace:${{ github.sha }}'
             docker compose --env-file deploy/production.env build --pull app
