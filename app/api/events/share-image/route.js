@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { ImageResponse } from "next/og";
 import EventShareCard from "@/components/EventShareCard";
-import { findPublishedEventBySlug } from "@/modules/entertainment/entertainment.repository.js";
+import { findPublishedEventBySlug } from "@/modules/entertainment";
 
 const size = { width: 1200, height: 630 };
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
