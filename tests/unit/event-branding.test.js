@@ -8,9 +8,9 @@ import { PDFDocument } from "pdf-lib";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("event ticket branding", () => {
-  it("uses linked store identity and logo ahead of event supplied organizer text", () => {
-    expect(resolveEventBranding({ organizerName: "Unrelated", store: { name: "Qrown Fest Events", logo: "https://ik.imagekit.io/account/logo.png" } }))
-      .toEqual({ name: "Qrown Fest Events", logo: "https://ik.imagekit.io/account/logo.png", poweredBy: "NexaAfriqa" });
+  it("uses the event organizer name ahead of linked store identity", () => {
+    expect(resolveEventBranding({ organizerName: "Campus Events", store: { name: "Qrown Fest Events", logo: "https://ik.imagekit.io/account/logo.png" } }))
+      .toEqual({ name: "Campus Events", logo: "https://ik.imagekit.io/account/logo.png", poweredBy: "NexaAfriqa" });
   });
 
   it("falls back to organizerName, then platform branding for legacy events", () => {
